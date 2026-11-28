@@ -26,6 +26,19 @@ Each territory has:
 
 Keep the same tactical geography when revisiting a territory. Save an authored/generated terrain snapshot or stable versioned template reference and seed; a later generator algorithm must not silently change an established base's terrain. Do not reroll the landscape on each encounter. Use the existing terrain, world paint, bridge and obstacle data; new biome-specific mechanics such as lava damage or ice traction need their own approved implementations.
 
+### Procedural territory battlefields — owner requirement
+
+The long-term Conquest map should support a distinct procedurally generated tactical battlefield for each territory, rather than requiring the owner to hand-author every battlefield. The strategic territory outlines themselves may initially remain handcrafted; strategic continent generation is a separate optional feature.
+
+- Assign each territory a stable battlefield seed, regional biome and generator settings. Derive these deterministically from a campaign/world seed and stable territory ID, with local geography influencing forest and dense-forest coverage, rock/cliff density, elevation, rivers and layout. Neighboring territories should share a coherent regional character while remaining individually distinct.
+- Reuse the existing `WORLD/TERRAIN/PROCEDURAL/ProceduralBattlefield.cs` and its editable terrain/world-paint outputs, separating any necessary editor UI dependencies instead of building a second generator. Current presets are Temperate Open Plains, River Divide, Mountain Pass and Cliffs; additional biome surfaces and automatic bridge placement are later extensions, not current capabilities.
+- Generate on demand when a territory first needs a tactical battlefield (suggested default), or earlier if the player inspects/builds its base. Save the validated terrain, settings, generator version and canonical coordinate frame as a campaign-instance snapshot before any persistent structure placement. Do not regenerate on every attack, ownership change, reload or generator update.
+- Clash, Offense and Defense in the same territory use that same terrain and persistent layout. Vary deployment zones and approach directions where feasible, without mirroring or moving already placed buildings. Reserve legal settlement areas and entry corridors, ensure relevant unit footprints can reach objectives, and validate river/bridge connectivity and structure placement. A territory with a river must not become an impossible battle because automatic crossings are unavailable; use a valid supported layout or explicit crossings.
+- Store compact terrain/paint data and lazy-load only the active battlefield; avoid retaining runtime meshes, navigation graphs or individual units for every territory. Allow an optional authored-map override for capitals or special locations. Keep save compatibility and stable terrain/structure coordinates paramount.
+- Expose a map preview, biome and strategic terrain description on the territory panel when appropriate. Biome effects (e.g. volcanic lava damage) require their own approved terrain mechanics; visual biome support can precede gameplay effects.
+
+This is a long-term requirement, not a prerequisite for CONQUEST1. Establish the terrain-reference/seed contract early, but deliver actual procedural territory generation in CONQUEST6 or an explicitly approved earlier milestone.
+
 ## 3. Commanders, armies and turns
 
 Strategic commanders represent movable army stacks, separate from the Rally Commander combat unit. Each has an ID, faction, territory, name, movement allowance and roster of stable unit IDs/counts. Recruitment and garrison transfers must conserve the same units rather than clone them.
@@ -134,7 +147,7 @@ Suggested ownership (create only when implementing): strategic game rules under 
 | CONQUEST3 — Live Clash | Feed actual army rosters into the existing tactical battle, return survivors and resume the same campaign turn. |
 | CONQUEST4 — Persistent settlement bases | Paid structure inventory, first Defense deployment placement, saved positions and stable instance IDs, replay layout, Offense/Defense integration and destroyed-structure reconciliation. |
 | CONQUEST5 — Live Fabricator production | Real-time paid production from surviving territorial Fabricators, automatic combat/rally behavior and survivor/resource reconciliation. |
-| CONQUEST6 — World expansion | Larger continental map, regional biomes, pinned generated battlefields, territory specializations and more authored warfare styles. |
+| CONQUEST6 — World expansion | Larger continental map, regional biomes, unique seeded procedural territory battlefields with persistent snapshots, territory specializations and optional authored overrides. |
 | CONQUEST7 — Advanced strategy | Research, logistics, multiple AI factions, diplomacy and deeper strategic AI as approved. |
 
 These phases are independently reviewable. Do not implement later phases without owner authorization. In particular, persistent base layout and live production are core long-term requirements but are not necessary to prove the initial strategic map.
