@@ -864,3 +864,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — SKIRMISH-BUDGET1: Added same-screen Blue army sliders, Fabricator-based credit pricing, session-only deployment rosters and undoable army-mode authoring. Assigned 1,000 Credits to the existing Clash and Offense maps and preserved their presets.
 
 - 2026-11-28 — Dense Forest and veterancy: Added a two-tree brush layer with concealment, ranged fire restrictions, and Tier 4+ movement blocking. Stacked veteran chevrons and scaled promotion thresholds by size tier.
+
+- 2026-11-28 — Skirmish briefing: Compacted army builder rows and kept slider tracks stable while enforcing the shared budget on the edited unit.

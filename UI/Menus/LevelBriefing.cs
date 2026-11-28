@@ -213,62 +213,77 @@ public partial class LevelBriefing : Control
         builder.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
         builder.GetParent<Control>().SizeFlagsStretchRatio = 1.45f;
         builder.AddChild(TacticalHudStyle.Label("BUILD BLUE ARMY", 16, BriefingCyan));
-        var totals = AddLabel(builder, "", 15);
+        var creditGreen = new Color("79e4a6");
+        var summary = new HFlowContainer();
+        builder.AddChild(summary);
+        var balance = TacticalHudStyle.Label("", 17, creditGreen);
+        var totals = TacticalHudStyle.Label("", 14, BriefingMuted);
+        summary.AddChild(balance);
+        summary.AddChild(totals);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         builder.AddChild(scroll);
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        list.AddThemeConstantOverride("separation", 6);
+        list.AddThemeConstantOverride("separation", 4);
         scroll.AddChild(list);
 
-        var rows = new List<(SkirmishArmyBudget.Offer Offer, HSlider Slider, Label Count)>();
         void Refresh()
         {
-            totals.Text = $"{armyBudget.Credits - armyBudget.Spent:N0} / {armyBudget.Credits:N0} Credits remaining" +
-                $"\n{armyBudget.Spent:N0} spent  ·  {armyBudget.Selected:N0} units selected";
-            foreach (var (offer, slider, count) in rows)
-            {
-                int quantity = armyBudget.Quantity(offer.Unit.Id);
-                int maximum = armyBudget.Maximum(offer);
-                slider.MaxValue = maximum;
-                slider.SetValueNoSignal(quantity);
-                slider.Editable = maximum > 0;
-                count.Text = $"×{quantity:N0}  ·  {offer.Cost(quantity):N0} CR";
-            }
+            balance.Text = $"{armyBudget.Credits - armyBudget.Spent:N0} / {armyBudget.Credits:N0} CR left";
+            totals.Text = $"{armyBudget.Spent:N0} spent  ·  {armyBudget.Selected:N0} units";
             if (deploy != null) deploy.Disabled = armyBudget.Selected == 0;
         }
 
+        var cardStyle = BriefingBox(new Color("101f2c"), BriefingMuted.Darkened(.35f), 5, 6);
         foreach (var offer in armyBudget.Offers)
         {
-            var card = BriefingPanel(list, BriefingMuted);
-            var title = new HBoxContainer();
-            card.AddChild(title);
+            var card = new PanelContainer();
+            card.AddThemeStyleboxOverride("panel", cardStyle);
+            list.AddChild(card);
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 8);
+            card.AddChild(row);
             var icon = new UnitPlacementBar.UnitSilhouette();
             icon.SetAircraft(offer.Unit);
-            icon.CustomMinimumSize = new Vector2(28, 26);
-            title.AddChild(icon);
-            var name = AddLabel(title, offer.Unit.DisplayName, 15);
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.TooltipText = offer.Unit.Role;
-            var price = offer.Recipe;
-            string quote = offer.Unavailable ?? (price.Y % price.X == 0
-                ? $"{price.Y / price.X:N0} CR/unit" : $"≈{(double)price.Y / price.X:0.##} CR/unit");
-            title.AddChild(TacticalHudStyle.Label(quote, 13, BriefingMuted));
-            if (offer.Unavailable != null) continue;
+            icon.CustomMinimumSize = new Vector2(28, 24);
+            row.AddChild(icon);
+            var name = new Label { Text = offer.Unit.DisplayName, CustomMinimumSize = new Vector2(130, 0),
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                TooltipText = $"{offer.Unit.DisplayName}\n{offer.Unit.Role}" };
+            name.AddThemeFontSizeOverride("font_size", 14);
+            row.AddChild(name);
+            if (offer.Unavailable != null)
+            {
+                row.AddChild(TacticalHudStyle.Label(offer.Unavailable, 13, BriefingMuted));
+                continue;
+            }
 
-            var row = new HBoxContainer();
-            card.AddChild(row);
+            var price = offer.Recipe;
+            string quote = price.Y % price.X == 0
+                ? $"{price.Y / price.X:N0} CR/u" : $"≈{(double)price.Y / price.X:0.##} CR/u";
+            row.AddChild(TacticalHudStyle.Label(quote, 12, creditGreen));
+
+            // The track represents the same quantity range throughout the briefing.
+            // Only the requested quantity is clamped against the live shared budget.
             var slider = new HSlider { Step = 1, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(56, 0), MaxValue = armyBudget.Maximum(offer),
                 AccessibilityName = $"{offer.Unit.DisplayName} quantity",
-                TooltipText = $"{price.X:N0} units cost {price.Y:N0} Credits. Smaller quantities round up once per unit type." };
+                TooltipText = $"{price.X:N0} units cost {price.Y:N0} Credits. The remaining budget limits how many you can add." };
+            slider.Editable = slider.MaxValue > 0;
             row.AddChild(slider);
-            var count = TacticalHudStyle.Label("", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
-            count.CustomMinimumSize = new Vector2(110, 0);
+            var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);
+            count.CustomMinimumSize = new Vector2(44, 0);
             row.AddChild(count);
-            rows.Add((offer, slider, count));
+            var cost = TacticalHudStyle.Label("0 CR", 14, creditGreen, HorizontalAlignment.Right);
+            cost.CustomMinimumSize = new Vector2(72, 0);
+            row.AddChild(cost);
             slider.ValueChanged += value =>
             {
-                armyBudget.SetQuantity(offer.Unit.Id, (int)value);
+                int quantity = Math.Min((int)value, armyBudget.Maximum(offer));
+                slider.SetValueNoSignal(quantity);
+                armyBudget.SetQuantity(offer.Unit.Id, quantity);
+                count.Text = $"×{quantity:N0}";
+                cost.Text = $"{offer.Cost(quantity):N0} CR";
                 Refresh();
             };
         }
