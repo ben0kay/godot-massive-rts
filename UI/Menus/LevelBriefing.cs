@@ -15,6 +15,11 @@ public partial class LevelBriefing : Control
     private Button deploy;
     private SkirmishArmyBudget armyBudget;
     private long redEstimatedStrength;
+    private HFlowContainer blueRosterGrid;
+    private Label blueRosterTotal, blueRosterEmpty;
+    private ScrollContainer blueRosterScroll;
+    private Control armyTransferOverlay;
+    private const int MaxTransferIcons = 20;
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
     private static readonly Color BriefingInk = new("08131f");
@@ -183,6 +188,12 @@ public partial class LevelBriefing : Control
         if (defenses > 0)
             AddLabel(details, $"{defenses:N0} starting defenses · Bring units that can attack structures.", 14);
 
+        if (budgetMode)
+        {
+            (blueRosterGrid, blueRosterTotal, blueRosterEmpty) = BuildRoster(details, "BLUE STARTING FORCES", blue);
+            blueRosterScroll = details.GetParent<ScrollContainer>();
+        }
+
         var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         if (!budgetMode) AddRoster(details, "YOUR PRESET ARMY", blue, units
             .Where(unit => allowed.Length == 0 || allowed.Contains(unit.Id))
@@ -205,6 +216,9 @@ public partial class LevelBriefing : Control
     private void AddArmyBuilder(Container columns, CommandSandbox map)
     {
         armyBudget = new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity);
+        armyTransferOverlay = new Control { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 20 };
+        AddChild(armyTransferOverlay);
+        armyTransferOverlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var builder = BriefingPanel(columns, BriefingCyan);
         builder.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
         builder.GetParent<Control>().SizeFlagsStretchRatio = 1.45f;
@@ -242,6 +256,9 @@ public partial class LevelBriefing : Control
         {
             balance.Text = $"{armyBudget.Credits - armyBudget.Spent:N0} / {armyBudget.Credits:N0} CR left";
             totals.Text = $"{armyBudget.Spent:N0} spent  ·  {armyBudget.Selected:N0} units";
+            blueRosterTotal.Text = armyBudget.Selected.ToString("N0");
+            blueRosterEmpty.Visible = armyBudget.Selected == 0;
+            blueRosterGrid.Visible = armyBudget.Selected > 0;
             blueStrength.Text = $"Blue {armyBudget.Strength:N0}";
             ratio.Text = redEstimatedStrength > 0 ? $"{armyBudget.Strength / (double)redEstimatedStrength:P0} of Red" : "No Red unit rating";
             long combined = armyBudget.Strength + redEstimatedStrength;
@@ -293,14 +310,46 @@ public partial class LevelBriefing : Control
             var cost = TacticalHudStyle.Label("0 CR", 14, creditGreen, HorizontalAlignment.Right);
             cost.CustomMinimumSize = new Vector2(72, 0);
             row.AddChild(cost);
+            var (tile, rosterIcon, rosterCount) = AddRosterChip(blueRosterGrid, offer.Unit, 0, Factions.Color(Factions.Blue));
+            tile.Hide();
+            int committedQuantity = armyBudget.Quantity(offer.Unit.Id);
+            bool dragging = false;
+            Vector2? lastVisibleRosterCenter = null;
+
+            // =========================================================
+            // Mouse drags commit one visual transfer, not one per ValueChanged event.
+            slider.DragStarted += () => dragging = true;
+            slider.DragEnded += _ =>
+            {
+                dragging = false;
+                int quantity = armyBudget.Quantity(offer.Unit.Id);
+                int delta = quantity - committedQuantity;
+                committedQuantity = quantity;
+                if (delta != 0)
+                    QueueArmyTransfer(offer.Unit, icon, rosterIcon, tile, scroll, delta, lastVisibleRosterCenter);
+                lastVisibleRosterCenter = null;
+            };
             slider.ValueChanged += value =>
             {
                 int quantity = Math.Min((int)value, armyBudget.Maximum(offer));
                 slider.SetValueNoSignal(quantity);
+                // Remember the disappearing tile's position before hiding it on a refund to zero.
+                if (quantity == 0 && tile.Visible && VisibleInScroll(rosterIcon, blueRosterScroll))
+                    lastVisibleRosterCenter = rosterIcon.GetGlobalRect().GetCenter();
                 armyBudget.SetQuantity(offer.Unit.Id, quantity);
                 count.Text = $"×{quantity:N0}";
                 cost.Text = $"{offer.Cost(quantity):N0} CR";
+                rosterCount.Text = $"×{quantity:N0}";
+                tile.Visible = quantity > 0;
                 Refresh();
+
+                // A track click may change the value before DragStarted. Defer baseline
+                // synchronization so keyboard changes stay live without masquerading as a drag.
+                if (!dragging)
+                    Callable.From(() =>
+                    {
+                        if (!dragging) committedQuantity = armyBudget.Quantity(offer.Unit.Id);
+                    }).CallDeferred();
             };
         }
         Refresh();
@@ -320,6 +369,17 @@ public partial class LevelBriefing : Control
         IEnumerable<(UnitDefinition Unit, long Count)> roster)
     {
         var entries = roster.Where(entry => entry.Count > 0).ToArray();
+        var (grid, total, empty) = BuildRoster(parent, title, color);
+        total.Text = entries.Sum(entry => entry.Count).ToString("N0");
+        empty.Visible = entries.Length == 0;
+        grid.Visible = entries.Length > 0;
+        foreach (var (unit, count) in entries) AddRosterChip(grid, unit, count, color);
+    }
+
+    // =========================================================
+    // Shared enemy, preset and live purchased-army roster treatment.
+    private static (HFlowContainer Grid, Label Total, Label Empty) BuildRoster(Container parent, string title, Color color)
+    {
         var panel = BriefingPanel(parent, color);
         var heading = new HBoxContainer();
         heading.AddThemeConstantOverride("separation", 8);
@@ -327,38 +387,91 @@ public partial class LevelBriefing : Control
         var name = TacticalHudStyle.Label("◈  " + title, 16, color.Lightened(.35f));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         heading.AddChild(name);
-        heading.AddChild(TacticalHudStyle.Label(entries.Sum(entry => entry.Count).ToString("N0"), 25, TacticalHudStyle.Text));
-        if (entries.Length == 0)
-        {
-            AddLabel(panel, "No starting units", 14);
-            return;
-        }
-
-        var grid = new HFlowContainer();
+        var total = TacticalHudStyle.Label("0", 25, TacticalHudStyle.Text);
+        heading.AddChild(total);
+        var empty = AddLabel(panel, "No starting units", 14);
+        var grid = new HFlowContainer { Visible = false };
         grid.AddThemeConstantOverride("h_separation", 6);
         grid.AddThemeConstantOverride("v_separation", 5);
         panel.AddChild(grid);
+        return (grid, total, empty);
+    }
+
+    private static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
+        HFlowContainer grid, UnitDefinition unit, long count, Color color)
+    {
         var normal = BriefingBox(BriefingInk.Lerp(color, .12f), color.Darkened(.36f), 4, 7);
         var hover = BriefingBox(BriefingInk.Lerp(color, .25f), color.Lightened(.3f), 4, 7);
-        foreach (var (unit, count) in entries)
+        var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
+            CustomMinimumSize = new Vector2(100, 38) };
+        tile.AddThemeStyleboxOverride("panel", normal);
+        tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
+        tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 4);
+        tile.AddChild(row);
+        var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
+        icon.SetAircraft(unit);
+        icon.SetColor(color);
+        row.AddChild(icon);
+        var quantity = TacticalHudStyle.Label($"×{count:N0}", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
+        quantity.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(quantity);
+        grid.AddChild(tile);
+        return (tile, icon, quantity);
+    }
+
+    // =========================================================
+    // Transfers are presentation-only and use a non-interactive overlay above both scroll columns.
+    private static bool VisibleInScroll(Control control, ScrollContainer scroll) =>
+        control.IsVisibleInTree() && scroll.GetGlobalRect().HasPoint(control.GetGlobalRect().GetCenter());
+
+    private void QueueArmyTransfer(UnitDefinition unit, Control builderIcon, Control rosterIcon,
+        Control tile, ScrollContainer builderScroll, int delta, Vector2? removedCenter)
+    {
+        // A newly shown/wrapped chip needs a container layout pass before its endpoint is read.
+        var layout = CreateTween();
+        layout.TweenInterval(.035);
+        layout.TweenCallback(Callable.From(() =>
         {
-            var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
-                CustomMinimumSize = new Vector2(100, 38) };
-            tile.AddThemeStyleboxOverride("panel", normal);
-            tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
-            tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 4);
-            tile.AddChild(row);
-            var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
-            icon.SetAircraft(unit);
-            icon.SetColor(color);
-            row.AddChild(icon);
-            var quantity = TacticalHudStyle.Label($"×{count:N0}", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
-            quantity.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            row.AddChild(quantity);
-            grid.AddChild(tile);
-        }
+            if (!VisibleInScroll(builderIcon, builderScroll)) return;
+            Vector2 rosterCenter;
+            if (tile.Visible && VisibleInScroll(rosterIcon, blueRosterScroll))
+                rosterCenter = rosterIcon.GetGlobalRect().GetCenter();
+            else if (delta < 0 && removedCenter.HasValue &&
+                     blueRosterScroll.GetGlobalRect().HasPoint(removedCenter.Value))
+                rosterCenter = removedCenter.Value;
+            else if (VisibleInScroll(blueRosterTotal, blueRosterScroll))
+                rosterCenter = blueRosterTotal.GetGlobalRect().GetCenter();
+            else return;
+
+            Vector2 builderCenter = builderIcon.GetGlobalRect().GetCenter();
+            var inverse = armyTransferOverlay.GetGlobalTransform().AffineInverse();
+            Vector2 from = inverse * (delta > 0 ? builderCenter : rosterCenter);
+            Vector2 to = inverse * (delta > 0 ? rosterCenter : builderCenter);
+            int count = Math.Min(Math.Clamp((Math.Abs(delta) + 9) / 10, 1, 5),
+                MaxTransferIcons - armyTransferOverlay.GetChildCount());
+            for (int i = 0; i < count; i++)
+            {
+                var moving = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
+                moving.SetAircraft(unit);
+                moving.SetColor(Factions.Color(Factions.Blue).Lightened(.15f));
+                armyTransferOverlay.AddChild(moving);
+                moving.Size = new Vector2(28, 24);
+                Vector2 half = moving.Size * .5f;
+                moving.PivotOffset = half;
+                moving.Scale = Vector2.One * .78f;
+                moving.Position = from - half;
+                moving.Modulate = new Color(1f, 1f, 1f, 0f);
+                var tween = moving.CreateTween();
+                tween.TweenInterval(i * .055);
+                tween.TweenProperty(moving, "modulate:a", .95f, .045);
+                tween.Parallel().TweenProperty(moving, "position", to - half, .38)
+                    .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+                tween.Parallel().TweenProperty(moving, "modulate:a", 0f, .12).SetDelay(.26);
+                tween.TweenCallback(Callable.From(moving.QueueFree));
+            }
+        }));
     }
 
     // =========================================================
