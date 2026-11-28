@@ -27,6 +27,7 @@ internal sealed partial class TacticalBattleHud : Control
     private AirSquadron air;
     private StructureHealth objective;
     private TacticalMinimap minimap;
+    private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
     private HSlider cameraYaw, cameraTilt;
     private Label cameraYawValue, cameraTiltValue;
@@ -49,6 +50,9 @@ internal sealed partial class TacticalBattleHud : Control
         info.AddChild(arrivals);
 
         command = Dock();
+        command.AddThemeConstantOverride("separation", 4);
+        strengthStrip = new StrengthStrip();
+        command.AddChild(strengthStrip);
         commandRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
         command.AddChild(commandRow);
         objectiveDock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
@@ -247,7 +251,8 @@ internal sealed partial class TacticalBattleHud : Control
                 var center = TacticalHudStyle.Panel(commandRow, TacticalHudStyle.Silver);
                 center.GetParent<Control>().SizeFlagsVertical = SizeFlags.ShrinkBegin;
                 clock = TacticalHudStyle.Label("", 24, TacticalHudStyle.Text, HorizontalAlignment.Center);
-                clock.CustomMinimumSize = new Vector2(86, 0);
+                clock.ClipText = true;
+                clock.CustomMinimumSize = new Vector2(116, 0);
                 center.AddChild(clock);
                 if (factions.Count > perPage)
                     center.AddChild(TacticalHudStyle.Button($"Factions {page + 1}/{(factions.Count + perPage - 1) / perPage}",
@@ -263,11 +268,19 @@ internal sealed partial class TacticalBattleHud : Control
             byte faction = factions[first + i];
             Color accent = Factions.Color(faction);
             var side = TacticalHudStyle.Panel(commandRow, accent);
-            side.AddChild(TacticalHudStyle.Label($"◆  {Factions.Name(faction).ToUpperInvariant()}", 11, accent));
-            var countLabel = TacticalHudStyle.Label("", 24, accent);
-            var strengthLabel = TacticalHudStyle.Label("", 12, accent);
+            // Fixed inner width; text changes never change the faction panel's minimum width.
+            side.CustomMinimumSize = new Vector2(150, 0);
+            Label Centered(string text, int size, Color color)
+            {
+                var label = TacticalHudStyle.Label(text, size, color, HorizontalAlignment.Center);
+                label.ClipText = true;
+                return label;
+            }
+            side.AddChild(Centered($"◆  {Factions.Name(faction).ToUpperInvariant()}", 11, accent));
+            var countLabel = Centered("", 24, accent);
+            var strengthLabel = Centered("", 12, accent);
             side.AddChild(countLabel);
-            side.AddChild(TacticalHudStyle.Label("UNITS REMAINING", 10, TacticalHudStyle.Silver));
+            side.AddChild(Centered("UNITS REMAINING", 10, TacticalHudStyle.Silver));
             side.AddChild(strengthLabel);
             readouts[faction] = new FactionReadout { Count = countLabel, Strength = strengthLabel };
             overviewGrid.AddChild(TacticalHudStyle.Label(Factions.Name(faction), 12, accent));
@@ -318,13 +331,14 @@ internal sealed partial class TacticalBattleHud : Control
     internal void Refresh()
     {
         if (units == null || cinematic) return;
+        strengthStrip.Refresh(units, air);
         foreach (byte faction in factions)
         {
             var readout = readouts[faction];
             if (readout == null) continue;
             var ground = units.ArmyStatistics[faction];
             var airborne = air?.ArmyStatistics(faction) ?? default;
-            double maximum = ground.MaxHealth + airborne.MaxHealth;
+            double maximum = ground.DeployedMaxHealth + airborne.DeployedMaxHealth;
             int health = maximum > 0 ? Mathf.RoundToInt((float)Math.Clamp((ground.Health + airborne.Health) * 100d / maximum, 0d, 100d)) : 0;
             var next = (Count: units.FactionAlive[faction] + (air?.Alive(faction) ?? 0),
                 Strength: ground.Strength + airborne.Strength, Health: health,
@@ -349,6 +363,100 @@ internal sealed partial class TacticalBattleHud : Control
         }
     }
 
+    // =========================================================
+    // Compact strength strip. Like the benchmark balance HUD, animate only while
+    // faction shares change; use cached totals, including factions on other pages.
+    private sealed partial class StrengthStrip : Control
+    {
+        private readonly float[] shares = new float[Factions.Count];
+        private readonly float[] targets = new float[Factions.Count];
+        private readonly long[] ratings = new long[Factions.Count];
+        private readonly Color[] colors = new Color[Factions.Count];
+        private static readonly Color Backing = new("0b1520"), Border = new("54758b");
+        private bool initialized;
+
+        internal StrengthStrip()
+        {
+            MouseFilter = MouseFilterEnum.Ignore;
+            CustomMinimumSize = new Vector2(0, 11);
+            SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            foreach (byte faction in Factions.DisplayOrder) colors[faction] = Factions.Color(faction);
+            Resized += QueueRedraw;
+            VisibilityChanged += () => { if (!IsVisibleInTree()) SetProcess(false); };
+            SetProcess(false);
+        }
+
+        internal void Reset()
+        {
+            Array.Clear(shares);
+            Array.Clear(targets);
+            Array.Clear(ratings);
+            initialized = false;
+            SetProcess(false);
+            QueueRedraw();
+        }
+
+        internal void Refresh(UnitState units, AirSquadron air)
+        {
+            long total = 0;
+            foreach (byte faction in Factions.DisplayOrder)
+            {
+                ratings[faction] = Math.Max(0L, units.ArmyStatistics[faction].Strength +
+                    (air?.ArmyStatistics(faction).Strength ?? 0L));
+                total += ratings[faction];
+            }
+            bool moving = false;
+            foreach (byte faction in Factions.DisplayOrder)
+            {
+                targets[faction] = total > 0 ? (float)((double)ratings[faction] / total) : 0f;
+                moving |= shares[faction] != targets[faction];
+            }
+            if (!initialized)
+            {
+                targets.CopyTo(shares, 0);
+                initialized = true;
+                QueueRedraw();
+                return;
+            }
+            SetProcess(moving && IsVisibleInTree());
+        }
+
+        public override void _Process(double delta)
+        {
+            float blend = 1f - Mathf.Exp(-9f * Mathf.Min((float)delta, .25f));
+            bool moving = false;
+            foreach (byte faction in Factions.DisplayOrder)
+            {
+                float next = Mathf.Lerp(shares[faction], targets[faction], blend);
+                shares[faction] = Mathf.Abs(next - targets[faction]) < .0005f ? targets[faction] : next;
+                moving |= shares[faction] != targets[faction];
+            }
+            QueueRedraw();
+            if (!moving) SetProcess(false);
+        }
+
+        public override void _Draw()
+        {
+            if (Size.X <= 2 || Size.Y <= 2) return;
+            var bounds = new Rect2(Vector2.Zero, Size);
+            DrawRect(bounds, Backing);
+            float x = 1, width = Size.X - 2, height = Size.Y - 2;
+            foreach (byte faction in Factions.DisplayOrder)
+            {
+                float segment = Mathf.Min(width * shares[faction], Size.X - 1 - x);
+                if (segment <= 0) continue;
+                Color color = colors[faction];
+                DrawRect(new Rect2(x, 1, segment, height), color.Darkened(.22f));
+                DrawRect(new Rect2(x, 1, segment, 2), color.Lightened(.18f));
+                if (x > 1) DrawRect(new Rect2(x, 1, Mathf.Min(1, segment), height), Backing);
+                x += segment;
+            }
+            DrawRect(bounds, Border, false, 1);
+            float center = Mathf.Floor(Size.X * .5f);
+            DrawLine(new Vector2(center, 1), new Vector2(center, 4), new Color(Colors.White, .65f));
+        }
+    }
+
     internal void ToggleCinematic()
     {
         cinematic = !cinematic;
@@ -365,6 +473,7 @@ internal sealed partial class TacticalBattleHud : Control
         previousObjective = -1f;
         SetClock(0);
         SetArrivals("");
+        strengthStrip.Reset();
         minimap.Reset();
     }
 }

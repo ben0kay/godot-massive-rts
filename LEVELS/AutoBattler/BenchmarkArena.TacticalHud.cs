@@ -57,7 +57,7 @@ public partial class BenchmarkArena
         foreach (var defense in autoBattlerDefenses) expected[defense.Faction] = true;
         float half = BattleBoundary;
         tacticalHud.Minimap.Configure(new Rect2(-half, -half, 2 * half, 2 * half), terrain,
-            autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera);
+            autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest);
         tacticalHud.Begin(units, airSquadron, HasCitadelObjective ? offenseCitadel : null, IsDefense, expected);
         tacticalHud.SetArrivals(ReserveCountdown());
         UpdateTacticalControls();

@@ -124,7 +124,6 @@ public sealed class UnitState
         byte faction = Faction[id];
         ref var total = ref ArmyStatistics[faction];
         total.Health -= Health[id];
-        total.MaxHealth -= Catalog[Type[id]].Health;
         Health[id] = 0f;
         FactionAlive[faction]--;
         Alive--;
@@ -260,7 +259,8 @@ public sealed class UnitState
     internal struct ArmyTotals
     {
         internal long Strength;
-        internal double Health, MaxHealth;
+        // Cumulative max HP of every deployed unit, retained after death or retreat.
+        internal double Health, DeployedMaxHealth;
         internal int Casualties;
     }
     internal ArmyTotals[] ArmyStatistics { get; set; }
@@ -303,7 +303,7 @@ public sealed class UnitState
             ref var total = ref ArmyStatistics[faction];
             total.Strength += Catalog.BattleRating(type);
             total.Health += Health[id];
-            total.MaxHealth += stats.Health;
+            total.DeployedMaxHealth += stats.Health;
         }
         if (Catalog.PrimaryRockets(type).Length > 1) nextRocketMount ??= new int[Health.Length];
         HasStructureAttackers |= stats.TargetsStructures;
@@ -423,7 +423,6 @@ public sealed class UnitState
         {
             ref var total = ref ArmyStatistics[Faction[id]];
             total.Strength -= Catalog.BattleRating(Type[id]);
-            total.MaxHealth -= Catalog[Type[id]].Health;
             total.Casualties++;
         }
         Shields?.RemoveRecipient(id);

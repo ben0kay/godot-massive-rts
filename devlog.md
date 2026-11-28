@@ -900,3 +900,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Steel Slate and Industrial ground materials now shade terrain slopes using the battlefield sun direction, with flat-ground brightness preserved. Awaiting Godot visual validation.
 
 - 2026-11-28 — MAPGEN1 dense forest: Added a seeded dense share slider within total forest coverage, distinct preview color and actual regular/dense coverage reporting. Reuses the existing dense forest paint and obstacle budget, with a reported shortfall if necessary. Source reviewed; owner Godot validation pending.
+
+- 2026-11-28 — Tactical HUD polish: Restored a smoothly animated BattleRating balance strip above fixed-width centered faction panels and timer. Army health now retains cumulative deployed maximum HP after deaths/retreats; actual healing and arriving reinforcements can restore it. Baked regular/dense forest tint into the static minimap texture. No extra per-unit scans or minimap refresh cadence changes; source reviewed, owner Godot validation pending.

@@ -14,7 +14,7 @@ Campaign shows **Open RTS** and **AutoBattler**, each with its own **Level 001**
 
 ## Gameplay HUD
 
-[UI/GameplayHUD](GameplayHUD/README.md) owns the new **army balance bar** used by BENCHMARK. Unlike the development diagnostics panels, the bar is reusable presentation UI: Blue on the left, Red on the right, optional Green in the middle, smoothly tracking surviving unit shares from cached faction totals. It stays hidden during deployment editing and generation.
+[UI/GameplayHUD](GameplayHUD/README.md) owns the new **army balance bar** used by BENCHMARK. Unlike the development diagnostics panels, the bar is reusable presentation UI: Blue on the left, Red on the right, optional Green in the middle, smoothly tracking surviving unit shares from cached faction totals. It stays hidden during deployment editing and generation. The tactical battle HUD separately displays a compact animated BattleRating strength strip above fixed-width centered team panels, cumulative deployed-army HP integrity, and muted forest tint baked into the cached minimap.
 
 ## CAMPAIGN1-A — AutoBattler Headquarters
 

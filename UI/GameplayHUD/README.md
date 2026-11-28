@@ -16,12 +16,25 @@ HUD during battle. The Battle Overview remembers its collapsed state for the
 session. Larger faction rosters are paged four at a time.
 
 Ground and air statistics are updated at existing spawn, damage and death
-boundaries. Strength sums living BattleRating values and health is the ratio of
-current to maximum living HP. Casualties count deaths independently of arrivals.
-The HUD polls the cached totals roughly every 0.3 seconds without scanning units.
+boundaries. Strength sums the existing active BattleRating totals. A slim
+faction-colored strength strip above the centered team panels and timer
+shows all factions' shares, including factions on other pages. Team panels
+have fixed inner widths and centered readouts. The strip interpolates only
+while its target shares change and stops processing when hidden or settled.
+
+Army health is current remaining unit HP divided by the cumulative maximum
+HP of all units deployed so far, including arrived reinforcements. Deaths
+and completed retreats remove current HP but no longer shrink the denominator.
+Healing and reinforcement arrivals can raise the percentage legitimately.
+Shields and structures are separate; casualty counts remain independent.
+The HUD reads the cached totals at its existing roughly 0.3-second cadence,
+without scanning units.
 
 `TacticalMinimap` caches a low-resolution terrain texture from the authored
-heightfield, cover, water and bridges. At up to 4 Hz it bins living ground units
+heightfield, compiled regular and dense forest cells, cover, water and bridges.
+Forests tint the static texture a muted green (slightly stronger for dense
+forest); the dynamic density overlay and update cadence are unchanged.
+At up to 4 Hz it bins living ground units
 into a 48×48 density texture, and draws aircraft and structures separately.
 Enemy trench concealment uses the shared visibility rule from the outside-ground
 observer's perspective. The camera outline follows the current view and left

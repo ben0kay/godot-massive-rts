@@ -82,7 +82,7 @@ public partial class AirSquadron : Node3D
         ref var total = ref armyStatistics[faction];
         total.Strength += (long)count * Mathf.Clamp(unit.BattleRating, 0, UnitDefinition.MaxBattleRating);
         total.Health += count * (double)maximumHealth;
-        total.MaxHealth += count * (double)maximumHealth;
+        total.DeployedMaxHealth += count * (double)maximumHealth;
         float direction = faction == Factions.Blue ? 1f : -1f;
         int columns = Mathf.Min(8, count);
         float spacing = Mathf.Min(3.6f, boundary / 10f);
@@ -229,7 +229,6 @@ public partial class AirSquadron : Node3D
         ref var total = ref armyStatistics[fighter.Faction];
         total.Casualties++;
         total.Strength -= Mathf.Clamp(fighter.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating);
-        total.MaxHealth -= Mathf.Max(1f, fighter.Unit.Health);
         if (fighter.Faction == Factions.Blue) blueAlive--;
         else redAlive--;
         fighter.Crashing = true;

@@ -9,6 +9,7 @@ internal sealed partial class TacticalMinimap : Control
 {
     private const int TerrainResolution = 192, DensityResolution = 48;
     private static readonly Color Water = new("203f50"), Cover = new("59606a"), Bridge = new("888b83");
+    private static readonly Color ForestTint = new("506c4f"), DenseForestTint = new("527c49");
     private readonly int[] density = new int[DensityResolution * DensityResolution * Factions.Count];
     private readonly Color[] colors = new Color[Factions.Count];
     private readonly Vector2[] cameraOutline = new Vector2[5];
@@ -53,7 +54,7 @@ internal sealed partial class TacticalMinimap : Control
 
     // =========================================================
     internal void Configure(Rect2 bounds, TerrainHeightField field, ReadOnlySpan<ObstacleRectangle> water,
-        ReadOnlySpan<ObstacleRectangle> cover, Rect2[] bridges, IsometricCamera view)
+        ReadOnlySpan<ObstacleRectangle> cover, Rect2[] bridges, IsometricCamera view, ForestCover forest)
     {
         world = bounds;
         terrain = field;
@@ -68,7 +69,12 @@ internal sealed partial class TacticalMinimap : Control
             float height = field?.At(point.X, point.Y) ?? 0f;
             float slope = field == null ? 0 : Mathf.Abs(height - field.At(point.X + bounds.Size.X / TerrainResolution, point.Y));
             var shade = new Color("263339").Lightened(Mathf.Clamp(height * .007f, -.11f, .13f));
-            image.SetPixel(x, y, shade.Lerp(Cover, Mathf.Clamp(slope * .045f, 0, .7f)));
+            shade = shade.Lerp(Cover, Mathf.Clamp(slope * .045f, 0, .7f));
+            // Sample the same compiled forest cells once when the static texture is baked.
+            var ground = new Vector3(point.X, 0, point.Y);
+            if (forest?.IsDense(ground) == true) shade = shade.Lerp(DenseForestTint, .36f);
+            else if (forest?.Contains(ground) == true) shade = shade.Lerp(ForestTint, .24f);
+            image.SetPixel(x, y, shade);
         }
         foreach (var obstacle in cover) Stamp(image, new Rect2(obstacle.Min, obstacle.Max - obstacle.Min), Cover);
         foreach (var area in water) Stamp(image, new Rect2(area.Min, area.Max - area.Min), Water);
