@@ -882,3 +882,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — BRIEFING-BLUE1 — Added live Blue Starting Forces roster chips and total to budget Skirmish briefings, with bounded, bidirectional unit-icon transfers on slider release. Budget/deployment logic unchanged; source review only, owner Godot layout and animation validation pending.
 
 - 2026-11-28 — Aligned pre-deployment unit sliders by sharing price, quantity and cost widths across purchasable unit rows.
+
+- 2026-11-28 — Prevented the isometric camera from zooming when wheel events pass through hovered UI, including the Level Editor palette and scroll limits.

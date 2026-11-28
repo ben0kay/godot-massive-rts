@@ -146,10 +146,13 @@ public partial class IsometricCamera : Camera3D
             targetSize = MaximumZoomSize;
             GetViewport().SetInputAsHandled();
         }
-        if (input is InputEventMouseButton mouse && mouse.Pressed)
+        if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
         {
-            if (mouse.ButtonIndex == MouseButton.WheelUp) targetSize = Mathf.Max(15, targetSize * 0.88f);
-            if (mouse.ButtonIndex == MouseButton.WheelDown) targetSize = Mathf.Min(MaximumZoomSize, targetSize / 0.88f);
+            // UI can leave wheel events unhandled when a scroll container reaches its limit.
+            if (GetViewport().GuiGetHoveredControl() != null) return;
+            targetSize = wheel.ButtonIndex == MouseButton.WheelUp
+                ? Mathf.Max(15, targetSize * 0.88f)
+                : Mathf.Min(MaximumZoomSize, targetSize / 0.88f);
         }
     }
     // =========================================================
