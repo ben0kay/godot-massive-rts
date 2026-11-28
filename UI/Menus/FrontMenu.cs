@@ -25,6 +25,9 @@ public partial class FrontMenu : Control
     // Build only the active screen and defer redirects until the scene is ready.
     public override void _Ready()
     {
+        // Menus opened through OpenMode have no scene-authored anchors.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
         if (Screen != MenuScreen.Boot && ProfileStore.Selected == null)
         {
             Callable.From(() => Run(() => MenuNavigation.Open(this, MenuNavigation.Boot))).CallDeferred();
