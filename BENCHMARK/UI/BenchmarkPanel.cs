@@ -150,7 +150,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		right.Visible = rightPanelVisible;
 		overlay.Visible = rightPanelVisible && performanceToggle.ButtonPressed;
 	}
-	public static readonly int[] Counts = { 1000, 5000, 10000, 20000, 25000, 50000, 100000 };
+	public static readonly int[] Counts = { 1000, 2000, 5000, 10000, 20000, 25000, 50000, 100000 };
 	public int RequestedCount => Counts[CountChoice.Selected];
 	// =========================================================
 	public override void _Ready()
@@ -194,6 +194,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		}) LayoutChoice.AddItem(layout);
 		if (!AutoBattlerPlaytest)
 		{
+			CountChoice.Select(Array.IndexOf(Counts, 2000));
 			LayoutChoice.Select((int)Deployment.MixedRoster);
 			ModeChoice.Select((int)BenchmarkMode.Ranged);
 		}

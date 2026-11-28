@@ -844,3 +844,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Tapered ground-unit hit size pulses by tier, with no hit size expansion at Tier 4 or higher.
 
 - 2026-11-28 — Added opt-in fake faction-tinted ground aura for Mobile Generator (1.4× footprint radius, 0.16 intensity), Entity Editor controls and one lazy 256-slot ArmyRenderer batch. Gentle shader pulse matches the shield reactor; no real lights or gameplay changes. Source review only; owner validation pending.
+
+- 2026-11-28 — BENCH0: Defaulted the standalone benchmark to 2,000 mixed-roster units and widened the ranks with a smaller opening gap. Source implemented, awaiting owner validation in Godot.
