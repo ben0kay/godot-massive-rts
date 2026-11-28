@@ -850,3 +850,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Refined enhanced V-wing and Heavy Bomber with gunmetal-dominant hull/wings, faction inset armor, thicker wing sections, raised cockpits, layered nacelles and stronger baked directional bevels. V-wing central nozzle matches existing single flame; original wingspans, weapons, flight, exhaust and custom/legacy selection unchanged. Source-only review; owner validation pending.
 
 - 2026-11-28 — Front menus: Size programmatically created menu roots to the viewport so Skirmishes and other mode screens display their contents. Confirmed the authored Clash Level001 is registered.
+
+- 2026-11-28 — Skirmishes briefing: Added a tactical map and objective layout with compact icon-and-count rosters, hover names, and a preview of the Editor Test Clash support abilities. Source reviewed, awaiting Godot visual validation.

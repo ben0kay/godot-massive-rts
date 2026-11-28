@@ -1,6 +1,7 @@
 // Shows the selected campaign map and authored forces before deploying into gameplay.
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Godot;
 
 namespace MassiveRts;
@@ -27,12 +28,26 @@ public partial class LevelBriefing : Control
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 16);
         margin.AddChild(body);
-        AddLabel(body, $"{Campaign.DisplayName}   /   {Level.MenuName}", 30);
+        bool skirmish = CampaignCatalog.IsSkirmish(Campaign.Id);
+        if (skirmish)
+        {
+            var header = TacticalHudStyle.Panel(body, TacticalHudStyle.Silver);
+            var title = new HBoxContainer();
+            title.AddThemeConstantOverride("separation", 18);
+            header.AddChild(title);
+            var mode = TacticalHudStyle.Label($"SKIRMISHES / {Campaign.DisplayName.ToUpperInvariant()}", 16, TacticalHudStyle.Silver);
+            mode.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            title.AddChild(mode);
+            title.AddChild(TacticalHudStyle.Label(Level.MenuName, 28, TacticalHudStyle.Text));
+        }
+        else AddLabel(body, $"{Campaign.DisplayName}   /   {Level.MenuName}", 30);
 
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 24);
         body.AddChild(columns);
-        var preview = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 2f };
+        var preview = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = skirmish ? 1.25f : 2f };
+        if (skirmish)
+            preview.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("091725"), TacticalHudStyle.Silver.Darkened(.5f), 8));
         columns.AddChild(preview);
         var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -44,8 +59,20 @@ public partial class LevelBriefing : Control
         var instance = MapScene.Instantiate();
         if (instance is CommandSandbox map)
         {
-            BuildMapPreview(preview, map);
-            AddForces(details, map);
+            if (skirmish && map.AutoBattlerRules is { } rules)
+            {
+                var mapPanel = new VBoxContainer();
+                preview.AddChild(mapPanel);
+                BuildMapPreview(mapPanel, map);
+                string divider = rules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled ? "" : "   ·   Deployment divider";
+                AddLabel(mapPanel, $"Map size  {map.MapSize:0} × {map.MapSize:0}{divider}   ·   Red starting positions", 14);
+                AddSkirmishBriefing(details, map, rules);
+            }
+            else
+            {
+                BuildMapPreview(preview, map);
+                AddForces(details, map);
+            }
         }
         else
         {
@@ -87,6 +114,7 @@ public partial class LevelBriefing : Control
     private void BuildMapPreview(Control panel, CommandSandbox map)
     {
         var frame = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
         panel.AddChild(frame);
         var viewport = new SubViewport { Size = new Vector2I(960, 720), OwnWorld3D = true,
@@ -109,6 +137,103 @@ public partial class LevelBriefing : Control
         frame.Texture = viewport.GetTexture();
         viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
+
+    private void AddSkirmishBriefing(Container details, CommandSandbox map, AutoBattlerRules rules)
+    {
+        Color blue = Factions.Color(Factions.Blue);
+        Color red = Factions.Color(Factions.Red);
+        var objective = TacticalHudStyle.Panel(details, TacticalHudStyle.Silver);
+        objective.AddChild(TacticalHudStyle.Label("PRIMARY OBJECTIVE", 15, TacticalHudStyle.Silver));
+        AddLabel(objective, ObjectiveText(), 18);
+
+        var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
+        var enemy = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
+            .Where(group => group.Unit != null && group.Faction == CommandUnitPlacement.Team.Red)
+            .GroupBy(group => group.Unit.Id)
+            .ToDictionary(group => group.Key, group => group.Sum(placement => (long)placement.SoldierCount))
+            ?? new Dictionary<string, long>();
+        var units = catalog.Definitions.Where(unit => unit != null).ToArray();
+        AddRoster(details, "ENEMY FORCES", red, units.Select(unit =>
+            (unit, enemy.GetValueOrDefault(unit.Id) + rules.ReadAircraftStarts(Factions.Red, unit.Id).LongLength)));
+        int defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
+            .Count(defense => defense.Red) ?? 0;
+        if (defenses > 0)
+            AddLabel(details, $"{defenses:N0} starting defenses · Bring units that can attack structures.", 14);
+
+        var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
+        AddRoster(details, "YOUR PRESET ARMY", blue, units
+            .Where(unit => allowed.Length == 0 || allowed.Contains(unit.Id))
+            .Select(unit => (unit, rules.SkirmishArmy.TryGetValue(unit.Id, out int count) ? (long)count : 0L)));
+
+        if (CampaignCatalog.BattleType(Campaign.Id) == "Clash")
+        {
+            var support = TacticalHudStyle.Panel(details, TacticalHudStyle.Silver);
+            support.AddChild(TacticalHudStyle.Label("SUPPORT ABILITIES · EDITOR TEST CLASH", 14, TacticalHudStyle.Silver));
+            var abilities = new HFlowContainer();
+            support.AddChild(abilities);
+            AddAbility(abilities, "◆  Precision Airstrike", "Bombards a marked position.");
+            AddAbility(abilities, "✚  Repair Pod", "Deploys drones to repair allies.");
+        }
+    }
+
+    private static void AddAbility(Container parent, string title, string description)
+    {
+        var chip = new PanelContainer { TooltipText = description, MouseFilter = MouseFilterEnum.Pass };
+        chip.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("112739"), TacticalHudStyle.Silver.Darkened(.55f), 5));
+        chip.AddChild(TacticalHudStyle.Label(title, 14, TacticalHudStyle.Text));
+        parent.AddChild(chip);
+    }
+
+    private static void AddRoster(Container parent, string title, Color color,
+        IEnumerable<(UnitDefinition Unit, long Count)> roster)
+    {
+        var entries = roster.Where(entry => entry.Count > 0).ToArray();
+        var panel = TacticalHudStyle.Panel(parent, color);
+        var heading = new HBoxContainer();
+        panel.AddChild(heading);
+        var name = TacticalHudStyle.Label(title, 15, color.Lightened(.35f));
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(name);
+        heading.AddChild(TacticalHudStyle.Label(entries.Sum(entry => entry.Count).ToString("N0"), 17, TacticalHudStyle.Text));
+        if (entries.Length == 0)
+        {
+            AddLabel(panel, "No starting units", 14);
+            return;
+        }
+
+        var grid = new HFlowContainer();
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        panel.AddChild(grid);
+        var normal = UIButtonFactory.Box(new Color("0d2030"), new Color("284351"), 3);
+        var hover = UIButtonFactory.Box(new Color("183449"), color.Lightened(.25f), 3);
+        foreach (var (unit, count) in entries)
+        {
+            var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
+                CustomMinimumSize = new Vector2(94, 36) };
+            tile.AddThemeStyleboxOverride("panel", normal);
+            tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
+            tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", 0);
+            tile.AddChild(row);
+            var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
+            icon.SetAircraft(unit);
+            icon.SetColor(color);
+            row.AddChild(icon);
+            var quantity = TacticalHudStyle.Label($"×{count:N0}", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
+            quantity.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(quantity);
+            grid.AddChild(tile);
+        }
+    }
+
+    private string ObjectiveText() => CampaignCatalog.BattleType(Campaign.Id) switch
+    {
+        "Offense" => "Destroy the Red Citadel.",
+        "Defense" => "Protect the Blue Citadel and repel the Red assault.",
+        _ => "Eliminate Red soldiers and defenses."
+    };
 
     private void AddForces(Control details, CommandSandbox map)
     {
@@ -135,14 +260,9 @@ public partial class LevelBriefing : Control
                          .GroupBy(group => group.Unit.DisplayName))
                 AddLabel(details, $"{enemy.Key} × {enemy.Sum(group => (long)group.SoldierCount):N0}", 16);
             AddLabel(details, "Objective", 22);
-            AddLabel(details, CampaignCatalog.BattleType(Campaign.Id) switch
-            {
-                "Offense" => "Destroy the Red Citadel.",
-                "Defense" => "Protect the Blue Citadel and repel the Red assault.",
-                _ => "Eliminate Red soldiers and defenses."
-            }, 16);
+            AddLabel(details, ObjectiveText(), 16);
             if (redDefenses > 0) AddLabel(details, "Deploy units that can attack structures to destroy Red defenses.", 16);
-            AddLabel(details, CampaignCatalog.IsSkirmish(Campaign.Id) ? "Preset army" : "Owned army", 22);
+            AddLabel(details, "Owned army", 22);
             var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
             var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
             if (allowed.Length > 0)
@@ -152,13 +272,6 @@ public partial class LevelBriefing : Control
             }
             try
             {
-                if (CampaignCatalog.IsSkirmish(Campaign.Id))
-                {
-                    foreach (var unit in catalog.Definitions)
-                        if (unit != null && rules.SkirmishArmy.TryGetValue(unit.Id, out int count) && count > 0)
-                            AddLabel(details, $"{unit.DisplayName} × {count:N0}", 16);
-                    return;
-                }
                 var owned = AutoBattlerCampaignStore.Open(ProfileStore.Selected.Id, out _);
                 bool any = false;
                 foreach (var unit in catalog.Definitions)

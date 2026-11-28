@@ -61,3 +61,9 @@ quantities without opening the campaign profile roster. Editor test deployment
 remains an unrestricted authoring tool. Offense maps require a Red Citadel, while
 Defense maps require a Blue Citadel and use Blue preplaced structures. Fortress
 Defense uses its progressive waves and its own level list.
+
+The Skirmishes briefing shows the map, objective, and compact enemy and preset
+army rosters. Each roster tile shows its unit icon and quantity. Hover for the
+unit name. Rosters wrap on narrower displays. The Clash briefing previews
+Precision Airstrike and Repair Pod, which are currently playable in the Level
+Editor's Test Clash.
