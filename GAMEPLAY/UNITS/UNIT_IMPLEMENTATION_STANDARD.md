@@ -1,6 +1,6 @@
 # Unit Implementation Standard (UNIT-STD1)
 
-> **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-28 at `1b6292c`
+> **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-28 (BATTLE-RATING2 and SKIRMISH-BALANCE1)
 >
 > **Status:** Authoring standard for future approved unit work. This is not authorization to add units, rebalance the roster, or refactor the catalogue. Live code and resources take precedence over historical plans and example values. Source implementation is not owner acceptance.
 
@@ -25,7 +25,9 @@ Confirm the requested role, size tier, attack target categories, intended game m
 | Editor | `../../addons/unit_editor/UnitEditorPanel.cs`, UnitEditorPanel.Fields.cs, UnitEditorPreview.cs |
 | Deployment | `../DEPLOYMENT/`, `../../UI/Editor/LevelEditor.Deployment.cs`, `../../BENCHMARK/` |
 | Aircraft | Catalogue Aircraft array; `../COMBAT/AIR/AirSquadron.cs`, AirSquadronVisuals, existing aircraft effects |
-| Recruitment/production | `../../LEVELS/AutoBattler/PROGRESSION/DefaultAutoBattlerRecruitment.tres`, `../PRODUCTION/FabricatorRecipes.tres` |
+| Strength authoring | `CATALOG/BattleRatingCalculator.cs`, `BATTLE_RATING.md`, `../../UI/Editor/BattleRatingControls.cs` |
+| Recruitment/production | `../../LEVELS/AutoBattler/PROGRESSION/DefaultAutoBattlerRecruitment.tres`, `../PRODUCTION/ProductionRecipes.cs`, `../PRODUCTION/FabricatorRecipes.tres` |
+| Budget Skirmishes | `../../LEVELS/Runtime/SkirmishArmyBudget.cs`, `../../LEVELS/Runtime/SkirmishForceEstimate.cs`, `../../UI/Editor/SkirmishBudgetEstimator.cs` |
 
 Prefer the smallest change: copy a nearby definition, reuse an existing outline and weapon behavior, register the new ID, and add a distinct cached mesh if needed. Extend an existing typed resource and shared runtime only when the requested behavior cannot be expressed by existing data. No parallel unit class hierarchy or node/scene per soldier.
 
@@ -44,7 +46,7 @@ The following is the reviewed catalogue, not a balance prescription. Ground type
 | ChevronArtillery.tres | chevron_artillery | 3 | Indirect explosive fire, units and buildings |
 | HBreacher.tres | h_breacher | 1.5 | Twin ram melee, structure preference |
 | LongTriangleMarksman.tres | long_triangle_marksman | 1.5 | Longer-range precision infantry, LongLaserBolt |
-| Worker.tres | worker | 3 | Noncombat utility, zero battle rating, Citadel worker production |
+| Worker.tres | worker | 3 | Noncombat utility, small economic rating floor (30 in BATTLE-RATING2), Citadel worker production |
 | Pikeman.tres | pikeman | 1 | Single-target melee bonus versus Cavalry |
 | Dreadnaught.tres | dreadnaught | 5 | Super-heavy melee hull, independent miniguns and rocket cannon |
 | TwinRocketLauncher.tres | twin_rocket_launcher | 2 | Fixed alternating mounts, indirect splash |
@@ -66,7 +68,7 @@ Suggested design workflow: select a role first, compare health, damage, interval
 
 Create a PascalCase file in DEFINITIONS/ with a unique stable snake_case Id, human DisplayName, short Role, BattleRating, Shape, Width, Height, SizeMultiplier, SizeTier, movement, defense and attack settings as appropriate. Use [Export] fields, not hardcoded scattered values. Godot enum integers in .tres are serialized values: verify the current enum before assigning a number. Existing shapes are reusable; Tank and Siege Ram both use SiegeRam shape (15), and the Commander reuses Pentagon. A new outline is only necessary when existing geometry cannot represent the role.
 
-- BattleRating is the estimate used for painted strength and roster presentation, not recruitment price. Use the [Battle Rating audit and calculator](BATTLE_RATING.md) for recommendations, then save the chosen value explicitly. Worker uses a small manual economic floor.
+- BattleRating is the saved strength estimate used for painted strength, roster presentation and Skirmish balance, not the purchase price. Follow the rating and pricing workflow in section 3D and the [Battle Rating audit](BATTLE_RATING.md); save the chosen rating explicitly. Worker uses a small economic floor.
 - Interval is seconds between attacks (not attacks per second). Verify compiled effective speed, since the catalogue applies the global movement multiplier.
 - Health, normal attack Damage, Speed and other positive fields may fall back to defaults when invalid or zero. A truly noncombat unit uses AllowedTargets = None, as Worker does.
 - Keep all factions on the same definition and allow the shared palette to supply visual identity.
@@ -84,6 +86,49 @@ The current catalogue is **not fully dynamic**: adding a .tres alone is insuffic
 ### C. Aircraft are a separate registration path
 
 Use the Aircraft array in DefaultUnitCatalog.tres, not the ground OrderedIds list. Reuse UnitDefinition for authoring but inspect AirSquadron's flight, dogfight, bomb registration, altitude, target eligibility and crash cleanup. AircraftMesh/AircraftIcon, CanTargetAircraft, CanBombGround and BombProjectile are existing fields. AirSquadronVisuals selects an authored mesh or existing fighter/bomber fallback; enhanced V-wing and bomber art/exhaust have ID-specific hooks. Do not assume a new aircraft automatically gets those effects, ground movement or ground recruitment. Verify aircraft placement, faction lists, AA targeting and applicable battle modes separately. Follow AIR1 and live runtime; planned features are not proof of implementation.
+
+### D. Choose an appropriate Battle Rating and credit cost (mandatory for new units)
+
+**Keep three independent authoring decisions:** SizeTier is physical interaction class; BattleRating estimates combat effectiveness; purchase cost controls economic balance. Neither tier nor rating is an automatic price. Read the live [Battle Rating audit](BATTLE_RATING.md) and [production guide](../PRODUCTION/README.md) alongside this standard before choosing either rating or cost.
+
+#### Step 1 — Calculate and review the rating
+
+- Establish the intended role, HP, damage, actual firing cadence, target restrictions, range, movement, special abilities and weapon mounts first. Compare with two or three nearby units (including a possible counter or alternative in the same role).
+- Use the existing `CATALOG/BattleRatingCalculator.cs` as the baseline, not an independent formula. Its current calculation is `100 × ((HP / reference HP) × (effective DPS / reference DPS))^0.70`, normalized to the live Circle Infantry definition (reference rating 100). It uses compiled weapon stats and documented expected-hit/uptime assumptions, not maximum theoretical AoE damage.
+- Include primary and genuinely independent secondary weapon DPS; do not double-count replacement primary mounts or alternating barrels. Include charge plus recovery for Prism, expected splash/falloff, cleave and shockwave replacement cadence, conditional trample/first-hit/anti-cavalry damage, and actual target eligibility. Support/aircraft/structure-only roles require careful specialist review; don't assume ordinary ground DPS captures their value.
+- Review the existing specialist factors and floors in the calculator and BATTLE_RATING.md. The Worker economic floor is 30 and the ordinary baseline floor is 10. Some assumptions are ID-specific (Tank alignment, Dreadnaught prow/legacy guns, Commander, Interceptor, H Breacher); a new unit with analogous mechanics does not automatically inherit every factor. Inspect the compiled behavior, extend the shared calculator only if needed for the approved role, and document any new assumption.
+- Apply the documented specialist factor and optional author adjustment before rounding. Round **up** to increments of 10 below 500, 50 from 500 to below 1,000, and 100 thereafter, preserving exact multiples and respecting the existing 0–1,000,000 rating range.
+- Save the final `BattleRating` in the unit's .tres. The calculator is an authoring recommendation, not a runtime stat multiplier. In the Entity Editor use Calculate Recommended Rating / Apply Recommended Rating (shared `BattleRatingControls`, adjustment 0.1–5×), then save; the owner can also enter a manual rating. The Godot editor add-on lists aircraft; the in-game editor's unit-test workflow remains ground-only. Do not overwrite manual ratings on unrelated edits or recalculate an existing roster without authorization.
+- BATTLE-RATING2 examples (snapshot, not fixed balance requirements): Circle 100, Square 240, Hexagon 2,200, Tank 5,600, Dreadnaught 14,900, Mobile Generator 290. Check live resources before using a figure; the audit is not a promise of current stats or win probability.
+
+#### Step 2 — Choose a sensible shared purchase cost
+
+- For units intended for Fabricator production and/or currently supported budget Skirmish purchasing, the single shared price source is `../PRODUCTION/FabricatorRecipes.tres`. Its stable-ID Vector3i stores X = units per batch, Y = total Carbon cost, Z = seconds per batch. `ProductionRecipes.LoadDefault()/TryGetBatch()` validates the resource; ground recipes compile against catalogue indices. Valid batch size is 1–256, nonnegative Carbon cost and positive production time; budget purchases require a **positive** price.
+- Skirmishes interpret the same price in Credits. Effective price per unit is Y/X; the exact subtotal for a chosen quantity is `SkirmishArmyBudget.BatchCost(count, recipe) = ceil(count × Y / X)`. Round once per type subtotal, not per individual unit. A full batch must cost exactly Y Credits; production time is not charged in Skirmishes.
+- Choose batch size and production seconds to suit the unit's production role, not solely to achieve a price. Compare comparable units by effective cost per unit, final BattleRating, strength per credit (`BattleRating × X / Y`), weapon/target restrictions and battlefield role. Review cost trade-offs against at least two nearby options where available. A useful **authoring heuristic** is to use the typical cost-per-rating of comparable priced units to propose an individual cost, then choose a clean positive batch cost and compare again. This is a balancing recommendation, not an implemented automatic pricing formula; no universal exchange rate or automatic repricing.
+- Prefer sensible round batch prices (e.g. multiples of 5, 10, 25 or 50 as appropriate) while retaining the intended effective price. Use a batch size of one for rare heavy vehicles where appropriate. Do not assume a Tier 4 unit must always be priced the same as another Tier 4 unit.
+- Examples from the reviewed data:
+
+  | Reference unit | Saved rating (BATTLE-RATING2) | Fabricator batch | Effective credits/unit | Rating/credit |
+  | --- | ---: | ---: | ---: | ---: |
+  | Circle | 100 | 20 for 100 | 5 | 20.00 |
+  | Square | 240 | 10 for 150 | 15 | 16.00 |
+  | Hexagon | 2,200 | 2 for 250 | 125 | 17.60 |
+  | Tank | 5,600 | 1 for 220 | 220 | 25.45 |
+  | Mobile Generator | 290 | 1 for 180 | 180 | 1.61 |
+  | Dreadnaught | 14,900 | No recipe | Unavailable | — |
+
+  These are comparisons, not targets to copy blindly. In particular, support value depends on allies and Tank pricing is provisional. Large differences in rating/credit should prompt review and explanation, not silent changes to existing prices.
+- Confirm intended availability. Adding a positive recipe for a ground unit may expose it in **both** Fortress Defense production and Budget Skirmishes (subject to allowed units/capacity). Do not add a recipe merely to give an otherwise unavailable unit a theoretical value. Missing recipes are intentional for some units; aircraft purchases are currently disabled even if priced because their deployment path is not integrated. Worker uses separate Citadel production. If the requested role is not meant to be purchased, report that it is unpriced. Campaign recruitment has a separate persistent price and unlock resource; do not silently alter it or assume it shares Fabricator prices.
+- Document the proposed rating, multiplier/assumptions, batch size/cost/time, effective individual price, rating/credit and availability in the implementation report. If the price is not explicitly specified, use a clearly labelled provisional recommendation within authorized production scope; do not rebalance existing units as part of adding a new one.
+
+#### Step 3 — Check impact on Skirmish authoring
+
+- `SkirmishForceEstimate` totals saved ratings × authored Red quantities (ground, staged/legacy reserves and aircraft). Defense count is reported separately. `SkirmishArmyBudget` uses the same saved ratings for live Blue selection strength and the exact shared batch-price arithmetic for purchases.
+- `UI/Editor/SkirmishBudgetEstimator.cs` calculates equivalent Red cost; for an unpriced ground unit with a comparable priced role it estimates cost using rating and a comparison selected by tier then rating. Unknown/uncomparable units (including unpriced aircraft) make the recommendation incomplete. Estimates are not purchasable prices.
+- Its representative Blue mix chooses the lower median rating-per-credit offer within each eligible role and distributes budget and capacity among those role representatives. If the mix can reach Red rating, it uses the greater of Red equivalent cost and the credits needed for sample parity. This is a heuristic, not a combat prediction or optimal army search. Respect whitelist, positive recipes, ground/air availability, Blue limit and arena slots. Difficulty and manual adjustment apply to that reference; suggested credits round upward to 50 below 5,000 and 100 thereafter.
+- The Level Editor's Apply Suggested Budget changes the draft Starting Credits; normal Map Settings apply/save persists `SkirmishCredits`. Rating or recipe changes affect future estimates and live shopping, **not** previously authored budget values automatically. Flag affected existing maps for owner review when a unit is materially rebalanced; do not change their budgets without authorization.
+- All recommendations run during authoring or roster changes. Combat continues to use the saved/compiled integer rating without per-soldier rating calculations.
 
 ## 4. Physical size, movement and collision
 
@@ -163,7 +208,7 @@ A unit should be usable in all **requested** workflows, not merely appear in a c
 - Entity Editor: the ground definition list is catalogue-fed, with editable resource drafts and previews. Inspect RefreshCatalogue and the relevant field form (including weapon mounts). Ensure the new data is visible, saves, reloads, previews correctly, and validates. Aircraft may require a separate workflow; check rather than assume.
 - Benchmark and Level Editor: inspect catalogue-fed selectors, painting/deployment, all factions, strength display, save/load, reinforcement staging and opening orders. Check any fixed roster choices, arrays and preview switches. Verify stable ID resolution and physical placement clearance.
 - Campaign/Missions/Skirmishes: keep existing authored rosters and levels intact. For recruitment, the current AutoBattlerRecruitment reads ground Definitions and DefaultAutoBattlerRecruitment.tres Prices and InitiallyAvailable. Add a positive price only when intended; keep locked versus starting availability explicit. BattleRating is not price. Do not insert a unit into starting armies or unlock lists without authorization.
-- Fortress Defense: FabricatorRecipes.tres maps stable IDs to Vector3i(batch count, Carbon cost, production seconds). Add a recipe only for units intended for Fabricator production; check release clearance, rally and queue behavior. Workers use separate Citadel production. Do not assume aircraft have a ground Fabricator path.
+- Fortress Defense and Budget Skirmishes: follow section 3D for the shared recipe price, effective per-unit cost, availability and strength review. Add a recipe only when the intended production/purchase availability is authorized; check release clearance, rally and queue behavior. Workers use separate Citadel production. Aircraft currently lack supported budget purchasing/deployment.
 - Current integration gap to remember: catalogue registration does not imply an offer or recipe. Tank now has a provisional Fabricator recipe but no default recruitment price. Dreadnaught has a recruitment price but no Fabricator recipe. Missing Fabricator recipes are intentionally unavailable, not an error; explicitly malformed recipes still fail validation. This is a scope check, not permission to change those defaults.
 
 Read [production guide](../PRODUCTION/README.md) and relevant mode docs. Search the live tree for the reference unit ID, index and shape to find hardcoded branches, not to blindly copy every occurrence.
@@ -185,6 +230,8 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - [ ] Read the mandatory guides and live nearest reference unit.
 - [ ] Confirm role, scope, tier, proposed stats, target categories and modes.
 - [ ] Author resource and append stable registration; preserve old IDs/indices.
+- [ ] Use the shared rating calculator, review specialist assumptions, round and save the final BattleRating; report the comparison with nearby units.
+- [ ] Where purchasing is authorized, choose a justified shared Fabricator batch size/cost/time, verify effective credit price and rating/credit, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
 - [ ] Reuse existing combat, targeting, movement and visual paths; add only missing approved behavior.
 - [ ] Verify mesh/outline, muzzle, mounts, faction tint and appropriate opt-ins.
 - [ ] Verify editor fields, placement, save/load and reinforcement lifecycle; recruitment/production if authorized.
@@ -194,5 +241,5 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 
 ### Example instruction to a future AI
 
-> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md and VISUALS/authoring.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
+> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md and VISUALS/authoring.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare effective Fabricator credit cost and rating per credit, and report provisional choices. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
 
