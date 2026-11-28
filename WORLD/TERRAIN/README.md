@@ -33,3 +33,11 @@ Vents are neutral terrain objects. Their default cycle is 8 seconds dormant, 2 s
 ## Defensive trenches
 
 Trenches cut the compiled heightfield without baking over authored elevation samples. A trench has a floor and two ramps. Movement-only side blockers direct infantry to the ramps. Tier 1 units can use the interior while larger units route around it. Trench membership is spatially indexed, and direct projectile sweeps near the excavation check the sampled terrain. Tier 1 concealment ends on ramps and is suppressed for two seconds after firing. Ground enemies in the trench can detect its occupants. Overhead attacks still use their normal damage rules. Up to 16 trenches may be authored per map.
+
+## Natural Earth base terrain
+
+**EARTH1 — Source implemented / Awaiting owner validation.** Choose Natural Earth in the Level Editor's new-level selector (initial selection) or Map Settings. It is a visual-only preset alongside Industrial and Steel Slate; old serialized enum values remain unchanged. The same world-XZ material covers the flat ground and sculpted terrain chunks, so editor, map briefings and tactical battles use the saved choice. The forest floor and existing scenery overlays remain separate.
+
+[Material](RENDERING/NaturalEarth.tres) exposes cool soil palette, broad patch scale/contrast, fine soil detail and gravel scale/coverage. Two shared, mipmapped seamless noise textures are sampled at several scales; subtle directional gravel relief and slope shading add depth without extra geometry, lights, per-unit work or texture updates during play. The editor grid and boundary remain available. The dedicated Benchmark's slate lighting comparison is unchanged.
+
+Owner checks: compare flat and elevated maps at normal zoom and close-up; confirm no visible slab/grid pattern with Show grid off, forest/road/trench overlays remain intact, save/reopen and actual battles match, and compare GPU frame time at identical zoom/settings against Industrial.

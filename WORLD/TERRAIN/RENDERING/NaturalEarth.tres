@@ -1,0 +1,46 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://WORLD/TERRAIN/RENDERING/NaturalEarth.gdshader" id="1"]
+
+[sub_resource type="FastNoiseLite" id="SoilNoise"]
+seed = 1837
+frequency = 0.032
+fractal_octaves = 4
+fractal_gain = 0.55
+
+[sub_resource type="NoiseTexture2D" id="SoilTile"]
+width = 1024
+height = 1024
+seamless = true
+generate_mipmaps = true
+noise = SubResource("SoilNoise")
+
+[sub_resource type="FastNoiseLite" id="GravelNoise"]
+seed = 6381
+noise_type = 2
+frequency = 0.032
+fractal_type = 0
+cellular_return_type = 1
+cellular_jitter = 1.0
+
+[sub_resource type="NoiseTexture2D" id="GravelTile"]
+width = 1024
+height = 1024
+seamless = true
+generate_mipmaps = true
+noise = SubResource("GravelNoise")
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/soil_noise = SubResource("SoilTile")
+shader_parameter/gravel_noise = SubResource("GravelTile")
+shader_parameter/earth_color = Color(0.37, 0.35, 0.33, 1)
+shader_parameter/shale_color = Color(0.30, 0.32, 0.34, 1)
+shader_parameter/gravel_color = Color(0.48, 0.49, 0.48, 1)
+shader_parameter/patch_scale = 0.014
+shader_parameter/patch_contrast = 0.18
+shader_parameter/detail_scale = 0.17
+shader_parameter/detail_strength = 0.22
+shader_parameter/gravel_scale = 0.12
+shader_parameter/gravel_amount = 0.32
+shader_parameter/slope_strength = 1.8

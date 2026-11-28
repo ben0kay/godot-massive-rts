@@ -104,7 +104,8 @@ public partial class LevelEditor : Node
         newLevelTerrain = new OptionButton { CustomMinimumSize = new Vector2(140, 0) };
         newLevelTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
         newLevelTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
-        newLevelTerrain.Select(0);
+        newLevelTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
+        newLevelTerrain.Select((int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
         creation.AddChild(newLevelTerrain);
         var newLevel = Button(creation, "+ New Level", ChooseNewLevel);
         newLevel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

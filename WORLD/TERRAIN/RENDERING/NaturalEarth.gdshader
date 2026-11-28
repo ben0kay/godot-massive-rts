@@ -1,0 +1,91 @@
+// Cold, matte earth for the shared flat and sculpted map surfaces.
+// Static world-space samples; no TIME, per-unit data, displacement or extra geometry.
+shader_type spatial;
+render_mode unshaded;
+
+uniform sampler2D soil_noise : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D gravel_noise : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 earth_color : source_color = vec4(0.37, 0.35, 0.33, 1.0);
+uniform vec4 shale_color : source_color = vec4(0.30, 0.32, 0.34, 1.0);
+uniform vec4 gravel_color : source_color = vec4(0.48, 0.49, 0.48, 1.0);
+uniform float patch_scale : hint_range(0.002, 0.08) = 0.014;
+uniform float patch_contrast : hint_range(0.0, 0.5) = 0.18;
+uniform float detail_scale : hint_range(0.02, 0.8) = 0.17;
+uniform float detail_strength : hint_range(0.0, 0.5) = 0.22;
+uniform float gravel_scale : hint_range(0.02, 0.6) = 0.12;
+uniform float gravel_amount : hint_range(0.0, 1.0) = 0.32;
+uniform float slope_strength : hint_range(0.0, 3.0) = 1.8;
+
+uniform bool show_map_boundary = true;
+uniform float map_half_width = 2500.0;
+uniform float editor_grid_size = 0.0;
+instance uniform bool terrain_replaces_ground = false;
+varying vec3 ground_world;
+
+void vertex() {
+    if (terrain_replaces_ground) VERTEX = vec3(0.0);
+    ground_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// Same optional editor alignment grid as the slate material, never a soil pattern.
+float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
+    vec2 distance_to_line = abs(fract(position / spacing + 0.5) - 0.5) * spacing;
+    vec2 coverage = 1.0 - smoothstep(pixel_width * 0.3, pixel_width * 1.2, distance_to_line);
+    vec2 fade = 1.0 - smoothstep(spacing * 0.15, spacing * 0.4, pixel_width);
+    return max(coverage.x * fade.x, coverage.y * fade.y);
+}
+
+void fragment() {
+    vec2 p = ground_world.xz;
+    // Rotate and offset the second lookup to break recognizable repetition.
+    vec2 rotated = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
+    float broad = texture(soil_noise, p * patch_scale).r;
+    float medium = texture(soil_noise, rotated * (patch_scale * 2.37) + vec2(0.31, 0.67)).r;
+    float fine = texture(soil_noise, p * detail_scale + vec2(0.73, 0.19)).r;
+    float footprint = length(fwidth(p));
+    float fine_fade = 1.0 - smoothstep(0.08, 0.48, footprint);
+
+    // Restrained, irregular bands of earth and cool shale rather than noisy or muddy blotches.
+    float tone = smoothstep(0.30, 0.70, broad * 0.64 + medium * 0.36);
+    vec3 ground = mix(earth_color.rgb, shale_color.rgb, tone);
+    ground *= 1.0 + (medium - 0.5) * patch_contrast;
+    ground *= 1.0 + (fine - 0.5) * detail_strength * fine_fade;
+
+    // Jittered cellular distance texture gives discrete small stones without a lattice.
+    // A second offset lookup provides a directional highlight/rim, not a normal map or mesh.
+    vec2 gravel_uv = rotated * gravel_scale + vec2(0.17, 0.46);
+    float distance = texture(gravel_noise, gravel_uv).r;
+    float shifted = texture(gravel_noise, gravel_uv + vec2(-0.0017, 0.0013)).r;
+    float threshold = mix(0.08, 0.36, gravel_amount);
+    float edge = max(fwidth(distance), 0.018);
+    float stone = (1.0 - smoothstep(threshold - edge, threshold + edge, distance))
+        * smoothstep(0.27, 0.57, medium) * fine_fade * step(0.001, gravel_amount);
+    float rim = clamp((shifted - distance) * 1.5, -0.18, 0.18);
+    ground = mix(ground, gravel_color.rgb * (0.86 + fine * 0.21 + rim), stone * 0.85);
+
+    // Terrain meshes lack a shared authored normal stream; recover their face normal
+    // just as Steel Slate does, to keep hills and plateau shoulders readable.
+    vec3 key = normalize(vec3(-0.48, 0.70, 0.53));
+    vec3 face = cross(dFdx(ground_world), dFdy(ground_world));
+    if (dot(face, face) > 0.0) {
+        face = normalize(face);
+        face *= face.y < 0.0 ? -1.0 : 1.0;
+        ground *= 1.0 + clamp((dot(face, key) - key.y) * slope_strength, -0.36, 0.23);
+    }
+    ground *= 1.0 + 0.13 * clamp(ground_world.y / 16.0, -1.0, 1.0);
+
+    if (editor_grid_size > 0.0) {
+        vec2 pixel_width = max(fwidth(p), vec2(0.0001));
+        float minor = grid_lines(p, pixel_width, editor_grid_size);
+        float major = grid_lines(p, pixel_width, editor_grid_size * 8.0);
+        ground = mix(ground, vec3(0.085, 0.10, 0.13), max(minor * 0.46, major * 0.78));
+    }
+    ALBEDO = ground;
+    if (show_map_boundary) {
+        float distance_to_edge = map_half_width - max(abs(p.x), abs(p.y));
+        float transition = max(fwidth(distance_to_edge), 0.05);
+        float inside = smoothstep(-transition, transition, distance_to_edge);
+        ALBEDO = mix(vec3(0.065, 0.075, 0.095),
+            mix(vec3(0.64, 0.72, 0.81), ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
+    }
+}

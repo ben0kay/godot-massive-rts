@@ -50,7 +50,7 @@ AutoBattler authoring uses the bottom placement bar. **Units** and **Defenses** 
 
 Use **Red staging** in the AutoBattler palette to paint a reserve formation on a separate 256-unit grid. Paint or erase with the standard unit tools. The highlighted south edge is the front of the wave. **Back to battlefield** returns to the map. Use **Red entry preview** and click near an edge to position the entry. Cyan lanes are clear, red lanes overlap a blocker or leave the legal entry area, and the pale line shows the largest unit's handoff depth. The timer is under **Simulation → Reinforcement settings**.
 
-Choose **Base Terrain** beside **+ New Level**. Industrial is the default and Steel Slate provides the earlier look. To switch an existing level, open **Map Settings…**, choose a base terrain, and save the level.
+Choose **Base Terrain** beside **+ New Level**. **Natural Earth** is initially selected for new blank and procedural levels: cool grey-brown dirt, subtle tonal variation and fine gravel without slab seams. Industrial and Steel Slate remain available. Existing saved maps retain their chosen style. To switch an existing level, open **Map Settings… → Map → Base Terrain**, choose a style, apply and save. Turn off **Show grid** or use Preview Layout to see the ground without editor alignment lines.
 
 During a tactical test battle, click a tower to show its health, kills, and range. Click empty ground to clear the selection.
 

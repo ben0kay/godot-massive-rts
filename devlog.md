@@ -906,3 +906,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — ROCK-VIS: Broke up painted rock alignment with seeded irregular broad-boulder anchors, off-center terrain-seated rocks, rotated asymmetric facets and scattered chips. Preserved painted obstacle footprints, height bounds and existing mesh batches; owner visual validation pending.
 
 - 2026-11-28 — Increased directional slope contrast on Steel Slate and Industrial ground for readability at battle zoom. Awaiting Godot visual validation.
+
+- 2026-11-28 — EARTH1 — Added Natural Earth base terrain with seamless world-space soil/gravel, mipmapped detail and slope shading, selected initially for new editor levels. Existing map styles, terrain geometry and painted overlays unchanged. Source review only; owner Godot shader/visual/GPU validation pending.

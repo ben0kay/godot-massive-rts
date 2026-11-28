@@ -22,7 +22,7 @@ For the third mode, enable casting on the unit render batches and use a shadow-r
 
 The base terrain chooser is implemented. Painting ground materials is a later pass.
 
-Add a **Base Terrain** choice to new-level creation, defaulting to **Industrial**. Save the choice with the level and share it between the Level Editor, its playtest and the actual battle. Use the existing [Steel Slate material](../WORLD/TERRAIN/RENDERING/SteelSlate.tres) as the starting point for dark blue-grey plating with broad panel seams and quiet surface wear.
+**Natural Earth** is the initial selection for new levels; existing maps keep their saved style. This cool grey-brown soil preset uses world-space multi-scale variation, small gravel and subtle slope shading, without industrial seams. [Natural Earth material](../WORLD/TERRAIN/RENDERING/NaturalEarth.tres) provides tuning controls. **Industrial** and **Steel Slate** retain the existing [Steel Slate material](../WORLD/TERRAIN/RENDERING/SteelSlate.tres) and panel treatments. All choices are saved with the level and shared by editor, briefing and battle.
 
 Later, allow painting ground materials over the base terrain, such as dirt or grass over industrial plating. Ground paint is a visual layer. Elevation, water and obstacle tools continue to define the terrain geometry and how units traverse it.
 

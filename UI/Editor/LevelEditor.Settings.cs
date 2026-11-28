@@ -48,8 +48,9 @@ public partial class LevelEditor
         mapSize = Number(form, "Map width and depth", metadata.MapSize, 64, LevelDefinition.DefaultMapSize, 4);
         Heading(form, "Base Terrain", 15);
         var baseTerrain = new OptionButton();
-        baseTerrain.AddItem("Industrial");
-        baseTerrain.AddItem("Steel Slate");
+        baseTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
+        baseTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
+        baseTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
         baseTerrain.Select((int)map.BaseTerrain);
         form.AddChild(baseTerrain);
         Heading(form, "Custom name (optional)", 15);
@@ -78,7 +79,7 @@ public partial class LevelEditor
                 var after = (title, description, (float)mapSize.Value, (float)zoom.Value,
                     new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)yawDegrees.Value)),
                         new Vector3((float)x.Value, cameraMarker.Position.Y, (float)z.Value)),
-                    (CommandSandbox.BaseTerrainStyle)baseTerrain.Selected);
+                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
                 var rules = readRules();
                 void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain) values, Action rulesAction)
                 {

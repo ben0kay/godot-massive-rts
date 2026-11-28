@@ -24,7 +24,7 @@ public partial class CommandSandbox : Node3D
     internal const int WaveUnitCapacity = 2048;
     [Export(PropertyHint.Range, "0,50000,1")] public float CitadelHealth { get; set; }
     [Export(PropertyHint.Range, "30,1800,1")] public float OpeningCameraSize { get; set; } = 42f;
-    public enum BaseTerrainStyle { Industrial, SteelSlate }
+    public enum BaseTerrainStyle { Industrial = 0, SteelSlate = 1, NaturalEarth = 2 }
     [Export] public BaseTerrainStyle BaseTerrain { get; set; }
     private MultiMesh industrialWallBatch;
     private MeshInstance3D industrialWallShadows, industrialWallSpill;
@@ -340,12 +340,27 @@ public partial class CommandSandbox : Node3D
     {
         if (GetNodeOrNull<MeshInstance3D>("Ground") is not MeshInstance3D ground ||
             ground.GetActiveMaterial(0) is not ShaderMaterial shared) return;
-        var material = ground.MaterialOverride as ShaderMaterial ?? (ShaderMaterial)shared.Duplicate();
+        const string naturalShader = "res://WORLD/TERRAIN/RENDERING/NaturalEarth.gdshader";
+        bool natural = BaseTerrain == BaseTerrainStyle.NaturalEarth;
+        bool wasNatural = shared.Shader?.ResourcePath == naturalShader;
+        // Only replace the scene-local material on a style change. Grid toggles and
+        // terrain edits reuse the same material and its cached noise textures.
+        ShaderMaterial material;
+        if (natural != wasNatural)
+        {
+            string resource = natural ? "res://WORLD/TERRAIN/RENDERING/NaturalEarth.tres" :
+                "res://WORLD/TERRAIN/RENDERING/SteelSlate.tres";
+            material = (ShaderMaterial)GD.Load<ShaderMaterial>(resource).Duplicate();
+        }
+        else material = ground.MaterialOverride as ShaderMaterial ?? (ShaderMaterial)shared.Duplicate();
         material.ResourceLocalToScene = true;
-        bool industrial = BaseTerrain == BaseTerrainStyle.Industrial;
-        material.SetShaderParameter("slate_color", industrial ? new Color("#3f4a60") : new Color(0.31f, 0.34f, 0.39f));
-        material.SetShaderParameter("panel_size", industrial ? new Vector2(9f, 7f) : new Vector2(3.8f, 2.9f));
-        material.SetShaderParameter("industrial_panels", industrial);
+        if (!natural)
+        {
+            bool industrial = BaseTerrain == BaseTerrainStyle.Industrial;
+            material.SetShaderParameter("slate_color", industrial ? new Color("#3f4a60") : new Color(0.31f, 0.34f, 0.39f));
+            material.SetShaderParameter("panel_size", industrial ? new Vector2(9f, 7f) : new Vector2(3.8f, 2.9f));
+            material.SetShaderParameter("industrial_panels", industrial);
+        }
         material.SetShaderParameter("map_half_width", MapSize * 0.5f);
         material.SetShaderParameter("editor_grid_size", showEditorGrid ? DeploymentLayout.CellSize : 0f);
         ground.MaterialOverride = material;
