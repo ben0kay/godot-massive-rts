@@ -57,3 +57,25 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 
 ### Future geothermal and trench refinements
 - **Status** — GEO1 and TRENCH1 are source implemented. Keep neutral tier-scaled launch, bounded eruption updates, terrain-based trench access and concealment as existing foundations. Further balance or access changes require owner approval; inspect live behavior before editing.
+
+## Commander death morale and routing
+
+- **Proposal** — On a commander death, perform a one-time morale check for friendly combat units within a configurable radius of the death location. Each eligible unit has a tier-dependent chance to flee; lower tiers are more likely to route than higher tiers. Exact radius and probabilities are owner-tunable.
+- Routed units abandon attacks and ordinary orders, turn away and retreat across their own side toward a valid friendly map exit. Remove them from active combat only when they exit; do not count escape as a kill. Reuse existing navigation, clearance and separation; handle blocked exits without unbounded searches. Define mode-specific exit locations, victory/accounting and campaign survival rules before implementation.
+- Use a bounded death-event spatial query, deterministic simulation RNG and compact routing state; no continuous army-wide morale scan. Prevent duplicate routing transitions. Decide aircraft and special-unit eligibility separately.
+
+## Kill-based unit veterancy
+
+- **Proposal** — Track confirmed enemy kills per unit. At a configurable initial threshold, promote to rank 1 and grant approximately +3% to selected stats; another 20 kills promotes to rank 2 with a further small bonus. Additional ranks, cap, initial threshold, exact affected stats and stacking are open tuning decisions. Battle-local progression is the suggested initial scope; persistent campaign veterancy requires separate approval.
+- Credit kills once through the authoritative damage/death pipeline, including delayed projectiles and splash; no per-frame kill scans. Recompute modifiers from base stats, avoiding rounding drift and unintended full heals. Keep tier and rank separate.
+- Display one tiny military-style chevron above rank 1 units and two above rank 2; trigger a brief subtle holographic glow on promotion. Batch markers and pool/cap promotion FX; use distance culling and avoid per-unit nodes. See [visual updates](visual-updates.md#veterancy-feedback).
+
+## Dense forest concealment and melee-only combat
+
+- **Proposal** — Add a distinct dense forest terrain type, authored with a [dense forest brush](level-editor.md#dense-forest-brush). Enemy units outside cannot detect/acquire units inside. Ranged attacks from units inside are completely disabled, not merely range-reduced; melee remains enabled inside. Ordinary forest behavior remains unchanged.
+- Integrate concealment into existing target eligibility, cached-target validation and attack execution; invalidate targets when they become concealed. Do not add per-unit raycasts or global scans. Use compiled terrain masks and cached membership. Ranged units must not get permanently stuck attempting forbidden attacks; define movement/exit behavior and interactions with indirect fire, splash, aircraft, shields and boundary-crossing melee before implementation. Dense forest movement penalty remains tunable.
+
+## Opt-in directional damage for heavy units
+
+- **Proposal** — Selected Tier 4+ units can have a vulnerable rear, taking increased damage from rear impacts. This is a per-unit opt-in definition setting, disabled by default; a Tank may opt in while another Tier 4 unit remains unaffected. No blanket tier-based armor change.
+- Expose editable rear angle and damage multiplier; front and side retain ordinary damage unless separately approved. Classify impact relative to hull facing, not independent turret rotation, using a horizontal dot product and actual incoming direction/source. Integrate into shared damage resolution, preserving existing shield behavior and damage matrix; define splash/beam/unknown-direction handling before implementation. Avoid extra physics queries. Exact tuning remains open.
