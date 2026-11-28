@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LevelDefinition" format=3]
+
+[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_juii0"]
+
+[resource]
+script = ExtResource("1_juii0")
+Id = "Level001"
+DisplayName = "Level001"
+Order = 1
+ScenePath = "res://LEVELS/Skirmishes/Clash/Level001/Level001.tscn"
+MapSize = 256.0

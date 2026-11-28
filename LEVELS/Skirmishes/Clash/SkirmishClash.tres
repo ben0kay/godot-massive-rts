@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="CampaignDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CampaignDefinition" format=3]
 
-[ext_resource type="Script" path="res://LEVELS/Catalog/CampaignDefinition.cs" id="1"]
+[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_63yqs"]
+[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level001/Level001.tres" id="2_1ebe3"]
+[ext_resource type="Script" path="res://LEVELS/Catalog/CampaignDefinition.cs" id="3_s58ba"]
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("3_s58ba")
 Id = "SkirmishClash"
 DisplayName = "Clash"
+Levels = Array[ExtResource("1_63yqs")]([ExtResource("2_1ebe3")])
