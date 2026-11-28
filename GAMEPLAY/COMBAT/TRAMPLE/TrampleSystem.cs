@@ -221,7 +221,10 @@ public sealed class TrampleSystem
             bool penetrates = charge.Momentum > resistance;
             float damage = type.Damage * type.Trample.DamageMultiplier * (penetrates ? 1f : 0.5f) / (1f + resistance);
             float previousHealth = units.Health[defender];
-            units.Damage(defender, type.AgainstUnits(damage) * units.DamageMultiplier(id), type.UnitDamageType, melee: true, attacker: id);
+            Vector2 contactPosition = origin + charge.Heading * contact;
+            damage = type.AgainstUnits(damage) * units.DamageMultiplier(id)
+                * ElevationCombat.AtTrampleContact(units, contactPosition, defender);
+            units.Damage(defender, damage, type.UnitDamageType, melee: true, attacker: id);
             if (units.Health[defender] < previousHealth)
             {
                 units.HitFeedback?.OnAttack(units, id);

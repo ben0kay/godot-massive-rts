@@ -22,6 +22,13 @@ public partial class BenchmarkConfig : Resource
     [ExportGroup("Terrain benchmark")]
     [Export(PropertyHint.Range, "0.5,8,0.5")] public float PlateauRise { get; set; } = 4f;
     [Export(PropertyHint.Range, "16,64,1")] public float PlateauShoulder { get; set; } = 20f;
+    [ExportGroup("Elevation combat")]
+    [Export] public bool ElevationDamageEnabled { get; set; } = true;
+    [Export(PropertyHint.Range, "0,1,0.01")] public float ElevationUphillPenalty { get; set; } = ElevationCombat.UphillPenalty;
+    [Export(PropertyHint.Range, "0,1,0.01")] public float ElevationDownhillBonus { get; set; } = ElevationCombat.DownhillBonus;
+    [Export(PropertyHint.Range, "0,100,0.1")] public float ElevationDeadZone { get; set; } = ElevationCombat.DeadZone;
+    [Export(PropertyHint.Range, "0,100,0.1")] public float ElevationFullHeight { get; set; } = ElevationCombat.FullHeight;
+    internal ElevationCombat ElevationDamage => new(ElevationUphillPenalty, ElevationDownhillBonus, ElevationDeadZone, ElevationFullHeight);
     [ExportGroup("Obstacles")]
     [Export(PropertyHint.Range, "0.2,8,0.1")] public float ObstacleHeight { get; set; } = 1f;
     [Export] public Color ObstacleTint { get; set; } = new(0.31f, 0.33f, 0.36f);

@@ -103,19 +103,7 @@ OBST1 provides static wall routing. Extend that traversal system for slopes in T
 
 ## High-ground fighting advantage
 
-The first combat effect should be small, easily configurable and cheap. Suggested settings in a TerrainCombatSettings.tres:
-- EnableHighGroundAdvantage: true (optional per benchmark scenario)
-- MinHeightDifference: **1.0 world unit**
-- FullBonusHeightDifference: **4.0 world units**
-- MaximumBonusOutgoingDamage: **+10%**
-- UphillSpeedPenalty: **0% initially**, optional later
-- Separately optional flags for melee/cleave/trample/ranged.
-
-Apply one damage bonus when the **attacker's actual ground Y exceeds the defender's ground Y** by more than the threshold. Smoothly ramp bonus from 0 to +10%; equal-height engagements are unchanged. Attacking uphill gets no bonus, rather than also receiving a stacked arbitrary damage penalty. A clear, slight advantage for a plateau defender is enough to start with.
-
-Compute the height difference **at actual attack/hit resolution** (using cached ground Y), not in every target scan or frame. Ensure projectile attacks, Pentagon multi-target cleave and cavalry trample do not multiply an already-adjusted damage value again; ideally centralize one shared hit modifier at the final damage application context. Preserve armor formula and existing damage balance unless explicitly changed.
-
-This is an original gameplay rule inspired by high-ground tactics, not an assertion of Age of Empires' exact damage values.
+**TERRAIN-COMBAT1 is source implemented.** Ground melee, trample, direct projectiles and direct beams ramp from neutral at 0.5 world units of height difference to a 10% uphill penalty or 5% downhill bonus at 6 units. Direct projectiles use the intended target's ground height at launch. Cleave, trample and beams use each victim's height. The Benchmark offers a live toggle and Inspector tuning. Existing slope movement is independent of combat settings. See [combat eligibility](../../GAMEPLAY/COMBAT/README.md#elevation-combat).
 
 ## Visibility and projectile behaviour on elevation
 
@@ -148,7 +136,7 @@ Compare identical layouts/seeds with **flat baseline**, **single ramp + plateau*
 
 **TERR1-C — Procedural maps:** seed + settings; smooth low-frequency hills, protected flat base/battle areas, optional broad plateaus, same heightfield and renderer; optional painted override later. No separate procedural simulation engine.
 
-**TERR1-D — Terrain mechanics:** shared slope navigation integrated with obstacle topology when OBST1 exists; +10% configurable high-ground damage advantage; direct terrain LOS and projectile-ground swept collisions. Avoid attacking through a ridge; keep artillery indirect-fire policies extensible, not implemented.
+**TERR1-D — Terrain mechanics:** Elevation damage is source implemented through TERRAIN-COMBAT1. Shared slope routing and general ridge LOS and terrain projectile collisions are follow-up work.
 
 Implement/review/commit **one phase per authorized task**; update docs and append to devlog.md for source changes only. Only one basic build if convenient; owner will test visually and benchmark. Never claim TERR1-A includes features reserved for later phases.
 

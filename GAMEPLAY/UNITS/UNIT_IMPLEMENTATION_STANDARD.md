@@ -162,6 +162,8 @@ TargetCategory flags are None=0, Units=1, Structures=2, Both=3; TargetPreference
 
 DamageType and ArmourClass resolve through the shared DamageMatrix; Armour is a fraction in 0–1. UnitDamagePercent and StructureDamagePercent use -1 to retain the damage-type matchup or a nonnegative explicit percentage for that target category. Keep existing shields, hit feedback, kill accounting and structure health paths authoritative. Do not manually subtract HP or duplicate projectile hits for new effects. Use existing movement padding and capped grid queries for area damage, and obey cover and minimum range.
 
+Ground melee, cleave, charges, direct-fire projectiles and piercing beams receive the shared situational elevation modifier. For projectiles, author the firing behavior through the selected projectile's obstacle-fire mode. A direct Tank shell can have splash, and a direct arrow can have a shallow arc. Use indirect fire for artillery and arcing rockets that clear obstacles. Radial abilities, air weapons and anti-air are exempt. Keep situational terrain damage out of base Battle Ratings, prices and Skirmish budgets. See [combat elevation rules](../COMBAT/README.md#elevation-combat).
+
 ### Weapon mounts: fixed, primary independent, secondary, nested
 
 Read [combat guide](../COMBAT/README.md), RocketMount.cs, UnitCatalog.cs, [projectile guide](../PROJECTILES/README.md) and the live `../COMBAT/TURRETS/` sources before adding a mounted weapon. RocketMount is a historical name and supports non-rocket weapons.

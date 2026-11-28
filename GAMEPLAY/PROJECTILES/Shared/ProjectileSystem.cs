@@ -67,13 +67,13 @@ public sealed class ProjectileSystem
         Vector3 aim = units.Position[victim];
         if (catalog.Flight(projectile).ExplosionRadius <= 0f || units.Type[shooter] == RuntimeUnitCatalog.Tank)
             aim.Y += target.Height * 0.5f;
-        Launch(shooter, units, aim, type, againstStructure: false);
+        Launch(shooter, units, aim, type, intendedUnit: victim);
     }
 
     internal bool FireAtStructure(int shooter, UnitState units, Vector3 aim, StructureHealth target)
     {
         int index = Count;
-        if (!Launch(shooter, units, aim, units.Catalog[units.Type[shooter]], againstStructure: true)) return false;
+        if (!Launch(shooter, units, aim, units.Catalog[units.Type[shooter]], intendedStructure: target)) return false;
         structureTargets ??= new StructureHealth[Position.Length];
         structureTargets[index] = target;
         return true;
@@ -97,8 +97,10 @@ public sealed class ProjectileSystem
         return units.Trenches?.BlocksFire(muzzle, aim) != true;
     }
 
-    private bool Launch(int shooter, UnitState units, Vector3 aim, in UnitStats type, bool againstStructure)
+    private bool Launch(int shooter, UnitState units, Vector3 aim, in UnitStats type,
+        int intendedUnit = -1, StructureHealth intendedStructure = null)
     {
+        bool againstStructure = intendedStructure != null;
         if (units.InDenseForest(units.Position[shooter])) return false;
         var mounts = units.Catalog.PrimaryRockets(units.Type[shooter]);
         int projectile = type.ProjectileType;
@@ -135,7 +137,8 @@ public sealed class ProjectileSystem
         int slot = Count;
         bool launched = LaunchFrom(muzzle, aim, units.Faction[shooter], projectile,
             (againstStructure ? type.AgainstStructures(shotDamage) : type.AgainstUnits(shotDamage)) * units.DamageMultiplier(shooter),
-            againstStructure ? type.StructureDamageType : type.UnitDamageType, attacker: shooter);
+            againstStructure ? type.StructureDamageType : type.UnitDamageType, attacker: shooter,
+            groundUnits: units, intendedUnit: intendedUnit, intendedStructure: intendedStructure);
         if (launched)
         {
             units.RevealFromTrench(shooter);
@@ -176,7 +179,8 @@ public sealed class ProjectileSystem
         return launched;
     }
 
-    internal bool LaunchFrom(Vector3 muzzle, Vector3 aim, byte faction, int projectileType, float amount, int damageType, ObstacleRectangle? firingFootprint = null, StructureHealth firingTower = null, int attacker = -1)
+    internal bool LaunchFrom(Vector3 muzzle, Vector3 aim, byte faction, int projectileType, float amount, int damageType, ObstacleRectangle? firingFootprint = null, StructureHealth firingTower = null, int attacker = -1,
+        UnitState groundUnits = null, int intendedUnit = -1, StructureHealth intendedStructure = null)
     {
         if (Count == Position.Length) { Dropped++; return false; }
         ProjectileFlight flight = catalog.Flight(projectileType);
@@ -196,6 +200,12 @@ public sealed class ProjectileSystem
         duration[i] = Mathf.Max(0.0001f, distance / flight.Speed);
         elapsed[i] = 0;
         Direction[i] = path + Vector3.Up * (4f * arc[i]);
+        // Snapshot direct-fire damage before flight, including any subsequent splash.
+        if (groundUnits != null && attacker >= 0 && flight.ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight)
+        {
+            if (intendedStructure != null) amount *= ElevationCombat.AgainstStructure(groundUnits, attacker, intendedStructure);
+            else if (intendedUnit >= 0) amount *= ElevationCombat.AgainstUnit(groundUnits, attacker, intendedUnit);
+        }
         damage[i] = amount;
         forestDeflection[i] = 0f;
         damageTypes[i] = damageType;

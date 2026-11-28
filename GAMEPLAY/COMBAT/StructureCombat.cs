@@ -239,7 +239,8 @@ internal sealed class StructureCombat
         {
             if (!projectiles.FireAtStructure(id, units, aim, target)) return false;
         }
-        else target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id), type.StructureDamageType);
+        else target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id)
+            * ElevationCombat.AgainstStructure(units, id, target), type.StructureDamageType);
         units.HitFeedback?.OnAttack(units, id);
         units.Cooldown[id] = type.Interval;
         return units.Dirty[id] = true;
@@ -267,7 +268,8 @@ internal sealed class StructureCombat
             ramStrikes.Remove(id);
             if (!SoldierFacing.Aim(units, id, contact - from, dt, 0.97f)) return false;
             float before = target.Health;
-            target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id), type.StructureDamageType);
+            target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id)
+                * ElevationCombat.AgainstStructure(units, id, target), type.StructureDamageType);
             if (target.Health < before)
             {
                 var ground = units.OnTerrain(Ground(contact));

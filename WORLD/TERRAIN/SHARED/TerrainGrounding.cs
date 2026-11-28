@@ -22,6 +22,13 @@ public sealed class TerrainGrounding
         moved[count++] = id;
     }
 
+    // During movement, a displaced or airborne unit can have a stale or lifted Y.
+    internal float HeightAt(UnitState units, int id)
+    {
+        var position = units.Position[id];
+        return pending[id] || units.IsAirborne(id) ? Field.At(position.X, position.Z) : position.Y;
+    }
+
     public int Apply(UnitState units)
     {
         for (int index = 0; index < count; index++)

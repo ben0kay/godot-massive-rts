@@ -41,3 +41,9 @@ structure targets, one unit cooldown and sparse per-unit yaw state. Tracking
 runs on the fixed step, including reload. Movement still chooses hull facing.
 Dreadnaught secondary weapons retain their existing target searches and cooldowns.
 Reinforcement arrival appends new Dreadnaught weapon state to the existing system.
+
+## Elevation combat
+
+**TERRAIN-COMBAT1 is source implemented.** Eligible ground attacks use the difference between actual terrain heights. Damage ramps from neutral at 0.5 world units of difference to a 10% uphill penalty or 5% downhill bonus at 6 units. Ordinary melee, cleave, trample, Dreadnaught hull contact and Prism Lance apply the outgoing multiplier per victim. Structures use the terrain height at the center of their footprint. Direct projectiles capture the modifier at launch. The normal damage, armour, shield and attribution paths handle the adjusted amount.
+
+Indirect fire, radial abilities such as the Hexagon stomp, aircraft, anti-air, environmental damage and static towers retain their existing damage. The shared rules run in Benchmark and tactical battles through BenchmarkArena and in Fortress Defense through its ground combat systems.

@@ -6,7 +6,7 @@ Choose **Preset terrain → Test plateau**, then **Spawn / Reset selected**. The
 
 The arena builds static 32×32-cell chunks at 2.1-unit sample spacing. The mesh and grounding use the same triangle interpolation. Each displaced soldier is grounded once after movement, trample, and separation. The overlay reports chunk count, setup times, grounding samples and grounding time. Flat presets and painted deployments still use the flat arena. The optional preset wall moves onto the plain in Plateau mode.
 
-The visual stomp ring remains level at its source, so part of it can intersect a slope. TERR1-A uses the current combat distance rules. Terrain editing and persistence (TERR1-B), seeded generation (TERR1-C), and terrain-aware slope routing, LOS, projectile contact and high-ground bonuses (TERR1-D) remain planned. Future routing should build on the existing OBST1 system.
+The visual stomp ring remains level at its source, so part of it can intersect a slope. Future slope routing should build on the existing OBST1 system.
 
 See the [TERR1 implementation plan](TERR1_IMPLEMENTATION_PLAN.md).
 
@@ -21,6 +21,10 @@ Command levels compile only the chunks around authored hills. The shared surface
 ## Tiered elevation
 
 The Tiered Elevation tool writes absolute plateau heights with blended edges to the same samples as Organic Elevation. The default levels are 0, 3, 6, 9, 12, 15 and 18 world units. Edit `CommandTerrain.ElevationTierHeights` to customize the brush targets. Saved terrain and gameplay use the sampled surface.
+
+## Elevation combat
+
+**TERRAIN-COMBAT1 is source implemented.** Eligible ground attacks deal up to 10% less damage uphill and 5% more downhill. The modifier ramps from zero at 0.5 world units of height difference to full at 6 units. At the default 3-unit tier spacing, an attack one tier uphill deals about 4.55% less damage, and an attack one tier downhill deals about 2.27% more. Organic terrain and ramps use the same sampled heights. See [attack eligibility](../../GAMEPLAY/COMBAT/README.md#elevation-combat).
 
 ## Geothermal vents
 

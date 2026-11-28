@@ -10,7 +10,7 @@ public static class AreaDamage
         in UnitStats type, Vector2 direction, float separationGap, float tolerance, float movementPadding, ObstacleField obstacles = null)
     {
         Vector3 origin = units.Position[attacker];
-        units.Damage(primary, type.AgainstUnits(type.Damage) * units.DamageMultiplier(attacker), type.UnitDamageType, melee: true, attacker: attacker);
+        units.Damage(primary, type.AgainstUnits(type.Damage) * units.DamageMultiplier(attacker) * ElevationCombat.AgainstUnit(units, attacker, primary), type.UnitDamageType, melee: true, attacker: attacker);
         int limit = type.CleaveMaxAdditionalTargets;
         if (direction == Vector2.Zero || type.CleaveSecondaryFraction <= 0f || limit == 0) return;
 
@@ -49,7 +49,12 @@ public static class AreaDamage
         }
 
         float secondaryDamage = type.Damage * type.CleaveSecondaryFraction * units.DamageMultiplier(attacker);
-        for (int index = 0; index < count; index++) units.Damage(victims[index], type.AgainstUnits(secondaryDamage), type.UnitDamageType, melee: true, attacker: attacker);
+        for (int index = 0; index < count; index++)
+        {
+            int victim = victims[index];
+            float damage = type.AgainstUnits(secondaryDamage) * ElevationCombat.AgainstUnit(units, attacker, victim);
+            units.Damage(victim, damage, type.UnitDamageType, melee: true, attacker: attacker);
+        }
     }
 
     // Reusable impact circle. Caller supplies maximum displacement since the grid rebuild.

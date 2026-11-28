@@ -40,8 +40,7 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 - **Goal** — Differentiate desert and industrial battlefields.
 
 ### High-ground advantage
-- **Proposal** — Elevated ranged units gain a modest range advantage against lower targets. Use actual height differences and existing acquisition/projectile rules, cap bonus and preserve LOS; decide thresholds and whether uphill attacks are penalized. Do not apply indiscriminately to aircraft.
-- **Goal** — Make hills, ramps and plateau deployment meaningful rather than only visual.
+- **Source implemented, awaiting owner validation** — Eligible ground attacks ramp to 10% less damage uphill and 5% more downhill. Tiered and organic terrain use sampled heights. A separate elevation-based range advantage remains a proposal.
 
 ### Destructible crossings and dams
 - **Proposal** — Destroyable bridges can cut a route; a dam may release water into a predefined area. Start with bounded local navigation invalidation and safe handling of units already on affected ground; no fluid simulation. Defer until reliable rerouting/stranding behavior is proven.

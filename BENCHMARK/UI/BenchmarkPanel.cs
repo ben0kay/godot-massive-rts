@@ -134,6 +134,9 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal bool ShowShieldShells => shieldShells.ButtonPressed;
 	private readonly CheckButton shieldRadii = new() { Text = "Show generator radii" };
 	internal bool ShowShieldRadii => shieldRadii.ButtonPressed;
+	private readonly CheckBox elevationCombat = new() { Text = "Elevation combat modifiers", ButtonPressed = true };
+	internal bool ElevationDamageEnabled { get => elevationCombat.ButtonPressed; set => elevationCombat.ButtonPressed = value; }
+	internal event System.Action<bool> ElevationDamageChanged;
 	internal bool ShieldsEnabled => shieldsEnabled.ButtonPressed;
 	private readonly SpinBox shieldInterval = new() { MinValue = 0.1, MaxValue = 1, Step = 0.05, Value = ShieldSystem.DefaultInterval };
 	internal float ShieldInterval => (float)shieldInterval.Value;
@@ -259,6 +262,8 @@ public partial class BenchmarkPanel : CanvasLayer
 		var combat = Section(column, "Live combat", false, out _);
 		FireRate.TooltipText = "Live multiplier applied to ranged attacks";
 		Field(combat, "Fire-rate ×", FireRate);
+		combat.AddChild(elevationCombat);
+		elevationCombat.Toggled += enabled => ElevationDamageChanged?.Invoke(enabled);
 		combat.AddChild(rangedTargetVariety);
 		combat.AddChild(slowPursuitRefresh);
 		combat.AddChild(prunePursuitCells);

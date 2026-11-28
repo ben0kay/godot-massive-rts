@@ -15,6 +15,9 @@ public sealed class TerrainHeightField
     internal readonly record struct Plateau(Vector2[] Outline, Rect2 Bounds, float Height);
     private Plateau[] plateaus = Array.Empty<Plateau>();
 
+    private readonly bool hasNonzeroSamples;
+    internal bool HasElevation => hasNonzeroSamples || plateaus.Length != 0;
+
     internal void SetPlateaus(Plateau[] value) => plateaus = value;
 
     private bool TryPlateau(Vector2 point, out float height)
@@ -102,7 +105,11 @@ public sealed class TerrainHeightField
                 var heights = new float[Stride * Stride];
                 for (int row = 0; row < Stride; row++)
                 for (int col = 0; col < Stride; col++)
-                    heights[row * Stride + col] = sample(Vertex(key, col, row));
+                {
+                    float height = sample(Vertex(key, col, row));
+                    heights[row * Stride + col] = height;
+                    hasNonzeroSamples |= height != 0f;
+                }
                 chunks.Add(key, heights);
             }
         }

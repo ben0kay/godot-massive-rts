@@ -323,6 +323,8 @@ public sealed class UnitState
     public HitFeedbackSystem HitFeedback { get; }
     public RangedRecoilSystem RangedRecoil { get; }
     public TerrainGrounding Grounding { get; }
+    internal ElevationCombat ElevationDamage { get; init; } = ElevationCombat.Default;
+    internal bool ElevationDamageEnabled { get; set; } = true;
     public UnitState(int capacity, RuntimeUnitCatalog catalog, HitFeedbackSystem hitFeedback = null, TerrainHeightField terrain = null, RangedRecoilSystem rangedRecoil = null)
     {
         Catalog = catalog;

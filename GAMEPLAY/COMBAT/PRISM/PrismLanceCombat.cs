@@ -118,6 +118,10 @@ internal static class PrismLanceCombat
             closest[index] = new Hit(id, distance);
         }
         float damage = type.AgainstUnits(type.Damage) * units.DamageMultiplier(shooter);
-        for (int i = 0; i < count; i++) units.Damage(closest[i].Id, damage, type.UnitDamageType, attacker: shooter);
+        for (int i = 0; i < count; i++)
+        {
+            int victim = closest[i].Id;
+            units.Damage(victim, damage * ElevationCombat.AgainstUnit(units, shooter, victim), type.UnitDamageType, attacker: shooter);
+        }
     }
 }

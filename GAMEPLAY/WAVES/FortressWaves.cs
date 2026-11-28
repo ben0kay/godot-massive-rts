@@ -545,7 +545,8 @@ internal sealed class FortressWaves
         {
             if (distance > type.Footprint + ContactTolerance ||
                 !SoldierFacing.Aim(units, id, edge - from, dt, 0.97f)) return;
-            buildings.Citadel.Damage(type.AgainstStructures(type.Damage) * units.AttackMultiplier(id), type.StructureDamageType);
+            buildings.Citadel.Damage(type.AgainstStructures(type.Damage) * units.AttackMultiplier(id)
+                * ElevationCombat.AgainstStructure(units, id, buildings.Citadel), type.StructureDamageType);
             units.Kill(id);
             return;
         }

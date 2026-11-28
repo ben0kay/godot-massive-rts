@@ -165,9 +165,14 @@ public partial class BenchmarkArena : Node3D
         {
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
             CircleMeshToggle = CreateCircleMeshToggle(),
+            ElevationDamageEnabled = Config.ElevationDamageEnabled,
             DeploymentAircraft = campaignRoster == null ? aircraftRoster : null
         };
         AddChild(panel);
+        panel.ElevationDamageChanged += enabled =>
+        {
+            if (units != null) units.ElevationDamageEnabled = enabled;
+        };
         if (campaignRoster != null)
         {
             panel.Hide();
@@ -401,6 +406,8 @@ public partial class BenchmarkArena : Node3D
             Morale = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new BattleMorale(battleSeed) : null,
             VeterancyEnabled = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged,
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
+            ElevationDamage = Config.ElevationDamage,
+            ElevationDamageEnabled = panel.ElevationDamageEnabled,
             Wrecks = wrecks,
             DeathFeedback = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? deathFeedback : null
         };

@@ -249,3 +249,7 @@ Open **Shields** in the left panel to toggle gameplay shields, shells and genera
 The playtest **Camera** panel has yaw and tilt controls for the default orthographic view. Turn on **Perspective free roam** to fly with arrows or WASD, hold right-click to look, use E/Q to rise or descend, and hold Shift to fly faster. Turning free roam off returns to the saved orthographic framing. Use the orthographic mode for right-click terrain or deployment erasing in the playtest painter.
 
 The default generated battle uses **Mixed roster** in Ranged mode. Each side starts with every ground unit type, including one Dreadnaught, and fills the remaining slots with tier-weighted picks. Aircraft fly in small flights above the ground battle.
+
+## Elevation combat comparison
+
+Under **Live combat**, toggle **Elevation combat modifiers** to compare otherwise identical battles. It defaults to on. In-flight direct shots keep the damage stored when fired. The **Elevation combat** group on `BenchmarkConfig` exposes the default toggle, uphill penalty, downhill bonus and height thresholds. Uphill and downhill movement use their existing settings.
