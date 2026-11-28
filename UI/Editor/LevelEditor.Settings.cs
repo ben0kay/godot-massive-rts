@@ -15,15 +15,36 @@ public partial class LevelEditor
         if (map == null || runningTest != null) return;
         EndPaint();
         settingsDialog?.QueueFree();
-        settingsDialog = new AcceptDialog { Title = $"{campaign.DisplayName} · Map Size and Settings" };
+        var theme = new Theme();
+        theme.SetStylebox("panel", "AcceptDialog", UIButtonFactory.Box(new Color("101d2b"), new Color("41677e"), 16));
+        settingsDialog = new AcceptDialog { Title = $"{campaign.DisplayName} · Map Settings",
+            DialogHideOnOk = false, Theme = theme };
         interfaceRoot.AddChild(settingsDialog);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(510, 480),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var dialogContent = new VBoxContainer();
+        dialogContent.AddThemeConstantOverride("separation", 10);
         settingsDialog.AddChild(dialogContent);
-        dialogContent.AddChild(scroll);
-        var form = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        scroll.AddChild(form);
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        int width = Mathf.Clamp((int)viewport.X - 64, 320, 790);
+        int height = Mathf.Clamp((int)viewport.Y - 170, 180, 560);
+        var tabs = new TabContainer { CustomMinimumSize = new Vector2(width, height),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        dialogContent.AddChild(tabs);
+
+        VBoxContainer Page(string title)
+        {
+            var scroll = new ScrollContainer { Name = title, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            tabs.AddChild(scroll);
+            var inset = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            foreach (string edge in new[] { "left", "right", "top", "bottom" })
+                inset.AddThemeConstantOverride("margin_" + edge, 12);
+            scroll.AddChild(inset);
+            var page = new VBoxContainer();
+            page.AddThemeConstantOverride("separation", 8);
+            inset.AddChild(page);
+            return page;
+        }
+
+        var form = Page("Map");
         mapSize = Number(form, "Map width and depth", metadata.MapSize, 64, LevelDefinition.DefaultMapSize, 4);
         Heading(form, "Base Terrain", 15);
         var baseTerrain = new OptionButton();
@@ -37,15 +58,18 @@ public partial class LevelEditor
         Heading(form, "Description", 15);
         levelDescription = new TextEdit { Text = metadata.Description, CustomMinimumSize = new Vector2(0, 70), WrapMode = TextEdit.LineWrappingMode.Boundary };
         form.AddChild(levelDescription);
-        var zoom = Number(form, "Opening camera zoom", map.OpeningCameraSize, 30, 1800);
+        var cameraForm = Page("Opening Camera");
+        var zoom = Number(cameraForm, "Opening camera zoom", map.OpeningCameraSize, 30, 1800);
         var cameraMarker = map.GetNode<Marker3D>("CameraStart");
-        var x = Number(form, "Camera focus X", cameraMarker.Position.X, -2500, 2500, 0.25);
-        var z = Number(form, "Camera focus Z", cameraMarker.Position.Z, -2500, 2500, 0.25);
-        var yawDegrees = Number(form, "Camera yaw", cameraMarker.RotationDegrees.Y, -180, 360, 0.25);
-        Func<(Action Undo, Action Redo)> readRules = mode.IsAutoBattler ? AutoBattlerForm(form) : FortressForm(form);
+        var x = Number(cameraForm, "Camera focus X", cameraMarker.Position.X, -2500, 2500, 0.25);
+        var z = Number(cameraForm, "Camera focus Z", cameraMarker.Position.Z, -2500, 2500, 0.25);
+        var yawDegrees = Number(cameraForm, "Camera yaw", cameraMarker.RotationDegrees.Y, -180, 360, 0.25);
+        var rulesForm = Page(CampaignCatalog.IsSkirmish(campaign.Id) ? "Skirmish Army" : mode.IsAutoBattler ? "Deployment" : "Fortress");
+        Func<(Action Undo, Action Redo)> readRules = mode.IsAutoBattler ? AutoBattlerForm(rulesForm) : FortressForm(rulesForm);
         var errorLabel = Heading(dialogContent, "", 15);
         errorLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        Button(dialogContent, "Apply settings", () =>
+        errorLabel.Hide();
+        settingsDialog.Confirmed += () =>
         {
             try
             {
@@ -73,9 +97,15 @@ public partial class LevelEditor
                 settingsDialog.Hide();
                 if (after.Item3 < before.Item3) SetStatus("Map size reduced. Content outside the new boundary is retained.");
             }
-            catch (Exception error) { errorLabel.Text = error.Message; }
-        });
-        settingsDialog.GetOkButton().Text = "Close";
+            catch (Exception error)
+            {
+                errorLabel.Text = error.Message;
+                errorLabel.Show();
+            }
+        };
+        settingsDialog.GetOkButton().Text = "Apply Settings";
+        UIButtonFactory.Apply(settingsDialog.GetOkButton(), UIButtonStyle.Primary);
+        UIButtonFactory.Apply(settingsDialog.AddCancelButton("Cancel"), UIButtonStyle.Secondary);
         settingsDialog.PopupCentered();
     }
 
@@ -164,7 +194,14 @@ public partial class LevelEditor
     private void AddBudgetEstimator(VBoxContainer parent, SpinBox credits, SpinBox allowance, Func<string[]> allowed,
         CheckBox restrict, IEnumerable<CheckBox> unitFilters)
     {
-        Heading(parent, "Skirmish Budget Estimator", 17);
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("142638"), new Color("41677e"), 12));
+        parent.AddChild(panel);
+        var content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 8);
+        panel.AddChild(content);
+        parent = content;
+        Heading(parent, "Skirmish Budget Estimator", 19);
         var authored = Heading(parent, $"Current authored allowance  {map.AutoBattlerRules.SkirmishCredits:N0} CR", 15);
         var report = Heading(parent, "", 14);
         report.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -182,6 +219,7 @@ public partial class LevelEditor
         var adjustment = Number(parent, "Map adjustment (% of estimated budget)", 100, 25, 200);
         var suggestion = Heading(parent, "", 16);
         suggestion.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        suggestion.AddThemeColorOverride("font_color", new Color("85e5b2"));
 
         SkirmishBudgetEstimator estimate = null;
         int suggested = 0;
@@ -224,8 +262,10 @@ public partial class LevelEditor
             }
             UpdateSuggestion();
         }
-        parent.AddChild(UIButtonFactory.Create("Refresh Estimate", RefreshEstimate, UIButtonStyle.Compact));
-        parent.AddChild(apply);
+        var estimatorActions = new HFlowContainer();
+        parent.AddChild(estimatorActions);
+        estimatorActions.AddChild(UIButtonFactory.Create("Refresh Estimate", RefreshEstimate, UIButtonStyle.Compact));
+        estimatorActions.AddChild(apply);
         difficulty.ItemSelected += _ => UpdateSuggestion();
         custom.ValueChanged += _ => UpdateSuggestion();
         adjustment.ValueChanged += _ => UpdateSuggestion();

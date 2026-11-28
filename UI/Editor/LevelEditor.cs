@@ -134,7 +134,11 @@ public partial class LevelEditor : Node
         undoButton = AddHistoryButton(buttons, "↶ Undo", "Undo (Ctrl+Z)", true);
         redoButton = AddHistoryButton(buttons, "↷ Redo", "Redo (Ctrl+Shift+Z)", false);
         Button(buttons, "Load / New", ShowStart);
-        Button(buttons, "Map Settings…", ShowMapSettings);
+        var mapSettings = UIButtonFactory.Create("Map Settings…", ShowMapSettings, UIButtonStyle.Primary);
+        mapSettings.CustomMinimumSize = new Vector2(148, 44);
+        mapSettings.AddThemeFontSizeOverride("font_size", 16);
+        mapSettings.TooltipText = "Map size, terrain, opening camera and army settings";
+        buttons.AddChild(mapSettings);
         Button(buttons, "Preview Layout", ToggleLayout);
         testButton = Button(buttons, "Test Fortress", StartTest);
         Button(buttons, "Return from Test", StopTest);

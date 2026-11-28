@@ -101,7 +101,7 @@ Set **Credit Budget** or **Fixed Roster** in Map Settings. Budget mode uses Star
 
 #### Skirmish Budget Estimator
 
-In **Map Settings → Credit Budget**, refresh the estimate after authoring Red
+In **Map Settings → Skirmish Army**, select **Credit Budget**, then refresh the estimate after authoring Red
 forces. Starting units and reserves use saved Battle Ratings. Painted Red
 reserves replace fallback reserves. Aircraft count toward starting strength and
 defenses are counted separately.

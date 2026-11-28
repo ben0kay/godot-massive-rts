@@ -874,3 +874,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — BATTLE-RATING2 fix: Corrected the H Breacher catalogue constant in the rating calculator.
 
 - 2026-11-28 — Dense Forest now renders four tightly clustered trees per cell. Renamed Map Size to Map Settings to make the Skirmish budget controls easier to find.
+
+- 2026-11-28 — Level Editor: Clarified the Map Settings toolbar control and separated map, camera and mode settings into scrollable tabs. Highlighted the budget recommendation and kept Apply Settings in the dialog footer.
