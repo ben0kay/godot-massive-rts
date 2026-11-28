@@ -15,6 +15,10 @@ public partial class IsometricCamera : Camera3D
     private float targetSize = 180;
     private float yawDegrees = 45f;
     private Vector3 screenRight, screenBack, orbitOffset;
+    private const float FastPanMultiplier = 3f;
+
+    internal float YawDegrees => yawDegrees;
+    internal float TiltDegrees => tiltDegrees;
 
     public float MaximumZoomSize { get; set; } = 2000f;
     public bool MapOverviewEnabled { get; set; }
@@ -173,11 +177,13 @@ public partial class IsometricCamera : Camera3D
             float climb = (Input.IsPhysicalKeyPressed(Key.E) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(Key.Q) ? 1f : 0f);
             Vector3 direction = Basis.X * input.X + Basis.Z * input.Y + Vector3.Up * climb;
             float speed = Mathf.Clamp(Size * 0.5f, 12f, 160f);
-            if (Input.IsPhysicalKeyPressed(Key.Shift)) speed *= 3f;
+            if (Input.IsPhysicalKeyPressed(Key.Shift)) speed *= FastPanMultiplier;
             Position += direction.LimitLength() * speed * dt;
             return;
         }
-        Vector3 desired = (screenRight * input.X + screenBack * input.Y).LimitLength() * Size;
+        // Match free-roam's Shift boost while retaining zoom-relative speed and smoothing.
+        float panSpeed = Size * (Input.IsPhysicalKeyPressed(Key.Shift) ? FastPanMultiplier : 1f);
+        Vector3 desired = (screenRight * input.X + screenBack * input.Y).LimitLength() * panSpeed;
         velocity = velocity.Lerp(desired, 1 - Mathf.Exp(-10 * dt)); focus += velocity * dt;
         Size = Mathf.Lerp(Size, targetSize, 1 - Mathf.Exp(-10 * dt)); Reposition();
     }

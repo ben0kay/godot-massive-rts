@@ -21,7 +21,7 @@
 script = ExtResource("2_pisj2")
 LineAxis = 2
 SkirmishMode = 1
-SkirmishCredits = 27400
+SkirmishCredits = 3500
 SkirmishArmy = Dictionary[String, int]({
 "circle_infantry": 40,
 "interceptor_infantry": 4,

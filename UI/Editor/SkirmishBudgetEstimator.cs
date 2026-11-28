@@ -1,4 +1,4 @@
-// Recommends credits only during authoring, with an explicit representative Blue composition.
+// Recommends credits from Red's equivalent purchase cost; Blue strength estimates are advisory only.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,9 +13,9 @@ internal sealed class SkirmishBudgetEstimator
 
     internal readonly SkirmishForceEstimate Red;
     internal readonly long EquivalentCredits;
-    internal readonly long ReferenceCredits;
     internal readonly string[] PricingNotes;
     internal readonly bool Complete;
+    private readonly SkirmishArmyBudget.Offer[] eligible;
     private readonly SkirmishArmyBudget.Offer[] sample;
     private readonly int limit;
     private readonly long strengthCeiling;
@@ -27,7 +27,7 @@ internal sealed class SkirmishBudgetEstimator
         Red = new SkirmishForceEstimate(map, catalog);
         var budget = new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity, blueLimit, allowed);
         limit = budget.UnitLimit;
-        var eligible = budget.Offers.Where(offer => offer.Unavailable == null && SkirmishForceEstimate.Rating(offer.Unit) > 0).ToArray();
+        eligible = budget.Offers.Where(offer => offer.Unavailable == null && SkirmishForceEstimate.Rating(offer.Unit) > 0).ToArray();
         cheapestUnit = eligible.Select(offer => offer.Cost(1)).DefaultIfEmpty().Min();
         strengthCeiling = (long)limit * eligible.Select(offer => SkirmishForceEstimate.Rating(offer.Unit)).DefaultIfEmpty().Max();
         sample = eligible.GroupBy(offer => Classify(offer.Unit)).OrderBy(group => group.Key)
@@ -76,22 +76,13 @@ internal sealed class SkirmishBudgetEstimator
         Complete = complete;
         PricingNotes = notes.ToArray();
         EquivalentCredits = equivalent;
-        ReferenceCredits = equivalent;
-        if (!Complete || Red.Strength == 0 || sample.Length == 0 || SampleStrength(int.MaxValue) < Red.Strength) return;
-        long low = 0, high = int.MaxValue;
-        while (low < high)
-        {
-            long mid = low + (high - low) / 2;
-            if (SampleStrength(mid) >= Red.Strength) high = mid;
-            else low = mid + 1;
-        }
-        ReferenceCredits = Math.Max(equivalent, low);
     }
 
     internal int Suggested(double difficulty, double adjustment)
     {
-        if (!Complete || ReferenceCredits <= 0 || limit <= 0 || sample.Length == 0) return 0;
-        double amount = ReferenceCredits * difficulty * adjustment / 10000;
+        if (!Complete || EquivalentCredits <= 0 || limit <= 0 || eligible.Length == 0) return 0;
+        // A sample mix must never inflate the unrestricted player budget.
+        double amount = EquivalentCredits * difficulty * adjustment / 10000;
         int step = amount < LargeBudgetThreshold ? SmallStep : LargeStep;
         return amount > int.MaxValue - step ? 0 : (int)(Math.Ceiling(amount / step) * step);
     }
@@ -116,9 +107,25 @@ internal sealed class SkirmishBudgetEstimator
         if (limit == 0 || sample.Length == 0) return "The whitelist or ground capacity leaves no purchasable Blue combat roster.";
         if (suggested > 0 && suggested < cheapestUnit) return $"The allowance cannot buy an eligible unit. At least {cheapestUnit:N0} CR is needed.";
         if (strengthCeiling < Red.Strength) return $"Blue’s {limit:N0}-unit limit makes parity impossible with the eligible roster.";
-        if (suggested > 0 && SampleStrength(suggested) < Red.Strength)
-            return "The representative Blue mix falls short of Red’s rating at this allowance. Composition and objectives can change the outcome.";
-        return "";
+        if (suggested <= 0 || Red.Strength <= 0) return "";
+        var warnings = new List<string>();
+        if (SampleStrength(suggested) < Red.Strength)
+            warnings.Add("The illustrative Blue mix falls short of Red’s rating. This does not increase the suggested budget.");
+        // Flag an affordable single-type army, not an upper bound for mixed armies.
+        long strongest = 0, strongestCount = 0;
+        string strongestName = "";
+        foreach (var offer in eligible)
+        {
+            long count = Math.Min(limit, (long)suggested * offer.Recipe.X / offer.Recipe.Y);
+            long strength = count * SkirmishForceEstimate.Rating(offer.Unit);
+            if (strength <= strongest) continue;
+            strongest = strength;
+            strongestCount = count;
+            strongestName = offer.Unit.DisplayName;
+        }
+        if (strongest > Red.Strength * 1.25)
+            warnings.Add($"Concentrated purchase: {strongestCount:N0} × {strongestName} has {strongest:N0} rating ({(double)strongest / Red.Strength:P0} of Red). Review prices or allowed units if needed.");
+        return string.Join("\n", warnings);
     }
 
     private static Role Classify(UnitDefinition unit)

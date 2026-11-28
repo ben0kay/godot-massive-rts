@@ -27,6 +27,14 @@ Enemy trench concealment uses the shared visibility rule from the outside-ground
 observer's perspective. The camera outline follows the current view and left
 click or drag pans the existing camera. The HUD creates no second 3D view.
 
+The compact Camera panel above the minimap exposes live yaw (0–360°) and
+isometric tilt (15–85°), using the same camera methods as Benchmark. TOP switches
+to a true overhead view; ISO restores the previous angled tilt. Yaw stays
+available in either view. The controls sync to the actual opening camera when
+the battle begins and do not take keyboard focus. Hold Shift with arrows/WASD
+for 3× faster panning in the shared camera (also applies outside tactical battles).
+Camera changes are presentation-only, independent of battle speed and pause.
+
 Owner checks include the three objectives, reinforcement and casualty totals,
 pause/speed, retry, minimap clicks and drag, 1080p and 1440p layout, and large-army
 frame timing with the HUD shown and hidden.

@@ -189,15 +189,17 @@ public sealed class TerrainHeightField
     }
 
     // Use the gradient of the same terrain triangle used for grounding.
-    internal float Grade(Vector3 position, Vector2 direction)
+    internal float Grade(Vector3 position, Vector2 direction) => HeightGradient(position).Dot(direction) / Spacing;
+
+    // Height change along the two axes across an entire cell.
+    internal Vector2 HeightGradient(Vector3 position)
     {
-        if (plateaus.Length != 0 && TryPlateau(ObstacleField.Xz(position), out _)) return 0f;
-        if (!TryCell(position.X, position.Z, out var heights, out int a, out float u, out float v)) return 0f;
+        if (plateaus.Length != 0 && TryPlateau(ObstacleField.Xz(position), out _)) return Vector2.Zero;
+        if (!TryCell(position.X, position.Z, out var heights, out int a, out float u, out float v)) return Vector2.Zero;
         float near = heights[a], east = heights[a + 1], south = heights[a + Stride];
-        if (u + v <= 1f)
-            return ((east - near) * direction.X + (south - near) * direction.Y) / Spacing;
+        if (u + v <= 1f) return new Vector2(east - near, south - near);
         float far = heights[a + Stride + 1];
-        return ((far - south) * direction.X + (far - east) * direction.Y) / Spacing;
+        return new Vector2(far - south, far - east);
     }
 
     public float At(float x, float z)
