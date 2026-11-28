@@ -184,6 +184,13 @@ public sealed class ProjectileSystem
     {
         if (Count == Position.Length) { Dropped++; return false; }
         ProjectileFlight flight = catalog.Flight(projectileType);
+        Vector3 path = aim - muzzle;
+        bool directGroundFire = groundUnits != null && flight.ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
+        // Test the actual muzzle-to-aim line before accepting any direct ground shot.
+        if (directGroundFire && groundUnits.Grounding?.Field is { HasElevation: true } terrain &&
+            terrain.SurfaceHit(muzzle, path, 1f) < 0.9999f)
+            return false;
+
         int i = Count++;
         if (attacker >= 0) attackers ??= new int[Position.Length];
         if (attackers != null) attackers[i] = attacker + 1;
@@ -192,7 +199,6 @@ public sealed class ProjectileSystem
         if (firingTower != null) firingTowers ??= new StructureHealth[Position.Length];
         if (firingTowers != null) firingTowers[i] = firingTower;
         origin[i] = Position[i] = muzzle;
-        Vector3 path = aim - origin[i];
         displacement[i] = path;
         float distance = path.Length();
         float horizontal = new Vector2(path.X, path.Z).Length();
@@ -201,7 +207,7 @@ public sealed class ProjectileSystem
         elapsed[i] = 0;
         Direction[i] = path + Vector3.Up * (4f * arc[i]);
         // Snapshot direct-fire damage before flight, including any subsequent splash.
-        if (groundUnits != null && attacker >= 0 && flight.ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight)
+        if (directGroundFire && attacker >= 0)
         {
             if (intendedStructure != null) amount *= ElevationCombat.AgainstStructure(groundUnits, attacker, intendedStructure);
             else if (intendedUnit >= 0) amount *= ElevationCombat.AgainstUnit(groundUnits, attacker, intendedUnit);

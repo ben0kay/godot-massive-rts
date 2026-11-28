@@ -884,3 +884,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Aligned pre-deployment unit sliders by sharing price, quantity and cost widths across purchasable unit rows.
 
 - 2026-11-28 — Prevented the isometric camera from zooming when wheel events pass through hovered UI, including the Level Editor palette and scroll limits.
+
+- 2026-11-28 — Ground-unit direct-fire projectiles now check terrain line of sight from the muzzle before launch. Fortress wave shots at the Citadel use a terrain-relative aim height.

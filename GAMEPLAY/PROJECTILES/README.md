@@ -68,3 +68,5 @@ is checked before personal shield absorption, including shield-breaking hits.
 ## Elevation damage at launch
 
 Ground-unit shots with `ObstacleFireMode.RequiresDirectLineOfSight` use the shooter's terrain height and the intended unit's ground height or the structure footprint center. The accepted shot stores its adjusted outgoing damage in the existing pool. Hits and splash use that stored value with the normal falloff. The selected mount's projectile determines eligibility. This includes direct explosive Tank shells and miniguns, while indirect artillery and rockets, aircraft and static towers keep their existing damage.
+
+Direct-fire ground-unit launches on elevated maps also check the muzzle-to-aim segment against the terrain surface. A ridge that intersects the segment prevents the launch. This check runs at firing time, and indirect weapons retain their existing trajectory and impact rules.

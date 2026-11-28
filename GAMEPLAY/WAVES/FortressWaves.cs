@@ -554,7 +554,7 @@ internal sealed class FortressWaves
         if (type.PrismBeam.Enabled || units.Cooldown[id] > 0 || distance > units.RangedReach(id, type) || distance < type.MinimumFireRange ||
             Sight(type, field)?.BlocksSightExcept(Ground(from), Ground(edge), buildings.Citadel.Area) == true) return;
         if (!SoldierFacing.Aim(units, id, edge - from, dt, type.Outline.IsChevron ? 0.995f : 0.97f)) return;
-        Vector3 aim = Ground(edge) + Vector3.Up * 1.5f;
+        Vector3 aim = units.OnTerrain(Ground(edge)) + Vector3.Up * 1.5f;
         if (Projectiles.FireAtStructure(id, units, aim, buildings.Citadel))
         {
             units.HitFeedback?.OnAttack(units, id);
