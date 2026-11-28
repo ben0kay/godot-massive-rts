@@ -201,8 +201,8 @@ With `UseEnhancedMeshes` enabled in `UnitVisualConfig.tres`, Light Artillery (`c
 
 **Use Enhanced V Wing Mesh** and **Use Enhanced Bomber Mesh** in [UnitVisualConfig.tres](UnitVisualConfig.tres) are independent and enabled by default. Save and relaunch to compare against the legacy thin wing meshes. Explicit custom AircraftMesh resources override these experiments.
 
-- V-wing: thin swept V, raised faceted cockpit/spine, paired gun housings at the existing tracer origins, twin rear exhausts and bright faction wingtip panels. Original 1.72-unit half-span and +Z nose retained.
-- Heavy Bomber: broad flying wing, thick layered armor, large twin engine nacelles, dark underside payload bay inset and emissive vents. Original 3.1-unit half-span and +Z nose retained. Bay is visual only, with no independent door motion.
+- V-wing: thicker swept gunmetal V, raised faction spine and wing panels, higher faceted cockpit, paired gun housings at existing tracer origins and one central nozzle aligned with the existing single flame. Main wing thickness grows from 0.103 to 0.20 units. Original 1.72-unit half-span and +Z nose retained.
+- Heavy Bomber: broad gunmetal flying wing, raised faction panels, thicker wing roots, layered central armor, taller twin engine nacelles, cooling vents and deeper dark underside bay. Main wing thickness grows from 0.177 to 0.32 units. Original 3.1-unit half-span, +Z nose and twin flame anchors retained. Bay is visual only, with no independent door motion.
 
 The aircraft models use a single cached faceted surface per type, with the shared unit armor UV palette and one unshaded aircraft material. Battle and AircraftPaint (editor/deployment) share mesh/material selection. Existing banking, pitch, shadows, trails, tracers and bomb runs remain untouched; no extra per-aircraft nodes, particles, lights, instance fields or draw calls. Check both mesh toggles, faction colors, tracers and wingtip wisps in motion, underside silhouette and bombing runs in Godot.
 
@@ -266,3 +266,5 @@ This visual leaves movement, facing, weapons and collision intact.
 ### Optional ground aura
 
 `UseGroundAura`, `GroundAuraScale` and `GroundAuraOpacity` are editable in Entity Editor → Appearance and size. Mobile Generator alone enables this by default: radius 1.4× its compiled footprint, peak intensity 0.16, gentle reactor-matched pulse. The shared ArmyRenderer aura batch follows live interpolated ground positions and removes dead units automatically; maximum 256 glows, lazy allocation. No shield coverage, lighting or combat changes. The small flat plane can intersect steep terrain, like blob shadows; no extra terrain queries. Reserve marching previews omit it until units enter the main battle.
+
+Aircraft refinement: enhanced default meshes use more neutral gunmetal and a stronger baked directional bevel contrast, with faction colors reserved for inset plates and restrained trim. Only cached mesh geometry and baked tones change; flight, hit/weapon anchors, exhaust, authored stats and legacy/custom mesh selection are unchanged. Owner visual validation pending.

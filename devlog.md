@@ -846,3 +846,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Added opt-in fake faction-tinted ground aura for Mobile Generator (1.4× footprint radius, 0.16 intensity), Entity Editor controls and one lazy 256-slot ArmyRenderer batch. Gentle shader pulse matches the shield reactor; no real lights or gameplay changes. Source review only; owner validation pending.
 
 - 2026-11-28 — BENCH0: Defaulted the standalone benchmark to 2,000 mixed-roster units and widened the ranks with a smaller opening gap. Source implemented, awaiting owner validation in Godot.
+
+- 2026-11-28 — Refined enhanced V-wing and Heavy Bomber with gunmetal-dominant hull/wings, faction inset armor, thicker wing sections, raised cockpits, layered nacelles and stronger baked directional bevels. V-wing central nozzle matches existing single flame; original wingspans, weapons, flight, exhaust and custom/legacy selection unchanged. Source-only review; owner validation pending.
