@@ -862,3 +862,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Commander morale and veterancy: Added live-strength and size-tier routing odds, sparse obstacle-aware retreat movement, and kill-based ranks with overhead chevrons and stars. Increased Rally Commander size by 15%. Source reviewed, awaiting in-game validation.
 
 - 2026-11-28 — SKIRMISH-BUDGET1: Added same-screen Blue army sliders, Fabricator-based credit pricing, session-only deployment rosters and undoable army-mode authoring. Assigned 1,000 Credits to the existing Clash and Offense maps and preserved their presets.
+
+- 2026-11-28 — Dense Forest and veterancy: Added a two-tree brush layer with concealment, ranged fire restrictions, and Tier 4+ movement blocking. Stacked veteran chevrons and scaled promotion thresholds by size tier.

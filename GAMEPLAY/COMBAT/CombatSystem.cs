@@ -186,6 +186,11 @@ public static class CombatSystem
             float beforeCooldown = units.Cooldown[i];
             units.Cooldown[i] = Mathf.Max(0, beforeCooldown - dt);
             ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
+            if ((type.Ranged || type.PrismBeam.Enabled) && units.InDenseForest(units.Position[i]))
+            {
+                visualsChanged |= units.SetPrismCharge(i, 0f);
+                continue;
+            }
             if (type.PrismBeam.Enabled)
             {
                 bool interrupted = commands?.HasCommand(i) == true && !commands.IsAttackMove(i);

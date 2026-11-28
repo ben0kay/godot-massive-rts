@@ -309,7 +309,7 @@ public sealed class SpatialGrid
         int enemies = EnemiesOf(faction);
         if (enemies == 0) return -1;
         if (!pursuitTreesReady) BuildPursuitTrees();
-        return FindNearestEnemy(units, position, enemies, -1);
+        return FindNearestEnemy(units, position, enemies, -1, concealment: units.Forest?.HasDense == true);
     }
 
     private void BuildPursuitTrees()

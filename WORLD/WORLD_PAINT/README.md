@@ -46,3 +46,7 @@ Terrain surface changes reseat the plants, while cliff edges, incompatible
 paint and building footprints suppress them. Shrinking a map hides out-of-bounds
 cells while retaining their paint data. An absent layer loads empty. The layer
 has no collision or combat effects.
+
+## Dense Forest
+
+Choose **Dense Forest** in the Terrain palette. Paint with the brush or rectangle fill. Each dense cell stores one flag and renders two deterministic offset trees in the existing batches. The dense layer uses separate, merged Tier 4+ movement blockers and keeps light-unit concealment and melee rules separate from ordinary forest.

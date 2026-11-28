@@ -220,7 +220,7 @@ internal partial class DreadnaughtCombat : Node3D
             while (checkedCount++ < CandidateLimit && candidates.MoveNext())
             {
                 int candidate = candidates.Current;
-                if (!units.IsCombatant(candidate)) continue;
+                if (!units.IsCombatant(candidate) || !units.CanDetectGroundTarget(mount, candidate)) continue;
                 float distance = ObstacleField.Xz(units.Position[candidate] - mount).LengthSquared();
                 if (distance < min * min || distance > best ||
                     (distance == best && gun.Target >= 0 && candidate >= gun.Target) ||
@@ -231,7 +231,7 @@ internal partial class DreadnaughtCombat : Node3D
         }
 
         int target = gun.Target;
-        if (target < 0 || !units.IsCombatant(target)) return;
+        if (target < 0 || !units.IsCombatant(target) || !units.CanDetectGroundTarget(mount, target)) return;
         Vector3 aim = Aim(target);
         Vector2 horizontal = ObstacleField.Xz(aim - mount);
         float distanceSquared = horizontal.LengthSquared();

@@ -60,6 +60,8 @@ public sealed class UnitState
     internal ForestCover Forest { get; set; }
     internal bool CircleUsesFacing { get; init; }
 
+    internal bool InDenseForest(Vector3 position) => Forest?.IsDense(position) == true;
+
     internal float ForestRangeMultiplier(Vector3 position) => Forest?.Contains(position) == true ? 0.65f : 1f;
 
     internal float RangedReach(Vector3 position, in UnitStats stats) => stats.Reach * ForestRangeMultiplier(position);
@@ -70,7 +72,8 @@ public sealed class UnitState
 
     internal BattleMorale Morale { get; init; }
     internal bool VeterancyEnabled { get; init; }
-    private byte[] kills, ranks;
+    private int[] kills;
+    private byte[] ranks;
     private bool[] retreating;
     private ulong[] promotedAt;
     internal readonly HashSet<int> BattleBadgeIds = new();
@@ -91,10 +94,13 @@ public sealed class UnitState
     {
         if (!VeterancyEnabled || (uint)attacker >= (uint)Count ||
             !IsCombatant(attacker) || Faction[attacker] == Faction[victim]) return;
-        kills ??= new byte[Health.Length];
+        kills ??= new int[Health.Length];
         ranks ??= new byte[Health.Length];
         int rank = ranks[attacker];
-        if (rank == PromotionKills.Length || ++kills[attacker] < PromotionKills[rank]) return;
+        if (rank == PromotionKills.Length) return;
+        float tier = Catalog[Type[attacker]].SizeTier;
+        int required = Mathf.CeilToInt(PromotionKills[rank] * (1f + .5f * Mathf.Max(0f, tier - 1f)));
+        if (++kills[attacker] < required) return;
         ranks[attacker]++;
         promotedAt ??= new ulong[Health.Length];
         promotedAt[attacker] = Time.GetTicksMsec();
@@ -149,11 +155,12 @@ public sealed class UnitState
     internal bool CanDetectGroundTarget(Vector3 observer, int target)
     {
         if (IsRetreating(target)) return false;
+        if (InDenseForest(Position[target]) && !InDenseForest(observer)) return false;
         var concealment = TargetTrench(target);
         return concealment == null || Trenches.Occupied(observer, includeRamps: true) == concealment;
     }
 
-    internal bool CanDetectGroundTargetFromOutsideTrench(int target) => !IsRetreating(target) && TargetTrench(target) == null;
+    internal bool CanDetectGroundTargetFromOutsideTrench(int target) => !IsRetreating(target) && !InDenseForest(Position[target]) && TargetTrench(target) == null;
 
     private TerrainTrench TargetTrench(int target)
     {

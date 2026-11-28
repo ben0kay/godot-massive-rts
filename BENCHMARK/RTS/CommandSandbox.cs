@@ -202,7 +202,7 @@ public partial class CommandSandbox : Node3D
         units.HeavyRubbleCells = paint?.HeavyRubbleCells;
         units.HeavyRubbleSpeed = paint?.HeavyRubbleSpeed ?? 0.75f;
         buildings = new CommandBuildings(this, units, movement, CitadelHealth, ReadAuthoredWalls(groundForPlay: true), GetNodeOrNull<Node3D>("Citadel"),
-            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
+            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(paint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>()).Concat(GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
         units.Wrecks.SeedAuthored(this, terrain);
         buildings.RefreshWreckObstacles();
         if (GetNodeOrNull<Node3D>("StartingFabricators") is Node3D fabricators)

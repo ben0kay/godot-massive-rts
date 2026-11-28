@@ -139,7 +139,7 @@ public partial class ArmyRenderer : Node3D
         int batchCount = typeCount * Factions.Count;
         batchStrides = new int[batchCount];
         for (int b = 0; b < batchCount; b++)
-            batchStrides[b] = units.Catalog.IndependentPrimary(b % typeCount).HasValue || WalkEnabled(b % typeCount) || (animateHexagonAttack && b % typeCount == RuntimeUnitCatalog.Hexagon) ||
+            batchStrides[b] = units.Forest?.HasDense == true || units.Catalog.IndependentPrimary(b % typeCount).HasValue || WalkEnabled(b % typeCount) || (animateHexagonAttack && b % typeCount == RuntimeUnitCatalog.Hexagon) ||
                 (animatePrismWeapon && b % typeCount == RuntimeUnitCatalog.PrismLance)
                 ? InfantryWalkStride : InstanceStride;
         members = new int[batchCount][];
@@ -257,7 +257,10 @@ public partial class ArmyRenderer : Node3D
                     mesh.VisibleInstanceCount = 0;
                 }
                 for (int slot = 0; slot < counts[b]; slot++)
-                    WriteShadow(b, slot, GroundPose(members[b][slot]));
+                {
+                    Vector3 position = GroundPose(members[b][slot]);
+                    WriteShadow(b, slot, position, units.InDenseForest(position));
+                }
                 UploadShadows(b);
             }
             if (shadowBatches[b] != null) shadowBatches[b].Visible = visible;
@@ -267,7 +270,7 @@ public partial class ArmyRenderer : Node3D
     private Vector3 GroundPose(int id) => hasPreviousPose && poseBlend < 1f
         ? previousPositions[id].Lerp(units.Position[id], poseBlend) : units.Position[id];
 
-    private void WriteShadow(int batch, int slot, Vector3 position)
+    private void WriteShadow(int batch, int slot, Vector3 position, bool concealed)
     {
         float[] buffer = shadowBuffers[batch];
         int offset = slot * ShadowStride;
@@ -275,6 +278,7 @@ public partial class ArmyRenderer : Node3D
         UnitOutline outline = units.Catalog[type].Outline;
         float size = type == RuntimeUnitCatalog.Hexagon ? HexagonShadowScale
             : type == RuntimeUnitCatalog.Pentagon ? PentagonShadowScale : SoldierShadowScale;
+        if (concealed) size = 0f;
         buffer[offset] = outline.RadiusX * 1.45f * size;
         buffer[offset + 5] = 1f;
         buffer[offset + 10] = outline.RadiusZ * 1.15f * size;
@@ -402,7 +406,8 @@ public partial class ArmyRenderer : Node3D
     private void Write(int id, int batch, int slot)
     {
         Vector3 position = GroundPose(id);
-        if (shadowsEnabled) WriteShadow(batch, slot, position);
+        bool concealed = units.InDenseForest(position);
+        if (shadowsEnabled) WriteShadow(batch, slot, position, concealed);
         int stride = batchStrides[batch];
         int offset = slot * stride;
         float[] buffer = buffers[batch];
@@ -414,6 +419,8 @@ public partial class ArmyRenderer : Node3D
         if (stride == InfantryWalkStride)
         {
             Vector2 walk = WalkEnabled(type) ? infantryWalkPose[id] : Vector2.Zero;
+            // W is independent of the walk, turret, and fracture channels.
+            buffer[offset + 19] = concealed ? (units.Faction[id] == Factions.Blue ? .30f : .80f) : 0f;
             buffer[offset + 16] = walk.X;
             buffer[offset + 17] = walk.Y;
             // Custom Z is type-local: Hexagon stomp or Prism's real charge fraction.
@@ -565,7 +572,7 @@ public partial class ArmyRenderer : Node3D
                 mesh.SetInstanceTransform(slot, new Transform3D(basis, position));
                 mesh.SetInstanceColor(slot, new Color(buffer[offset + 12], buffer[offset + 13], buffer[offset + 14], buffer[offset + 15]));
                 if (stride == InfantryWalkStride)
-                    mesh.SetInstanceCustomData(slot, new Color(buffer[offset + 16], buffer[offset + 17], buffer[offset + 18], 0f));
+                    mesh.SetInstanceCustomData(slot, new Color(buffer[offset + 16], buffer[offset + 17], buffer[offset + 18], buffer[offset + 19]));
             }
         }
         if (mesh.VisibleInstanceCount != visible) mesh.VisibleInstanceCount = visible;

@@ -1,6 +1,7 @@
 // Owns level-local paint and builds matching visuals and gameplay footprints.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Cells = Godot.Collections.Array<Godot.Vector2I>;
 
@@ -24,6 +25,10 @@ public partial class WorldPaint : Node3D
     internal float RoadSpeedMultiplier => 1f + (data != null && float.IsFinite(data.RoadSpeedBonus)
         ? Mathf.Clamp(data.RoadSpeedBonus, 0f, 0.5f) : 0.2f);
     private Node3D forestView;
+    internal ObstacleRectangle[] DenseForestBlockers { get; private set; } = Array.Empty<ObstacleRectangle>();
+    internal static bool ValidDenseForest(HashSet<Vector2I> cells) =>
+        cells.Count == 0 || ObstacleCellCompiler.Merge(cells, CellSize, MaxPaintedRectangles * 4) != null;
+
     internal ForestCover Forest { get; private set; }
     internal ObstacleRectangle[] MovementWater { get; private set; } = Array.Empty<ObstacleRectangle>();
     internal Rect2[] BridgeAreas { get; private set; } = Array.Empty<Rect2>();
@@ -112,7 +117,7 @@ public partial class WorldPaint : Node3D
             if (!Contains(cell)) return new[] { "Some road cells lie beyond this map." };
         foreach (var cell in data.MarshCells)
             if (!Contains(cell)) return new[] { "Some marsh cells lie beyond this map." };
-        foreach (var cell in data.ForestCells)
+        foreach (var cell in data.ForestCells.Concat(data.DenseForestCells))
             if (!Contains(cell)) return new[] { "Some forest cells lie beyond this map." };
         foreach (var layer in new[] { data.IndustrialWallCells, data.BlueWallCells, data.RedWallCells })
             foreach (var cell in layer)
@@ -237,10 +242,18 @@ public partial class WorldPaint : Node3D
     private void RebuildForest()
     {
         var cells = new HashSet<Vector2I>(data?.ForestCells ?? new Cells());
+        var dense = new HashSet<Vector2I>(data?.DenseForestCells ?? new Cells());
+        dense.RemoveWhere(cell => !Contains(cell));
+        dense.ExceptWith(data?.RockCells ?? new Cells());
+        dense.ExceptWith(data?.WaterCells ?? new Cells());
+        cells.UnionWith(dense);
         cells.RemoveWhere(cell => !Contains(cell));
         cells.ExceptWith(data?.RockCells ?? new Cells());
         cells.ExceptWith(data?.WaterCells ?? new Cells());
-        if (cells.Count > MaxPaintedCells) cells.Clear();
+        if (cells.Count > MaxPaintedCells) { cells.Clear(); dense.Clear(); }
+        DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxPaintedRectangles * 4)
+            ?.Select(area => area with { MinimumBlockingTier = 4f, AllowInteriorEscape = true }).ToArray()
+            ?? Array.Empty<ObstacleRectangle>();
         if (forestView == null)
         {
             if (cells.Count == 0) return;
@@ -249,7 +262,16 @@ public partial class WorldPaint : Node3D
             forestView.GlobalTransform = Transform3D.Identity;
             Forest = new ForestCover(forestView);
         }
-        Forest.Rebuild(cells, Surface);
+        var blocked = new HashSet<Vector2I>();
+        if (dense.Count > 0 && data != null)
+        {
+            blocked.UnionWith(data.RockCells);
+            blocked.UnionWith(data.WaterCells);
+            blocked.UnionWith(data.IndustrialWallCells);
+            blocked.UnionWith(data.BlueWallCells);
+            blocked.UnionWith(data.RedWallCells);
+        }
+        Forest.Rebuild(cells, dense, Surface, GridEdge, blocked);
     }
 
     internal HashSet<Vector2I> CollectMarshCells()

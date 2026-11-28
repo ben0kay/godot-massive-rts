@@ -185,6 +185,7 @@ public partial class BenchmarkArena
         if (HasCitadelObjective && offenseCitadelSlot < 0) campaignMapError = "This battle requires exactly one objective Citadel.";
         autoBattlerTrenchBlockers = map.GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>();
         autoBattlerPaintCollision = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerWater).Concat(autoBattlerTrenchBlockers)
+            .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>())
             .Concat(autoBattlerDefenses.Select(defense => defense.Footprint(buildings)))
             .Concat(BuildingRuin.AuthoredOn(map).Select(ruin => new ObstacleRectangle
                 { WorldBounds = ruin.BoundsAt(ruin.GlobalPosition) })));
@@ -220,6 +221,7 @@ public partial class BenchmarkArena
             .Select(structure => structure.Area) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
         autoBattlerSight = BuildAutoBattlerField(cover);
-        SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers), autoBattlerPaint?.BridgeAreas), null);
+        SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
+            .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>()), autoBattlerPaint?.BridgeAreas), null);
     }
 }

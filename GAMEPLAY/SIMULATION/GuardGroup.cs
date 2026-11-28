@@ -83,6 +83,14 @@ public sealed class GuardGroup
             float rangedReach = type.Ranged ? units.RangedReach(id, type) : 0f;
             float engagementRadiusSquared = type.Ranged ? rangedReach * rangedReach : radiusSquared;
             bool engaging = IsEngaging(units, id, target, anchor, engagementRadiusSquared);
+            Vector3 exit = default;
+            bool leaveForest = type.Ranged && !hardGuard && engaging &&
+                units.Forest?.TryDenseExit(position, out exit) == true;
+            if (leaveForest)
+            {
+                post = posts[id - Start] = exit;
+                anchor = ObstacleField.Xz(post);
+            }
             if (!engaging)
             {
                 units.Target[id] = -1;
@@ -94,9 +102,9 @@ public sealed class GuardGroup
             }
             if (hardGuard && type.Ranged && engaging && anchor.DistanceSquaredTo(from) <= 0.04f) continue;
             if (hardGuard && type.Ranged) engaging = false;
-            Vector2 destination = engaging ? ObstacleField.Xz(units.Position[target]) : anchor;
+            Vector2 destination = engaging && !leaveForest ? ObstacleField.Xz(units.Position[target]) : anchor;
             float stop = 0f;
-            if (engaging)
+            if (engaging && !leaveForest)
             {
                 float reach = type.Ranged ? units.RangedReach(id, type) :
                     CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, separationGap);

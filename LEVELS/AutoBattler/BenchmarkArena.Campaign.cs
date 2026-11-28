@@ -144,8 +144,8 @@ public partial class BenchmarkArena
             return "Place the entire soldier footprint inside the Blue deployment area.";
 
         Vector2 point = ObstacleField.Xz(position);
-        if (autoBattlerPaintCollision?.IntersectsCircle(point, radius) == true)
-            return "The soldier footprint overlaps water, rock, a wall, or a defense.";
+        if (autoBattlerPaintCollision?.ForTier(unit.SizeTier).IntersectsCircle(point, radius) == true)
+            return "The soldier footprint overlaps blocked terrain or a defense.";
 
         var center = DeploymentCell(position);
         int extent = Mathf.CeilToInt((radius + catalog.MaxFootprint) / DeploymentLayout.CellSize);

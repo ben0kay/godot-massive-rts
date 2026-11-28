@@ -28,11 +28,13 @@ uniform float darkness : hint_range(0.0, 1.0) = 0.84;
 varying vec2 surface_point;
 varying float upper_facet;
 varying flat float fracture;
+varying flat float concealment;
 
 void vertex() {
     surface_point = VERTEX.xz / max(half_extent, vec2(0.01));
     upper_facet = smoothstep(0.08, 0.6, NORMAL.y);
     fracture = round(COLOR.a * 255.0);
+    concealment = INSTANCE_CUSTOM.w;
     bool stomping = false;
     if (infantry_attack) {
         float swing = floor(fracture / 16.0);
@@ -208,6 +210,11 @@ global uniform float battlefield_ambient_fill;
 #endif
 
 void fragment() {
+    // Screen-door coverage preserves the opaque depth path and avoids sorting unit batches.
+    if (concealment > 0.0) {
+        float pattern = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+        if (pattern < concealment) discard;
+    }
     vec3 tint = COLOR.rgb * armor_tint.rgb;
     ALBEDO = (use_two_tone_armor || UV.x > 8.5) ? unit_armor_albedo(tint, UV) : COLOR.rgb;
     if (show_fracture && fracture >= 4.0 && fracture < 16.0 && upper_facet > 0.0) {

@@ -931,19 +931,20 @@ public partial class BenchmarkArena : Node3D
     {
         for (int i = first; i < units.Count; i++)
         {
-            float radius = catalog[units.Type[i]].Footprint;
-            if (!ValidGroundPoint(units.Position[i], radius) ||
-                (mode == BenchmarkMode.Movement && !ValidGroundPoint(units.Goal[i], radius)))
+            ref readonly var type = ref catalog[units.Type[i]];
+            if (!ValidGroundPoint(units.Position[i], type) ||
+                (mode == BenchmarkMode.Movement && !ValidGroundPoint(units.Goal[i], type)))
                 return false;
         }
         return true;
     }
 
-    private bool ValidGroundPoint(Vector3 position, float radius)
+    private bool ValidGroundPoint(Vector3 position, in UnitStats type)
     {
+        float radius = type.Footprint;
         float edge = obstacles?.Boundary ?? autoBattlerPlaytestMap.MapSize * 0.5f;
         return Mathf.Abs(position.X) + radius <= edge && Mathf.Abs(position.Z) + radius <= edge &&
-            obstacles?.IntersectsCircle(ObstacleField.Xz(position), radius) != true;
+            obstacles?.ForTier(type.SizeTier).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
     }
 
     private void AcquireGuards(int acquisitionStep)

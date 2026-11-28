@@ -10,7 +10,7 @@ namespace MassiveRts;
 
 public partial class LevelEditor
 {
-    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth }
+    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest }
     private const float Grid = DeploymentLayout.CellSize;
     private Tool tool;
     private Node3D selected, layout;
@@ -21,8 +21,9 @@ public partial class LevelEditor
     private GeothermalVent ventSelection;
     private float ventPlacementRadius = 7f;
     private Vector2I? previousCell;
-    private (Cells Rocks, Cells Water, Cells Forest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue)? beforePaint;
-    private HashSet<Vector2I> rocks, water, forest, marsh, roads, deployment;
+    private (Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue)? beforePaint;
+    private bool denseForestRectangle;
+    private HashSet<Vector2I> rocks, water, forest, denseForest, marsh, roads, deployment;
     private bool marshRectangle, rubbleRectangle, roadRectangle;
     private int rubbleDensity = 65;
     private WorldPaint.RubbleKind rubbleKind = WorldPaint.RubbleKind.Small;
@@ -53,7 +54,7 @@ public partial class LevelEditor
                 Tool.RedOrders => "Red orders",
                 Tool.Bridge => "Draw bridge",
                 Tool.DeploymentLine => "Set deployment line",
-                Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
+                Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.DenseForest => "Dense Forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
                 Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Trench => "Trench", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
                 Tool.Deployment => "Paint Blue deployment zone", Tool.Move => "Move selection",
                 Tool.Camera => "Place opening camera", Tool.Carbon => "Place Carbon deposit",
@@ -217,6 +218,7 @@ public partial class LevelEditor
             case Tool.Rock:
             case Tool.Water:
             case Tool.Forest:
+            case Tool.DenseForest:
             case Tool.Marsh:
             case Tool.Road:
             case Tool.Undergrowth:
@@ -225,14 +227,15 @@ public partial class LevelEditor
             case Tool.Erase:
                 if (tool == Tool.Rubble) RubbleControls();
                 if (tool == Tool.Undergrowth) UndergrowthControls();
-                if (tool is Tool.Marsh or Tool.Road)
+                if (tool is Tool.Marsh or Tool.Road or Tool.DenseForest)
                 {
-                    var rectangle = new CheckBox { Text = "Rectangle fill", ButtonPressed = tool == Tool.Road ? roadRectangle : marshRectangle };
+                    var rectangle = new CheckBox { Text = "Rectangle fill", ButtonPressed = tool == Tool.DenseForest ? denseForestRectangle : tool == Tool.Road ? roadRectangle : marshRectangle };
                     context.AddChild(rectangle);
                     rectangle.Toggled += enabled =>
                     {
                         EndPaint();
-                        if (tool == Tool.Road) roadRectangle = enabled;
+                        if (tool == Tool.DenseForest) denseForestRectangle = enabled;
+                        else if (tool == Tool.Road) roadRectangle = enabled;
                         else marshRectangle = enabled;
                     };
                 }
@@ -478,7 +481,7 @@ public partial class LevelEditor
         if ((tool is Tool.Wall or Tool.FactionWall or Tool.Barricade) && HandleWallPaint(input)) return;
         if (tool == Tool.Bridge && HandleBridge(input)) return;
         if (tool == Tool.Trench && HandleTrench(input)) return;
-        if ((tool == Tool.Marsh && marshRectangle || tool == Tool.Rubble && rubbleRectangle || tool == Tool.Road && roadRectangle || tool == Tool.Undergrowth && undergrowthRectangle) && HandleSceneryRectangle(input)) return;
+        if ((tool == Tool.DenseForest && denseForestRectangle || tool == Tool.Marsh && marshRectangle || tool == Tool.Rubble && rubbleRectangle || tool == Tool.Road && roadRectangle || tool == Tool.Undergrowth && undergrowthRectangle) && HandleSceneryRectangle(input)) return;
         if (tool == Tool.Elevation && HandleElevation(input)) return;
         if (tool == Tool.TieredElevation && HandleTieredElevation(input)) return;
         if (tool == Tool.Cliff && HandleCliffPaint(input))
@@ -518,7 +521,7 @@ public partial class LevelEditor
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (tool is Tool.Rock or Tool.Water or Tool.Forest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment ||
+        if (tool is Tool.Rock or Tool.Water or Tool.Forest or Tool.DenseForest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment ||
             (tool == Tool.Erase && (mouse.ButtonIndex == MouseButton.Right || Pick(hit) == null)))
         {
             BeginPaint();
@@ -584,7 +587,7 @@ public partial class LevelEditor
 
     private void ShowCursor(Vector3 point)
     {
-        bool brush = tool is Tool.Wall or Tool.Rock or Tool.Water or Tool.Forest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment or Tool.Erase;
+        bool brush = tool is Tool.Wall or Tool.Rock or Tool.Water or Tool.Forest or Tool.DenseForest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment or Tool.Erase;
         var position = brush ? new Vector3((Cell(point).X + 0.5f) * Grid, 0, (Cell(point).Y + 0.5f) * Grid) : Snap(point);
         position.Y = Surface(position) + 0.13f;
         cursor.GlobalPosition = position;
@@ -605,10 +608,11 @@ public partial class LevelEditor
     private void BeginPaint()
     {
         EndPaint();
-        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
+        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
         rocks = new(paint.Data.RockCells);
         water = new(paint.Data.WaterCells);
         forest = new(paint.Data.ForestCells);
+        denseForest = new(paint.Data.DenseForestCells);
         marsh = new(paint.Data.MarshCells);
         roads = new(paint.Data.RoadCells);
         undergrowth = new Rubble(paint.Data.UndergrowthCells);
@@ -637,6 +641,8 @@ public partial class LevelEditor
                 if (tool == Tool.Erase || (erase && tool == Tool.Rock)) changed |= rocks.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Water)) changed |= water.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Forest)) changed |= forest.Remove(next);
+                if (tool == Tool.Erase || ((tool is Tool.Rock or Tool.Water) && !erase)) changed |= denseForest.Remove(next);
+                if (tool == Tool.DenseForest) changed |= PaintDenseForest(next, erase);
                 if (tool == Tool.Erase || (erase && tool == Tool.Marsh)) changed |= marsh.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Deployment)) changed |= deployment.Remove(next);
                 if (tool is Tool.Road or Tool.Erase) changed |= PaintRoadCell(next, erase || tool == Tool.Erase);
@@ -652,7 +658,7 @@ public partial class LevelEditor
                 }
                 if (tool == Tool.Rock) { changed |= forest.Remove(next); changed |= water.Remove(next); changed |= rocks.Add(next); }
                 if (tool == Tool.Water) { changed |= forest.Remove(next); changed |= rocks.Remove(next); changed |= water.Add(next); }
-                if (tool == Tool.Forest) { changed |= rocks.Remove(next); changed |= water.Remove(next); changed |= forest.Add(next); }
+                if (tool == Tool.Forest) { changed |= rocks.Remove(next); changed |= water.Remove(next); changed |= denseForest.Remove(next); changed |= forest.Add(next); }
                 if (tool == Tool.Deployment && map.AutoBattlerRules.AllowsSide(
                     new Vector3((next.X + 0.5f) * Grid, 0, (next.Y + 0.5f) * Grid), Grid * 0.5f, blue: true))
                     changed |= deployment.Add(next);
@@ -738,6 +744,15 @@ public partial class LevelEditor
     private bool PaintRoadCell(Vector2I cell, bool erase) =>
         erase ? roads.Remove(cell) : !rocks.Contains(cell) && !water.Contains(cell) && roads.Add(cell);
 
+    private bool PaintDenseForest(Vector2I cell, bool erase)
+    {
+        if (erase) return denseForest.Remove(cell);
+        bool changed = rocks.Remove(cell);
+        changed |= water.Remove(cell);
+        changed |= forest.Remove(cell);
+        return denseForest.Add(cell) || changed;
+    }
+
     private void FillSceneryRectangle(Vector2I start, Vector2I end, bool erase)
     {
         BeginPaint();
@@ -747,7 +762,8 @@ public partial class LevelEditor
         {
             var cell = new Vector2I(x, z);
             if (!paint.Contains(cell)) continue;
-            if (tool == Tool.Undergrowth) paintPreviewPending |= PaintUndergrowth(cell, erase);
+            if (tool == Tool.DenseForest) paintPreviewPending |= PaintDenseForest(cell, erase);
+            else if (tool == Tool.Undergrowth) paintPreviewPending |= PaintUndergrowth(cell, erase);
             else if (tool == Tool.Rubble) paintPreviewPending |= PaintRubbleCell(cell, erase);
             else if (tool == Tool.Road) paintPreviewPending |= PaintRoadCell(cell, erase);
             else if (erase) paintPreviewPending |= marsh.Remove(cell);
@@ -763,7 +779,8 @@ public partial class LevelEditor
         paintPreviewPending = false;
         paintPreviewCooldown = PaintPreviewInterval;
         if (undergrowth.Count > WorldPaint.MaxPaintedCells ||
-            (tool != Tool.Undergrowth && !paint.TryMerge(new(rocks), new(water), out _, out _)) || forest.Count > WorldPaint.MaxPaintedCells ||
+            (tool != Tool.Undergrowth && !paint.TryMerge(new(rocks), new(water), out _, out _)) || forest.Count + denseForest.Count > WorldPaint.MaxPaintedCells ||
+            !WorldPaint.ValidDenseForest(denseForest) ||
             marsh.Count > WorldPaint.MaxPaintedCells || roads.Count > WorldPaint.MaxPaintedCells || !WorldPaint.ValidRubble(rubble) || deployment.Count > WorldPaint.MaxPaintedCells)
         {
             beforePaint = null;
@@ -775,7 +792,7 @@ public partial class LevelEditor
         paintChanged = true;
         var rubbleSnapshot = new Rubble();
         foreach (var entry in rubble) rubbleSnapshot.Add(entry.Key, entry.Value);
-        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment)),
+        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(denseForest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment)),
             refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth);
     }
 
@@ -792,13 +809,13 @@ public partial class LevelEditor
         beforePaint = null;
         previousCell = null;
         if (!paintChanged) return;
-        (Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
+        (Cells, Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
         bool refreshLayout = tool is Tool.Deployment or Tool.Erase or Tool.Rubble;
         bool undergrowthOnly = tool == Tool.Undergrowth;
         Remember(() => SetPaint(previous, refreshLayout, undergrowthOnly), () => SetPaint(next, refreshLayout, undergrowthOnly));
     }
 
-    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue) cells, bool refreshLayout = true, bool undergrowthOnly = false)
+    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue) cells, bool refreshLayout = true, bool undergrowthOnly = false)
     {
         if (undergrowthOnly)
         {
@@ -810,6 +827,7 @@ public partial class LevelEditor
         paint.Data.RockCells = cells.Rocks;
         paint.Data.WaterCells = cells.Water;
         paint.Data.ForestCells = cells.Forest;
+        paint.Data.DenseForestCells = cells.DenseForest;
         paint.Data.MarshCells = cells.Marsh;
         paint.Data.RoadCells = cells.Road;
         bool rubbleChanged = paint.Data.RubbleCells.Count != cells.Rubble.Count ||

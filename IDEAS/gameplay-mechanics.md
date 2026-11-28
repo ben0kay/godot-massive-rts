@@ -67,13 +67,13 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 
 ## Kill-based unit veterancy
 
-- **Status — Source implemented for ground units in tactical battles and combat Benchmark.** Ranks 1–10 require 5, 25, 35, 45, 55, 65, 75, 85, 95, and 100 confirmed enemy ground-unit kills. Each rank adds 3% damage, capped at 30%. Rank is battle-local.
-- Credit kills through the shared damage path, including delayed ground projectiles and splash. Ranks 1–5 show chevrons, and ranks 6–10 show one to five stars. Promotions briefly glow. The overlay uses one draw node and caps screen markers.
+- **Status — Source implemented for ground units in tactical battles and combat Benchmark.** Tier 1 ranks 1–10 require 5, 25, 35, 45, 55, 65, 75, 85, 95, and 100 confirmed enemy ground-unit kills. Each size tier above Tier 1 adds 50% to the base threshold, rounded up. Each rank adds 3% damage, capped at 30%. Rank is battle-local.
+- Credit kills through the shared damage path, including delayed ground projectiles and splash. Ranks 1–5 show stacked chevrons, and ranks 6–10 show one to five stars. Promotions briefly glow. The overlay uses one draw node and caps screen markers.
 
 ## Dense forest concealment and melee-only combat
 
-- **Proposal** — Add a distinct dense forest terrain type, authored with a [dense forest brush](level-editor.md#dense-forest-brush). Enemy units outside cannot detect/acquire units inside. Ranged attacks from units inside are completely disabled, not merely range-reduced; melee remains enabled inside. Ordinary forest behavior remains unchanged.
-- Integrate concealment into existing target eligibility, cached-target validation and attack execution; invalidate targets when they become concealed. Do not add per-unit raycasts or global scans. Use compiled terrain masks and cached membership. Ranged units must not get permanently stuck attempting forbidden attacks; define movement/exit behavior and interactions with indirect fire, splash, aircraft, shields and boundary-crossing melee before implementation. Dense forest movement penalty remains tunable.
+- **Status — Source implemented.** Dense Forest uses two staggered trees per paint cell. Outside units cannot acquire concealed ground occupants. Melee works inside and ranged weapons cannot fire from inside. Existing projectile impacts and area damage can still hit occupants.
+- Dense forest is an impassable navigation and deployment obstacle for Tier 4+ ground units. Lighter units retain ordinary forest movement penalties. Blue occupants use 70% dithered coverage and other factions use 20%. Aircraft keep their existing flight clearance.
 
 ## Opt-in directional damage for heavy units
 

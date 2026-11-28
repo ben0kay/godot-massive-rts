@@ -99,6 +99,7 @@ public sealed class ProjectileSystem
 
     private bool Launch(int shooter, UnitState units, Vector3 aim, in UnitStats type, bool againstStructure)
     {
+        if (units.InDenseForest(units.Position[shooter])) return false;
         var mounts = units.Catalog.PrimaryRockets(units.Type[shooter]);
         int projectile = type.ProjectileType;
         float shotDamage = type.Damage;

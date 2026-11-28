@@ -36,6 +36,7 @@ internal sealed partial class BattleBadges : Node2D
         foreach (int id in units.BattleBadgeIds)
         {
             if (++checkedCount > VisibleLimit * 8) break;
+            if (units.Faction[id] != Factions.Blue && units.InDenseForest(units.Position[id])) continue;
             ref readonly var type = ref units.Catalog[units.Type[id]];
             Vector3 anchor = units.Position[id] + Vector3.Up * (type.Height + .35f);
             if (camera.IsPositionBehind(anchor)) continue;
@@ -60,7 +61,8 @@ internal sealed partial class BattleBadges : Node2D
                 float spacing = stars ? 8f : 6f;
                 for (int n = 0; n < count; n++)
                 {
-                    Vector2 mark = center + Vector2.Right * ((n - (count - 1) * .5f) * spacing);
+                    Vector2 mark = stars ? center + Vector2.Right * ((n - (count - 1) * .5f) * spacing)
+                        : center + Vector2.Up * (n * 4f);
                     if (stars)
                     {
                         for (int point = 0; point < Star.Length; point++)

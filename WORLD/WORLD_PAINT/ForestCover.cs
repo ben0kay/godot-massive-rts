@@ -8,7 +8,43 @@ internal sealed class ForestCover
 {
     private const float CrownRadius = 0.56f;
     private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared);
-    private readonly Dictionary<Vector2I, Tree> trees = new();
+    private readonly Dictionary<Vector2I, (Tree First, Tree Second)> trees = new();
+    private HashSet<Vector2I> dense = new();
+    private readonly Dictionary<Vector2I, Vector2I> exits = new();
+    private static readonly Vector2I[] Neighbors = { Vector2I.Up, Vector2I.Left, Vector2I.Right, Vector2I.Down };
+    internal bool HasDense => dense.Count != 0;
+
+    internal bool IsDense(Vector3 point) => HasDense && dense.Contains(Cell(point));
+    internal bool TryDenseExit(Vector3 point, out Vector3 destination)
+    {
+        destination = default;
+        if (!HasDense || !exits.TryGetValue(Cell(point), out var exit)) return false;
+        Vector2 center = ((Vector2)exit + Vector2.One * .5f) * WorldPaint.CellSize;
+        destination = new Vector3(center.X, point.Y, center.Y);
+        return true;
+    }
+
+    private void BuildExits(int gridEdge, HashSet<Vector2I> blocked)
+    {
+        exits.Clear();
+        if (!HasDense) return;
+        var queue = new Queue<Vector2I>();
+        foreach (var cell in dense)
+        foreach (var direction in Neighbors)
+        {
+            Vector2I neighbor = cell + direction;
+            if (neighbor.X < -gridEdge || neighbor.X >= gridEdge || neighbor.Y < -gridEdge || neighbor.Y >= gridEdge ||
+                blocked.Contains(neighbor) || dense.Contains(neighbor) || !exits.TryAdd(cell, neighbor)) continue;
+            queue.Enqueue(cell);
+            break;
+        }
+        while (queue.TryDequeue(out var cell))
+        foreach (var direction in Neighbors)
+        {
+            Vector2I neighbor = cell + direction;
+            if (dense.Contains(neighbor) && exits.TryAdd(neighbor, exits[cell])) queue.Enqueue(neighbor);
+        }
+    }
     private Rect2I visibilityBounds;
     private HashSet<int> faded = new(), nearby = new();
     private readonly MultiMesh trunks, crowns, shadows;
@@ -53,20 +89,23 @@ internal sealed class ForestCover
     }
 
     // Keep the native render objects attached for the map's lifetime.
-    internal void Rebuild(HashSet<Vector2I> cells, TerrainHeightField surface)
+    internal void Rebuild(HashSet<Vector2I> cells, HashSet<Vector2I> denseCells, TerrainHeightField surface, int gridEdge, HashSet<Vector2I> blocked)
     {
         ResetMotion();
+        dense = denseCells;
+        BuildExits(gridEdge, blocked);
         trees.Clear();
         faded.Clear();
         nearby.Clear();
         timeUntilRefresh = 0f;
         groundCover.Mesh = ForestFloor.Build(cells, surface);
-        if (cells.Count > trunks.InstanceCount)
+        int treeCount = cells.Count + dense.Count;
+        if (treeCount > trunks.InstanceCount)
         {
-            int capacity = System.Math.Max(cells.Count, trunks.InstanceCount * 2);
+            int capacity = System.Math.Max(treeCount, trunks.InstanceCount * 2);
             trunks.InstanceCount = crowns.InstanceCount = shadows.InstanceCount = capacity;
         }
-        trunks.VisibleInstanceCount = crowns.VisibleInstanceCount = shadows.VisibleInstanceCount = cells.Count;
+        trunks.VisibleInstanceCount = crowns.VisibleInstanceCount = shadows.VisibleInstanceCount = treeCount;
         if (cells.Count == 0)
         {
             visibilityBounds = default;
@@ -76,15 +115,27 @@ internal sealed class ForestCover
         float Ground(Vector2 point) => surface?.At(point.X, point.Y) ?? 0f;
         Vector3 OnGround(Vector2 point) => new(point.X, Ground(point) + 0.06f, point.Y);
         Vector2I min = new(int.MaxValue, int.MaxValue), max = new(int.MinValue, int.MinValue);
+        int index = 0;
         foreach (var cell in cells)
         {
             min = new Vector2I(System.Math.Min(min.X, cell.X), System.Math.Min(min.Y, cell.Y));
             max = new Vector2I(System.Math.Max(max.X, cell.X), System.Math.Max(max.Y, cell.Y));
-            int index = trees.Count;
             uint seed = unchecked(((uint)cell.X * 0x9E3779B9u) ^ ((uint)cell.Y * 0x85EBCA6Bu));
             seed ^= seed >> 16;
+            bool pair = dense.Contains(cell);
+            // Use opposite inner corners with a stable diagonal and a slight size reduction.
+            Vector2 diagonal = new(.23f, (seed & 1) == 0 ? .23f : -.23f);
+            var first = AddTree(cell, seed, pair, diagonal);
+            var second = pair ? AddTree(cell, seed ^ 0xA511E9B3u, true, -diagonal) : new Tree(-1, default, 0);
+            trees.Add(cell, (first, second));
+        }
+        visibilityBounds = new Rect2I(min, max - min + Vector2I.One);
+
+        Tree AddTree(Vector2I cell, uint seed, bool pair, Vector2 diagonal)
+        {
             float height = 0.65f + (seed & 255) / 255f * 1.10f;
             float width = 0.72f + ((seed >> 8) & 255) / 255f * 0.51f;
+            if (pair) width *= .74f;
             Vector2 low = (Vector2)cell * cellSize;
             // Jitter only the tree visuals, not the forest cell or its gameplay effects.
             // Stable per-cell hashing keeps trees in the same place after save/reload.
@@ -94,7 +145,7 @@ internal sealed class ForestCover
             jitter ^= jitter >> 15;
             Vector2 offset = new((jitter & 0xFFFFu) / 65535f * 2f - 1f,
                 (jitter >> 16) / 65535f * 2f - 1f);
-            Vector2 center = low + Vector2.One * (cellSize * 0.5f) + offset * (cellSize * 0.15f);
+            Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (pair ? diagonal + offset * .015f : offset * .15f) * cellSize;
             // Vary the silhouette independently of the position hash. Keep the maximum
             // crown radius unchanged so occupancy can still use the painted cell.
             uint shape = unchecked(jitter * 0x9E3779B9u + 0x85EBCA6Bu);
@@ -106,7 +157,6 @@ internal sealed class ForestCover
             var crownBasis = new Basis(Vector3.Up, yaw) *
                 Basis.Identity.Scaled(new Vector3(width, crownHeight, width * narrow));
             float radius = CrownRadius * width;
-            trees.Add(cell, new Tree(index, center, radius * radius));
             float ground = Ground(center);
             trunks.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
                 new Vector3(center.X, ground + height * 0.5f, center.Y)));
@@ -122,9 +172,8 @@ internal sealed class ForestCover
             trunks.SetInstanceColor(index, Colors.White);
             crowns.SetInstanceColor(index, Colors.White);
             crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
-
+            return new Tree(index++, center, radius * radius);
         }
-        visibilityBounds = new Rect2I(min, max - min + Vector2I.One);
     }
 
     private static Mesh PineCrown(Material material)
@@ -290,8 +339,14 @@ internal sealed class ForestCover
             }
             Vector2I cell = Cell(position);
             // The crown fits inside its cell even at maximum scale and jitter.
-            if (!visibilityBounds.HasPoint(cell) || !trees.TryGetValue(cell, out var tree)) continue;
+            if (!visibilityBounds.HasPoint(cell) || !trees.TryGetValue(cell, out var pair)) continue;
             var direction = new Vector2(travel.X, travel.Z);
+            var point = new Vector2(position.X, position.Z);
+            SampleTree(pair.First, direction, point);
+            if (pair.Second.Index >= 0) SampleTree(pair.Second, direction, point);
+        }
+        void SampleTree(Tree tree, Vector2 direction, Vector2 point)
+        {
             if (direction.LengthSquared() > 0.0025f && movingTrees.Add(tree.Index))
             {
                 int slot = 0;
@@ -306,8 +361,8 @@ internal sealed class ForestCover
                     crowns.SetInstanceCustomData(tree.Index, new Color(normal.X * 0.5f + 0.5f, normal.Y * 0.5f + 0.5f, 1f, 0));
                 }
             }
-            if (nearby.Contains(tree.Index)) continue;
-            if (tree.Center.DistanceSquaredTo(new Vector2(position.X, position.Z)) <= tree.RadiusSquared)
+            if (nearby.Contains(tree.Index)) return;
+            if (tree.Center.DistanceSquaredTo(point) <= tree.RadiusSquared)
                 nearby.Add(tree.Index);
         }
         foreach (int index in faded)

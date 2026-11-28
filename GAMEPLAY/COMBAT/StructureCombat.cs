@@ -93,6 +93,7 @@ internal sealed class StructureCombat
         Vector2 from = ObstacleField.Xz(position);
         Vector2 edge = Edge(target.Area, from);
         float squared = from.DistanceSquaredTo(edge);
+        if (type.Ranged && units.InDenseForest(position)) return false;
         float reach = type.Ranged ? units.RangedReach(id, position, type) : Reach(type);
         return squared <= reach * reach && squared >= type.MinimumFireRange * type.MinimumFireRange &&
             sight?.BlocksSightExcept(position, Ground(edge), target.Area) != true;

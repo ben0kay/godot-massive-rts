@@ -19,7 +19,7 @@ internal static class PrismLanceCombat
     {
         int target = units.Target[id];
         if (interrupted || units.Cooldown[id] > 0f || !type.TargetsUnits || target < 0 ||
-            !units.IsCombatant(target) || units.Faction[id] == units.Faction[target])
+            !units.IsCombatant(target) || !units.CanDetectGroundTarget(units.Position[id], target) || units.Faction[id] == units.Faction[target])
             return units.SetPrismCharge(id, 0f);
 
         Vector3 origin = units.Position[id];

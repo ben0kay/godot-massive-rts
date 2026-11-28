@@ -27,6 +27,7 @@ internal sealed class ShieldShellRenderer(Node3D owner, UnitState units, Mesh[] 
         for (int i = 0; hasShells && i < shields.ActiveCount && visible < limit; i++)
         {
             int id = shields.IdAt(i);
+            if (units.InDenseForest(units.Position[id])) continue;
             int slot = slots[id];
             if (slot < 0) continue;
             float strength = shields.Strength(id), flash = shields.Flash(id);
