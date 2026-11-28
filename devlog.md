@@ -904,3 +904,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Tactical HUD polish: Restored a smoothly animated BattleRating balance strip above fixed-width centered faction panels and timer. Army health now retains cumulative deployed maximum HP after deaths/retreats; actual healing and arriving reinforcements can restore it. Baked regular/dense forest tint into the static minimap texture. No extra per-unit scans or minimap refresh cadence changes; source reviewed, owner Godot validation pending.
 
 - 2026-11-28 — ROCK-VIS: Broke up painted rock alignment with seeded irregular broad-boulder anchors, off-center terrain-seated rocks, rotated asymmetric facets and scattered chips. Preserved painted obstacle footprints, height bounds and existing mesh batches; owner visual validation pending.
+
+- 2026-11-28 — Increased directional slope contrast on Steel Slate and Industrial ground for readability at battle zoom. Awaiting Godot visual validation.

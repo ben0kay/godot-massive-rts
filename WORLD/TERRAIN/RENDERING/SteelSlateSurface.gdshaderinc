@@ -64,7 +64,8 @@ void fragment() {
         terrain_normal = normalize(terrain_normal);
         terrain_normal *= terrain_normal.y < 0.0 ? -1.0 : 1.0;
         float slope_light = dot(terrain_normal, key) - key.y;
-        ground *= 1.0 + clamp(slope_light * 0.55, -0.15, 0.08);
+        // Boost shallow grades enough to read through the slate pattern at battle zoom.
+        ground *= 1.0 + clamp(slope_light * 2.2, -0.32, 0.18);
     }
     ground *= 1.0 + 0.24 * clamp(ground_height / 16.0, -1.0, 1.0);
     if (editor_grid_size > 0.0) {
