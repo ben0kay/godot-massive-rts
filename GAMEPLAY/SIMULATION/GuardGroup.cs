@@ -111,6 +111,9 @@ public sealed class GuardGroup
                 bool indirect = type.Ranged && !type.PrismBeam.Enabled &&
                     units.Catalog.Projectiles.Flight(type.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
                 bool clear = indirect || movementField?.BlocksSight(position, units.Position[target]) != true;
+                bool inRange = position.DistanceSquaredTo(units.Position[target]) <= reach * reach;
+                if (clear && inRange && type.Ranged)
+                    clear = ProjectileSystem.HasTerrainSight(units, id, target, type);
                 float minimum = type.MinimumFireRange;
                 if (minimum > 0f && from.DistanceSquaredTo(destination) < minimum * minimum)
                 {
@@ -118,8 +121,7 @@ public sealed class GuardGroup
                     if (away == Vector2.Zero) away = Vector2.Right;
                     destination = from + away.Normalized() * minimum;
                 }
-                else if (position.DistanceSquaredTo(units.Position[target]) <= reach * reach &&
-                    clear)
+                else if (inRange && clear)
                     continue;
                 else if (clear) stop = Mathf.Max(0f, reach - 0.02f);
             }

@@ -60,15 +60,51 @@ public sealed class ProjectileSystem
 
     public void Fire(int shooter, int victim, UnitState units)
     {
-        ref readonly UnitStats target = ref units.Catalog[units.Type[victim]];
         ref readonly UnitStats type = ref units.Catalog[units.Type[shooter]];
-        var mounts = units.Catalog.PrimaryRockets(units.Type[shooter]);
-        int projectile = mounts.Length == 0 ? type.ProjectileType : mounts[units.RocketMountIndex(shooter)].Projectile;
-        Vector3 aim = units.Position[victim];
-        if (catalog.Flight(projectile).ExplosionRadius <= 0f || units.Type[shooter] == RuntimeUnitCatalog.Tank)
-            aim.Y += target.Height * 0.5f;
+        Vector3 aim = UnitAim(units, shooter, victim, PrimaryProjectile(units, shooter, type));
         Launch(shooter, units, aim, type, intendedUnit: victim);
     }
+
+    private static int PrimaryProjectile(UnitState units, int shooter, in UnitStats type)
+    {
+        byte unitType = units.Type[shooter];
+        if (units.Catalog.IndependentPrimary(unitType) is PrimaryTurret turret) return turret.Weapon.Projectile;
+        var mounts = units.Catalog.PrimaryRockets(unitType);
+        return mounts.Length == 0 ? type.ProjectileType : mounts[units.RocketMountIndex(shooter)].Projectile;
+    }
+
+    private static Vector3 UnitAim(UnitState units, int shooter, int target, int projectile)
+    {
+        Vector3 aim = units.Position[target];
+        if (units.Catalog.Projectiles.Flight(projectile).ExplosionRadius <= 0f || units.Type[shooter] == RuntimeUnitCatalog.Tank)
+            aim.Y += units.Catalog[units.Type[target]].Height * 0.5f;
+        return aim;
+    }
+
+    // Pursuit checks only in-range targets. Launch still checks the final shot after aiming.
+    internal static bool HasTerrainSight(UnitState units, int shooter, int target, in UnitStats type)
+    {
+        if (units.Grounding?.Field is not { HasElevation: true } terrain) return true;
+        if (type.PrismBeam.Enabled) return PrismLanceCombat.HasClearAim(units, shooter, target, type, null);
+        int projectile = PrimaryProjectile(units, shooter, type);
+        if (units.Catalog.Projectiles.Flight(projectile).ObstacleFire == ObstacleFireMode.IndirectFire) return true;
+
+        Vector3 muzzle = units.Position[shooter] + Vector3.Up * (type.Height * 0.5f);
+        byte unitType = units.Type[shooter];
+        if (units.Catalog.IndependentPrimary(unitType) is PrimaryTurret turret)
+            muzzle = PrimaryTurretPose(units, shooter, turret) * turret.Muzzle;
+        else
+        {
+            var mounts = units.Catalog.PrimaryRockets(unitType);
+            if (mounts.Length > 0)
+                muzzle += MountedRocket.HullBasis(units.Facing[shooter], type.Shape) *
+                    (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
+        }
+        return !TerrainBlocksShot(terrain, muzzle, UnitAim(units, shooter, target, projectile) - muzzle);
+    }
+
+    private static bool TerrainBlocksShot(TerrainHeightField terrain, Vector3 muzzle, Vector3 path) =>
+        terrain.SurfaceHit(muzzle, path, 1f) < 0.9999f;
 
     internal bool FireAtStructure(int shooter, UnitState units, Vector3 aim, StructureHealth target)
     {
@@ -188,7 +224,7 @@ public sealed class ProjectileSystem
         bool directGroundFire = groundUnits != null && flight.ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
         // Test the actual muzzle-to-aim line before accepting any direct ground shot.
         if (directGroundFire && groundUnits.Grounding?.Field is { HasElevation: true } terrain &&
-            terrain.SurfaceHit(muzzle, path, 1f) < 0.9999f)
+            TerrainBlocksShot(terrain, muzzle, path))
             return false;
 
         int i = Count++;

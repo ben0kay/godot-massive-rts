@@ -88,7 +88,10 @@ public static class MovementSystem
                 bool blockedInRange = attackSight != null && distanceSquared <= sightRange * sightRange &&
                     (type.DirectFire(units.Catalog.Projectiles)) &&
                     attackSight.BlocksSight(units.Position[i], destination);
-                hasClearShot = !inside && inRange && !blockedInRange;
+                bool terrainBlocked = rangedCombat && !inside && !blockedInRange &&
+                    ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
+                    !ProjectileSystem.HasTerrainSight(units, i, target, type);
+                hasClearShot = !inside && inRange && !blockedInRange && !terrainBlocked;
                 bool holding = false;
                 if (steerMelee)
                 {
@@ -109,7 +112,7 @@ public static class MovementSystem
                 }
                 if (rangedCombat && units.MoveSpeed[i] == 0f && hasClearShot) continue;
                 // A small inward margin maintains contact through separation corrections.
-                stop = inside ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
+                stop = inside || terrainBlocked ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
             }
             bool detouring = false, routeCorner = false;
             if (navigation != null)

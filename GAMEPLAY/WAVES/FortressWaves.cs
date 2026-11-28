@@ -450,7 +450,8 @@ internal sealed class FortressWaves
             float distance = offset.Length();
             if (distance <= (type.PrismBeam.Enabled ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
             {
-                movement.SetGoal(id, units.Position[id]);
+                bool clear = !type.Ranged || ProjectileSystem.HasTerrainSight(units, id, target, type);
+                movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
                 return;
             }
 
