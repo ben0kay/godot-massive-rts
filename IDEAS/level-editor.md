@@ -163,3 +163,8 @@ The phases above describe the original design sequence, not the current implemen
 #### 10. Codex handoff
 
 When authorized, read the referenced documents and inspect current editor/terrain/paint/save/navigation code. Report any conflicts with the proposal before broad changes. Implement the smallest agreed phase using existing data contracts and one focused commit, update relevant feature documentation and append the required devlog entry for actual source implementation. Report exact files, commit, checks and outstanding owner tests.
+
+## Dense forest brush
+
+- **Proposal** — Add a separate Dense Forest paint/erase tool alongside ordinary trees. Paint substantially thicker canopy and vegetation with a distinct authored gameplay mask; preserve ordinary forest data and behavior. Reuse existing brush sizes, rectangle tools where applicable, undo/redo, preview, save/load and world-paint compilation.
+- Dense forest conceals occupants from outside enemies and disables ranged combat for occupants while allowing melee; authoritative rules in [gameplay mechanics](gameplay-mechanics.md#dense-forest-concealment-and-melee-only-combat). Use deterministic batched tree placement, bounded density and clear editor overlay; avoid deriving gameplay from individual tree meshes. Older maps must not silently become dense forest.
