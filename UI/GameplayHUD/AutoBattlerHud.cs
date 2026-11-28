@@ -8,140 +8,208 @@ namespace MassiveRts;
 internal sealed partial class AutoBattlerHud : CanvasLayer
 {
     private readonly VBoxContainer body = new();
-    private readonly VBoxContainer deployment = new();
-    private Control deploymentBar;
+    private readonly Control deployment = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label deploymentStatus = TacticalHudStyle.Label("", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
     private VBoxContainer placementShell;
-    private HBoxContainer unitPage;
+    private VBoxContainer unitPage;
     private Label trapStatus;
     internal VBoxContainer DeploymentOrderControls { get; private set; }
     private readonly Label status = MenuLayout.Label("", muted: true);
-    private readonly Label strength = MenuLayout.Label("");
+    private readonly Label blueRating = TacticalHudStyle.Label("", 15, Factions.Color(Factions.Blue).Lightened(.35f));
+    private readonly Label redRating = TacticalHudStyle.Label("", 15, Factions.Color(Factions.Red).Lightened(.35f));
+    private readonly Control strengthFrame;
+    private readonly Button reserveToggle;
     private readonly Label result = MenuLayout.Label("");
     private readonly Button fight, retry;
     private readonly Action refreshReserve;
-    private readonly Dictionary<byte, Label> roster = new();
+    private readonly Dictionary<byte, (Button Button, Label Count)> roster = new();
 
-    public AutoBattlerHud(string title, (byte Type, string Name, float SizeTier)[] choices,
+    public AutoBattlerHud(string title, (byte Type, string Name, UnitOutline Outline)[] choices,
         Action<byte> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
-        Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds, Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false)
+        Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false)
     {
         Layer = 3;
-        var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0) };
+        var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
         panel.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(UIMasterConfig.Current.Panel,
             UIMasterConfig.Current.Accent.Darkened(0.6f), 12));
         AddChild(panel);
         panel.AddChild(body);
         body.AddThemeConstantOverride("separation", 8);
         body.AddChild(MenuLayout.Label(title));
-        body.AddChild(deployment);
-        deployment.AddChild(strength);
-        var help = MenuLayout.Label("Paint or select troops using the toolbar.", muted: true);
-        deployment.AddChild(help);
-
-        if (choices.Length == 0)
-            deployment.AddChild(MenuLayout.Label(skirmish ? "This skirmish has no eligible preset soldiers." : "No eligible soldiers owned. Visit Headquarters to recruit.", muted: true));
-        else
-        {
-            var palette = new UnitPlacementBar();
-            deploymentBar = palette;
-            AddChild(palette);
-            var columns = unitPage = new HBoxContainer();
-            columns.AddThemeConstantOverride("separation", 12);
-            placementShell = palette.BuildShell(154);
-            placementShell.AddChild(columns);
-            var brushControls = new VBoxContainer { CustomMinimumSize = new Vector2(240, 0) };
-            columns.AddChild(brushControls);
-            DeploymentOrderControls = brushControls;
-            var cardColumn = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            columns.AddChild(cardColumn);
-            cardColumn.AddChild(MenuLayout.Label("UNIT PLACEMENT"));
-
-            var list = new ScrollContainer
-            {
-                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-                FollowFocus = true
-            };
-            cardColumn.AddChild(list);
-            var rows = new GridContainer { Columns = Math.Min(6, choices.Length), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            list.AddChild(rows);
-            var group = new ButtonGroup();
-            foreach (var choice in choices)
-            {
-                var button = UIButtonFactory.Create(choice.Name,
-                    () => select(choice.Type), UIButtonStyle.Compact);
-                button.ToggleMode = true;
-                button.ButtonGroup = group;
-                if (roster.Count == 0) button.SetPressedNoSignal(true);
-                var card = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                rows.AddChild(card);
-                card.AddChild(button);
-                var tierNumber = UnitPlacementBar.AddTierNumber(button, choice.SizeTier);
-                button.CustomMinimumSize = new Vector2(button.GetCombinedMinimumSize().X +
-                    2f * (tierNumber.GetCombinedMinimumSize().X + 4f), button.CustomMinimumSize.Y);
-                var label = MenuLayout.Label("", muted: true);
-                label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                card.AddChild(label);
-                roster.Add(choice.Type, label);
-            }
-            var reserveRow = new HBoxContainer();
-            deployment.AddChild(reserveRow);
-            var reserveType = new OptionButton();
-            foreach (var choice in choices) reserveType.AddItem(choice.Name, choice.Type);
-            reserveRow.AddChild(MenuLayout.Label("Reserve"));
-            reserveRow.AddChild(reserveType);
-            var quantity = new SpinBox { Step = 1, CustomMinimumSize = new Vector2(85, 0) };
-            reserveRow.AddChild(quantity);
-            var delay = new SpinBox { MinValue = 0, MaxValue = 299, Step = 1, Value = 30, Suffix = "s" };
-            reserveRow.AddChild(delay);
-            delay.TooltipText = "Reserve arrival time after Fight";
-            delay.ValueChanged += seconds => arrivalSeconds((float)seconds);
-            quantity.TooltipText = "Soldiers of this type assigned to the reserve wave";
-            quantity.ValueChanged += value =>
-            {
-                byte type = (byte)reserveType.GetSelectedId();
-                int count = Math.Min((int)value, maxReserve(type));
-                quantity.SetValueNoSignal(count);
-                reserve(type, count);
-            };
-            void RefreshReserve()
-            {
-                byte type = (byte)reserveType.GetSelectedId();
-                quantity.MaxValue = Math.Max(quantity.MaxValue, maxReserve(type));
-                quantity.SetValueNoSignal(reserved(type));
-                quantity.MaxValue = maxReserve(type);
-            }
-            reserveType.ItemSelected += _ => RefreshReserve();
-            refreshReserve = RefreshReserve;
-
-            UnitPlacementBar.AddBrushSettings(brushControls, brush, densityChanged);
-            deployment.AddChild(UIButtonFactory.Create("Clear Blue Deployment", clear, UIButtonStyle.Compact));
-        }
-        fight = UIButtonFactory.Create("Fight", start, UIButtonStyle.Primary);
-        deployment.AddChild(fight);
         body.AddChild(result);
         body.AddChild(status);
-        body.AddChild(circleMeshToggle);
         retry = UIButtonFactory.Create("Retry Deployment", reset, UIButtonStyle.Primary);
         body.AddChild(retry);
-        body.AddChild(UIButtonFactory.Create(skirmish ? "Back to Skirmishes" : "Headquarters", leave));
+        string leaveText = skirmish ? "Back to Skirmishes" : "Headquarters";
+        body.AddChild(UIButtonFactory.Create(leaveText, leave));
+
+        AddChild(deployment);
+        deployment.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var top = new HBoxContainer { OffsetLeft = 16, OffsetTop = 12, MouseFilter = Control.MouseFilterEnum.Ignore };
+        deployment.AddChild(top);
+        var back = UIButtonFactory.Create("‹", leave, UIButtonStyle.Compact);
+        back.TooltipText = leaveText;
+        back.AccessibilityName = leaveText;
+        top.AddChild(back);
+        var titlePanel = TacticalHudStyle.Panel(top, TacticalHudStyle.Silver);
+        titlePanel.AddChild(TacticalHudStyle.Label($"{title}   ·   Deploy Blue forces", 16, TacticalHudStyle.Text));
+
+        var center = new CenterContainer { AnchorRight = 1f, OffsetTop = 12, MouseFilter = Control.MouseFilterEnum.Ignore };
+        deployment.AddChild(center);
+        var strengthRow = new HBoxContainer();
+        var strengthPanel = TacticalHudStyle.Panel(center, TacticalHudStyle.Silver);
+        strengthFrame = strengthPanel.GetParent<Control>();
+        strengthFrame.MouseFilter = Control.MouseFilterEnum.Pass;
+        strengthPanel.AddChild(strengthRow);
+        strengthRow.AddThemeConstantOverride("separation", 12);
+        strengthRow.AddChild(blueRating);
+        strengthRow.AddChild(TacticalHudStyle.Label("Strength", 14, TacticalHudStyle.Silver));
+        strengthRow.AddChild(redRating);
+        deployment.MoveChild(top, -1);
+
+        var footer = new BoxContainer
+        {
+            AnchorTop = 1f, AnchorBottom = 1f, AnchorRight = 1f, OffsetLeft = 16, OffsetRight = -16,
+            OffsetTop = -14, OffsetBottom = -14, GrowVertical = Control.GrowDirection.Begin,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        footer.AddThemeConstantOverride("separation", 12);
+        deployment.AddChild(footer);
+        var dockCenter = new CenterContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
+        footer.AddChild(dockCenter);
+        placementShell = TacticalHudStyle.Panel(dockCenter, TacticalHudStyle.Silver);
+        placementShell.GetParent<Control>().MouseFilter = Control.MouseFilterEnum.Stop;
+        placementShell.AddThemeConstantOverride("separation", 6);
+        unitPage = new VBoxContainer();
+        placementShell.AddChild(unitPage);
+
+        var actions = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
+        footer.AddChild(actions);
+        void LayoutFooter()
+        {
+            bool narrow = deployment.Size.X < 1050f;
+            footer.Vertical = narrow;
+            dockCenter.SizeFlagsHorizontal = narrow ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
+            actions.SizeFlagsHorizontal = narrow ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.Fill;
+            center.OffsetTop = deployment.Size.X < 760f ? 54f : 12f;
+        }
+        deployment.Resized += LayoutFooter;
+        LayoutFooter();
+        var settings = TacticalHudStyle.Panel(actions, TacticalHudStyle.Silver);
+        var settingsFrame = settings.GetParent<Control>();
+        settingsFrame.MouseFilter = Control.MouseFilterEnum.Stop;
+        settingsFrame.Hide();
+        var actionButtons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        deploymentStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        actions.AddChild(deploymentStatus);
+        actions.AddChild(actionButtons);
+        actionButtons.MouseFilter = Control.MouseFilterEnum.Ignore;
+        reserveToggle = UIButtonFactory.Create("Reserves · 0", () => settingsFrame.Visible = !settingsFrame.Visible, UIButtonStyle.Compact);
+        actionButtons.AddChild(reserveToggle);
+        actionButtons.AddChild(UIButtonFactory.Create("Clear", clear, UIButtonStyle.Compact));
+        fight = UIButtonFactory.Create("Fight", start, UIButtonStyle.Primary);
+        actionButtons.AddChild(fight);
+        settings.AddChild(circleMeshToggle);
+
+        if (choices.Length == 0)
+        {
+            reserveToggle.Text = "Options";
+            unitPage.AddChild(MenuLayout.Label(skirmish ? "No eligible preset units." : "No eligible units. Recruit at Headquarters.", muted: true));
+            return;
+        }
+
+        var tools = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+        unitPage.AddChild(tools);
+        DeploymentOrderControls = new VBoxContainer();
+        tools.AddChild(DeploymentOrderControls);
+        var brushSettings = new VBoxContainer();
+        tools.AddChild(brushSettings);
+        UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
+
+        var list = new ScrollContainer { FollowFocus = true, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        unitPage.AddChild(list);
+        var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        list.AddChild(row);
+        int visibleTiles = Math.Min(choices.Length, 8);
+        void SizeRoster()
+        {
+            float width = deployment.Size.X;
+            float budget = width < 1050f ? width - 64f : width * .55f;
+            list.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Max(660f, visibleTiles * 89f), Mathf.Max(0f, budget)), 58f);
+        }
+        deployment.Resized += SizeRoster;
+        SizeRoster();
+        var group = new ButtonGroup();
+        var selected = UIButtonFactory.Box(new Color("153347"), new Color("68d9fb"), 4);
+        foreach (var choice in choices)
+        {
+            var button = UIButtonFactory.Create("", () => select(choice.Type), UIButtonStyle.Compact);
+            button.AccessibilityName = choice.Name;
+            button.TooltipText = choice.Name;
+            button.ToggleMode = true;
+            button.ButtonGroup = group;
+            button.CustomMinimumSize = new Vector2(85, 42);
+            button.AddThemeStyleboxOverride("pressed", selected);
+            button.AddThemeStyleboxOverride("hover_pressed", selected);
+            if (roster.Count == 0) button.SetPressedNoSignal(true);
+            row.AddChild(button);
+
+            var tile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore,
+                Alignment = BoxContainer.AlignmentMode.Center };
+            button.AddChild(tile);
+            tile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = Control.MouseFilterEnum.Ignore };
+            icon.SetOutline(choice.Outline);
+            tile.AddChild(icon);
+            var count = TacticalHudStyle.Label("", 14, TacticalHudStyle.Text);
+            tile.AddChild(count);
+            roster.Add(choice.Type, (button, count));
+        }
+
+        var reserveType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        foreach (var choice in choices) reserveType.AddItem(choice.Name, choice.Type);
+        settings.AddChild(reserveType);
+        var reserveRow = new HBoxContainer();
+        settings.AddChild(reserveRow);
+        reserveRow.AddChild(TacticalHudStyle.Label("Units", 14, TacticalHudStyle.Silver));
+        var quantity = new SpinBox { Step = 1, CustomMinimumSize = new Vector2(85, 34) };
+        reserveRow.AddChild(quantity);
+        reserveRow.AddChild(TacticalHudStyle.Label("Arrival", 14, TacticalHudStyle.Silver));
+        var delay = new SpinBox { MinValue = 0, MaxValue = 299, Step = 1, Value = 30, Suffix = "s" };
+        reserveRow.AddChild(delay);
+        delay.TooltipText = "Reserve arrival time after Fight";
+        delay.ValueChanged += seconds => arrivalSeconds((float)seconds);
+        quantity.TooltipText = "Soldiers of this type assigned to the reserve wave";
+        quantity.ValueChanged += value =>
+        {
+            byte type = (byte)reserveType.GetSelectedId();
+            int count = Math.Min((int)value, maxReserve(type));
+            quantity.SetValueNoSignal(count);
+            reserve(type, count);
+        };
+        void RefreshReserve()
+        {
+            byte type = (byte)reserveType.GetSelectedId();
+            int maximum = maxReserve(type);
+            quantity.MaxValue = Math.Max(quantity.MaxValue, maximum);
+            quantity.SetValueNoSignal(reserved(type));
+            quantity.MaxValue = maximum;
+        }
+        reserveType.ItemSelected += _ => RefreshReserve();
+        refreshReserve = RefreshReserve;
     }
 
     internal void AddDisruptorControls(int owned, Action<bool> activate)
     {
         if (owned <= 0) return;
-        if (placementShell == null)
-        {
-            var palette = new UnitPlacementBar();
-            deploymentBar = palette;
-            AddChild(palette);
-            placementShell = palette.BuildShell(154);
-        }
         var tabs = new HBoxContainer();
         placementShell.AddChild(tabs);
         placementShell.MoveChild(tabs, 0);
-        var defenses = new VBoxContainer { Visible = unitPage == null };
+        unitPage.Visible = roster.Count > 0;
+        var defenses = new VBoxContainer { Visible = roster.Count == 0 };
         placementShell.AddChild(defenses);
         defenses.AddChild(MenuLayout.Label("Traps"));
         var choose = new CheckButton
@@ -156,13 +224,13 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         defenses.AddChild(trapStatus);
 
         var group = new ButtonGroup();
-        if (unitPage != null) AddTab("Units", true, () =>
+        if (roster.Count > 0) AddTab("Units", true, () =>
         {
             choose.ButtonPressed = false;
             defenses.Hide();
             unitPage.Show();
         });
-        AddTab("Defenses", unitPage == null, () =>
+        AddTab("Defenses", roster.Count == 0, () =>
         {
             unitPage?.Hide();
             defenses.Show();
@@ -183,17 +251,22 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         if (trapStatus != null) trapStatus.Text = message;
     }
 
-    internal void ShowDeployment(Func<byte, string> counts, string rating, string blocked)
+    internal void ShowDeployment(Func<byte, (int Available, string Detail)> counts, long blue, long red,
+        long reserveCount, string detail, string blocked)
     {
-        body.GetParent<Control>().Position = new Vector2(16, 16);
-        body.GetParent<Control>().Show();
+        body.GetParent<Control>().Hide();
         deployment.Show();
-        deploymentBar?.Show();
         refreshReserve?.Invoke();
-        result.Hide();
-        retry.Hide();
-        foreach (var row in roster) row.Value.Text = counts(row.Key);
-        strength.Text = rating;
+        foreach (var row in roster)
+        {
+            var (available, tooltip) = counts(row.Key);
+            row.Value.Count.Text = $"×{available:N0}";
+            row.Value.Button.TooltipText = $"{row.Value.Button.AccessibilityName} · {available:N0} available\n{tooltip}";
+        }
+        blueRating.Text = $"BLUE {blue:N0}";
+        redRating.Text = $"RED {red:N0}";
+        strengthFrame.TooltipText = detail;
+        if (roster.Count > 0) reserveToggle.Text = $"Reserves · {reserveCount:N0} ▾";
         fight.Disabled = blocked != null;
         Report(blocked);
     }
@@ -201,12 +274,16 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     internal void ShowPreparing()
     {
         deployment.Hide();
-        deploymentBar?.Hide();
+        body.GetParent<Control>().Position = new Vector2(16, 16);
+        body.GetParent<Control>().Show();
+        result.Hide();
+        retry.Hide();
         Report("Preparing both armies…");
     }
 
     internal void ShowBattle()
     {
+        deployment.Hide();
         body.GetParent<Control>().Hide();
     }
 
@@ -222,6 +299,8 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
 
     internal void Report(string message)
     {
+        deploymentStatus.Text = message ?? "";
+        deploymentStatus.Visible = message != null;
         status.Text = message ?? "";
         status.Visible = message != null;
     }

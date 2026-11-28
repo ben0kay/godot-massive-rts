@@ -52,3 +52,12 @@ The shared bottom HUD now describes Carbon Deposits as untapped, assigned, under
 Offense shows the Red Citadel and Defense shows the Blue Citadel. Clash omits the
 objective panel. The level editor's benchmark playtest retains its existing
 objective strip.
+
+## Blue deployment
+
+The player-facing Skirmishes and Missions deployment HUD uses a floating
+placement dock with tool and brush settings above a scrollable unit roster.
+Tiles show available counts, with unit names and the deployed/reserve breakdown
+on hover. The bottom-right Reserves control opens the per-unit reserve and arrival
+settings. Fight remains disabled until the existing deployment checks pass.
+The map's placement ghost continues to show valid brush positions.

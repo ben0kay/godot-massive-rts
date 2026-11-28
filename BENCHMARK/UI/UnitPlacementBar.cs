@@ -106,11 +106,11 @@ internal partial class UnitPlacementBar : PanelContainer
     }
 
     internal static HBoxContainer AddBrushSettings(VBoxContainer brushControls, Action<int> brush,
-        Action<float> densityChanged, float density = 1f)
+        Action<float> densityChanged, float density = 1f, bool inline = false)
     {
         var brushRow = new HBoxContainer();
         brushControls.AddChild(brushRow);
-        brushRow.AddChild(new Label { Text = "Brush" });
+        if (!inline) brushRow.AddChild(new Label { Text = "Brush" });
         var brushes = new ButtonGroup();
         foreach (int size in new[] { 1, 3, 6, 10 })
         {
@@ -121,16 +121,17 @@ internal partial class UnitPlacementBar : PanelContainer
             brushRow.AddChild(button);
         }
         var densityRow = new HBoxContainer();
-        brushControls.AddChild(densityRow);
+        if (inline) brushRow.AddChild(densityRow);
+        else brushControls.AddChild(densityRow);
         densityRow.AddThemeConstantOverride("separation", 8);
         densityRow.AddChild(new Label { Text = "Density", VerticalAlignment = VerticalAlignment.Center });
         var spread = new HSlider { MinValue = 0, MaxValue = 3, Step = 0.1, Value = density,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(inline ? 64 : 0, 0) };
         densityRow.AddChild(spread);
         var valueLabel = new Label
         {
             Text = density == 0 ? "Touching" : $"{density:F1}×",
-            CustomMinimumSize = new Vector2(68, 0),
+            CustomMinimumSize = new Vector2(inline ? 52 : 68, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };

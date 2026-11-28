@@ -86,7 +86,7 @@ public partial class BenchmarkArena
             .Select(index => (Type: (byte)index, Unit: catalog[index]))
             .Where(entry => campaignRoster.Owned(entry.Unit.Id) > 0 &&
                 (allowedCampaignUnits.Count == 0 || allowedCampaignUnits.Contains(entry.Unit.Id)))
-            .Select(entry => (entry.Type, entry.Unit.Name, entry.Unit.SizeTier)).ToArray();
+            .Select(entry => (entry.Type, entry.Unit.Name, entry.Unit.Outline)).ToArray();
         if (choices.Length > 0) painter.BrushType = choices[0].Type;
 
         campaignHud = new AutoBattlerHud(autoBattlerPlaytestMap.LevelSettings.MenuName, choices,
@@ -184,8 +184,11 @@ public partial class BenchmarkArena
         campaignHud.ShowDeployment(type =>
         {
             int owned = campaignRoster.Owned(catalog[type].Id), deployed = layout.CountForType(type);
-            return $"{(CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {Reserved(type):N0}  ·  Available {owned - deployed - Reserved(type):N0}";
-        }, (IsOffense ? "Destroy the Red Citadel\n" : IsDefense ? "Protect the Blue Citadel\n" : "") + $"Blue strength {layout.StrengthOf(Factions.Blue):N0}  ·  Red strength {campaignRedStrength:N0} + {autoBattlerDefenses.Count(defense => defense.Faction == Factions.Red)} defenses" +
+            int reserved = Reserved(type);
+            return (owned - deployed - reserved, $"{(CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
+        }, layout.StrengthOf(Factions.Blue), campaignRedStrength, blueReserveCount,
+            (IsOffense ? "Destroy the Red Citadel\n" : IsDefense ? "Protect the Blue Citadel\n" : "") +
+            $"Red starting defenses: {autoBattlerDefenses.Count(defense => defense.Faction == Factions.Red):N0}" +
             (AuthoredRedReserve > 0 ? $"\nRed reinforcements: {AuthoredRedReserve:N0}" : "") +
             (BlueAircraftCount + RedAircraftCount > 0 ? $"\nAircraft: Blue {BlueAircraftCount} · Red {RedAircraftCount}" : ""),
             CampaignStartError());
