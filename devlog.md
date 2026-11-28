@@ -898,3 +898,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Tier 2+ ground unit meshes now pitch and roll with terrain in the existing batched renderer. Dreadnaught mount visuals follow the hull tilt. Awaiting Godot visual validation.
 
 - 2026-11-28 — Steel Slate and Industrial ground materials now shade terrain slopes using the battlefield sun direction, with flat-ground brightness preserved. Awaiting Godot visual validation.
+
+- 2026-11-28 — MAPGEN1 dense forest: Added a seeded dense share slider within total forest coverage, distinct preview color and actual regular/dense coverage reporting. Reuses the existing dense forest paint and obstacle budget, with a reported shortfall if necessary. Source reviewed; owner Godot validation pending.

@@ -15,7 +15,7 @@ internal static class ProceduralBattlefield
     private const float Cell = WorldPaint.CellSize;
 
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
-        int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity);
+        int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs);
@@ -92,9 +92,15 @@ internal static class ProceduralBattlefield
         BuildRockOutcrops(settings, edge, water.Count, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
 
-        var forest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
+        var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
             Mathf.Abs(Center(cell).Y) < size * (0.5f - settings.FlatBand * 0.5f));
-        foreach (var cell in forest) paint.ForestCells.Add(cell);
+        var denseForest = SelectDenseForest(rankedForest, settings.DenseForest);
+        var forest = new HashSet<Vector2I>(rankedForest);
+        foreach (var cell in rankedForest)
+        {
+            if (denseForest.Contains(cell)) paint.DenseForestCells.Add(cell);
+            else paint.ForestCells.Add(cell);
+        }
 
         // Keep the default relief and give the low end finer control over nearly flat maps.
         float relief = settings.Relief < 9f ? settings.Relief * settings.Relief / 9f : settings.Relief;
@@ -158,6 +164,7 @@ internal static class ProceduralBattlefield
             var color = new Color(0.31f, 0.39f, 0.32f).Lightened(Mathf.Clamp((height + 9f) / 90f, 0f, 0.4f));
             if (Protected(point)) color = new Color("#647668");
             if (forest.Contains(cell)) color = new Color("#28543d").Lightened(Mathf.Clamp((height + 9f) / 110f, 0f, 0.3f));
+            if (denseForest.Contains(cell)) color = new Color("#143824").Lightened(Mathf.Clamp((height + 9f) / 140f, 0f, 0.15f));
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");
@@ -263,9 +270,9 @@ internal static class ProceduralBattlefield
 
     // =========================================================
     // Rank eligible cells by a continuous canopy field, then fill to a whole-map area target.
-    private static HashSet<Vector2I> BuildForest(Settings settings, int edge, Func<Vector2I, bool> canPlace)
+    private static List<Vector2I> BuildForest(Settings settings, int edge, Func<Vector2I, bool> canPlace)
     {
-        var forest = new HashSet<Vector2I>();
+        var forest = new List<Vector2I>();
         int target = Math.Min(WorldPaint.MaxPaintedCells,
             Mathf.RoundToInt(4 * edge * edge * settings.Forest));
         if (target == 0) return forest;
@@ -311,5 +318,35 @@ internal static class ProceduralBattlefield
         int count = Math.Min(target, ranked.Count);
         for (int i = 0; i < count; i++) forest.Add(ranked[i].Cell);
         return forest;
+    }
+
+    // =========================================================
+    // Convert the strongest canopy cells first; never expand the original forest footprint.
+    // Dense forest has a separate obstacle-rectangle budget, so retain a valid prefix if needed.
+    private static HashSet<Vector2I> SelectDenseForest(List<Vector2I> ranked, float proportion)
+    {
+        int requested = Mathf.RoundToInt(ranked.Count * Mathf.Clamp(proportion, 0f, 1f));
+        if (requested == 0) return new HashSet<Vector2I>();
+
+        HashSet<Vector2I> Prefix(int count) => new(ranked.GetRange(0, count));
+        var dense = Prefix(requested);
+        if (WorldPaint.ValidDenseForest(dense)) return dense;
+
+        // Merge counts need not be monotonic. Keep the best tested valid prefix,
+        // not a presumed exact maximum; the preview reports any shortfall.
+        int low = 0, high = requested;
+        dense.Clear();
+        while (high - low > 1)
+        {
+            int count = low + (high - low) / 2;
+            var trial = Prefix(count);
+            if (WorldPaint.ValidDenseForest(trial))
+            {
+                low = count;
+                dense = trial;
+            }
+            else high = count;
+        }
+        return dense;
     }
 }

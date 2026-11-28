@@ -72,6 +72,10 @@ public partial class LevelEditor
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
         form.AddChild(trees);
         var forest = Number(form, "Forest coverage target (% of map)", 0, 0, 100);
+        var denseLabel = Heading(form, "Dense forest · 0% of forest", 15);
+        var denseForest = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
+            TooltipText = "Share of the generated forest converted to dense forest, not extra map coverage." };
+        form.AddChild(denseForest);
         var rock = Number(form, "Rock outcrop density (%)", 0, 0, 100);
         var flat = Number(form, "Flat deployment ends (%) per side", 20, 12, 26);
         var riverOptions = new VBoxContainer();
@@ -118,6 +122,11 @@ public partial class LevelEditor
             cliffLabel.Text = $"Cliff density · {(int)value}";
             Invalidate();
         };
+        denseForest.ValueChanged += value =>
+        {
+            denseLabel.Text = $"Dense forest · {(int)value}% of forest";
+            Invalidate();
+        };
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, forest, rock, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
@@ -139,25 +148,33 @@ public partial class LevelEditor
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
-                    (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value);
+                    (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
+                    (float)denseForest.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
                 candidate = result;
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
-                float forestCoverage = result.Paint.ForestCells.Count / mapCells;
+                int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
+                int forestCount = regularCount + denseCount;
+                float forestCoverage = forestCount / mapCells;
+                float denseShare = forestCount == 0 ? 0f : denseCount / (float)forestCount;
                 float rockCoverage = result.Paint.RockCells.Count / mapCells;
                 message.Text = $"{result.Size} × {result.Size} · Seed {settings.Seed}\n" +
-                    $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}";
+                    $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
+                    $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
+                    $"Regular {regularCount / mapCells:P1} of map";
                 if (settings.Preset == ProceduralBattlefield.Layout.Cliffs)
                     message.Text += $"\nCliffs {result.Cliffs.Count} / {settings.CliffDensity} requested";
                 if (settings.Preset == ProceduralBattlefield.Layout.RiverDivide)
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
                 if (forestCoverage + 0.0001f < settings.Forest)
-                    message.Text += result.Paint.ForestCells.Count == WorldPaint.MaxPaintedCells
+                    message.Text += forestCount == WorldPaint.MaxPaintedCells
                         ? "\nForest coverage limited by the paint cell budget."
                         : "\nForest coverage limited by available land.";
+                if (denseCount < Mathf.RoundToInt(forestCount * settings.DenseForest))
+                    message.Text += "\nDense forest share limited by its obstacle budget.";
             }
             catch (Exception error)
             {
@@ -187,7 +204,8 @@ public partial class LevelEditor
         {
             var world = new WorldPaint { Data = candidate.Paint };
             root.AddChild(world);
-            if (candidate.Paint.ForestCells.Count > WorldPaint.MaxPaintedCells ||
+            if (candidate.Paint.ForestCells.Count + candidate.Paint.DenseForestCells.Count > WorldPaint.MaxPaintedCells ||
+                !WorldPaint.ValidDenseForest(new HashSet<Vector2I>(candidate.Paint.DenseForestCells)) ||
                 !world.TryMerge(new HashSet<Vector2I>(candidate.Paint.RockCells),
                     new HashSet<Vector2I>(candidate.Paint.WaterCells), out _, out _))
                 throw new InvalidOperationException("This terrain exceeds the world-paint budget. Reduce the river, forest or rock settings.");
