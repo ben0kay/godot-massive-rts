@@ -12,7 +12,7 @@ The painter accepts up to 16,384 in-bounds occupied cells and 128 merged rectang
 
 ## Rock formations
 
-**Paint rocks** builds clusters of tall, low-poly columns with chipped caps. Cell coordinates seed each column's shape, width, orientation, height and shade, so reopening a map reproduces the same rocks. Adjacent strokes join into one rubble shelf with no wall at the shared edge. Columns near a join gain a little height as they become part of the larger formation.
+**Paint rocks** builds irregular faceted boulder clusters with chipped caps. A seeded selection of non-overlapping 2×2 painted patches places large off-center boulders at irregular anchors rather than an even grid; other cells contain varied individual rocks or smaller satellite fragments. Rotated elongated footprints, asymmetric shoulders and offset crowns vary the silhouette, with small scattered rubble around the bases. Geometry stays within its painted cell or occupied 2×2 patch and resamples terrain at its actual position. Reopening unchanged paint reproduces the same formation; adding or removing nearby paint can reselect broad boulder anchors. The existing combined meshes and projected contact shadows are retained.
 
 The full painted footprint remains impassable. Existing rock paint automatically uses the new mesh, and **WorldPaint → Data → Rock Height / Rock Color** still control the formation's scale and palette.
 

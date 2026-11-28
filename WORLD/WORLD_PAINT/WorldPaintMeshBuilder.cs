@@ -24,58 +24,104 @@ internal static class WorldPaintMeshBuilder
         shadows.Begin(Mesh.PrimitiveType.Triangles);
         shadows.SetMaterial(GroundShadowMeshes.SilhouetteMaterial(0.30f));
         tint = tint.Lerp(new Color("#384256"), 0.65f);
+        var broadAnchors = SelectBroadBoulders(cells, out var covered);
         foreach (var cell in cells)
         {
             bool north = cells.Contains(cell + Vector2I.Up), south = cells.Contains(cell + Vector2I.Down);
             bool west = cells.Contains(cell + Vector2I.Left), east = cells.Contains(cell + Vector2I.Right);
             int neighbours = (north ? 1 : 0) + (south ? 1 : 0) + (east ? 1 : 0) + (west ? 1 : 0);
-            // A full aligned 2×2 patch gets one broad boulder surrounded by smaller fragments.
-            var anchor = new Vector2I(cell.X & ~1, cell.Y & ~1);
-            bool broad = cells.Contains(anchor) && cells.Contains(anchor + Vector2I.Right) &&
-                cells.Contains(anchor + Vector2I.Down) && cells.Contains(anchor + Vector2I.One);
-            AddBoulder(surface, shadows, cell, terrain, broad ? height * 0.37f : height, tint, neighbours, broad: false);
-            if (broad && cell == anchor) AddBoulder(surface, shadows, cell, terrain, height, tint, neighbours, broad: true);
+            // Break up the regular grid with scattered large rocks and irregular satellite rubble.
+            uint seed = CellSeed(cell) ^ 0xD2511F53u;
+            float scale = covered.Contains(cell) ? Mathf.Lerp(0.22f, 0.48f, Next(ref seed)) :
+                Mathf.Lerp(0.68f, 1f, Next(ref seed));
+            AddBoulder(surface, shadows, cell, terrain, height * scale, tint, neighbours, broad: false);
+            if (broadAnchors.Contains(cell))
+                AddBoulder(surface, shadows, cell, terrain, height, tint, neighbours, broad: true);
             AddLooseStones(surface, cell, terrain, tint);
         }
         return shadows.Commit(surface.Commit());
     }
 
     // =========================================================
-    // Build uneven polygon rings with a broad cap and a chipped upper bevel.
-    // Only the relative height responds to neighbours as new brush strokes join a pile.
+    // Select non-overlapping 2×2 boulder footprints in seeded order, not on an even lattice.
+    // Every painted cell still receives its smaller rock; no collision or terrain data changes.
+    private static HashSet<Vector2I> SelectBroadBoulders(HashSet<Vector2I> cells, out HashSet<Vector2I> covered)
+    {
+        var candidates = new List<(Vector2I Cell, uint Priority)>();
+        foreach (var cell in cells)
+        {
+            if (!cells.Contains(cell + Vector2I.Right) || !cells.Contains(cell + Vector2I.Down) ||
+                !cells.Contains(cell + Vector2I.One)) continue;
+            uint priority = CellSeed(cell) ^ 0x85A308D3u;
+            if (Next(ref priority) < 0.30f) continue;
+            Next(ref priority);
+            candidates.Add((cell, priority));
+        }
+        candidates.Sort((a, b) =>
+        {
+            int priority = a.Priority.CompareTo(b.Priority);
+            if (priority != 0) return priority;
+            int row = a.Cell.Y.CompareTo(b.Cell.Y);
+            return row != 0 ? row : a.Cell.X.CompareTo(b.Cell.X);
+        });
+        var anchors = new HashSet<Vector2I>();
+        covered = new HashSet<Vector2I>();
+        foreach (var candidate in candidates)
+        {
+            var a = candidate.Cell;
+            var b = a + Vector2I.Right;
+            var c = a + Vector2I.Down;
+            var d = a + Vector2I.One;
+            if (covered.Contains(a) || covered.Contains(b) || covered.Contains(c) || covered.Contains(d)) continue;
+            anchors.Add(a);
+            covered.Add(a); covered.Add(b); covered.Add(c); covered.Add(d);
+        }
+        return anchors;
+    }
+
+    // =========================================================
+    // Build rotated, uneven polygon rings with offset peaks and asymmetrical slopes.
     private static void AddBoulder(SurfaceTool surface, SurfaceTool shadows,
         Vector2I cell, TerrainHeightField terrain,
         float height, Color tint, int neighbours, bool broad)
     {
-        uint seed = CellSeed(cell);
+        uint seed = CellSeed(cell) ^ (broad ? 0xC2B2AE35u : 0x27D4EB2Fu);
         float size = WorldPaint.CellSize;
-        float x = (cell.X + Mathf.Lerp(0.38f, 0.62f, Next(ref seed))) * size;
-        float z = (cell.Y + Mathf.Lerp(0.38f, 0.62f, Next(ref seed))) * size;
-        if (broad) { x = (cell.X + 1f) * size; z = (cell.Y + 1f) * size; }
+        float span = broad ? 2f : 1f;
+        float offsetX = broad ? Mathf.Lerp(0.66f, 1.34f, Next(ref seed)) : Mathf.Lerp(0.23f, 0.77f, Next(ref seed));
+        float offsetZ = broad ? Mathf.Lerp(0.66f, 1.34f, Next(ref seed)) : Mathf.Lerp(0.23f, 0.77f, Next(ref seed));
+        float x = (cell.X + offsetX) * size, z = (cell.Y + offsetZ) * size;
         float baseY = Ground(terrain, x, z);
         float heightScale = Mathf.Lerp(0.25f, 1.12f, Next(ref seed)) + neighbours * 0.02f;
         float columnHeight = height * heightScale;
-        float radius = size * (broad ? Mathf.Lerp(0.69f, 0.93f, Next(ref seed)) : Mathf.Lerp(0.23f, 0.46f, Next(ref seed)));
-        float stretch = Mathf.Lerp(0.59f, 1f, Next(ref seed));
-        float inset = Mathf.Lerp(0.21f, 0.73f, Next(ref seed));
+        float radius = size * (broad ? Mathf.Lerp(0.65f, 0.96f, Next(ref seed)) : Mathf.Lerp(0.24f, 0.49f, Next(ref seed)));
+        float stretch = Mathf.Lerp(0.46f, 1f, Next(ref seed));
+        float inset = Mathf.Lerp(0.18f, 0.76f, Next(ref seed));
         float turn = Next(ref seed) * Mathf.Tau;
         int sides = 5 + Mathf.FloorToInt(3 * Next(ref seed));
         Color stone = tint.Lerp(tint.Lightened(0.22f), Next(ref seed)).Darkened(0.04f);
-        var crown = new Vector3(x + radius * Mathf.Lerp(-0.18f, 0.18f, Next(ref seed)),
-            baseY + columnHeight, z + radius * Mathf.Lerp(-0.18f, 0.18f, Next(ref seed)));
+        // Fit the rotated footprint inside its painted square, without clipping individual faces.
+        float fitX = Mathf.Min(1f, Mathf.Min(offsetX, span - offsetX) * size / (radius * 1.08f));
+        float fitZ = Mathf.Min(1f, Mathf.Min(offsetZ, span - offsetZ) * size / (radius * 1.08f));
+        var lean = new Vector2(radius * Mathf.Lerp(-0.36f, 0.36f, Next(ref seed)) * fitX,
+            radius * Mathf.Lerp(-0.36f, 0.36f, Next(ref seed)) * fitZ);
+        var crown = new Vector3(x + lean.X, baseY + columnHeight, z + lean.Y);
         System.Span<Vector3> foot = stackalloc Vector3[7];
         System.Span<Vector3> shoulder = stackalloc Vector3[7];
         System.Span<Vector3> cap = stackalloc Vector3[7];
         for (int i = 0; i < sides; i++)
         {
-            float angle = turn + (i + Mathf.Lerp(-0.17f, 0.17f, Next(ref seed))) * Mathf.Tau / sides;
-            float reach = radius * Mathf.Lerp(0.79f, 1.02f, Next(ref seed));
-            float dx = Mathf.Cos(angle) * reach, dz = Mathf.Sin(angle) * reach * stretch;
-            float fx = x + dx, fz = z + dz;
+            float angle = (i + Mathf.Lerp(-0.22f, 0.22f, Next(ref seed))) * Mathf.Tau / sides;
+            float reach = radius * Mathf.Lerp(0.68f, 1.08f, Next(ref seed));
+            var rim = new Vector2(Mathf.Cos(angle) * reach, Mathf.Sin(angle) * reach * stretch).Rotated(turn);
+            rim = new Vector2(rim.X * fitX, rim.Y * fitZ);
+            float fx = x + rim.X, fz = z + rim.Y;
             foot[i] = new Vector3(fx, Ground(terrain, fx, fz) - 0.025f, fz);
-            float topY = crown.Y - columnHeight * Mathf.Lerp(0.01f, 0.12f, Next(ref seed));
-            shoulder[i] = new Vector3(x + dx * 0.98f, topY - columnHeight * 0.40f, z + dz * 0.98f);
-            cap[i] = new Vector3(x + dx * inset, topY, z + dz * inset);
+            float topY = crown.Y - columnHeight * Mathf.Lerp(0.02f, 0.20f, Next(ref seed));
+            var shoulderOffset = rim.Lerp(lean, Mathf.Lerp(0.04f, 0.25f, Next(ref seed)));
+            var capOffset = lean.Lerp(rim, Mathf.Clamp(inset * Mathf.Lerp(0.78f, 1.14f, Next(ref seed)), 0.12f, 0.87f));
+            shoulder[i] = new Vector3(x + shoulderOffset.X, topY - columnHeight * Mathf.Lerp(0.32f, 0.52f, Next(ref seed)), z + shoulderOffset.Y);
+            cap[i] = new Vector3(x + capOffset.X, topY, z + capOffset.Y);
         }
 
         var projected = new Vector2[sides * 3 + 1];
@@ -123,10 +169,11 @@ internal static class WorldPaintMeshBuilder
         System.Span<Vector3> rim = stackalloc Vector3[5];
         for (int chip = 0; chip < count; chip++)
         {
-            float angle = start + chip * 1.26f;
-            Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * size * Mathf.Lerp(0.30f, 0.47f, Next(ref seed));
-            Vector2 point = center + offset;
-            float radius = size * Mathf.Lerp(0.030f, 0.092f, Next(ref seed));
+            float angle = start + chip * 1.26f + Mathf.Lerp(-0.45f, 0.45f, Next(ref seed));
+            Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * size * Mathf.Lerp(0.16f, 0.47f, Next(ref seed));
+            float radius = size * Mathf.Lerp(0.025f, 0.092f, Next(ref seed));
+            float limit = size * 0.5f - radius * 1.1f;
+            Vector2 point = center + new Vector2(Mathf.Clamp(offset.X, -limit, limit), Mathf.Clamp(offset.Y, -limit, limit));
             float ground = Ground(terrain, point.X, point.Y);
             var peak = new Vector3(point.X + radius * 0.15f, ground + radius * 0.85f, point.Y);
             Color stone = tint.Lightened(Next(ref seed) * 0.22f);
@@ -144,8 +191,16 @@ internal static class WorldPaintMeshBuilder
 
     private static float Ground(TerrainHeightField terrain, float x, float z) => terrain?.At(x, z) ?? 0f;
 
-    private static uint CellSeed(Vector2I cell) =>
-        unchecked(((uint)cell.X * 0x9e3779b1u ^ (uint)cell.Y * 0x85ebca77u) | 1u);
+    private static uint CellSeed(Vector2I cell)
+    {
+        // Avalanche adjacent coordinates so neighbouring cells do not share visible patterns.
+        uint seed = unchecked((uint)cell.X * 0x9e3779b1u ^ (uint)cell.Y * 0x85ebca77u);
+        seed ^= seed >> 16;
+        seed = unchecked(seed * 0x7feb352du);
+        seed ^= seed >> 15;
+        seed = unchecked(seed * 0x846ca68bu);
+        return (seed ^ (seed >> 16)) | 1u;
+    }
 
     private static float Next(ref uint seed)
     {
