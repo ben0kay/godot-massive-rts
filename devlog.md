@@ -892,3 +892,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Direct-fire ground units continue pursuing in-range enemies when terrain blocks their shot, within existing order and guard constraints.
 
 - 2026-11-28 — SKIRMISH-BALANCE1 correction: Base suggestions on Red equivalent Fabricator cost, not forced parity of a hypothetical Blue mix. Retain advisory strength and capacity checks and flag overly strong single-type purchases. Set Clash Level003 to 3,500 Credits; other saved budgets unchanged. Source reviewed, owner gameplay validation pending.
+
+- 2026-11-28 — HUD-CAMERA1 — Added tactical minimap camera yaw/tilt sliders and top-down/isometric toggle using the existing camera, plus 3× Shift pan speed for orthographic views. Source review only; owner Godot layout/input validation pending.

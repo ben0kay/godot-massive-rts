@@ -27,11 +27,16 @@ internal sealed partial class TacticalBattleHud : Control
     private AirSquadron air;
     private StructureHealth objective;
     private TacticalMinimap minimap;
+    private IsometricCamera battleCamera;
+    private HSlider cameraYaw, cameraTilt;
+    private Label cameraYawValue, cameraTiltValue;
+    private Button cameraView;
     private int previousSecond = -1, page;
     private float previousObjective = -1f;
     private bool protect, cinematic;
 
-    internal void Build(string mode, string level, string goal, Action pause, Action speed, Action withdraw)
+    internal void Build(string mode, string level, string goal, Action pause, Action speed, Action withdraw,
+        IsometricCamera view)
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -79,6 +84,9 @@ internal sealed partial class TacticalBattleHud : Control
         RefreshOverview();
 
         mapDock = Dock();
+        mapDock.AddThemeConstantOverride("separation", 4);
+        battleCamera = view;
+        BuildCameraControls();
         minimap = new TacticalMinimap();
         mapDock.AddChild(minimap);
         Resized += Arrange;
@@ -86,6 +94,76 @@ internal sealed partial class TacticalBattleHud : Control
     }
 
     internal TacticalMinimap Minimap => minimap;
+
+    // =========================================================
+    // Reuse the actual battle camera; no duplicate camera, frame polling or input capture.
+    private void BuildCameraControls()
+    {
+        var panel = TacticalHudStyle.Panel(mapDock, TacticalHudStyle.Silver);
+        var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        panel.AddChild(heading);
+        var title = TacticalHudStyle.Label("CAMERA", 11, TacticalHudStyle.Silver);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(title);
+        cameraView = TacticalHudStyle.Button("TOP", "Switch between top-down and angled isometric view", () =>
+        {
+            battleCamera.TopDown = !battleCamera.TopDown;
+            RefreshCameraControls();
+        });
+        heading.AddChild(cameraView);
+
+        (cameraYaw, cameraYawValue) = AddCameraSlider(panel, "Yaw", 0, 360, 1,
+            "Rotate the camera around the battlefield");
+        (cameraTilt, cameraTiltValue) = AddCameraSlider(panel, "Tilt", 15, 85, .1,
+            "Adjust the isometric viewing angle");
+        cameraYaw.ValueChanged += degrees =>
+        {
+            battleCamera.SetYawDegrees((float)degrees);
+            cameraYawValue.Text = $"{degrees:0}°";
+        };
+        cameraTilt.ValueChanged += degrees =>
+        {
+            battleCamera.SetTiltDegrees((float)degrees);
+            cameraTiltValue.Text = $"{degrees:0.#}°";
+        };
+        RefreshCameraControls();
+    }
+
+    private static (HSlider Slider, Label Value) AddCameraSlider(Container parent, string name,
+        double minimum, double maximum, double step, string tooltip)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 5);
+        parent.AddChild(row);
+        var label = TacticalHudStyle.Label(name, 12, TacticalHudStyle.Silver);
+        label.CustomMinimumSize = new Vector2(27, 0);
+        row.AddChild(label);
+        var slider = new HSlider
+        {
+            MinValue = minimum, MaxValue = maximum, Step = step,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(78, 0),
+            FocusMode = FocusModeEnum.None, Scrollable = false,
+            TooltipText = tooltip + " · Shift + arrows/WASD pans 3× faster."
+        };
+        row.AddChild(slider);
+        var value = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text, HorizontalAlignment.Right);
+        value.CustomMinimumSize = new Vector2(40, 0);
+        row.AddChild(value);
+        return (slider, value);
+    }
+
+    // =========================================================
+    // Sync from the authored opening camera when the battle begins, and on mode changes.
+    private void RefreshCameraControls()
+    {
+        cameraYaw.SetValueNoSignal(battleCamera.YawDegrees);
+        cameraYawValue.Text = $"{battleCamera.YawDegrees:0}°";
+        cameraTilt.SetValueNoSignal(battleCamera.TiltDegrees);
+        cameraTilt.Editable = !battleCamera.TopDown;
+        cameraTiltValue.Text = battleCamera.TopDown ? "90°" : $"{battleCamera.TiltDegrees:0.#}°";
+        cameraView.Text = battleCamera.TopDown ? "ISO" : "TOP";
+        cameraView.TooltipText = battleCamera.TopDown ? "Switch to isometric view" : "Switch to top-down view";
+    }
 
     private VBoxContainer Dock()
     {
@@ -125,6 +203,7 @@ internal sealed partial class TacticalBattleHud : Control
         air = aircraft;
         objective = citadel;
         protect = defend;
+        RefreshCameraControls();
         factions.Clear();
         foreach (byte faction in Factions.DisplayOrder)
             if (expected[faction] || Factions.ShowWhenEmpty(faction) || source.FactionAlive[faction] > 0 || (air?.Alive(faction) ?? 0) > 0)

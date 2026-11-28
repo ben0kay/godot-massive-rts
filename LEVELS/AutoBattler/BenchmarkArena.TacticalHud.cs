@@ -36,7 +36,7 @@ public partial class BenchmarkArena
                 if (!campaignBattleRunning) return;
                 battleSpeedIndex = (battleSpeedIndex + 1) % BattleSpeeds.Length;
                 UpdateTacticalControls();
-            }, () => FinishCampaignBattle("Withdrawn"));
+            }, () => FinishCampaignBattle("Withdrawn"), camera);
     }
 
     private void ToggleBattlePause()
