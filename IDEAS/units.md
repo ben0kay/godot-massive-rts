@@ -76,3 +76,7 @@ For all proposed Tier 6+ units, confirm actual supported size-tier ranges and th
 ## Shared implementation guidance
 
 These entries preserve design proposals, not implementation authorization. Entries marked source implemented are retained for context, not tasks to repeat. Before implementing an approved idea, read root README, CodePreferences, endgoal, VISUALS/authoring.md, the relevant unit/building documentation and live code; for structures also read WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md. Reuse stable catalog IDs, typed definitions, fixed-step simulation, spatial indexes, existing damage/status and pooled/batched visual paths; preserve existing content and unrelated stats. Integrate with applicable editor placement, previews, save/load, lifecycle and battle modes. Do not introduce per-soldier scene nodes, unbounded scans or duplicate combat engines. All suggested mechanics and unspecified balance values are subject to owner review and measured gameplay testing.
+
+## Optional heavy-unit directional damage
+
+- Selected Tier 4+ definitions may opt into rear vulnerability; Tank is the initial candidate, not an automatic change to all heavy units. Expose per-definition enable flag, rear angle and multiplier in applicable authoring tooling. See [directional damage rules](gameplay-mechanics.md#opt-in-directional-damage-for-heavy-units). This is a future proposal, not authorization to change current Tank stats.
