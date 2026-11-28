@@ -11,3 +11,5 @@ The Long Triangle Marksman (`long_triangle_marksman`) can also be produced from 
 The Citadel queues one Worker per paid order using the shared Carbon balance. Tune cost, time and queue length in `DefaultCitadelWorkerSettings.tres`, or assign a level override via **Worker Production Settings**. A finished Worker waits for an open exit and available troop slot. Worker orders are manual.
 
 The Tank (`tank`) has a provisional recipe of 1 unit for 220 Carbon in 22 seconds. Missing recipes leave a zero-sized unavailable slot (excluded from the picker); explicitly malformed recipes still fail validation. This allows registered combat units to remain unavailable for production until a recipe is authored.
+
+Budget Skirmishes use the same validated batch size and price as the Fabricator, in Credits. Buying individual units costs `ceil(quantity × batch cost ÷ batch size)` per type. Removing units refunds the difference between subtotals. Units without a positive Fabricator price stay unavailable in the builder. Aircraft also require a supported purchase and placement path.

@@ -72,7 +72,7 @@ internal sealed class CommandBuildings
             ?? new CarbonExtractorSettings();
         if (!units.Catalog.TryResolve("worker", out workerType))
             throw new InvalidOperationException("Extractor construction requires the registered Worker unit.");
-        recipes = GD.Load<ProductionRecipes>("res://GAMEPLAY/PRODUCTION/FabricatorRecipes.tres").Compile(units.Catalog);
+        recipes = ProductionRecipes.LoadDefault().Compile(units.Catalog);
         citadelDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/Citadel.tres");
         fabricatorDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/Fabricator001.tres");
         var defenseDefinitions = GD.Load<BuildingCatalog>("res://WORLD/BUILDINGS/CATALOG/DefaultBuildingCatalog.tres");

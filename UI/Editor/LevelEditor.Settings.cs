@@ -84,14 +84,34 @@ public partial class LevelEditor
         var rules = map.AutoBattlerRules;
         Heading(parent, CampaignCatalog.BattleType(campaign.Id), 17);
         var presetCounts = new List<(string Id, SpinBox Count)>();
+        OptionButton armyMode = null;
+        SpinBox credits = null;
         if (CampaignCatalog.IsSkirmish(campaign.Id))
         {
-            Heading(parent, "Preset Blue army", 17);
+            Heading(parent, "Skirmish army", 17);
+            armyMode = new OptionButton();
+            armyMode.AddItem("Fixed Roster", (int)AutoBattlerRules.ArmySelectionMode.FixedRoster);
+            armyMode.AddItem("Credit Budget", (int)AutoBattlerRules.ArmySelectionMode.CreditBudget);
+            armyMode.Select((int)rules.SkirmishMode);
+            parent.AddChild(armyMode);
+
+            var budgetFields = new VBoxContainer();
+            parent.AddChild(budgetFields);
+            credits = Number(budgetFields, "Starting Credits", rules.SkirmishCredits, 1, int.MaxValue);
+            var fixedFields = new VBoxContainer();
+            parent.AddChild(fixedFields);
             foreach (var unit in units)
             {
                 rules.SkirmishArmy.TryGetValue(unit.Id, out int count);
-                presetCounts.Add((unit.Id, Number(parent, unit.DisplayName, count, 0, 100000)));
+                presetCounts.Add((unit.Id, Number(fixedFields, unit.DisplayName, count, 0, 100000)));
             }
+            void UpdateArmyFields()
+            {
+                budgetFields.Visible = armyMode.GetSelectedId() == (int)AutoBattlerRules.ArmySelectionMode.CreditBudget;
+                fixedFields.Visible = !budgetFields.Visible;
+            }
+            armyMode.ItemSelected += _ => UpdateArmyFields();
+            UpdateArmyFields();
         }
         var allowance = Number(parent, "Blue unit limit", rules.BlueUnitLimit, 0, 50000);
         Heading(parent, "Allowed Blue unit types", 15);
@@ -118,9 +138,20 @@ public partial class LevelEditor
             var newArmy = new Godot.Collections.Dictionary<string, int>();
             foreach (var (id, count) in presetCounts)
                 if (count.Value > 0) newArmy[id] = (int)count.Value;
-            return (() => { rules.BlueUnitLimit = oldAllowance; rules.AllowedBlueUnitIds = oldAllowed; rules.SkirmishArmy = oldArmy; },
-                () => { rules.BlueUnitLimit = nextAllowance; rules.AllowedBlueUnitIds = chosen;
-                    if (presetCounts.Count > 0) rules.SkirmishArmy = newArmy; });
+            var oldMode = rules.SkirmishMode;
+            var nextMode = armyMode == null ? oldMode : (AutoBattlerRules.ArmySelectionMode)armyMode.GetSelectedId();
+            int oldCredits = rules.SkirmishCredits, nextCredits = credits == null ? oldCredits : (int)credits.Value;
+            void Apply(int limit, string[] allowedIds, AutoBattlerRules.ArmySelectionMode mode, int budget,
+                Godot.Collections.Dictionary<string, int> army)
+            {
+                rules.BlueUnitLimit = limit;
+                rules.AllowedBlueUnitIds = allowedIds;
+                rules.SkirmishMode = mode;
+                rules.SkirmishCredits = budget;
+                rules.SkirmishArmy = army;
+            }
+            return (() => Apply(oldAllowance, oldAllowed, oldMode, oldCredits, oldArmy),
+                () => Apply(nextAllowance, chosen, nextMode, nextCredits, armyMode == null ? oldArmy : newArmy));
         };
     }
 

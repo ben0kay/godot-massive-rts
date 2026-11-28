@@ -233,12 +233,16 @@ internal static class LevelEditorSave
         if (mode.IsAutoBattler)
         {
             var rules = map.AutoBattlerRules;
-            if (CampaignCatalog.IsSkirmish(mode.CampaignId) &&
-                (!rules.SkirmishArmy.Any(entry => entry.Value > 0 &&
-                    (rules.AllowedBlueUnitIds.Length == 0 || rules.AllowedBlueUnitIds.Contains(entry.Key))) ||
-                 rules.SkirmishArmy.Any(entry => !roster.Contains(entry.Key) || entry.Value <= 0) ||
-                 rules.SkirmishArmy.Sum(entry => (long)entry.Value) > 100000))
-                throw new InvalidOperationException("Set a valid preset Blue army in Map Settings (up to 100,000 soldiers).");
+            if (CampaignCatalog.IsSkirmish(mode.CampaignId))
+            {
+                if (rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget)
+                    new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity).ValidateMap();
+                else if (!rules.SkirmishArmy.Any(entry => entry.Value > 0 &&
+                             (rules.AllowedBlueUnitIds.Length == 0 || rules.AllowedBlueUnitIds.Contains(entry.Key))) ||
+                         rules.SkirmishArmy.Any(entry => !roster.Contains(entry.Key) || entry.Value <= 0) ||
+                         rules.SkirmishArmy.Sum(entry => (long)entry.Value) > 100000)
+                    throw new InvalidOperationException("Set a valid preset Blue army in Map Settings (up to 100,000 soldiers).");
+            }
             if (rules.Objective == AutoBattlerRules.ObjectiveType.DestroyCitadel &&
                 towers.Count(tower => tower.Red && tower.EffectiveDefinition?.Id == "citadel") != 1)
                 throw new InvalidOperationException("Offense requires exactly one Red Citadel.");

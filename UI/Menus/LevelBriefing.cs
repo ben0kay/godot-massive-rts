@@ -12,6 +12,8 @@ public partial class LevelBriefing : Control
     internal LevelDefinition Level { get; init; }
     internal PackedScene MapScene { get; init; }
     private Label status;
+    private Button deploy;
+    private SkirmishArmyBudget armyBudget;
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
     private static readonly Color BriefingInk = new("08131f");
@@ -66,7 +68,9 @@ public partial class LevelBriefing : Control
                 mapHeader.AddChild(TacticalHudStyle.Label("TOP-DOWN RECON", 12, BriefingMuted));
                 BuildMapPreview(mapPanel, map, square: true);
                 BuildMapLegend(mapPanel, map, rules);
-                AddSkirmishBriefing(details, map, rules);
+                bool budgetMode = rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
+                AddSkirmishBriefing(details, map, rules, budgetMode);
+                if (budgetMode) AddArmyBuilder(columns, map);
             }
             else
             {
@@ -113,7 +117,7 @@ public partial class LevelBriefing : Control
         actions.AddThemeConstantOverride("separation", 16);
         body.AddChild(actions);
         var back = UIButtonFactory.Create(skirmish ? "‹  BACK" : "Back", Back, UIButtonStyle.Secondary);
-        var deploy = UIButtonFactory.Create(skirmish ? "DEPLOY  »" : "DEPLOY", Deploy, UIButtonStyle.Primary);
+        deploy = UIButtonFactory.Create(skirmish ? "DEPLOY  »" : "DEPLOY", Deploy, UIButtonStyle.Primary);
         if (skirmish)
         {
             StyleBriefingButton(back, primary: false);
@@ -123,7 +127,9 @@ public partial class LevelBriefing : Control
         if (skirmish) actions.AddChild(BriefingRail());
         else actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         actions.AddChild(deploy);
-        deploy.GrabFocus();
+        deploy.Disabled = armyBudget != null;
+        if (deploy.Disabled) back.GrabFocus();
+        else deploy.GrabFocus();
     }
 
     // =========================================================
@@ -155,7 +161,7 @@ public partial class LevelBriefing : Control
         viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
-    private void AddSkirmishBriefing(Container details, CommandSandbox map, AutoBattlerRules rules)
+    private void AddSkirmishBriefing(Container details, CommandSandbox map, AutoBattlerRules rules, bool budgetMode)
     {
         Color blue = Factions.Color(Factions.Blue);
         Color red = Factions.Color(Factions.Red);
@@ -171,15 +177,18 @@ public partial class LevelBriefing : Control
             .ToDictionary(group => group.Key, group => group.Sum(placement => (long)placement.SoldierCount))
             ?? new Dictionary<string, long>();
         var units = catalog.Definitions.Where(unit => unit != null).ToArray();
-        AddRoster(details, "ENEMY FORCES", red, units.Select(unit =>
-            (unit, enemy.GetValueOrDefault(unit.Id) + rules.ReadAircraftStarts(Factions.Red, unit.Id).LongLength)));
+        AddRoster(details, "ENEMY FORCES", red, units.Concat(catalog.Aircraft.Where(unit => unit != null)).Select(unit =>
+        {
+            long starts = rules.ReadAircraftStarts(Factions.Red, unit.Id).LongLength;
+            return (unit, enemy.GetValueOrDefault(unit.Id) + (starts > 0 ? starts : rules.ReadLegacyFlightCount(Factions.Red, unit.Id)));
+        }));
         int defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
             .Count(defense => defense.Red) ?? 0;
         if (defenses > 0)
             AddLabel(details, $"{defenses:N0} starting defenses · Bring units that can attack structures.", 14);
 
         var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
-        AddRoster(details, "YOUR PRESET ARMY", blue, units
+        if (!budgetMode) AddRoster(details, "YOUR PRESET ARMY", blue, units
             .Where(unit => allowed.Length == 0 || allowed.Contains(unit.Id))
             .Select(unit => (unit, rules.SkirmishArmy.TryGetValue(unit.Id, out int count) ? (long)count : 0L)));
 
@@ -195,6 +204,77 @@ public partial class LevelBriefing : Control
             AddAbility(abilities, "◆  Precision Airstrike", "Bombards a marked position.");
             AddAbility(abilities, "✚  Repair Pod", "Deploys drones to repair allies.");
         }
+    }
+
+    private void AddArmyBuilder(Container columns, CommandSandbox map)
+    {
+        armyBudget = new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity);
+        var builder = BriefingPanel(columns, BriefingCyan);
+        builder.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        builder.GetParent<Control>().SizeFlagsStretchRatio = 1.45f;
+        builder.AddChild(TacticalHudStyle.Label("BUILD BLUE ARMY", 16, BriefingCyan));
+        var totals = AddLabel(builder, "", 15);
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        builder.AddChild(scroll);
+        var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(list);
+
+        var rows = new List<(SkirmishArmyBudget.Offer Offer, HSlider Slider, Label Count)>();
+        void Refresh()
+        {
+            totals.Text = $"{armyBudget.Credits - armyBudget.Spent:N0} / {armyBudget.Credits:N0} Credits remaining" +
+                $"\n{armyBudget.Spent:N0} spent  ·  {armyBudget.Selected:N0} units selected";
+            foreach (var (offer, slider, count) in rows)
+            {
+                int quantity = armyBudget.Quantity(offer.Unit.Id);
+                int maximum = armyBudget.Maximum(offer);
+                slider.MaxValue = maximum;
+                slider.SetValueNoSignal(quantity);
+                slider.Editable = maximum > 0;
+                count.Text = $"×{quantity:N0}  ·  {offer.Cost(quantity):N0} CR";
+            }
+            if (deploy != null) deploy.Disabled = armyBudget.Selected == 0;
+        }
+
+        foreach (var offer in armyBudget.Offers)
+        {
+            var card = BriefingPanel(list, BriefingMuted);
+            var title = new HBoxContainer();
+            card.AddChild(title);
+            var icon = new UnitPlacementBar.UnitSilhouette();
+            icon.SetAircraft(offer.Unit);
+            icon.CustomMinimumSize = new Vector2(28, 26);
+            title.AddChild(icon);
+            var name = AddLabel(title, offer.Unit.DisplayName, 15);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.TooltipText = offer.Unit.Role;
+            var price = offer.Recipe;
+            string quote = offer.Unavailable ?? (price.Y % price.X == 0
+                ? $"{price.Y / price.X:N0} CR/unit" : $"≈{(double)price.Y / price.X:0.##} CR/unit");
+            title.AddChild(TacticalHudStyle.Label(quote, 13, BriefingMuted));
+            if (offer.Unavailable != null) continue;
+
+            var row = new HBoxContainer();
+            card.AddChild(row);
+            var slider = new HSlider { Step = 1, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                AccessibilityName = $"{offer.Unit.DisplayName} quantity",
+                TooltipText = $"{price.X:N0} units cost {price.Y:N0} Credits. Smaller quantities round up once per unit type." };
+            row.AddChild(slider);
+            var count = TacticalHudStyle.Label("", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
+            count.CustomMinimumSize = new Vector2(110, 0);
+            row.AddChild(count);
+            rows.Add((offer, slider, count));
+            slider.ValueChanged += value =>
+            {
+                armyBudget.SetQuantity(offer.Unit.Id, (int)value);
+                Refresh();
+            };
+        }
+        Refresh();
+        try { armyBudget.ValidateMap(); }
+        catch (InvalidOperationException error) { AddLabel(builder, error.Message, 14); }
     }
 
     private static void AddAbility(Container parent, string title, string description)
@@ -449,7 +529,7 @@ public partial class LevelBriefing : Control
 
     private void Back() => Navigate(() => MenuNavigation.ReturnToCampaign(this, Campaign.Id));
 
-    private void Deploy() => Navigate(() => LevelLauncher.Launch(this, Campaign.Id, Level.Id));
+    private void Deploy() => Navigate(() => LevelLauncher.Launch(this, Campaign.Id, Level.Id, armyBudget?.CopySelection()));
 
     private void Navigate(Action action)
     {

@@ -41,7 +41,7 @@ public partial class BenchmarkArena
         BlueAircraftCount = RedAircraftCount = 0;
         foreach (byte faction in Factions.DisplayOrder)
         {
-            if (!AutoBattlerRules.AllowsAircraftFaction(faction)) continue;
+            if (!AutoBattlerRules.AllowsAircraftFaction(faction) || (faction == Factions.Blue && IsBudgetSkirmish)) continue;
             int remaining = AirSquadron.MaxPerFaction;
             foreach (var unit in aircraftRoster)
             {

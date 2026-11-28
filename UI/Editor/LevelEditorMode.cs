@@ -54,7 +54,11 @@ internal sealed record LevelEditorMode(string CampaignId, string Folder, bool Is
             {
                 level.WaveDefinitions = new();
                 level.AutoBattlerRules = new AutoBattlerRules { LineAxis = AutoBattlerRules.DeploymentAxis.Z };
-                if (CampaignCatalog.IsSkirmish(CampaignId)) level.AutoBattlerRules.SetDefaultSkirmishArmy();
+                if (CampaignCatalog.IsSkirmish(CampaignId))
+                {
+                    level.AutoBattlerRules.SkirmishMode = AutoBattlerRules.ArmySelectionMode.CreditBudget;
+                    level.AutoBattlerRules.SetDefaultSkirmishArmy();
+                }
                 foreach (string name in new[] { "Citadel", "BlueSpawn", "Resources" })
                     level.GetNode(name).Free();
             }

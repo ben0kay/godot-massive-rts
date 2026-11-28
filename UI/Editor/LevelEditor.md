@@ -94,3 +94,7 @@ brush radius, density (default 50%), and scale, then paint freehand or use
 **Rectangle fill**. Right-drag or use Erase to remove paint. Undo, redo, and save
 work like the other terrain layers. A new stroke replaces the settings of each
 covered cell. Density 0% leaves existing paint alone.
+
+### Skirmish army settings
+
+Set **Credit Budget** or **Fixed Roster** in Map Settings. Budget mode uses Starting Credits, the Blue unit limit and the optional unit whitelist. Fixed mode uses the authored preset quantities. Both configurations are retained when switching modes. Map Settings changes participate in undo and redo.

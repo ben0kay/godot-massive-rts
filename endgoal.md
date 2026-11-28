@@ -12,7 +12,7 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 | --- | --- | --- |
 | **Profile → Campaign → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
 | **Profile → Campaign → Missions** | Progress through authored Clash, Offense, and Defense battles. | Each mission supplies a starting army and a credit allowance for extra units or upgrades. |
-| **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Fixed authored roster and base stats. Placement and opening orders are the challenge. |
+| **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored Credits, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
 | **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
 
 ## Campaign → Conquest
@@ -36,7 +36,7 @@ Recruitment adds units to the faction's forces for assignment to armies or garri
 
 ## Campaign → Missions
 
-Missions have their own authored maps and enemy setups. A single progression can mix Clash, Offense, and Defense and show the battle type on each mission. Keep those encounters separate from fixed-roster Skirmishes so the supplied Skirmish army never gives away what to buy.
+Missions have their own authored maps and enemy setups. A single progression can mix Clash, Offense, and Defense and show the battle type on each mission. Keep Mission ownership and progression separate from the temporary Skirmish budget.
 
 1. Preview the terrain and enemy army.
 2. Receive the mission's authored starting army and credit allowance. The starting army is guaranteed and has no resale value.
@@ -47,7 +47,7 @@ Progression can unlock new purchase options while each mission sets its own budg
 
 ## Standalone Skirmishes
 
-Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies preset unit quantities and base stats, with its own terrain, defenses, legal deployment area and objective. Players can replay the same setup to learn what changes when they paint a different formation or give a different opening order. Start with about **30 Clash skirmishes** of increasing difficulty. Keep unit purchases and upgrades in Campaign.
+Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a credit budget, terrain, defenses, legal deployment area and objective. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use Fabricator prices and expire when leaving the battle. Preserve a fixed-roster authoring mode for special challenges. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
 
 ## Fortress Defense
 

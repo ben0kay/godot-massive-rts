@@ -56,14 +56,16 @@ Choose Fortress Defense in the mode picker to author progressive-wave levels.
 Save registers the level in the selected list. Existing Campaign levels retain their
 paths. Existing Offense Level001 appears under Skirmishes → Offense.
 
-Skirmish Map Settings include a preset Blue army. Player deployment uses these
-quantities without opening the campaign profile roster. Editor test deployment
+Skirmish Map Settings can author a Credit Budget or a Fixed Roster. Budget maps
+use the scrollable briefing sliders to buy a temporary army with Fabricator
+prices. The purchased roster carries into deployment and survives retry.
+Leaving the level discards the selection. Editor test deployment
 remains an unrestricted authoring tool. Offense maps require a Red Citadel, while
 Defense maps require a Blue Citadel and use Blue preplaced structures. Fortress
 Defense uses its progressive waves and its own level list.
 
-The Skirmishes briefing shows the map, objective, and compact enemy and preset
-army rosters. Each roster tile shows its unit icon and quantity. Hover for the
+The Skirmishes briefing shows the map, objective and compact enemy roster beside
+the army builder or the fixed roster. Each roster tile shows its unit icon and quantity. Hover for the
 unit name. Rosters wrap on narrower displays. The Clash briefing previews
 Precision Airstrike and Repair Pod, which are currently playable in the Level
 Editor's Test Clash.

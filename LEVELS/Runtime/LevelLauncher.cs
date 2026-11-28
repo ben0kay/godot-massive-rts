@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.Collections.Generic;
 using Godot;
 
 namespace MassiveRts;
@@ -15,13 +16,13 @@ internal static class LevelLauncher
         MenuNavigation.Change(source, new LevelBriefing { Campaign = campaign, Level = level, MapScene = scene });
     }
 
-    public static void Launch(Node source, string campaignId, string levelId)
+    public static void Launch(Node source, string campaignId, string levelId, IReadOnlyDictionary<string, int> selection = null)
     {
         if (!source.IsInsideTree()) return;
         var (catalog, _, level, profile) = Resolve(campaignId, levelId);
         if (CampaignCatalog.IsTactical(campaignId))
         {
-            LaunchAutoBattler(source, level, profile.Id, campaignId);
+            LaunchAutoBattler(source, level, profile.Id, campaignId, selection);
             return;
         }
 
@@ -31,7 +32,7 @@ internal static class LevelLauncher
         MenuNavigation.Change(source, scene);
     }
 
-    private static void LaunchAutoBattler(Node source, LevelDefinition level, string profileId, string campaignId)
+    private static void LaunchAutoBattler(Node source, LevelDefinition level, string profileId, string campaignId, IReadOnlyDictionary<string, int> selection)
     {
         AutoBattlerCampaignState state;
         try { state = CampaignCatalog.IsSkirmish(campaignId) ? null : AutoBattlerCampaignStore.Open(profileId, out _); }
@@ -54,10 +55,30 @@ internal static class LevelLauncher
         if (CampaignCatalog.IsOffense(campaignId)) map.AutoBattlerRules.Objective = AutoBattlerRules.ObjectiveType.DestroyCitadel;
         if (CampaignCatalog.IsDefense(campaignId)) map.AutoBattlerRules.Objective = AutoBattlerRules.ObjectiveType.ProtectCitadel;
         if (CampaignCatalog.IsSkirmish(campaignId))
-            state = new AutoBattlerCampaignState
+        {
+            var rules = map.AutoBattlerRules;
+            var roster = new Dictionary<string, int>(rules.SkirmishArmy);
+            if (rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget)
             {
-                OwnedUnits = new System.Collections.Generic.Dictionary<string, int>(map.AutoBattlerRules.SkirmishArmy)
-            };
+                try
+                {
+                    var budget = new SkirmishArmyBudget(map, Math.Clamp(arena.Config.MaxSoldiers, 1000, 100000));
+                    budget.ValidateMap();
+                    if (selection == null || selection.Count == 0)
+                        throw new InvalidOperationException("Choose at least one unit before deploying.");
+                    foreach (var entry in selection) budget.SetQuantity(entry.Key, entry.Value);
+                    if (budget.Selected == 0) throw new InvalidOperationException("Choose at least one unit before deploying.");
+                    roster = budget.CopySelection();
+                }
+                catch
+                {
+                    arena.Free();
+                    map.Free();
+                    throw;
+                }
+            }
+            state = new AutoBattlerCampaignState { OwnedUnits = roster };
+        }
         arena.ConfigureCampaignBattle(map, state, campaignId);
         MenuNavigation.Change(source, arena);
     }

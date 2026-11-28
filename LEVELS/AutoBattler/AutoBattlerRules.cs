@@ -43,6 +43,11 @@ public partial class AutoBattlerRules : Resource
     [Export] public Godot.Collections.Dictionary<string, Vector2[]> BlueAircraftStarts { get; set; } = new();
     [Export] public Godot.Collections.Dictionary<string, Vector2[]> RedAircraftStarts { get; set; } = new();
     [Export] public Godot.Collections.Dictionary<int, Vector2> OpeningBombOrders { get; set; } = new();
+    public enum ArmySelectionMode { FixedRoster, CreditBudget }
+    internal const int DefaultSkirmishCredits = 1000;
+    [Export] public ArmySelectionMode SkirmishMode { get; set; }
+    [Export] public int SkirmishCredits { get; set; } = DefaultSkirmishCredits;
+
     [Export] public Godot.Collections.Dictionary<string, int> SkirmishArmy { get; set; } = new();
     internal void SetDefaultSkirmishArmy()
     {

@@ -16,6 +16,8 @@
 [sub_resource type="Resource" id="Resource_1e5oe"]
 script = ExtResource("2_mp2of")
 LineAxis = 2
+SkirmishMode = 1
+SkirmishCredits = 1000
 SkirmishArmy = Dictionary[String, int]({
 "circle_infantry": 40,
 "interceptor_infantry": 4,

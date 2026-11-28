@@ -359,7 +359,15 @@ public partial class LevelEditor
             var army = groups.Where(group => group.Faction == team && group.Unit != null);
             return $"{team}  {army.Sum(group => (long)group.SoldierCount):N0} units  ·  {army.Sum(group => (long)group.SoldierCount * Mathf.Clamp(group.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating)):N0} strength";
         }
-        string blue = mode.IsAutoBattler ? $"Blue allowance  {map.AutoBattlerRules.BlueUnitLimit:N0} units · strength set by deployment" : Team(CommandUnitPlacement.Team.Blue);
+        string blue = Team(CommandUnitPlacement.Team.Blue);
+        if (mode.IsAutoBattler)
+        {
+            var rules = map.AutoBattlerRules;
+            blue = CampaignCatalog.IsSkirmish(mode.CampaignId) &&
+                rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget
+                ? $"Blue budget  {rules.SkirmishCredits:N0} Credits · {rules.BlueUnitLimit:N0} unit limit"
+                : $"Blue allowance  {rules.BlueUnitLimit:N0} units · strength set by deployment";
+        }
         strength.Text = $"{map.MapSize:0} × {map.MapSize:0}     |     {blue}     |     {Team(CommandUnitPlacement.Team.Red)}";
     }
 }

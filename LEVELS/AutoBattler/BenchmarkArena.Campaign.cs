@@ -58,6 +58,8 @@ public partial class BenchmarkArena
     private string campaignMapError;
 
     private string battleCampaignId;
+    private bool IsBudgetSkirmish => CampaignCatalog.IsSkirmish(battleCampaignId) &&
+        autoBattlerPlaytestMap?.AutoBattlerRules?.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
 
     internal void ConfigureCampaignBattle(CommandSandbox map, AutoBattlerCampaignState roster, string campaignId)
     {
@@ -200,7 +202,7 @@ public partial class BenchmarkArena
         {
             int owned = campaignRoster.Owned(catalog[type].Id), deployed = layout.CountForType(type);
             int reserved = Reserved(type);
-            return (owned - deployed - reserved, $"{(CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
+            return (owned - deployed - reserved, $"{(IsBudgetSkirmish ? "Purchased" : CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
         }, layout.StrengthOf(Factions.Blue), campaignRedStrength, blueReserveCount,
             (IsOffense ? "Destroy the Red Citadel\n" : IsDefense ? "Protect the Blue Citadel\n" : "") +
             $"Red starting defenses: {autoBattlerDefenses.Count(defense => defense.Faction == Factions.Red):N0}" +
