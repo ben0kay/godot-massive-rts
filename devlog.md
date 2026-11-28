@@ -854,3 +854,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Skirmishes briefing: Added a tactical map and objective layout with compact icon-and-count rosters, hover names, and a preview of the Editor Test Clash support abilities. Source reviewed, awaiting Godot visual validation.
 
 - 2026-11-28 — Deployment HUD: Replaced the player-facing deployment sidebar with a compact placement dock, icon-and-count roster, strength strip, and collapsible reserve controls. Layout primitives checked in Godot, awaiting in-game validation.
+
+- 2026-11-28 — Deployment preview: Rectangle previews budget available units and simulation slots in placement order and draw red X markers on eligible slots beyond those limits.

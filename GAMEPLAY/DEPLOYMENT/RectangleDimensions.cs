@@ -7,7 +7,7 @@ namespace MassiveRts;
 public partial class RectangleDimensions : Node2D
 {
     private Camera3D camera, brushCamera;
-    private readonly System.Collections.Generic.List<Vector3> brushPoints = new();
+    private readonly System.Collections.Generic.List<(Vector3 Position, bool Blocked)> brushPoints = new();
     private UnitOutline brushOutline;
     private Color brushInk;
 
@@ -21,9 +21,9 @@ public partial class RectangleDimensions : Node2D
         QueueRedraw();
     }
 
-    internal void AddBrushGhost(Vector3 point)
+    internal void AddBrushGhost(Vector3 point, bool blocked = false)
     {
-        brushPoints.Add(point);
+        brushPoints.Add((point, blocked));
         Show();
     }
     private Vector2 min, max;
@@ -59,7 +59,11 @@ public partial class RectangleDimensions : Node2D
 
     public override void _Draw()
     {
-        foreach (var point in brushPoints) DrawBrushOutline(point);
+        foreach (var (point, blocked) in brushPoints)
+        {
+            if (blocked) DrawBlockedSlot(point);
+            else DrawBrushOutline(point);
+        }
         if (camera == null) return;
         Vector3 origin = new(min.X, 0f, min.Y);
         Vector3 width = new(max.X, 0f, min.Y);
@@ -71,6 +75,17 @@ public partial class RectangleDimensions : Node2D
         Vector2 lengthEnd = camera.UnprojectPosition(length);
         DrawDimension(corner, widthEnd, lengthEnd - corner, widthText);
         DrawDimension(corner, lengthEnd, widthEnd - corner, lengthText);
+    }
+
+    private void DrawBlockedSlot(Vector3 center)
+    {
+        if (brushCamera.IsPositionBehind(center)) return;
+        Vector2 point = brushCamera.UnprojectPosition(center);
+        var downRight = new Vector2(3f, 3f);
+        var upRight = new Vector2(3f, -3f);
+        var red = new Color(1f, 0.28f, 0.32f);
+        DrawLine(point - downRight, point + downRight, red, 1.4f, true);
+        DrawLine(point - upRight, point + upRight, red, 1.4f, true);
     }
 
     private void DrawBrushOutline(Vector3 center)

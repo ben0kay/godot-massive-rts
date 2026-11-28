@@ -81,6 +81,8 @@ public partial class BenchmarkArena
         }
 
         painter.PlacementError = CampaignPlacementError;
+        painter.PreviewPlacementError = CampaignPlacementGeometryError;
+        painter.RemainingPlacementCapacity = CampaignRemainingPlacementCapacity;
         painter.SoldierBrushSize = 1;
         var choices = Enumerable.Range(0, catalog.Count)
             .Select(index => (Type: (byte)index, Unit: catalog[index]))
@@ -108,16 +110,29 @@ public partial class BenchmarkArena
         Mathf.FloorToInt(position.X / DeploymentLayout.CellSize),
         Mathf.FloorToInt(position.Z / DeploymentLayout.CellSize));
 
+    private (long Units, long Slots) CampaignRemainingPlacementCapacity(byte type)
+    {
+        string id = catalog[type].Id;
+        long units = allowedCampaignUnits.Count != 0 && !allowedCampaignUnits.Contains(id)
+            ? 0 : (long)campaignRoster.Owned(id) - Reserved(type) - painter.Layout.CountForType(type);
+        long slots = (long)Config.MaxSoldiers - autoBattlerRed.Length - AuthoredRedReserve -
+            blueReserveCount - painter.Layout.Placements.Count;
+        return (units, slots);
+    }
+
     private string CampaignPlacementError(SoldierPlacement placement)
     {
-        ref readonly var unit = ref catalog[placement.Type];
-        if (painter.Layout.CountForType(placement.Type) >= campaignRoster.Owned(unit.Id) - Reserved(placement.Type) ||
-            (allowedCampaignUnits.Count != 0 && !allowedCampaignUnits.Contains(unit.Id)))
+        var (units, slots) = CampaignRemainingPlacementCapacity(placement.Type);
+        if (units <= 0)
             return "No eligible soldiers of this type are available. Erase placements or recruit more in Headquarters.";
-        if (!painter.Layout.TryGet(new Vector2I(placement.X, placement.Z), out _) &&
-            painter.Layout.Placements.Count >= Config.MaxSoldiers - autoBattlerRed.Length - AuthoredRedReserve - blueReserveCount)
+        if (slots <= 0 && !painter.Layout.TryGet(new Vector2I(placement.X, placement.Z), out _))
             return "This placement exceeds the simulation's total soldier capacity.";
+        return CampaignPlacementGeometryError(placement);
+    }
 
+    private string CampaignPlacementGeometryError(SoldierPlacement placement)
+    {
+        ref readonly var unit = ref catalog[placement.Type];
         Vector3 position = placement.Position();
         float radius = unit.Footprint;
         float half = autoBattlerPlaytestMap.MapSize * 0.5f;

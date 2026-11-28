@@ -8,6 +8,8 @@ public partial class DeploymentPainter : Node3D
 {
     internal System.Func<SoldierPlacement, bool> PaintRestriction { get; set; }
     internal System.Func<SoldierPlacement, string> PlacementError { get; set; }
+    internal System.Func<SoldierPlacement, string> PreviewPlacementError { get; set; }
+    internal System.Func<byte, (long Units, long Slots)> RemainingPlacementCapacity { get; set; }
     private string paintError;
     private TerrainHeightField previewTerrain;
 
@@ -258,6 +260,10 @@ public partial class DeploymentPainter : Node3D
             slots = BrushSlots(center, stride, Mathf.Clamp(SoldierBrushSize, 1, 10));
         }
         int remaining = previewLimit;
+        bool budgetRectangle = fillSoldierRectangle && RemainingPlacementCapacity != null;
+        var (unitsLeft, slotsLeft) = budgetRectangle
+            ? RemainingPlacementCapacity(BrushType) : (long.MaxValue, long.MaxValue);
+        var placementError = budgetRectangle ? PreviewPlacementError : PlacementError;
         try
         {
             foreach (var slot in slots)
@@ -265,10 +271,15 @@ public partial class DeploymentPainter : Node3D
                 if (remaining-- == 0) break;
                 var placement = new SoldierPlacement(slot.X, slot.Y, BrushFaction, BrushType, Layout.GridSize);
                 if (!Layout.CanPaint(placement) || PaintRestriction?.Invoke(placement) == false ||
-                    PlacementError?.Invoke(placement) != null) continue;
+                    placementError?.Invoke(placement) != null) continue;
+                bool occupied = budgetRectangle && Layout.TryGet(slot, out _);
+                bool blocked = unitsLeft <= 0 || (!occupied && slotsLeft <= 0);
                 Vector3 point = placement.Position();
                 point.Y = (previewTerrain?.At(point.X, point.Z) ?? 0f) + 0.05f;
-                dimensions.AddBrushGhost(point);
+                dimensions.AddBrushGhost(point, blocked);
+                if (blocked) continue;
+                unitsLeft--;
+                if (!occupied) slotsLeft--;
             }
         }
         catch (System.InvalidOperationException)
