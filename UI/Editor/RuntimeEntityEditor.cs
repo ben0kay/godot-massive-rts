@@ -233,8 +233,14 @@ public partial class RuntimeEntityEditor : Control
             child.QueueFree();
         }
         fields.AddChild(MenuLayout.Label(current.Unit.Id, muted: true));
+        fields.AddChild(MenuLayout.Label("Battle Rating"));
+        var rating = Number(fields, current.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating, 1);
+        var draft = current;
+        rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
+        BattleRatingControls.Add(fields, draft.Unit, rating);
         foreach (var field in EditableFields)
         {
+            if (field.Name == nameof(UnitDefinition.BattleRating)) continue;
             bool dreadOnly = field.Name.StartsWith("Turret", StringComparison.Ordinal) || field.Name == nameof(UnitDefinition.HullLength) ||
                 field.Name == nameof(UnitDefinition.UseLegacyMiniguns);
             if (dreadOnly && current.Unit.Id != RuntimeUnitCatalog.DreadnaughtId) continue;

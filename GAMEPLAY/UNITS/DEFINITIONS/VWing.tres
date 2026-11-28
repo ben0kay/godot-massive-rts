@@ -11,6 +11,7 @@ Role = "Air interceptor"
 SizeTier = 1.0
 AircraftIcon = ExtResource("2")
 CanTargetAircraft = true
+BattleRating = 300
 Health = 75.0
 Speed = 19.0
 TurnDegreesPerSecond = 88.8

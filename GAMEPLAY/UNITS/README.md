@@ -268,3 +268,5 @@ This visual leaves movement, facing, weapons and collision intact.
 `UseGroundAura`, `GroundAuraScale` and `GroundAuraOpacity` are editable in Entity Editor → Appearance and size. Mobile Generator alone enables this by default: radius 1.4× its compiled footprint, peak intensity 0.16, gentle reactor-matched pulse. The shared ArmyRenderer aura batch follows live interpolated ground positions and removes dead units automatically; maximum 256 glows, lazy allocation. No shield coverage, lighting or combat changes. The small flat plane can intersect steep terrain, like blob shadows; no extra terrain queries. Reserve marching previews omit it until units enter the main battle.
 
 Aircraft refinement: enhanced default meshes use more neutral gunmetal and a stronger baked directional bevel contrast, with faction colors reserved for inset plates and restrained trim. Only cached mesh geometry and baked tones change; flight, hit/weapon anchors, exhaust, authored stats and legacy/custom mesh selection are unchanged. Owner visual validation pending.
+
+See [Battle Rating](BATTLE_RATING.md) for the per-unit audit and the authoring calculator.

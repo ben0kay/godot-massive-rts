@@ -2,6 +2,7 @@
 #if TOOLS
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -182,7 +183,7 @@ public partial class UnitEditorPanel : VBoxContainer
         }
 
         if (catalog?.Definitions != null)
-            foreach (var unit in catalog.Definitions)
+            foreach (var unit in catalog.Definitions.Concat(catalog.Aircraft))
             {
                 if (unit != null && !Enum.IsDefined(unit.Shape))
                 {

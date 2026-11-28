@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "chevron_artillery"
-BattleRating = 450
+BattleRating = 1600
 DisplayName = "Light Artillery"
 Role = "Long-range indirect explosive fire"
 Shape = 6

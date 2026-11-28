@@ -21,3 +21,5 @@ For Light Artillery, set minimum range in **Ranged**, maximum range and centre d
 Select **Projectiles** in the roster, or use **Ranged → Edit projectile settings** on a unit such as Light Artillery. Tune flight speed, arc, obstacle behavior, faction tint and explosion radius or edge damage. **Save entity** writes the shared projectile resource. Every unit that uses it gets the updated settings. Set the base damage on the firing unit.
 
 If the catalogue skips units with unknown shape IDs after a pull, save your drafts, stop the running game, rebuild the C# project and restart Godot so the editor loads the current assembly. Open Entity Editor and use **Refresh catalogue**. Hover over the skipped-entry message to see the affected resources or shape IDs.
+
+The Battle Rating panel calculates from the current draft, supports a recommendation multiplier and applies only when requested. Save the draft to persist the rating. See the [roster audit](../../GAMEPLAY/UNITS/BATTLE_RATING.md).

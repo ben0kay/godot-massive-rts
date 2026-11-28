@@ -866,3 +866,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Dense Forest and veterancy: Added a two-tree brush layer with concealment, ranged fire restrictions, and Tier 4+ movement blocking. Stacked veteran chevrons and scaled promotion thresholds by size tier.
 
 - 2026-11-28 — Skirmish briefing: Compacted army builder rows and kept slider tracks stable while enforcing the shared budget on the edited unit.
+
+- 2026-11-28 — BATTLE-RATING2: Rebalanced the 22-unit catalogue using compiled weapon behavior and added explicit rating calculation and application in the Entity Editor. Documented the audit and assumptions.

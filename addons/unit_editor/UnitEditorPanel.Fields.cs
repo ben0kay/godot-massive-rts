@@ -54,9 +54,11 @@ public partial class UnitEditorPanel
         TextField(nameof(Unit.DisplayName), "Display name", Unit.DisplayName, value => Unit.DisplayName = value);
         TextField(nameof(Unit.Role), "Role", Unit.Role, value => Unit.Role = value);
         EnumField(nameof(Unit.Shape), "Shape", Unit.Shape, value => Unit.Shape = value);
-        Number(nameof(Unit.BattleRating), "Battle rating", () => Unit.BattleRating,
+        Section("Battle Rating");
+        var rating = Number(nameof(Unit.BattleRating), "Battle rating", () => Unit.BattleRating,
             value => Unit.BattleRating = (int)value, 0, UnitDefinition.MaxBattleRating, 1, "",
-            tooltip: "Estimated strength per soldier in painted deployments.");
+            tooltip: "Saved strength per unit. Applying a recommendation updates this draft field.");
+        BattleRatingControls.Add(card, Unit, rating);
 
         Section("Appearance and size");
         Number(nameof(Unit.SizeTier), "Size tier", () => Unit.SizeTier, v => Unit.SizeTier = v, 1, 5, 0.5, "",

@@ -66,7 +66,7 @@ Suggested design workflow: select a role first, compare health, damage, interval
 
 Create a PascalCase file in DEFINITIONS/ with a unique stable snake_case Id, human DisplayName, short Role, BattleRating, Shape, Width, Height, SizeMultiplier, SizeTier, movement, defense and attack settings as appropriate. Use [Export] fields, not hardcoded scattered values. Godot enum integers in .tres are serialized values: verify the current enum before assigning a number. Existing shapes are reusable; Tank and Siege Ram both use SiegeRam shape (15), and the Commander reuses Pentagon. A new outline is only necessary when existing geometry cannot represent the role.
 
-- BattleRating is the estimate used for painted strength and roster presentation, not recruitment price. Worker has rating 0.
+- BattleRating is the estimate used for painted strength and roster presentation, not recruitment price. Use the [Battle Rating audit and calculator](BATTLE_RATING.md) for recommendations, then save the chosen value explicitly. Worker uses a small manual economic floor.
 - Interval is seconds between attacks (not attacks per second). Verify compiled effective speed, since the catalogue applies the global movement multiplier.
 - Health, normal attack Damage, Speed and other positive fields may fall back to defaults when invalid or zero. A truly noncombat unit uses AllowedTargets = None, as Worker does.
 - Keep all factions on the same definition and allow the shared palette to supply visual identity.

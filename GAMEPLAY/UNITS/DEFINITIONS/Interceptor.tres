@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "interceptor_infantry"
-BattleRating = 240
+BattleRating = 280
 DisplayName = "Interceptor"
 Role = "Armoured melee with a guided anti-air launcher"
 Shape = 1

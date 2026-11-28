@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "pentagon_elite"
-BattleRating = 270
+BattleRating = 800
 DisplayName = "Elite Infantry"
 Role = "Large slow armoured infantry"
 Shape = 4
