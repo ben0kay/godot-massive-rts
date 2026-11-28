@@ -134,7 +134,7 @@ public partial class LevelEditor : Node
         undoButton = AddHistoryButton(buttons, "↶ Undo", "Undo (Ctrl+Z)", true);
         redoButton = AddHistoryButton(buttons, "↷ Redo", "Redo (Ctrl+Shift+Z)", false);
         Button(buttons, "Load / New", ShowStart);
-        Button(buttons, "Map Size…", ShowMapSettings);
+        Button(buttons, "Map Settings…", ShowMapSettings);
         Button(buttons, "Preview Layout", ToggleLayout);
         testButton = Button(buttons, "Test Fortress", StartTest);
         Button(buttons, "Return from Test", StopTest);

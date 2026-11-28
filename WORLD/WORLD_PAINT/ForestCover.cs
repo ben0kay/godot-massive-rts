@@ -8,7 +8,9 @@ internal sealed class ForestCover
 {
     private const float CrownRadius = 0.56f;
     private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared);
-    private readonly Dictionary<Vector2I, (Tree First, Tree Second)> trees = new();
+    private const int TreesPerDenseCell = 4;
+    private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
+    private readonly List<Tree> treeInstances = new();
     private HashSet<Vector2I> dense = new();
     private readonly Dictionary<Vector2I, Vector2I> exits = new();
     private static readonly Vector2I[] Neighbors = { Vector2I.Up, Vector2I.Left, Vector2I.Right, Vector2I.Down };
@@ -95,11 +97,12 @@ internal sealed class ForestCover
         dense = denseCells;
         BuildExits(gridEdge, blocked);
         trees.Clear();
+        treeInstances.Clear();
         faded.Clear();
         nearby.Clear();
         timeUntilRefresh = 0f;
         groundCover.Mesh = ForestFloor.Build(cells, surface);
-        int treeCount = cells.Count + dense.Count;
+        int treeCount = cells.Count + dense.Count * (TreesPerDenseCell - 1);
         if (treeCount > trunks.InstanceCount)
         {
             int capacity = System.Math.Max(treeCount, trunks.InstanceCount * 2);
@@ -122,20 +125,22 @@ internal sealed class ForestCover
             max = new Vector2I(System.Math.Max(max.X, cell.X), System.Math.Max(max.Y, cell.Y));
             uint seed = unchecked(((uint)cell.X * 0x9E3779B9u) ^ ((uint)cell.Y * 0x85EBCA6Bu));
             seed ^= seed >> 16;
-            bool pair = dense.Contains(cell);
-            // Use opposite inner corners with a stable diagonal and a slight size reduction.
-            Vector2 diagonal = new(.23f, (seed & 1) == 0 ? .23f : -.23f);
-            var first = AddTree(cell, seed, pair, diagonal);
-            var second = pair ? AddTree(cell, seed ^ 0xA511E9B3u, true, -diagonal) : new Tree(-1, default, 0);
-            trees.Add(cell, (first, second));
+            bool clustered = dense.Contains(cell);
+            int count = clustered ? TreesPerDenseCell : 1;
+            trees.Add(cell, (index, count));
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 corner = new((i & 1) == 0 ? -.23f : .23f, (i & 2) == 0 ? -.23f : .23f);
+                treeInstances.Add(AddTree(cell, unchecked(seed + (uint)i * 0xA511E9B3u), clustered, corner));
+            }
         }
         visibilityBounds = new Rect2I(min, max - min + Vector2I.One);
 
-        Tree AddTree(Vector2I cell, uint seed, bool pair, Vector2 diagonal)
+        Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
         {
             float height = 0.65f + (seed & 255) / 255f * 1.10f;
             float width = 0.72f + ((seed >> 8) & 255) / 255f * 0.51f;
-            if (pair) width *= .74f;
+            if (clustered) width *= .88f;
             Vector2 low = (Vector2)cell * cellSize;
             // Jitter only the tree visuals, not the forest cell or its gameplay effects.
             // Stable per-cell hashing keeps trees in the same place after save/reload.
@@ -145,7 +150,7 @@ internal sealed class ForestCover
             jitter ^= jitter >> 15;
             Vector2 offset = new((jitter & 0xFFFFu) / 65535f * 2f - 1f,
                 (jitter >> 16) / 65535f * 2f - 1f);
-            Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (pair ? diagonal + offset * .015f : offset * .15f) * cellSize;
+            Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (clustered ? corner + offset * .025f : offset * .15f) * cellSize;
             // Vary the silhouette independently of the position hash. Keep the maximum
             // crown radius unchanged so occupancy can still use the painted cell.
             uint shape = unchecked(jitter * 0x9E3779B9u + 0x85EBCA6Bu);
@@ -338,12 +343,12 @@ internal sealed class ForestCover
                 previousHeavyPositions[id] = position;
             }
             Vector2I cell = Cell(position);
-            // The crown fits inside its cell even at maximum scale and jitter.
-            if (!visibilityBounds.HasPoint(cell) || !trees.TryGetValue(cell, out var pair)) continue;
+            // Look up the cluster from the unit’s current paint cell.
+            if (!visibilityBounds.HasPoint(cell) || !trees.TryGetValue(cell, out var cluster)) continue;
             var direction = new Vector2(travel.X, travel.Z);
             var point = new Vector2(position.X, position.Z);
-            SampleTree(pair.First, direction, point);
-            if (pair.Second.Index >= 0) SampleTree(pair.Second, direction, point);
+            for (int i = 0; i < cluster.Count; i++)
+                SampleTree(treeInstances[cluster.Start + i], direction, point);
         }
         void SampleTree(Tree tree, Vector2 direction, Vector2 point)
         {

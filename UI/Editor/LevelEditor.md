@@ -16,7 +16,7 @@ Fortress Defense uses the existing command scene structure and the shared moveme
 
 ### Deployment layout
 
-- Arrow keys pan the map while the editing canvas is active. **Map Size…** opens the width and depth setting at the top of the dialog. Select **Apply settings** to resize the map.
+- Arrow keys pan the map while the editing canvas is active. **Map Settings…** opens the width and depth setting at the top of the dialog. Select **Apply settings** to resize the map.
 - In AutoBattler, choose **Set deployment line**, select X or Z and click the map to place the split. **Flip Blue** reverses which side Blue can use. New maps start with a centered Z split. Existing maps without a saved line retain their painted zones until a split is enabled. Painted Blue zones can further narrow the legal Blue side.
 - Under **Unit placement**, click **Place units** and choose **Rectangle fill**. Drag to fill and right-drag to erase. A lower density scale packs soldiers closer, with minimum spacing set by the unit footprint. Each fill is one undoable edit. The top bar shows authored soldier totals and their estimated strength using Battle Rating. Preset Blue strength depends on the army the player eventually deploys.
 - Choose a building from the **Defenses** dropdown, then click the map to place it. Options come from the building catalogue. Fortress Defense starts with the selected faction's towers in combat. AutoBattler saves and previews Red towers for the future campaign battle loop.
@@ -50,7 +50,7 @@ AutoBattler authoring uses the bottom placement bar. **Units** and **Defenses** 
 
 Use **Red staging** in the AutoBattler palette to paint a reserve formation on a separate 256-unit grid. Paint or erase with the standard unit tools. The highlighted south edge is the front of the wave. **Back to battlefield** returns to the map. Use **Red entry preview** and click near an edge to position the entry. Cyan lanes are clear, red lanes overlap a blocker or leave the legal entry area, and the pale line shows the largest unit's handoff depth. The timer is under **Simulation → Reinforcement settings**.
 
-Choose **Base Terrain** beside **+ New Level**. Industrial is the default and Steel Slate provides the earlier look. To switch an existing level, open **Map Size…**, choose a base terrain, and save the level.
+Choose **Base Terrain** beside **+ New Level**. Industrial is the default and Steel Slate provides the earlier look. To switch an existing level, open **Map Settings…**, choose a base terrain, and save the level.
 
 During a tactical test battle, click a tower to show its health, kills, and range. Click empty ground to clear the selection.
 

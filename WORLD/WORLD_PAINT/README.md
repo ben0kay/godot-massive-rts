@@ -49,4 +49,4 @@ has no collision or combat effects.
 
 ## Dense Forest
 
-Choose **Dense Forest** in the Terrain palette. Paint with the brush or rectangle fill. Each dense cell stores one flag and renders two deterministic offset trees in the existing batches. The dense layer uses separate, merged Tier 4+ movement blockers and keeps light-unit concealment and melee rules separate from ordinary forest.
+Choose **Dense Forest** in the Terrain palette. Paint with the brush or rectangle fill. Each dense cell stores one flag and renders four tightly spaced, deterministic trees in the existing batches. The dense layer uses separate, merged Tier 4+ movement blockers and keeps light-unit concealment and melee rules separate from ordinary forest.

@@ -72,7 +72,7 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 
 ## Dense forest concealment and melee-only combat
 
-- **Status — Source implemented.** Dense Forest uses two staggered trees per paint cell. Outside units cannot acquire concealed ground occupants. Melee works inside and ranged weapons cannot fire from inside. Existing projectile impacts and area damage can still hit occupants.
+- **Status — Source implemented.** Dense Forest uses four clustered trees per paint cell. Outside units cannot acquire concealed ground occupants. Melee works inside and ranged weapons cannot fire from inside. Existing projectile impacts and area damage can still hit occupants.
 - Dense forest is an impassable navigation and deployment obstacle for Tier 4+ ground units. Lighter units retain ordinary forest movement penalties. Blue occupants use 70% dithered coverage and other factions use 20%. Aircraft keep their existing flight clearance.
 
 ## Opt-in directional damage for heavy units
