@@ -114,11 +114,15 @@ Use the Aircraft array in DefaultUnitCatalog.tres, not the ground OrderedIds lis
   | Circle | 100 | 20 for 100 | 5 | 20.00 |
   | Square | 240 | 10 for 150 | 15 | 16.00 |
   | Hexagon | 2,200 | 2 for 250 | 125 | 17.60 |
-  | Tank | 5,600 | 1 for 220 | 220 | 25.45 |
+  | Tank | 5,600 | 1 for 1,000 | 1,000 | 5.60 |
+  | Twin Rocket Launcher | 240 | 4 for 400 | 100 | 2.40 |
+  | Light Artillery | 1,600 | 3 for 600 | 200 | 8.00 |
+  | Rally Commander | 800 | 1 for 500 | 500 | 1.60 |
+  | Siege Ram | 1,400 | 1 for 250 | 250 | 5.60 |
   | Mobile Generator | 290 | 1 for 180 | 180 | 1.61 |
   | Dreadnaught | 14,900 | No recipe | Unavailable | — |
 
-  These are comparisons, not targets to copy blindly. In particular, support value depends on allies and Tank pricing is provisional. Large differences in rating/credit should prompt review and explanation, not silent changes to existing prices.
+  These are comparisons, not targets to copy blindly. In particular, support value depends on allies, and Siege Ram pricing is provisional. Large differences in rating/credit should prompt review and explanation, not silent changes to existing prices.
 - Confirm intended availability. Adding a positive recipe for a ground unit may expose it in **both** Fortress Defense production and Budget Skirmishes (subject to allowed units/capacity). Do not add a recipe merely to give an otherwise unavailable unit a theoretical value. Missing recipes are intentional for some units; aircraft purchases are currently disabled even if priced because their deployment path is not integrated. Worker uses separate Citadel production. If the requested role is not meant to be purchased, report that it is unpriced. Campaign recruitment has a separate persistent price and unlock resource; do not silently alter it or assume it shares Fabricator prices.
 - Document the proposed rating, multiplier/assumptions, batch size/cost/time, effective individual price, rating/credit and availability in the implementation report. If the price is not explicitly specified, use a clearly labelled provisional recommendation within authorized production scope; do not rebalance existing units as part of adding a new one.
 
@@ -211,7 +215,7 @@ A unit should be usable in all **requested** workflows, not merely appear in a c
 - Benchmark and Level Editor: inspect catalogue-fed selectors, painting/deployment, all factions, strength display, save/load, reinforcement staging and opening orders. Check any fixed roster choices, arrays and preview switches. Verify stable ID resolution and physical placement clearance.
 - Campaign/Missions/Skirmishes: keep existing authored rosters and levels intact. For recruitment, the current AutoBattlerRecruitment reads ground Definitions and DefaultAutoBattlerRecruitment.tres Prices and InitiallyAvailable. Add a positive price only when intended; keep locked versus starting availability explicit. BattleRating is not price. Do not insert a unit into starting armies or unlock lists without authorization.
 - Fortress Defense and Budget Skirmishes: follow section 3D for the shared recipe price, effective per-unit cost, availability and strength review. Add a recipe only when the intended production/purchase availability is authorized; check release clearance, rally and queue behavior. Workers use separate Citadel production. Aircraft currently lack supported budget purchasing/deployment.
-- Current integration gap to remember: catalogue registration does not imply an offer or recipe. Tank now has a provisional Fabricator recipe but no default recruitment price. Dreadnaught has a recruitment price but no Fabricator recipe. Missing Fabricator recipes are intentionally unavailable, not an error; explicitly malformed recipes still fail validation. This is a scope check, not permission to change those defaults.
+- Current integration gap to remember: catalogue registration does not imply an offer or recipe. Tank has a Fabricator recipe but no default recruitment price. Rally Commander and Siege Ram also have Fabricator recipes. Dreadnaught has a recruitment price but no Fabricator recipe. Missing Fabricator recipes are intentionally unavailable, not an error; explicitly malformed recipes still fail validation. This is a scope check, not permission to change those defaults.
 
 Read [production guide](../PRODUCTION/README.md) and relevant mode docs. Search the live tree for the reference unit ID, index and shape to find hardcoded branches, not to blindly copy every occurrence.
 

@@ -886,3 +886,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Prevented the isometric camera from zooming when wheel events pass through hovered UI, including the Level Editor palette and scroll limits.
 
 - 2026-11-28 — Ground-unit direct-fire projectiles now check terrain line of sight from the muzzle before launch. Fortress wave shots at the Citadel use a terrain-relative aim height.
+
+- 2026-11-28 — Shared unit pricing: Tank 1,000, Twin Rocket Launcher 100, Light Artillery 200 and Rally Commander 500 Credits per unit; added provisional Siege Ram price of 250. Preserved existing batch sizes and times; new Commander and Ram recipes produce one unit in 25s and 20s respectively. Shared Fabricator/Skirmish pricing updated; owner gameplay validation pending.

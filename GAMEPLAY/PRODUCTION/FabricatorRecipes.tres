@@ -14,10 +14,12 @@ Batches = Dictionary[String, Vector3i]({
 "pentagon_elite": Vector3i(4, 220, 14),
 "obliterator": Vector3i(4, 220, 14),
 "hexagon_siege": Vector3i(2, 250, 18),
-"chevron_artillery": Vector3i(3, 280, 18),
-"twin_rocket_launcher": Vector3i(4, 220, 15),
+"chevron_artillery": Vector3i(3, 600, 18),
+"twin_rocket_launcher": Vector3i(4, 400, 15),
 "prism_lance": Vector3i(2, 240, 18),
 "mobile_generator": Vector3i(1, 180, 14),
 "h_breacher": Vector3i(6, 165, 12),
-"tank": Vector3i(1, 220, 22)
+"tank": Vector3i(1, 1000, 22),
+"rally_commander": Vector3i(1, 500, 25),
+"siege_ram": Vector3i(1, 250, 20)
 })
