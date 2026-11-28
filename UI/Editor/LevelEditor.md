@@ -112,13 +112,15 @@ unit in the same role, nearest in size tier and then rating, using its credits
 per rating. Aircraft without an authored recipe and units without a comparable
 role keep the estimate incomplete.
 
-The parity sample picks a middle-efficiency eligible unit per role and divides
-credits and ground slots evenly. The reference budget is the greater of Red
-equivalent cost and the minimum sample budget that reaches Red strength, when
-the sample can reach it. This is one legal sample mix. It can leave some credits
-and slots unused, and terrain, fortifications and matchups can change outcomes.
+The budget reference is Red's equivalent purchase cost only. The illustrative
+Blue sample picks a middle-efficiency eligible unit per role and divides credits
+and ground slots evenly; its strength is advisory and never increases the
+recommended allowance. It can leave some credits and slots unused. The estimator
+also warns if an affordable single-type purchase exceeds Red rating by more
+than 25%; this is a heuristic, not a cap or the maximum strength of all mixed
+armies. Terrain, fortifications and matchups can change outcomes.
 
-Difficulty presets and the custom slider scale the Blue reference budget. Use
+Difficulty presets and the custom slider scale the Red equivalent cost. Use
 the map adjustment to account for scenario conditions. Estimates round upward
 to the next 50 Credits below 5,000 or 100 Credits at larger values. **Apply
 Suggested Budget** fills the editable Starting Credits field. **Apply

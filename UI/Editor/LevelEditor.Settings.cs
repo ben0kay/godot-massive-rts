@@ -234,7 +234,7 @@ public partial class LevelEditor
             if (estimate == null) { suggestion.Text = "Enter a budget manually or refresh the estimate."; return; }
             string warning = estimate.Warning(suggested);
             suggestion.Text = suggested > 0
-                ? $"Suggested Blue allowance  {suggested:N0} CR\nSample Blue strength  {estimate.SampleStrength(suggested):N0}"
+                ? $"Suggested Blue allowance  {suggested:N0} CR\nIllustrative Blue mix strength  {estimate.SampleStrength(suggested):N0}"
                 : "No complete recommendation. Enter an allowance manually.";
             if (!string.IsNullOrEmpty(warning)) suggestion.Text += "\n" + warning;
         }
@@ -249,8 +249,7 @@ public partial class LevelEditor
                 report.Text = $"Red units  {red.TotalCount:N0}  ·  Defenses  {red.Defenses:N0}\n" +
                     $"Starting strength  {red.StartingStrength:N0}  ·  Reinforcements  {red.ReserveStrength:N0}\n" +
                     $"{(estimate.Complete ? "Equivalent" : "Partial")} Red cost  {estimate.EquivalentCredits:N0} CR";
-                if (estimate.Complete && estimate.ReferenceCredits > estimate.EquivalentCredits)
-                    report.Text += $"\nBlue mix parity reference  {estimate.ReferenceCredits:N0} CR";
+                report.Text += "\nRecommendation uses Red cost × difficulty × map adjustment.";
                 pricing.Text = string.Join("\n", estimate.PricingNotes);
                 pricing.Visible = pricing.Text.Length > 0;
             }

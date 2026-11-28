@@ -890,3 +890,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Shared unit pricing: Tank 1,000, Twin Rocket Launcher 100, Light Artillery 200 and Rally Commander 500 Credits per unit; added provisional Siege Ram price of 250. Preserved existing batch sizes and times; new Commander and Ram recipes produce one unit in 25s and 20s respectively. Shared Fabricator/Skirmish pricing updated; owner gameplay validation pending.
 
 - 2026-11-28 — Direct-fire ground units continue pursuing in-range enemies when terrain blocks their shot, within existing order and guard constraints.
+
+- 2026-11-28 — SKIRMISH-BALANCE1 correction: Base suggestions on Red equivalent Fabricator cost, not forced parity of a hypothetical Blue mix. Retain advisory strength and capacity checks and flag overly strong single-type purchases. Set Clash Level003 to 3,500 Credits; other saved budgets unchanged. Source reviewed, owner gameplay validation pending.
