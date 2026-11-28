@@ -402,10 +402,25 @@ public partial class ArmyRenderer : Node3D
         buffer[offset + 15] = color.A;
     }
 
+    // Align the visual up axis with the terrain, capped at 30 degrees on sharp banks.
+    internal static bool TryTerrainTilt(UnitState units, int id, float tier, Vector3 ground, out Basis tilt)
+    {
+        tilt = Basis.Identity;
+        if (tier < 2f || units.Grounding?.Field is not { HasElevation: true } field || units.IsAirborne(id))
+            return false;
+        Vector2 gradient = field.HeightGradient(ground);
+        if (gradient == Vector2.Zero) return false;
+        gradient = gradient.LimitLength(TerrainHeightField.Spacing * 0.5773503f);
+        Vector3 normal = new Vector3(-gradient.X, TerrainHeightField.Spacing, -gradient.Y).Normalized();
+        tilt = new Basis(new Quaternion(Vector3.Up, normal));
+        return true;
+    }
+
     // Stage instance changes in reusable arrays. Only sparse batches need a slot list.
     private void Write(int id, int batch, int slot)
     {
         Vector3 position = GroundPose(id);
+        Vector3 ground = position;
         bool concealed = units.InDenseForest(position);
         if (shadowsEnabled) WriteShadow(batch, slot, position, concealed);
         int stride = batchStrides[batch];
@@ -488,6 +503,12 @@ public partial class ArmyRenderer : Node3D
         var x = new Vector3(cosine, 0f, -sine) * scale;
         var y = Vector3.Up * scale;
         var z = new Vector3(sine, 0f, cosine) * scale;
+        if (TryTerrainTilt(units, id, stats.SizeTier, ground, out var slope))
+        {
+            x = slope * x;
+            y = slope * y;
+            z = slope * z;
+        }
         float halfHeight = halfHeights[type];
         if (units.HitFeedback?.HeavyImpact?.TryTransform(id,
             Mathf.Max(stats.Outline.RadiusX, stats.Outline.RadiusZ) * scale, out var tilt, out float lift) == true)

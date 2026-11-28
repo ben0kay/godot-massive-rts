@@ -143,12 +143,14 @@ internal partial class DreadnaughtCombat : Node3D
                 var outline = units.Catalog[units.Type[id]].Outline;
                 impact.TryTransform(id, Mathf.Max(outline.RadiusX, outline.RadiusZ), out tilt, out lift);
             }
+            Vector3 ground = units.Position[id];
+            if (alive && ArmyRenderer.TryTerrainTilt(units, id, units.Catalog[units.Type[id]].SizeTier, ground, out var slope))
+                tilt *= slope;
             for (int slot = 0; slot < hull.Guns.Length; slot++)
             {
                 ref var gun = ref hull.Guns[slot];
                 gun.Model.Visible = alive;
                 if (!alive) continue;
-                Vector3 ground = units.Position[id];
                 Vector3 position = ground + tilt * (Mount(id, slot, gun.Rocket) - ground) + Vector3.Up * lift;
                 Basis basis = tilt * TurretAiming.Rotation(gun.Yaw) * Basis.FromScale(gun.ModelScale);
                 gun.Model.Transform = new Transform3D(basis, position);

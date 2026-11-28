@@ -894,3 +894,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — SKIRMISH-BALANCE1 correction: Base suggestions on Red equivalent Fabricator cost, not forced parity of a hypothetical Blue mix. Retain advisory strength and capacity checks and flag overly strong single-type purchases. Set Clash Level003 to 3,500 Credits; other saved budgets unchanged. Source reviewed, owner gameplay validation pending.
 
 - 2026-11-28 — HUD-CAMERA1 — Added tactical minimap camera yaw/tilt sliders and top-down/isometric toggle using the existing camera, plus 3× Shift pan speed for orthographic views. Source review only; owner Godot layout/input validation pending.
+
+- 2026-11-28 — Tier 2+ ground unit meshes now pitch and roll with terrain in the existing batched renderer. Dreadnaught mount visuals follow the hull tilt. Awaiting Godot visual validation.
