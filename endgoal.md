@@ -1,10 +1,10 @@
 # End Goal — Godot Massive RTS
 
-**Design direction updated 2026-11-27.** Conquest, Missions, and standalone Skirmishes describe the intended direction. Existing playable scenes and menus are the starting point for that work.
+**Design direction updated 2026-11-28.** Conquest, Missions, and standalone Skirmishes describe the intended direction. Existing playable scenes and menus are the starting point for that work.
 
 ## Vision
 
-Build a 3D isometric Godot .NET strategy game where players compose and paint large armies, issue opening orders, and watch thousands of autonomous units fight. Readable silhouettes, clear faction colors, and smooth battles at scale are central to the experience.
+Build a 3D isometric Godot .NET strategy game where players compose and paint large armies, issue opening orders, and watch thousands of autonomous units fight. Readable silhouettes, clear faction colors, and smooth battles at scale are central to the experience. Variety of military scale should become a defining feature: enormous infantry battles, dedicated armored warfare, combined-arms encounters and rare super-heavy or experimental machines can all coexist without every battle needing the entire roster.
 
 ## Play modes
 
@@ -14,6 +14,13 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 | **Profile → Campaign → Missions** | Progress through authored Clash, Offense, and Defense battles. | Each mission supplies a starting army and a credit allowance for extra units or upgrades. |
 | **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored Credits, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
 | **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
+
+## Long-term mode identity
+
+- **Missions — structured progression:** A curated sequence of increasingly difficult authored battles, with its own currency/budgets, unit availability and upgrade choices. Introduce new unit classes and more demanding opponents gradually. Give infantry, tanks, siege and aircraft their own moments to shine, rather than making each mission simply replace the previous tier.
+- **Skirmishes / Instant Action — standalone warfare:** Preset scenarios or level-authored budgets, base unit stats and no persistent research/upgrades. Players can immediately choose the style and scale of battle they enjoy, without needing to unlock it through Missions.
+- **Conquest — the full-scale RTS experience:** The complete strategic sandbox where the shared roster, territory control, recruitment, resource management, production, fortresses, research, logistics and real-time tactical warfare come together. The long-term ambition is the broadest and deepest experience, with strategic constraints making even unlocked high-tier units valuable rather than universally available. Strategic-map time model and exact scope remain open; do not assume a new continuous simulation of every territory is already approved.
+- **Fortress Defense:** Retain the existing dedicated progressive-wave base-defense experience and in-match economy, distinct from short Defense encounters.
 
 ## Campaign → Conquest
 
@@ -34,6 +41,12 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 
 Recruitment adds units to the faction's forces for assignment to armies or garrisons. The campaign tracks ownership, locations, and research using stable unit IDs from the shared catalogue. Carrying casualties forward into the army stack is proposed. The final casualty, replenishment, and retreat rules remain open.
 
+### Long-term strategic diversity
+
+Territory geography and infrastructure could influence which armies are practical to field. For example, industrial regions could support vehicle production, dense woodland could favor infantry defense, mountain regions could offer natural defensive advantages, Carbon-rich plains could support resource income, airbases could enable aircraft production, research complexes could improve technology, and heavy manufacturing regions could enable super-heavy production. These are potential strategic territory roles, not finalized economy rules.
+
+Unlocking an advanced unit should not automatically make it cheap or easy to mass-produce. Recruitment cost, production capacity/time, available infrastructure, terrain access and potentially logistics can all influence army composition. Cheap infantry should remain useful for garrisons, screening, occupation, confined terrain and support; expensive heavy vehicles should feel like valuable assets. Exact supply, manufacturing and economic requirements remain design decisions.
+
 ## Campaign → Missions
 
 Missions have their own authored maps and enemy setups. A single progression can mix Clash, Offense, and Defense and show the battle type on each mission. Keep Mission ownership and progression separate from the temporary Skirmish budget.
@@ -43,11 +56,55 @@ Missions have their own authored maps and enemy setups. A single progression can
 3. Spend the same allowance on extra units, upgrades for the army, or a mix of both. Purchases can be refunded before the fight starts.
 4. Deploy and fight. On retry, restore the starting army and full allowance. Credits and purchased upgrades reset each mission.
 
-Progression can unlock new purchase options while each mission sets its own budget and eligible units and upgrades. Later missions can feature more elites and allow higher-tier purchases. Share upgrade definitions with Conquest, where research persists between battles.
+Progression can unlock new purchase options while each mission sets its own budget and eligible units and upgrades. Later missions can feature more elites and allow higher-tier purchases, including dedicated armored and mixed-arms challenges. Share upgrade definitions with Conquest, where research persists between battles.
+
+The current design uses mission-local Credits and purchased upgrades that reset each mission, with progression unlocks across the sequence. The owner also wants Missions to have its own managed currency and upgrades as distinct from Skirmishes; whether any additional currency balance or purchased research should persist across missions is an open decision, not an automatic change to the current reset rules.
 
 ## Standalone Skirmishes
 
 Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a credit budget, terrain, defenses, legal deployment area and objective. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use Fabricator prices and expire when leaving the battle. Preserve a fixed-roster authoring mode for special challenges. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
+
+### Warfare categories and map selection
+
+Retain **Clash, Offense and Defense** as the battle objective types. Add an optional second dimension for the style of warfare: scenario tags, filters or curated collections within the Skirmish selection screen. For example, an Armored Clash and an Armored Offense can both exist without adding new battle engines. Similar tags may help organize Missions. The author can define an allowed roster, tier range and/or fixed armies independently of the descriptive tag. Tier ranges below are illustrative, not global restrictions.
+
+| Warfare style | Suggested roster | Suitable geography and experience |
+| --- | --- | --- |
+| Infantry Warfare | Tiers 1–2 | Dense forests, trenches, marshes, narrow bridges and smaller clearings; hundreds or thousands of infantry with limited heavy access. |
+| Armored / Tank Warfare | Tiers 3–6 | Broad open plains, gentle slopes, wide valleys and crossings sized for vehicle footprints; large-scale tank battles with optional artillery/support. |
+| Siege Warfare | Tiers 3–6 plus defenses | Fortresses, shield generators, artillery, siege rams, defended chokepoints and wide assault approaches. |
+| Air Warfare | Aircraft and optional AA/support | Spacious air combat areas, bomber objectives and air-defense coverage. |
+| Combined Arms | All appropriate tiers | Varied open ground, wooded flanks, elevated firing positions and multiple routes; infantry, armor, aircraft and support working together. |
+| Experimental Warfare | Tiers 5–8 (future) | Large open maps with broad turning/approach space for rare colossal vehicles, walkers or capital aircraft. |
+
+Examples: Armored Plains (Clash), Iron Fortress (Offense) or a narrow woodland infantry Defense. A later generator extension could offer warfare-oriented layouts and scenery presets, retaining fully editable maps and the existing terrain/obstacle pipeline. Do not force every map to be traversable by every tier: authored scenarios should have routes appropriate to their eligible rosters and objectives. Preserve independent placement, preview, save/load and existing level IDs.
+
+## Unit tier philosophy — scale, specialization and balance
+
+Tier should primarily describe **physical scale and weight class**, not a linear technology ladder where a higher-tier unit automatically replaces every lower-tier unit. Current units and their authored tiers remain authoritative; the table expresses a long-term direction for new roster additions, not a rebalance of existing units.
+
+| Tier | Illustrative class |
+| --- | --- |
+| 1 | Basic infantry |
+| 2 | Specialist infantry |
+| 3 | Light vehicles and light tanks |
+| 4 | Medium / semi-light tanks and vehicles (current Tank is Tier 4) |
+| 5 | Standard main battle tanks and heavy vehicles |
+| 6 | Super-heavy assault tanks |
+| 7 | Experimental war machines |
+| 8 | Colossal experimental units |
+
+The owner envisions two or more smaller Tier 3 tank designs, the existing Tier 4 tank as a medium stepping stone, a Tier 5 main battle tank as the conventional standard, and larger Tier 6 assault designs. Future tank variants should have distinctly recognizable top-down silhouettes, hull profiles, tracks/wheel configurations and weapon layouts, not merely scaled copies of the same model. Maintain the shared faction visual language and readable low-poly style.
+
+### Keep smaller units meaningful
+
+- Higher tiers can have much higher per-unit health and damage, but should also have proportionately higher cost and production requirements, reduced mobility/turning, and narrower terrain access. Balance for equivalent army investment and mission goals, not individual duel parity.
+- Small cheap units can fill space, screen expensive units, occupy/defend territory, flank, and use dense forest, narrow crossings and marshy approaches that restrict heavy vehicles. Reuse existing footprint-aware navigation and terrain rules rather than inventing special paths for every unit.
+- Dedicated lower-tier specialists (e.g. anti-armor infantry) could threaten expensive armor when used correctly. Strong heavy shells may be inefficient against scattered low-health targets; avoid making every high-tier weapon equally good at every role. Specific damage modifiers, prices, HP, range, splash and production times remain to be tested.
+- Not every unit must be viable in every scenario. Dedicated tank battles may exclude basic infantry, while infantry-focused scenarios may exclude tanks entirely. Conquest should reward combined arms and strategic economy rather than universally maximizing tier.
+- Keep the spectacle: a battle of 20,000 small infantry, one of 300 tanks, or two massive experimental machines supported by thousands of smaller units are illustrative experiences, not promised performance targets.
+
+All of the above is long-term design direction. Do not implement new modes, balance changes, technology tiers or terrain mechanics from this document alone. Use separate approved milestones, the shared catalogue and combat simulation, and measured owner validation.
 
 ## Fortress Defense
 
