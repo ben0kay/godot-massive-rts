@@ -38,7 +38,7 @@ internal sealed class RoofWeaponState
         float minSquared = roof.Weapon.MinimumRange * roof.Weapon.MinimumRange;
         float maxSquared = range * range;
         byte faction = units.Faction[id];
-        bool Eligible(int target, float limit) => target >= 0 && target != id && units.Health[target] > 0f &&
+        bool Eligible(int target, float limit) => target >= 0 && target != id && units.IsCombatant(target) &&
             units.Faction[target] != faction && !units.IsAirborne(target) &&
             pivot.DistanceSquaredTo(units.Position[target]) >= minSquared &&
             pivot.DistanceSquaredTo(units.Position[target]) <= limit &&
@@ -76,7 +76,7 @@ internal sealed class RoofWeaponState
             {
                 Vector3 muzzle = pivot + TurretAiming.Rotation(state.Yaw) * roof.Muzzle;
                 if (Clear(muzzle, aim) && projectiles.LaunchFrom(muzzle, aim, faction, roof.Weapon.Projectile,
-                    roof.Weapon.Damage * units.AttackMultiplier(id), DamageRules.NeutralType))
+                    roof.Weapon.Damage * units.DamageMultiplier(id), DamageRules.NeutralType, attacker: id))
                 {
                     state.Reload = roof.Weapon.Interval / Mathf.Max(.01f, fireRate);
                     units.RevealFromTrench(id);

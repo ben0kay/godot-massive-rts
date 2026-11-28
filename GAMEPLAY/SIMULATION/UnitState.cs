@@ -66,6 +66,69 @@ public sealed class UnitState
 
     internal RallyPulse Rally { get; private set; }
     internal float AttackMultiplier(int id) => Rally?.Multiplier(id) ?? 1f;
+    internal float DamageMultiplier(int id) => AttackMultiplier(id) * (1f + VeteranRank(id) * .03f);
+
+    internal BattleMorale Morale { get; init; }
+    internal bool VeterancyEnabled { get; init; }
+    private byte[] kills, ranks;
+    private bool[] retreating;
+    private ulong[] promotedAt;
+    internal readonly HashSet<int> BattleBadgeIds = new();
+    internal readonly int[] Escaped = new int[Factions.Count];
+    private static readonly byte[] PromotionKills = { 5, 25, 35, 45, 55, 65, 75, 85, 95, 100 };
+
+    internal int VeteranRank(int id) => ranks?[id] ?? 0;
+    internal float PromotionGlow(int id)
+    {
+        ulong started = promotedAt?[id] ?? 0;
+        return started == 0 ? 0 : Mathf.Clamp(1f - (Time.GetTicksMsec() - started) / 650f, 0f, 1f);
+    }
+
+    internal bool IsRetreating(int id) => retreating?[id] == true;
+    internal bool IsCombatant(int id) => Health[id] > 0f && !IsRetreating(id);
+
+    private void CreditKill(int attacker, int victim)
+    {
+        if (!VeterancyEnabled || (uint)attacker >= (uint)Count ||
+            !IsCombatant(attacker) || Faction[attacker] == Faction[victim]) return;
+        kills ??= new byte[Health.Length];
+        ranks ??= new byte[Health.Length];
+        int rank = ranks[attacker];
+        if (rank == PromotionKills.Length || ++kills[attacker] < PromotionKills[rank]) return;
+        ranks[attacker]++;
+        promotedAt ??= new ulong[Health.Length];
+        promotedAt[attacker] = Time.GetTicksMsec();
+        BattleBadgeIds.Add(attacker);
+    }
+
+    internal void BeginRetreat(int id)
+    {
+        retreating ??= new bool[Health.Length];
+        retreating[id] = true;
+        Target[id] = -1;
+        SetPrismCharge(id, 0f);
+        PrimaryTurrets?.Remove(id);
+        RoofWeapons?.Remove(id);
+        ArmyStatistics[Faction[id]].Strength -= Catalog.BattleRating(Type[id]);
+        BattleBadgeIds.Add(id);
+    }
+
+    internal void FinishRetreat(int id)
+    {
+        byte faction = Faction[id];
+        ref var total = ref ArmyStatistics[faction];
+        total.Health -= Health[id];
+        total.MaxHealth -= Catalog[Type[id]].Health;
+        Health[id] = 0f;
+        FactionAlive[faction]--;
+        Alive--;
+        Escaped[faction]++;
+        Shields?.RemoveRecipient(id);
+        firstHitTargets?.Remove(id);
+        if (Catalog[Type[id]].PrismBeam.Enabled) prismAlive--;
+        BattleBadgeIds.Remove(id);
+        Dirty[id] = true;
+    }
     internal float RangedReach(int id, in UnitStats stats) => RangedReach(id, Position[id], stats);
     internal float RangedReach(int id, Vector3 position, in UnitStats stats) =>
         RangedReach(position, stats) * AttackMultiplier(id);
@@ -85,11 +148,12 @@ public sealed class UnitState
 
     internal bool CanDetectGroundTarget(Vector3 observer, int target)
     {
+        if (IsRetreating(target)) return false;
         var concealment = TargetTrench(target);
         return concealment == null || Trenches.Occupied(observer, includeRamps: true) == concealment;
     }
 
-    internal bool CanDetectGroundTargetFromOutsideTrench(int target) => TargetTrench(target) == null;
+    internal bool CanDetectGroundTargetFromOutsideTrench(int target) => !IsRetreating(target) && TargetTrench(target) == null;
 
     private TerrainTrench TargetTrench(int target)
     {
@@ -305,9 +369,9 @@ public sealed class UnitState
         Dirty[id] = true;
     }
 
-    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f)
+    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1)
     {
-        if (id < 0 || id >= Count || Health[id] <= 0) return;
+        if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
         ref readonly var defender = ref Catalog[Type[id]];
         float resolved = Catalog.DamageRules.Resolve(damage, damageType, defender.ArmourClass, defender.DamageTaken);
@@ -317,7 +381,11 @@ public sealed class UnitState
         resolved = Shields?.Absorb(id, resolved) ?? resolved;
         Health[id] = Mathf.Max(0, previous - resolved);
         if (ArmyStatistics != null) ArmyStatistics[Faction[id]].Health -= previous - Health[id];
-        if (Health[id] == 0) RecordDeath(id);
+        if (Health[id] == 0)
+        {
+            CreditKill(attacker, id);
+            RecordDeath(id);
+        }
         else if (Health[id] < previous)
         {
             HitFeedback?.OnHit(id, melee);
@@ -328,7 +396,7 @@ public sealed class UnitState
 
     internal void Kill(int id)
     {
-        if (Health[id] <= 0) return;
+        if (!IsCombatant(id)) return;
         if (ArmyStatistics != null) ArmyStatistics[Faction[id]].Health -= Health[id];
         Health[id] = 0;
         RecordDeath(id);
@@ -336,6 +404,8 @@ public sealed class UnitState
 
     private void RecordDeath(int id)
     {
+        BattleBadgeIds.Remove(id);
+        if (Type[id] == RuntimeUnitCatalog.RallyCommander) Morale?.CommanderDied(id);
         PrimaryTurrets?.Remove(id);
         RoofWeapons?.Remove(id);
         FactionAlive[Faction[id]]--;

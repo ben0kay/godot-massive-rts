@@ -19,7 +19,7 @@ internal static class PrismLanceCombat
     {
         int target = units.Target[id];
         if (interrupted || units.Cooldown[id] > 0f || !type.TargetsUnits || target < 0 ||
-            units.Health[target] <= 0f || units.Faction[id] == units.Faction[target])
+            !units.IsCombatant(target) || units.Faction[id] == units.Faction[target])
             return units.SetPrismCharge(id, 0f);
 
         Vector3 origin = units.Position[id];
@@ -97,7 +97,7 @@ internal static class PrismLanceCombat
         while (candidates.MoveNext())
         {
             int id = candidates.Current;
-            if (units.Health[id] <= 0f || units.Faction[id] == faction) continue;
+            if (!units.IsCombatant(id) || units.Faction[id] == faction) continue;
             ref readonly var defender = ref units.Catalog[units.Type[id]];
             if (!PiercingBeam.Intersect(units.Position[id] - from, along, reach, slope, defender.Footprint,
                 defender.Height, radius, out float distance)) continue;
@@ -117,7 +117,7 @@ internal static class PrismLanceCombat
             }
             closest[index] = new Hit(id, distance);
         }
-        float damage = type.AgainstUnits(type.Damage) * units.AttackMultiplier(shooter);
-        for (int i = 0; i < count; i++) units.Damage(closest[i].Id, damage, type.UnitDamageType);
+        float damage = type.AgainstUnits(type.Damage) * units.DamageMultiplier(shooter);
+        for (int i = 0; i < count; i++) units.Damage(closest[i].Id, damage, type.UnitDamageType, attacker: shooter);
     }
 }

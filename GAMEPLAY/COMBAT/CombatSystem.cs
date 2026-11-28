@@ -41,7 +41,7 @@ public static class CombatSystem
         for (int visited = 0, slot = first; visited < count; visited++, slot = slot + 1 == count ? 0 : slot + 1)
         {
             int i = activeIds == null ? slot : activeIds[slot];
-            if (units.Health[i] <= 0 || units.IsAirborne(i)) continue;
+            if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
             if (!units.Catalog[units.Type[i]].TargetsUnits) { units.Target[i] = -1; continue; }
             if (units.OpeningOrders?.Active(i) == true)
             {
@@ -182,7 +182,7 @@ public static class CombatSystem
         int beamBudget = PrismLanceCombat.ShotsPerTick;
         for (int i = 0; i < units.Count; i++)
         {
-            if (units.Health[i] <= 0 || units.IsAirborne(i)) continue;
+            if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
             float beforeCooldown = units.Cooldown[i];
             units.Cooldown[i] = Mathf.Max(0, beforeCooldown - dt);
             ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
@@ -275,8 +275,8 @@ public static class CombatSystem
                 stomped = true;
                 ShockwaveStats stomp = type.Shockwave;
                 Vector3 impact = units.Position[i];
-                AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.AgainstUnits(stomp.Damage) * units.AttackMultiplier(i), stomp.EdgeDamageFraction,
-                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true);
+                AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.AgainstUnits(stomp.Damage) * units.DamageMultiplier(i), stomp.EdgeDamageFraction,
+                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true, attacker: i);
                 shockwaves?.Emit(impact, stomp.Radius);
             }
             else if (type.CleaveEnabled)
@@ -286,11 +286,11 @@ public static class CombatSystem
             }
             else
             {
-                float damage = type.AgainstUnits(type.Damage) * units.AttackMultiplier(i);
+                float damage = type.AgainstUnits(type.Damage) * units.DamageMultiplier(i);
                 if (units.Type[target] == type.MeleeBonusTarget) damage *= type.MeleeBonusMultiplier;
                 if (damage > 0f && type.FirstHitMultiplier > 1f && units.RecordFirstHit(i, target))
                     damage *= type.FirstHitMultiplier;
-                units.Damage(target, damage, type.UnitDamageType, melee: true);
+                units.Damage(target, damage, type.UnitDamageType, melee: true, attacker: i);
             }
             if (!type.Ranged)
             {

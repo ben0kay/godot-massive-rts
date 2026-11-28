@@ -182,7 +182,7 @@ internal partial class DreadnaughtCombat : Node3D
         time += dt;
         foreach (var hull in hulls)
         {
-            if (units.Health[hull.Id] <= 0) continue;
+            if (!units.IsCombatant(hull.Id)) continue;
             if (units.Type[hull.Id] == RuntimeUnitCatalog.Dreadnaught) Contact(hull, grid, obstacles, movementObstacles ?? obstacles, padding);
             for (int slot = 0; slot < hull.Guns.Length; slot++)
                 StepGun(hull.Id, slot, ref hull.Guns[slot], grid, projectiles, obstacles, dt, padding, fireRate);
@@ -220,7 +220,7 @@ internal partial class DreadnaughtCombat : Node3D
             while (checkedCount++ < CandidateLimit && candidates.MoveNext())
             {
                 int candidate = candidates.Current;
-                if (units.Health[candidate] <= 0) continue;
+                if (!units.IsCombatant(candidate)) continue;
                 float distance = ObstacleField.Xz(units.Position[candidate] - mount).LengthSquared();
                 if (distance < min * min || distance > best ||
                     (distance == best && gun.Target >= 0 && candidate >= gun.Target) ||
@@ -231,7 +231,7 @@ internal partial class DreadnaughtCombat : Node3D
         }
 
         int target = gun.Target;
-        if (target < 0 || units.Health[target] <= 0) return;
+        if (target < 0 || !units.IsCombatant(target)) return;
         Vector3 aim = Aim(target);
         Vector2 horizontal = ObstacleField.Xz(aim - mount);
         float distanceSquared = horizontal.LengthSquared();
@@ -243,7 +243,7 @@ internal partial class DreadnaughtCombat : Node3D
         Vector3 muzzle = mount + Vector3.Forward.Rotated(Vector3.Up, gun.Yaw) * barrelLength;
         if (!indirect && obstacles?.BlocksSight(muzzle, aim) == true) return;
         if (projectiles.LaunchFrom(muzzle, aim, units.Faction[id], projectile,
-            (rocket ? cannon.Damage : settings.Damage) * boost, DamageRules.NeutralType))
+            (rocket ? cannon.Damage : settings.Damage) * units.DamageMultiplier(id), DamageRules.NeutralType, attacker: id))
         {
             units.HitFeedback?.OnAttack(units, id);
             var definition = units.Catalog.Definition(units.Type[id]);
@@ -270,7 +270,7 @@ internal partial class DreadnaughtCombat : Node3D
         while (checkedCount++ < CandidateLimit && candidates.MoveNext())
         {
             int victim = candidates.Current;
-            if (units.Health[victim] <= 0 || units.IsAirborne(victim) || units.Type[victim] == RuntimeUnitCatalog.Dreadnaught) continue;
+            if (!units.IsCombatant(victim) || units.IsAirborne(victim) || units.Type[victim] == RuntimeUnitCatalog.Dreadnaught) continue;
             Vector3 position = units.Position[victim];
             Vector2 offset = ObstacleField.Xz(position - center);
             Vector2 local = new(offset.Dot(right), -offset.Dot(forward));
@@ -284,11 +284,11 @@ internal partial class DreadnaughtCombat : Node3D
                 obstacles?.BlocksSight(center, position) != true)
             {
                 hull.NextContact[victim] = time + stats.Interval;
-                units.Damage(victim, stats.AgainstUnits(stats.Damage) * units.AttackMultiplier(id), stats.UnitDamageType, melee: true);
+                units.Damage(victim, stats.AgainstUnits(stats.Damage) * units.DamageMultiplier(id), stats.UnitDamageType, melee: true, attacker: id);
                 units.HitFeedback?.OnAttack(units, id);
             }
 
-            if (units.Health[victim] <= 0 || clearance >= radius) continue;
+            if (!units.IsCombatant(victim) || clearance >= radius) continue;
             Vector2 from = ObstacleField.Xz(position);
             Vector2 desired = from + (right * outward.X - forward * outward.Y) * Mathf.Min(0.16f, radius - clearance);
             ref readonly var victimType = ref units.Catalog[units.Type[victim]];

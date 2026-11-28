@@ -244,13 +244,17 @@ public partial class BenchmarkArena
         paused = true;
         if (HasCitadelObjective) offenseBattleEnded = true;
         // All original Blue IDs precede Red IDs in the all-auto-attack snapshot.
-        int survivors = 0;
+        int survivors = 0, openingEscaped = 0;
         for (int id = 0; id < campaignInitialBlue; id++)
-            if (units.Faction[id] == Factions.Blue && units.Health[id] > 0f) survivors++;
+        {
+            if (units.Faction[id] != Factions.Blue) continue;
+            if (units.Health[id] > 0f) survivors++;
+            else if (units.IsRetreating(id)) openingEscaped++;
+        }
         int defenses = defenseSystem?.Structures.Count(tower => tower.Faction == Factions.Red && !tower.Destroyed) ?? 0;
         int arrived = blueWave?.Released ?? 0;
         string reserveResult = blueWave == null ? "" :
-            $"\nBlue reserve survivors {units.FactionAlive[Factions.Blue] - survivors:N0} / {arrived:N0} arrived";
+            $"\nBlue reserve survivors {units.FactionAlive[Factions.Blue] - survivors + units.Escaped[Factions.Blue] - openingEscaped:N0} / {arrived:N0} arrived";
         string survivorLabel = blueWave == null ? "Blue survivors" : "Blue opening survivors";
         armyBalanceHud?.RefreshCounts();
         tacticalHud?.Refresh();
@@ -260,7 +264,7 @@ public partial class BenchmarkArena
         string airResult = airSquadron == null ? "" :
             $"\nAircraft remaining: Blue {airSquadron.Alive(Factions.Blue)} / {BlueAircraftCount} · Red {airSquadron.Alive(Factions.Red)} / {RedAircraftCount}";
         campaignHud.ShowResult(result,
-            $"{survivorLabel} {survivors:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}");
+            $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}");
     }
 
     private void ReturnFromCampaignBattle()

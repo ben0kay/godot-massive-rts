@@ -60,15 +60,15 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 
 ## Commander death morale and routing
 
-- **Proposal** — On a commander death, perform a one-time morale check for friendly combat units within a configurable radius of the death location. Each eligible unit has a tier-dependent chance to flee; lower tiers are more likely to route than higher tiers. Exact radius and probabilities are owner-tunable.
-- Routed units abandon attacks and ordinary orders, turn away and retreat across their own side toward a valid friendly map exit. Remove them from active combat only when they exit; do not count escape as a kill. Reuse existing navigation, clearance and separation; handle blocked exits without unbounded searches. Define mode-specific exit locations, victory/accounting and campaign survival rules before implementation.
-- Use a bounded death-event spatial query, deterministic simulation RNG and compact routing state; no continuous army-wide morale scan. Prevent duplicate routing transitions. Decide aircraft and special-unit eligibility separately.
+- **Status — Source implemented in tactical battles and combat Benchmark.** A commander death triggers a single seeded check of allied ground units within 14.4 world units. Compare live ground and air BattleRating against the strongest opposing faction after the death. Enemy strength excludes fleeing troops.
+- Initial chances for Tier 1 / Tier 4 are 1% / 0.25% when ahead, 3% / 1% when tied, and 5% / 2% when behind. Intermediate tiers interpolate. Higher tiers use the Tier 4 rate.
+- Routed units stop fighting and are removed from targeting and crowd separation. They run at base maximum speed toward their side's map edge, respecting the deployment axis and flipped sides. They use the existing route budget and retry alternate exits when blocked. After exhausting the alternates they withdraw without counting as casualties.
+- A small amber exclamation mark identifies fleeing units. Resolve morale only on deaths and update retreat movement only for routed units.
 
 ## Kill-based unit veterancy
 
-- **Proposal** — Track confirmed enemy kills per unit. At a configurable initial threshold, promote to rank 1 and grant approximately +3% to selected stats; another 20 kills promotes to rank 2 with a further small bonus. Additional ranks, cap, initial threshold, exact affected stats and stacking are open tuning decisions. Battle-local progression is the suggested initial scope; persistent campaign veterancy requires separate approval.
-- Credit kills once through the authoritative damage/death pipeline, including delayed projectiles and splash; no per-frame kill scans. Recompute modifiers from base stats, avoiding rounding drift and unintended full heals. Keep tier and rank separate.
-- Display one tiny military-style chevron above rank 1 units and two above rank 2; trigger a brief subtle holographic glow on promotion. Batch markers and pool/cap promotion FX; use distance culling and avoid per-unit nodes. See [visual updates](visual-updates.md#veterancy-feedback).
+- **Status — Source implemented for ground units in tactical battles and combat Benchmark.** Ranks 1–10 require 5, 25, 35, 45, 55, 65, 75, 85, 95, and 100 confirmed enemy ground-unit kills. Each rank adds 3% damage, capped at 30%. Rank is battle-local.
+- Credit kills through the shared damage path, including delayed ground projectiles and splash. Ranks 1–5 show chevrons, and ranks 6–10 show one to five stars. Promotions briefly glow. The overlay uses one draw node and caps screen markers.
 
 ## Dense forest concealment and melee-only combat
 

@@ -29,7 +29,7 @@ Keep effects subdued, distance-aware and pooled/batched. No per-unit processing 
 
 ## Veterancy feedback
 
-- Tiny holographic military chevrons above promoted units: one for rank 1, two for rank 2. Brief subtle holographic glow on promotion; no permanent large aura. Reuse batched markers and pooled/capped effects, with distance culling to keep massive battles readable. See [veterancy rules](gameplay-mechanics.md#kill-based-unit-veterancy).
+- Ranks 1–5 show small gold chevrons. Ranks 6–10 show one to five stars. A brief cyan pulse marks a promotion, and an amber exclamation mark indicates retreat. All badges share a capped, viewport-culled overlay. See [veterancy rules](gameplay-mechanics.md#kill-based-unit-veterancy).
 
 ## Dense forest appearance
 

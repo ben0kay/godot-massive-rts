@@ -858,3 +858,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Deployment preview: Rectangle previews budget available units and simulation slots in placement order and draw red X markers on eligible slots beyond those limits.
 
 - 2026-11-28 — Skirmishes briefing: Refined the pre-deployment screen with a dark navy/cyan tactical frame, chamfered faction roster panels and compact wrapping icon/count chips, square one-shot map preview and legend, and stronger Back/Deploy styling. Preserved navigation, authored roster calculations and support availability. Source reviewed; Godot visual validation pending.
+
+- 2026-11-28 — Commander morale and veterancy: Added live-strength and size-tier routing odds, sparse obstacle-aware retreat movement, and kill-based ranks with overhead chevrons and stars. Increased Rally Commander size by 15%. Source reviewed, awaiting in-game validation.

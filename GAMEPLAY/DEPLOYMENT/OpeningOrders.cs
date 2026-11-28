@@ -101,7 +101,7 @@ internal sealed class OpeningOrders
         elapsed += delta;
         finished.Clear();
         foreach (var (id, progress) in active)
-            if (units.Health[id] <= 0f || (progress.Route == null && elapsed >= progress.HoldUntil)) finished.Add(id);
+            if (!units.IsCombatant(id) || (progress.Route == null && elapsed >= progress.HoldUntil)) finished.Add(id);
         foreach (int id in finished) active.Remove(id);
         return active.Count > 0;
     }

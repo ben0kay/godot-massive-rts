@@ -107,7 +107,7 @@ public sealed class SpatialGrid
         }
         // Reverse insertion preserves low IDs at the head; rotating queries change their start cell.
         for (int id = units.Count - 1; id >= 0; id--)
-            if (units.Health[id] > 0) AddSoldier(units, id);
+            if (units.IsCombatant(id)) AddSoldier(units, id);
     }
 
     internal void AddSoldier(UnitState units, int i)
@@ -422,7 +422,7 @@ public sealed class SpatialGrid
         while (candidates.MoveNext())
         {
             int id = candidates.Current;
-            if (units.Health[id] <= 0) continue;
+            if (!units.IsCombatant(id)) continue;
             ref readonly UnitStats type = ref units.Catalog[units.Type[id]];
             float hitRadius = Mathf.Max(radius, type.Footprint);
             Vector3 relative = units.Position[id] + Vector3.Up * (type.Height * 0.5f) - from;

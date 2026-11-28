@@ -58,7 +58,7 @@ internal sealed class RallyPulse
             while (allies.MoveNext())
             {
                 int ally = allies.Current;
-                if (ally == id || units.Health[ally] <= 0f ||
+                if (ally == id || !units.IsCombatant(ally) ||
                     origin.DistanceSquaredTo(ObstacleField.Xz(units.Position[ally])) > Radius * Radius) continue;
                 if (expires[ally] <= 0f)
                 {

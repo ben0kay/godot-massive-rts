@@ -215,7 +215,7 @@ internal sealed class StructureCombat
         StructureHealth target = targets[id];
         bool ram = units.Type[id] == RuntimeUnitCatalog.SiegeRam;
         if (ram) return AttackWithRam(id, target, dt, sight, effects);
-        if (target?.Destroyed != false || units.Health[id] <= 0f || units.IsAirborne(id)) return false;
+        if (target?.Destroyed != false || !units.IsCombatant(id) || units.IsAirborne(id)) return false;
         ref readonly var type = ref units.Catalog[units.Type[id]];
         var turret = units.HasIndependentPrimary ? units.Catalog.IndependentPrimary(units.Type[id]) : null;
         if (turret.HasValue && !type.TargetsStructures) return false;
@@ -238,7 +238,7 @@ internal sealed class StructureCombat
         {
             if (!projectiles.FireAtStructure(id, units, aim, target)) return false;
         }
-        else target.Damage(type.AgainstStructures(type.Damage) * units.AttackMultiplier(id), type.StructureDamageType);
+        else target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id), type.StructureDamageType);
         units.HitFeedback?.OnAttack(units, id);
         units.Cooldown[id] = type.Interval;
         return units.Dirty[id] = true;
@@ -247,7 +247,7 @@ internal sealed class StructureCombat
     private bool AttackWithRam(int id, StructureHealth target, float dt, ObstacleField sight, ShockwaveRenderer effects)
     {
         ref readonly var type = ref units.Catalog[units.Type[id]];
-        if (target?.Destroyed != false || units.Health[id] <= 0f || units.IsAirborne(id) || !CanHit(id, type, target, sight))
+        if (target?.Destroyed != false || !units.IsCombatant(id) || units.IsAirborne(id) || !CanHit(id, type, target, sight))
         {
             ramStrikes?.Remove(id);
             return false;
@@ -266,7 +266,7 @@ internal sealed class StructureCombat
             ramStrikes.Remove(id);
             if (!SoldierFacing.Aim(units, id, contact - from, dt, 0.97f)) return false;
             float before = target.Health;
-            target.Damage(type.AgainstStructures(type.Damage) * units.AttackMultiplier(id), type.StructureDamageType);
+            target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id), type.StructureDamageType);
             if (target.Health < before)
             {
                 var ground = units.OnTerrain(Ground(contact));

@@ -24,7 +24,7 @@ public static class MovementSystem
         {
             int i = activeIds == null ? slot : activeIds[slot];
             if (voluntaryMovement != null) voluntaryMovement[i] = 0;
-            if (units.Health[i] <= 0 || units.IsAirborne(i)) continue;
+            if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
             if (trample?.OverridesMovement(i) == true)
             {
                 melee?.Reset(i);
@@ -36,7 +36,7 @@ public static class MovementSystem
             int target = units.Target[i];
             var structure = structureCombat?.Target(i);
             bool hasStructure = structure?.Destroyed == false;
-            bool hasTarget = !hasStructure && target >= 0 && units.Health[target] > 0;
+            bool hasTarget = !hasStructure && target >= 0 && units.IsCombatant(target);
             if (hasOrder && opening.Holding(i))
             {
                 units.MoveSpeed[i] = 0f;

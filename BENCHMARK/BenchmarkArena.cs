@@ -397,7 +397,9 @@ public partial class BenchmarkArena : Node3D
         WreckField wrecks = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? WreckField.Create(this, catalog) : null;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
-            ArmyStatistics = tacticalHud != null ? new UnitState.ArmyTotals[Factions.Count] : null,
+            ArmyStatistics = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new UnitState.ArmyTotals[Factions.Count] : null,
+            Morale = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new BattleMorale(battleSeed) : null,
+            VeterancyEnabled = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged,
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             Wrecks = wrecks,
             DeathFeedback = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? deathFeedback : null
@@ -793,6 +795,12 @@ public partial class BenchmarkArena : Node3D
                 if (grid != null) trample = TrampleSystem.Create(units, autoAttackCount);
                 if (mode != BenchmarkMode.RenderingOnly) RebuildBattleNavigation();
                 CreateArmyRenderer();
+                if (units.Morale != null)
+                {
+                    var badges = new BattleBadges();
+                    badges.Initialize(units, camera);
+                    armyRenderer.AddChild(badges);
+                }
                 StartAirSquadron();
                 projectileRenderer = new ProjectileRenderer(); AddChild(projectileRenderer);
                 projectileRenderer.Initialize(Config.MaxProjectiles, catalog.Projectiles, projectiles,
@@ -976,14 +984,14 @@ public partial class BenchmarkArena : Node3D
         for (int slot = step % interval; slot < autoAttackCount; slot += interval)
         {
             int id = autoAttackIds == null ? slot : autoAttackIds[slot];
-            if (units.Health[id] <= 0f) continue;
+            if (!units.IsCombatant(id)) continue;
             ref readonly var type = ref catalog[units.Type[id]];
             bool opening = units.OpeningOrders?.Active(id) == true;
             var sight = StructureCombat.Sight(type, units, BattleSight);
             bool siege = offenseCitadel?.Destroyed == false && units.Faction[id] == AssaultFaction &&
                 (type.TargetsUnits || type.TargetsStructures) && type.AgainstStructures(type.Damage) > 0f;
             if (siege && !opening && defenseCombat.TryPrioritize(id, type, offenseCitadel, sight, obstacles, tick, navigation,
-                (units.Target[id] < 0 || units.Health[units.Target[id]] <= 0f))) continue;
+                (units.Target[id] < 0 || !units.IsCombatant(units.Target[id])))) continue;
             if (opening || !type.TargetsStructures)
             {
                 if (HasCitadelObjective) defenseCombat.SetTarget(id, null);
@@ -992,7 +1000,7 @@ public partial class BenchmarkArena : Node3D
 
             // Reuse the shared soldier acquisition result and its normal search budget.
             int soldier = units.Target[id];
-            if (soldier >= 0 && units.Health[soldier] <= 0f) soldier = -1;
+            if (soldier >= 0 && !units.IsCombatant(soldier)) soldier = -1;
             Vector3 position = units.Position[id];
             float soldierDistance = soldier >= 0 ? position.DistanceTo(units.Position[soldier]) : float.PositiveInfinity;
             var building = defenseCombat.Acquire(id, type, soldierDistance, true, true, obstacles, sight, tick, navigation);
@@ -1025,6 +1033,8 @@ public partial class BenchmarkArena : Node3D
         if (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged)
         {
             start = Stamp(); grid.Rebuild(units); gridMs += Elapsed(start);
+            if (units.Morale?.Resolve(units, grid, airSquadron, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary) == true)
+                grid.Rebuild(units);
             units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true);
             units.Rally?.Step(units, grid, dt, shockwaves);
             units.Shields?.Step(units, grid, dt, panel.ShieldInterval, 0f, panel.ShieldsEnabled);
@@ -1103,6 +1113,7 @@ public partial class BenchmarkArena : Node3D
         if (guards != null)
             foreach (GuardGroup group in guards)
                 group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard);
+        units.Morale?.Move(units, navigation, obstacles, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary, dt);
         float tramplePadding = activeTrample?.MoveCharges(units, grid, dt, obstacles, shockwaves, stopOnSurvivors: strongEnemies) ?? 0f;
         double movementElapsed = Elapsed(start);
         movementMs += movementElapsed;
