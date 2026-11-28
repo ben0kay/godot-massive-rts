@@ -57,6 +57,15 @@ void fragment() {
         ground *= mix(vec3(0.46, 0.54, 0.75), vec3(0.78, 0.83, 0.96),
             smoothstep(0.18, 0.82, ambient));
     }
+    // World-position derivatives recover the terrain face normal separately from slate grain.
+    vec3 world_position = vec3(ground_xz.x, ground_height, ground_xz.y);
+    vec3 terrain_normal = cross(dFdx(world_position), dFdy(world_position));
+    if (dot(terrain_normal, terrain_normal) > 0.0) {
+        terrain_normal = normalize(terrain_normal);
+        terrain_normal *= terrain_normal.y < 0.0 ? -1.0 : 1.0;
+        float slope_light = dot(terrain_normal, key) - key.y;
+        ground *= 1.0 + clamp(slope_light * 0.55, -0.15, 0.08);
+    }
     ground *= 1.0 + 0.24 * clamp(ground_height / 16.0, -1.0, 1.0);
     if (editor_grid_size > 0.0) {
         vec2 pixel_width = max(fwidth(ground_xz), vec2(0.0001));

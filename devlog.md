@@ -896,3 +896,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — HUD-CAMERA1 — Added tactical minimap camera yaw/tilt sliders and top-down/isometric toggle using the existing camera, plus 3× Shift pan speed for orthographic views. Source review only; owner Godot layout/input validation pending.
 
 - 2026-11-28 — Tier 2+ ground unit meshes now pitch and roll with terrain in the existing batched renderer. Dreadnaught mount visuals follow the hull tilt. Awaiting Godot visual validation.
+
+- 2026-11-28 — Steel Slate and Industrial ground materials now shade terrain slopes using the battlefield sun direction, with flat-ground brightness preserved. Awaiting Godot visual validation.
