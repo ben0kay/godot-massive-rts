@@ -36,3 +36,5 @@ Start with roughly 30 increasingly difficult Clash skirmishes using the existing
 ## Progression and later modes
 
 Preserve the existing intended separation: standalone Skirmishes use fixed authored rosters; Missions add mission-local purchases/upgrades; Conquest adds persistent territory, armies and economy; Fortress Defense is a longer wave mode. See endgoal.md for details. Do not introduce new modes or alter progression as part of individual terrain tasks.
+
+For Conquest's strategic map, persistent territory base layouts, destruction and phased implementation, see the dedicated [Conquest design](../CONQUEST.md).

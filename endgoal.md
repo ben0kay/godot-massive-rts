@@ -24,6 +24,8 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 
 ## Campaign → Conquest
 
+See [CONQUEST.md](CONQUEST.md) for the dedicated turn-based strategic campaign roadmap, persistent territory base placement, destruction and tactical production design. The owner intends turn-based strategic movement with real-time battles; detailed turn rules remain open.
+
 1. Move army stacks between connected territories. Territories track ownership and fortress state. A fortress can hold a garrison.
 2. Opposing forces meeting on a territory create a battle. The territory and who controls its fortress determine the objective from the player's perspective.
 3. Choose **Auto-resolve** for a quick result or **Fight Battle** to deploy the army and watch the tactical simulation.
