@@ -26,3 +26,11 @@ Models, animation, lighting, terrain art, and battle effects.
 - **Aircraft shadows:** Review current shadow support and improve readability if needed; use cheap batched projections, not individual real-time shadow lights.
 
 Keep effects subdued, distance-aware and pooled/batched. No per-unit processing nodes or expensive transparent layers; use static generation or shader effects wherever practical. All proposed visuals require owner approval and actual Godot review.
+
+## Veterancy feedback
+
+- Tiny holographic military chevrons above promoted units: one for rank 1, two for rank 2. Brief subtle holographic glow on promotion; no permanent large aura. Reuse batched markers and pooled/capped effects, with distance culling to keep massive battles readable. See [veterancy rules](gameplay-mechanics.md#kill-based-unit-veterancy).
+
+## Dense forest appearance
+
+- Distinguish dense forest from ordinary forest with thicker overlapping canopy and varied vegetation, using existing batched tree rendering and bounded density. Preserve readability and existing tree transparency conventions where compatible with concealment. See [dense forest brush](level-editor.md#dense-forest-brush).
