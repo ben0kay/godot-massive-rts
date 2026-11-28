@@ -96,7 +96,7 @@ internal static class BattleRatingCalculator
         if (stats.ShieldEmitter.Enabled) specialist *= 1.60;
         if (id == RuntimeUnitCatalog.RallyCommander) specialist *= 1.50;
         if (id == RuntimeUnitCatalog.Tank) specialist *= .82; // Slow approach and cannon alignment.
-        if (id == RuntimeUnitCatalog.HBreacher) specialist *= 1.15;
+        if (id == RuntimeUnitCatalog.Breacher) specialist *= 1.15;
         return Finish(runtime, stats.Health, primary, secondary, extra, specialist, adjustment,
             id == RuntimeUnitCatalog.Worker ? 30 : 10);
     }
