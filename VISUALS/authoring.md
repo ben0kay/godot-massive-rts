@@ -195,3 +195,5 @@ a lower pivot. Batched geometry follows that tilt while separately rendered
 weapons can apply the same tilt to their visual mount pose.
 
 Optional fake unit ground glows use the shared ArmyRenderer aura batch and UnitGroundAura.gdshader. Author UseGroundAura, radius relative to footprint and peak opacity on the unit definition; default off. Keep the soft faction-tinted glow local to the unit, not its ability radius. Use interpolated ground poses and a capped batch, no lights or extra simulation queries.
+
+Aircraft color refinement: V-wing and Heavy Bomber are deliberate exceptions to faction-dominant infantry. Use neutral gunmetal for main wing/fuselage shells, with recognizable faction spine/wing plates and restrained illuminated tips. Thicker wing sections, stepped armor, raised cockpits/nacelles and stronger baked bevel contrast create depth without extra surfaces or runtime lighting. Preserve XZ outer wing spans, +Z noses, gun origins, central V-wing flame and twin bomber nozzle anchors. Do not scale the whole aircraft or its flight/weapon state to achieve visual thickness.

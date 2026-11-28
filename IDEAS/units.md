@@ -31,6 +31,48 @@ Infantry, vehicles, aircraft, roles and balance proposals. See [structures and d
 - **Notes** — Proposed visual: narrow faction-painted infantry silhouette, slim long-barreled precision rifle and small scope/emissive sight. Reuse existing ranged acquisition, direct-fire LOS/obstacle checks, pooled projectile and hit/recoil feedback; no new targeting engine. Prefer a normal valid target or bounded high-value preference within the existing query budget, never a full enemy-army scan per shot. Keep range, HP, damage and attack interval editable and compare with live Archer/Marksman/Prism stats before choosing final numbers.
 
 
+## Super-heavy ground units and titans
+
+All entries in this section are **unimplemented proposals**. Suggested tiers and mechanics are starting points for owner review, not finalized balance or permission to implement. The current Tier 5 Dreadnaught is a useful scale and weapon-mount reference; distinguish new super-heavy units by battlefield role rather than simply increasing health and damage. The existing Obliterator and Siege Ram already cover heavy assault and dedicated structure siege roles.
+
+### Atlas Siege Walker — suggested Tier 6
+
+- **Proposal** — A massive four-legged mobile weapons platform carrying two heavy direct-fire railguns and smaller independently aimed defensive guns. Very slow acceleration and rotation, high durability and a conspicuous silhouette. After remaining stationary long enough, it can optionally anchor its legs for increased firing range; movement cancels the anchored state.
+- **Goal** — Introduce a towering mechanical centerpiece that trades mobility for sustained firepower and rewards protecting its flanks.
+- **Notes** — Broad armored body, four articulated mechanical legs, heavy dorsal weapon mounts and visible stabilizers. Reuse the Dreadnaught's shared weapon mount/fire-control conventions and existing beam/projectile code; direct weapons must respect cover. Prefer cached meshes and simple shared gait/leg animation, not physical feet, individual leg navigation or per-unit skeletal scene trees. Validate large-footprint movement, bridge clearance, turning and muzzle alignment before adding anchoring.
+
+### Bastion Crawler — suggested Tier 6
+
+- **Proposal** — A huge, slow-moving hexagonal armored fortress with a prominent energy core and modest defensive weapons. Projects an allied shield field while advancing; an optional stationary mode extends its shield coverage. Distinguish it from the smaller Mobile Shield Generator through a much larger footprint, defensive resilience and strategic positioning, not unrestricted shield stacking.
+- **Goal** — Provide a mobile defensive anchor for a mass army and a valuable target for anti-shield specialists.
+- **Notes** — Reuse the existing shield emitter, shield hit feedback, batched bubble visuals and modular weapon mounts. Use existing shield energy, recharge, absorption and stacking rules; any larger capacity/radius or stationary bonus requires explicit tuning. No additional per-tick army-wide shield scan. Keep the offensive weapons secondary to the support role.
+
+### Missile Cathedral — suggested Tier 5–6
+
+- **Proposal** — A heavy rectangular missile carrier with a grid of nine visible vertical launch tubes. Fires a staggered salvo of high-arcing explosive rockets into a hostile formation, followed by a long reload. Each rocket selects a bounded aim point within the target area, rather than all nine automatically striking the same unit.
+- **Goal** — Add a visually distinctive area-bombardment specialist for breaking dense formations, different from conventional Light Artillery or the Dreadnaught's deck rocket.
+- **Notes** — Reuse shared indirect-fire projectile flight, height-aware obstacle collision, radial splash falloff, muzzle smoke and pooled trails. Let rockets clear cover only when their actual arcs do. Cap concurrent salvos, target sampling and launches per simulation tick; avoid a separate target search for every tube. Author tube count, salvo spacing, spread, reload and splash independently. Readable launcher flashes and a long reload provide clear counterplay.
+
+### Hive Carrier — suggested Tier 6
+
+- **Proposal** — A large armored mobile carrier with side deployment bays that periodically produces small combat drones or light robotic infantry. The carrier follows the army and contributes modest defensive fire. It may replace lost spawned units within a strict per-carrier and battle-wide population allowance.
+- **Goal** — Create a sustained reinforcement/support unit whose strength is maintaining a small escort rather than delivering large direct attacks.
+- **Notes** — Start with one existing lightweight unit archetype as the payload; a new drone model is optional later. Reuse the production/spawn pipeline, stable unit IDs, faction assignment, shared simulation and batched rendering. Validate exit clearance, blocked spawn retries, ownership and pool capacity. Stop spawning on carrier destruction; decide whether existing escorts survive, despawn or have limited lifetimes before implementation. Define campaign accounting and auto-resolve treatment so generated units cannot create permanent recruits unintentionally.
+
+### Gravity Engine — suggested Tier 7
+
+- **Proposal** — A colossal slow support machine with a suspended luminous core. A periodically charged gravitational pulse pulls nearby eligible enemies inward, bunching them together for allied artillery or a subsequent shockwave. Heavy units resist or ignore the displacement; exact tier thresholds are open.
+- **Goal** — Add a rare crowd-control superweapon that changes local formation geometry and creates combined-arms opportunities.
+- **Notes** — Treat as a higher-risk future mechanic, not an extension of cosmetic hit wobble. Begin with a telegraphed, short, capped pulse using existing faction spatial queries and authoritative movement/obstacle constraints; never pull units through walls, cliffs, water or invalid footprints. Integrate with separation and navigation budgets and define shield interaction. Avoid persistent all-to-all forces, physics bodies or unbounded repeated searches. Keep the visual gravity distortion optional and batched. Consider a temporary slow/attack interruption instead if real displacement is too costly.
+
+### Monolith Titan — suggested Tier 8
+
+- **Proposal** — A rare towering hovering obelisk with a massive glowing energy core, intended as a late-campaign superweapon or scenario boss. Charges a large, visibly telegraphed local radial energy blast with a lengthy cooldown. Keep the impact area finite and avoid literal map-wide damage by default. Its slow movement and conspicuous charge give opposing armies an opportunity to counter or escape.
+- **Goal** — Provide an unmistakable sense of scale: a unit that visually dwarfs the existing Tier 5 Dreadnaught and can serve as an encounter's centerpiece.
+- **Notes** — Start as a ground-navigation unit with a cosmetic hover offset; actual flight and special obstacle traversal are separate design decisions. Reuse shared shockwave/radial falloff, damage, shield interaction, charge feedback and pooled effects. Bound area queries and victim processing while retaining consistent damage semantics; avoid per-target physics and global scans. Test large footprint navigation, deployment, debris and wreck handling, selection, camera readability and battle limits. Define whether this is scenario-only or recruitable before implementation.
+
+For all proposed Tier 6+ units, confirm actual supported size-tier ranges and their interactions with separation, bridge clearance, terrain, heavy projectile visual impacts and destruction before authoring. Avoid automatically scaling every existing ability with hull size. Keep suggested roles, rarity, weapon balance and unlocks provisional.
+
 ## Shared implementation guidance
 
 These entries preserve design proposals, not implementation authorization. Entries marked source implemented are retained for context, not tasks to repeat. Before implementing an approved idea, read root README, CodePreferences, endgoal, VISUALS/authoring.md, the relevant unit/building documentation and live code; for structures also read WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md. Reuse stable catalog IDs, typed definitions, fixed-step simulation, spatial indexes, existing damage/status and pooled/batched visual paths; preserve existing content and unrelated stats. Integrate with applicable editor placement, previews, save/load, lifecycle and battle modes. Do not introduce per-soldier scene nodes, unbounded scans or duplicate combat engines. All suggested mechanics and unspecified balance values are subject to owner review and measured gameplay testing.

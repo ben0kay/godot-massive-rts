@@ -254,6 +254,7 @@ public sealed class DeploymentFactory
             cumulative.Add(weight);
         }
 
+        int mixedColumns = 2 * columns;
         var placements = new SoldierPlacement[total];
         int start = 0;
         for (byte faction = 0; faction <= 1; faction++)
@@ -273,10 +274,10 @@ public sealed class DeploymentFactory
                 (types[i], types[swap]) = (types[swap], types[i]);
             }
 
-            float depth = 14f;
-            for (int row = 0; row < count; row += columns)
+            float depth = 8f;
+            for (int row = 0; row < count; row += mixedColumns)
             {
-                int end = Math.Min(row + columns, count);
+                int end = Math.Min(row + mixedColumns, count);
                 float rowRadius = 0f, rowWidth = 0f;
                 for (int i = row; i < end; i++)
                 {
