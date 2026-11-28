@@ -267,6 +267,19 @@ public partial class LevelBriefing : Control
             if (deploy != null) deploy.Disabled = armyBudget.Selected == 0;
         }
 
+        var priceColumn = new List<Label>();
+        var quantityColumn = new List<Label>();
+        var costColumn = new List<Label>();
+
+        // Each card has its own row, so share column widths across the available offers.
+        static void MatchColumnWidths(List<Label> column)
+        {
+            if (column.Count == 0) return;
+            float width = column.Max(label => label.GetCombinedMinimumSize().X);
+            foreach (var label in column)
+                label.CustomMinimumSize = new Vector2(width, 0);
+        }
+
         var cardStyle = BriefingBox(new Color("101f2c"), BriefingMuted.Darkened(.35f), 5, 6);
         foreach (var offer in armyBudget.Offers)
         {
@@ -281,7 +294,7 @@ public partial class LevelBriefing : Control
             icon.CustomMinimumSize = new Vector2(28, 24);
             row.AddChild(icon);
             var name = new Label { Text = offer.Unit.DisplayName, CustomMinimumSize = new Vector2(130, 0),
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 TooltipText = $"{offer.Unit.DisplayName}\n{offer.Unit.Role}" };
             name.AddThemeFontSizeOverride("font_size", 14);
             row.AddChild(name);
@@ -294,7 +307,9 @@ public partial class LevelBriefing : Control
             var price = offer.Recipe;
             string quote = price.Y % price.X == 0
                 ? $"{price.Y / price.X:N0} CR/u" : $"≈{(double)price.Y / price.X:0.##} CR/u";
-            row.AddChild(TacticalHudStyle.Label(quote, 12, creditGreen));
+            var unitPrice = TacticalHudStyle.Label(quote, 12, creditGreen, HorizontalAlignment.Right);
+            row.AddChild(unitPrice);
+            priceColumn.Add(unitPrice);
 
             // The track represents the same quantity range throughout the briefing.
             // Only the requested quantity is clamped against the live shared budget.
@@ -307,9 +322,11 @@ public partial class LevelBriefing : Control
             var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);
             count.CustomMinimumSize = new Vector2(44, 0);
             row.AddChild(count);
+            quantityColumn.Add(count);
             var cost = TacticalHudStyle.Label("0 CR", 14, creditGreen, HorizontalAlignment.Right);
             cost.CustomMinimumSize = new Vector2(72, 0);
             row.AddChild(cost);
+            costColumn.Add(cost);
             var (tile, rosterIcon, rosterCount) = AddRosterChip(blueRosterGrid, offer.Unit, 0, Factions.Color(Factions.Blue));
             tile.Hide();
             int committedQuantity = armyBudget.Quantity(offer.Unit.Id);
@@ -339,6 +356,8 @@ public partial class LevelBriefing : Control
                 armyBudget.SetQuantity(offer.Unit.Id, quantity);
                 count.Text = $"×{quantity:N0}";
                 cost.Text = $"{offer.Cost(quantity):N0} CR";
+                if (count.GetMinimumSize().X > count.CustomMinimumSize.X) MatchColumnWidths(quantityColumn);
+                if (cost.GetMinimumSize().X > cost.CustomMinimumSize.X) MatchColumnWidths(costColumn);
                 rosterCount.Text = $"×{quantity:N0}";
                 tile.Visible = quantity > 0;
                 Refresh();
@@ -352,6 +371,9 @@ public partial class LevelBriefing : Control
                     }).CallDeferred();
             };
         }
+        MatchColumnWidths(priceColumn);
+        MatchColumnWidths(quantityColumn);
+        MatchColumnWidths(costColumn);
         Refresh();
         try { armyBudget.ValidateMap(); }
         catch (InvalidOperationException error) { AddLabel(builder, error.Message, 14); }
