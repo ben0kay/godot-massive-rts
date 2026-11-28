@@ -21,3 +21,7 @@ Campaign shows **Open RTS** and **AutoBattler**, each with its own **Level 001**
 F5 → choose a profile → Campaign → AutoBattler opens Headquarters. The **Campaign Levels** page displays registered levels and opens their existing briefings. **Recruitment** shows remaining Credits, permanent ownership, and estimated army strength. Choose a quantity and recruit from the available units. Purchases save immediately. You can also open Recruitment from a AutoBattler briefing.
 
 The two pages live in `Menus/AutoBattler/` and share button styling through `Shared/UIButtonFactory.cs`. The economy and save format are documented [with the recruitment configuration](../LEVELS/AutoBattler/PROGRESSION/README.md).
+
+## Skirmishes — tactical briefing
+
+`Menus/LevelBriefing.cs` presents the authored map before deployment. Skirmishes use a dark navy/cyan command-screen treatment with chamfered panels, a square top-down live map preview rendered once, a compact map legend, faction-tinted enemy and preset army totals, wrapping icon/count chips with hover names, and support ability previews for Editor Test Clash. The Back and Deploy buttons retain their existing navigation and keyboard focus behavior. This styling is local to the Skirmishes briefing; other menus retain their existing appearance. No gameplay or support ability availability changes.

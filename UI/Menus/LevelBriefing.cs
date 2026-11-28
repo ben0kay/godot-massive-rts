@@ -12,11 +12,16 @@ public partial class LevelBriefing : Control
     internal LevelDefinition Level { get; init; }
     internal PackedScene MapScene { get; init; }
     private Label status;
+    private static readonly Color BriefingCyan = new("35cde9");
+    private static readonly Color BriefingMuted = new("86afc3");
+    private static readonly Color BriefingInk = new("08131f");
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var background = new ColorRect { Color = new Color("#121a25"), MouseFilter = MouseFilterEnum.Ignore };
+        bool skirmish = CampaignCatalog.IsSkirmish(Campaign.Id);
+        var background = new ColorRect { Color = skirmish ? new Color("050e18") : new Color("#121a25"),
+            MouseFilter = MouseFilterEnum.Ignore };
         AddChild(background);
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
@@ -26,34 +31,23 @@ public partial class LevelBriefing : Control
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
             margin.AddThemeConstantOverride("margin_" + edge, 24);
         var body = new VBoxContainer();
-        body.AddThemeConstantOverride("separation", 16);
+        body.AddThemeConstantOverride("separation", skirmish ? 14 : 16);
         margin.AddChild(body);
-        bool skirmish = CampaignCatalog.IsSkirmish(Campaign.Id);
-        if (skirmish)
-        {
-            var header = TacticalHudStyle.Panel(body, TacticalHudStyle.Silver);
-            var title = new HBoxContainer();
-            title.AddThemeConstantOverride("separation", 18);
-            header.AddChild(title);
-            var mode = TacticalHudStyle.Label($"SKIRMISHES / {Campaign.DisplayName.ToUpperInvariant()}", 16, TacticalHudStyle.Silver);
-            mode.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            title.AddChild(mode);
-            title.AddChild(TacticalHudStyle.Label(Level.MenuName, 28, TacticalHudStyle.Text));
-        }
+        if (skirmish) BuildBriefingHeader(body);
         else AddLabel(body, $"{Campaign.DisplayName}   /   {Level.MenuName}", 30);
 
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        columns.AddThemeConstantOverride("separation", 24);
+        columns.AddThemeConstantOverride("separation", skirmish ? 22 : 24);
         body.AddChild(columns);
         var preview = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = skirmish ? 1.25f : 2f };
         if (skirmish)
-            preview.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("091725"), TacticalHudStyle.Silver.Darkened(.5f), 8));
+            preview.AddThemeStyleboxOverride("panel", BriefingBox(new Color("071725"), BriefingCyan, 12, 18));
         columns.AddChild(preview);
         var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         columns.AddChild(scroll);
         var details = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        details.AddThemeConstantOverride("separation", 12);
+        details.AddThemeConstantOverride("separation", skirmish ? 14 : 12);
         scroll.AddChild(details);
 
         var instance = MapScene.Instantiate();
@@ -62,10 +56,16 @@ public partial class LevelBriefing : Control
             if (skirmish && map.AutoBattlerRules is { } rules)
             {
                 var mapPanel = new VBoxContainer();
+                mapPanel.AddThemeConstantOverride("separation", 9);
                 preview.AddChild(mapPanel);
-                BuildMapPreview(mapPanel, map);
-                string divider = rules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled ? "" : "   ·   Deployment divider";
-                AddLabel(mapPanel, $"Map size  {map.MapSize:0} × {map.MapSize:0}{divider}   ·   Red starting positions", 14);
+                var mapHeader = new HBoxContainer();
+                mapPanel.AddChild(mapHeader);
+                var mapTitle = TacticalHudStyle.Label("TACTICAL MAP", 14, BriefingCyan);
+                mapTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                mapHeader.AddChild(mapTitle);
+                mapHeader.AddChild(TacticalHudStyle.Label("TOP-DOWN RECON", 12, BriefingMuted));
+                BuildMapPreview(mapPanel, map, square: true);
+                BuildMapLegend(mapPanel, map, rules);
                 AddSkirmishBriefing(details, map, rules);
             }
             else
@@ -84,7 +84,16 @@ public partial class LevelBriefing : Control
             AddLabel(details, "Player starting forces", 22);
             AddLabel(details, "No starting roster available.", 16);
         }
-        if (!string.IsNullOrWhiteSpace(Level.Description)) AddLabel(details, Level.Description, 16);
+        if (!string.IsNullOrWhiteSpace(Level.Description))
+        {
+            if (skirmish)
+            {
+                var notes = BriefingPanel(details, BriefingCyan);
+                notes.AddChild(TacticalHudStyle.Label("MISSION NOTES", 14, BriefingMuted));
+                AddLabel(notes, Level.Description, 16);
+            }
+            else AddLabel(details, Level.Description, 16);
+        }
 
         if (CampaignCatalog.IsTactical(Campaign.Id) && !CampaignCatalog.IsSkirmish(Campaign.Id))
             details.AddChild(UIButtonFactory.Create("Headquarters Recruitment",
@@ -101,23 +110,31 @@ public partial class LevelBriefing : Control
         status.Hide();
 
         var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 16);
         body.AddChild(actions);
-        actions.AddChild(UIButtonFactory.Create("Back", Back, UIButtonStyle.Secondary));
-        actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var deploy = UIButtonFactory.Create("DEPLOY", Deploy, UIButtonStyle.Primary);
+        var back = UIButtonFactory.Create(skirmish ? "‹  BACK" : "Back", Back, UIButtonStyle.Secondary);
+        var deploy = UIButtonFactory.Create(skirmish ? "DEPLOY  »" : "DEPLOY", Deploy, UIButtonStyle.Primary);
+        if (skirmish)
+        {
+            StyleBriefingButton(back, primary: false);
+            StyleBriefingButton(deploy, primary: true);
+        }
+        actions.AddChild(back);
+        if (skirmish) actions.AddChild(BriefingRail());
+        else actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         actions.AddChild(deploy);
         deploy.GrabFocus();
     }
 
     // =========================================================
     // Render the authored scene once, without running the battle simulation.
-    private void BuildMapPreview(Control panel, CommandSandbox map)
+    private void BuildMapPreview(Control panel, CommandSandbox map, bool square = false)
     {
         var frame = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             SizeFlagsVertical = SizeFlags.ExpandFill,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
         panel.AddChild(frame);
-        var viewport = new SubViewport { Size = new Vector2I(960, 720), OwnWorld3D = true,
+        var viewport = new SubViewport { Size = square ? new Vector2I(960, 960) : new Vector2I(960, 720), OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, GuiDisableInput = true };
         AddChild(viewport);
         map.AuthoringPreview = true;
@@ -142,9 +159,10 @@ public partial class LevelBriefing : Control
     {
         Color blue = Factions.Color(Factions.Blue);
         Color red = Factions.Color(Factions.Red);
-        var objective = TacticalHudStyle.Panel(details, TacticalHudStyle.Silver);
-        objective.AddChild(TacticalHudStyle.Label("PRIMARY OBJECTIVE", 15, TacticalHudStyle.Silver));
-        AddLabel(objective, ObjectiveText(), 18);
+        var objective = BriefingPanel(details, BriefingCyan);
+        objective.AddChild(TacticalHudStyle.Label("◎  PRIMARY OBJECTIVE", 15, BriefingCyan));
+        var objectiveText = AddLabel(objective, ObjectiveText(), 19);
+        objectiveText.AddThemeColorOverride("font_color", TacticalHudStyle.Text);
 
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
         var enemy = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
@@ -167,9 +185,12 @@ public partial class LevelBriefing : Control
 
         if (CampaignCatalog.BattleType(Campaign.Id) == "Clash")
         {
-            var support = TacticalHudStyle.Panel(details, TacticalHudStyle.Silver);
-            support.AddChild(TacticalHudStyle.Label("SUPPORT ABILITIES · EDITOR TEST CLASH", 14, TacticalHudStyle.Silver));
+            var support = BriefingPanel(details, BriefingCyan);
+            support.AddChild(TacticalHudStyle.Label("✚  SUPPORT ABILITIES", 15, BriefingCyan));
+            support.AddChild(TacticalHudStyle.Label("EDITOR TEST CLASH", 12, BriefingMuted));
             var abilities = new HFlowContainer();
+            abilities.AddThemeConstantOverride("h_separation", 8);
+            abilities.AddThemeConstantOverride("v_separation", 6);
             support.AddChild(abilities);
             AddAbility(abilities, "◆  Precision Airstrike", "Bombards a marked position.");
             AddAbility(abilities, "✚  Repair Pod", "Deploys drones to repair allies.");
@@ -179,7 +200,7 @@ public partial class LevelBriefing : Control
     private static void AddAbility(Container parent, string title, string description)
     {
         var chip = new PanelContainer { TooltipText = description, MouseFilter = MouseFilterEnum.Pass };
-        chip.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("112739"), TacticalHudStyle.Silver.Darkened(.55f), 5));
+        chip.AddThemeStyleboxOverride("panel", BriefingBox(new Color("102b3d"), BriefingCyan.Darkened(.35f), 7, 8));
         chip.AddChild(TacticalHudStyle.Label(title, 14, TacticalHudStyle.Text));
         parent.AddChild(chip);
     }
@@ -188,13 +209,14 @@ public partial class LevelBriefing : Control
         IEnumerable<(UnitDefinition Unit, long Count)> roster)
     {
         var entries = roster.Where(entry => entry.Count > 0).ToArray();
-        var panel = TacticalHudStyle.Panel(parent, color);
+        var panel = BriefingPanel(parent, color);
         var heading = new HBoxContainer();
+        heading.AddThemeConstantOverride("separation", 8);
         panel.AddChild(heading);
-        var name = TacticalHudStyle.Label(title, 15, color.Lightened(.35f));
+        var name = TacticalHudStyle.Label("◈  " + title, 16, color.Lightened(.35f));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         heading.AddChild(name);
-        heading.AddChild(TacticalHudStyle.Label(entries.Sum(entry => entry.Count).ToString("N0"), 17, TacticalHudStyle.Text));
+        heading.AddChild(TacticalHudStyle.Label(entries.Sum(entry => entry.Count).ToString("N0"), 25, TacticalHudStyle.Text));
         if (entries.Length == 0)
         {
             AddLabel(panel, "No starting units", 14);
@@ -202,20 +224,20 @@ public partial class LevelBriefing : Control
         }
 
         var grid = new HFlowContainer();
-        grid.AddThemeConstantOverride("h_separation", 4);
-        grid.AddThemeConstantOverride("v_separation", 4);
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 5);
         panel.AddChild(grid);
-        var normal = UIButtonFactory.Box(new Color("0d2030"), new Color("284351"), 3);
-        var hover = UIButtonFactory.Box(new Color("183449"), color.Lightened(.25f), 3);
+        var normal = BriefingBox(BriefingInk.Lerp(color, .12f), color.Darkened(.36f), 4, 7);
+        var hover = BriefingBox(BriefingInk.Lerp(color, .25f), color.Lightened(.3f), 4, 7);
         foreach (var (unit, count) in entries)
         {
             var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
-                CustomMinimumSize = new Vector2(94, 36) };
+                CustomMinimumSize = new Vector2(100, 38) };
             tile.AddThemeStyleboxOverride("panel", normal);
             tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
             tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 0);
+            row.AddThemeConstantOverride("separation", 4);
             tile.AddChild(row);
             var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
             icon.SetAircraft(unit);
@@ -226,6 +248,103 @@ public partial class LevelBriefing : Control
             row.AddChild(quantity);
             grid.AddChild(tile);
         }
+    }
+
+    // =========================================================
+    // Local briefing treatment: keep shared HUD and other menu screens unchanged.
+    private static StyleBoxFlat BriefingBox(Color fill, Color edge, int padding, int bevel)
+    {
+        var box = new StyleBoxFlat
+        {
+            BgColor = fill, BorderColor = new Color(edge, .8f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = bevel, CornerRadiusBottomRight = bevel, CornerDetail = 1,
+            ContentMarginLeft = padding + 4, ContentMarginRight = padding + 4,
+            ContentMarginTop = padding, ContentMarginBottom = padding,
+            AntiAliasing = true
+        };
+        return box;
+    }
+
+    private static VBoxContainer BriefingPanel(Container parent, Color accent)
+    {
+        var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        frame.AddThemeStyleboxOverride("panel", BriefingBox(BriefingInk.Lerp(accent, .065f), accent, 10, 12));
+        var contents = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        contents.AddThemeConstantOverride("separation", 6);
+        frame.AddChild(contents);
+        parent.AddChild(frame);
+        return contents;
+    }
+
+    private void BuildBriefingHeader(Container parent)
+    {
+        var header = BriefingPanel(parent, BriefingCyan);
+        var title = new HBoxContainer();
+        title.AddThemeConstantOverride("separation", 16);
+        header.AddChild(title);
+        var mark = TacticalHudStyle.Label("//", 30, BriefingCyan);
+        mark.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        title.AddChild(mark);
+        var mode = TacticalHudStyle.Label($"SKIRMISHES / {Campaign.DisplayName.ToUpperInvariant()}", 15, BriefingMuted);
+        mode.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        title.AddChild(mode);
+        title.AddChild(TacticalHudStyle.Label("/", 24, BriefingCyan.Darkened(.35f)));
+        var levelName = TacticalHudStyle.Label(Level.MenuName.ToUpperInvariant(), 28, TacticalHudStyle.Text);
+        levelName.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        title.AddChild(levelName);
+        title.AddChild(BriefingRail());
+    }
+
+    private static Control BriefingRail()
+    {
+        return new ColorRect
+        {
+            Color = BriefingCyan.Darkened(.65f),
+            CustomMinimumSize = new Vector2(0, 2),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+    }
+
+    private static void BuildMapLegend(Container parent, CommandSandbox map, AutoBattlerRules rules)
+    {
+        var footer = BriefingPanel(parent, BriefingCyan.Darkened(.35f));
+        var legend = new HFlowContainer();
+        legend.AddThemeConstantOverride("h_separation", 14);
+        legend.AddThemeConstantOverride("v_separation", 4);
+        footer.AddChild(legend);
+        legend.AddChild(TacticalHudStyle.Label($"▧  MAP SIZE  {map.MapSize:0} × {map.MapSize:0}", 13, TacticalHudStyle.Text));
+        if (rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled)
+            legend.AddChild(TacticalHudStyle.Label("│  Deployment divider", 13, BriefingMuted));
+        legend.AddChild(TacticalHudStyle.Label("▪  Red starting positions", 13, Factions.Color(Factions.Red).Lightened(.35f)));
+    }
+
+    private static void StyleBriefingButton(Button button, bool primary)
+    {
+        var accent = primary ? BriefingCyan : BriefingMuted;
+        var fill = primary ? new Color("10465b") : new Color("112536");
+        var normal = BriefingBox(fill, accent, 10, 15);
+        var hover = BriefingBox(fill.Lightened(.14f), accent.Lightened(.2f), 10, 15);
+        var pressed = BriefingBox(fill.Darkened(.18f), accent, 10, 15);
+        var focus = BriefingBox(Colors.Transparent, accent.Lightened(.25f), 10, 15);
+        focus.DrawCenter = false;
+        focus.SetBorderWidthAll(2);
+        if (primary)
+        {
+            normal.ShadowColor = new Color(BriefingCyan, .24f);
+            normal.ShadowSize = 5;
+            hover.ShadowColor = new Color(BriefingCyan, .36f);
+            hover.ShadowSize = 7;
+        }
+        button.CustomMinimumSize = new Vector2(primary ? 190 : 120, 52);
+        button.AddThemeFontSizeOverride("font_size", primary ? 23 : 17);
+        button.AddThemeStyleboxOverride("normal", normal);
+        button.AddThemeStyleboxOverride("hover", hover);
+        button.AddThemeStyleboxOverride("pressed", pressed);
+        button.AddThemeStyleboxOverride("hover_pressed", pressed);
+        button.AddThemeStyleboxOverride("focus", focus);
     }
 
     private string ObjectiveText() => CampaignCatalog.BattleType(Campaign.Id) switch

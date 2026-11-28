@@ -856,3 +856,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Deployment HUD: Replaced the player-facing deployment sidebar with a compact placement dock, icon-and-count roster, strength strip, and collapsible reserve controls. Layout primitives checked in Godot, awaiting in-game validation.
 
 - 2026-11-28 — Deployment preview: Rectangle previews budget available units and simulation slots in placement order and draw red X markers on eligible slots beyond those limits.
+
+- 2026-11-28 — Skirmishes briefing: Refined the pre-deployment screen with a dark navy/cyan tactical frame, chamfered faction roster panels and compact wrapping icon/count chips, square one-shot map preview and legend, and stronger Back/Deploy styling. Preserved navigation, authored roster calculations and support availability. Source reviewed; Godot visual validation pending.
