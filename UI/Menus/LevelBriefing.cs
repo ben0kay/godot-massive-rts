@@ -14,6 +14,7 @@ public partial class LevelBriefing : Control
     private Label status;
     private Button deploy;
     private SkirmishArmyBudget armyBudget;
+    private long redEstimatedStrength;
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
     private static readonly Color BriefingInk = new("08131f");
@@ -171,19 +172,14 @@ public partial class LevelBriefing : Control
         objectiveText.AddThemeColorOverride("font_color", TacticalHudStyle.Text);
 
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
-        var enemy = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
-            .Where(group => group.Unit != null && group.Faction == CommandUnitPlacement.Team.Red)
-            .GroupBy(group => group.Unit.Id)
-            .ToDictionary(group => group.Key, group => group.Sum(placement => (long)placement.SoldierCount))
-            ?? new Dictionary<string, long>();
+        var redForces = new SkirmishForceEstimate(map, catalog);
+        redEstimatedStrength = redForces.Strength;
         var units = catalog.Definitions.Where(unit => unit != null).ToArray();
-        AddRoster(details, "ENEMY FORCES", red, units.Concat(catalog.Aircraft.Where(unit => unit != null)).Select(unit =>
-        {
-            long starts = rules.ReadAircraftStarts(Factions.Red, unit.Id).LongLength;
-            return (unit, enemy.GetValueOrDefault(unit.Id) + (starts > 0 ? starts : rules.ReadLegacyFlightCount(Factions.Red, unit.Id)));
-        }));
-        int defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
-            .Count(defense => defense.Red) ?? 0;
+        AddRoster(details, "ENEMY STARTING FORCES", red, redForces.Entries
+            .Where(entry => entry.Unit != null).Select(entry => (entry.Unit, entry.Starting)));
+        long reserve = redForces.Entries.Sum(entry => entry.Reserve);
+        if (reserve > 0) AddLabel(details, $"Red reinforcements  {reserve:N0} · {redForces.ReserveStrength:N0} estimated strength", 14);
+        int defenses = redForces.Defenses;
         if (defenses > 0)
             AddLabel(details, $"{defenses:N0} starting defenses · Bring units that can attack structures.", 14);
 
@@ -220,6 +216,21 @@ public partial class LevelBriefing : Control
         var totals = TacticalHudStyle.Label("", 14, BriefingMuted);
         summary.AddChild(balance);
         summary.AddChild(totals);
+        var strength = new HFlowContainer();
+        builder.AddChild(strength);
+        Color blue = Factions.Color(Factions.Blue).Lightened(.35f);
+        Color red = Factions.Color(Factions.Red).Lightened(.3f);
+        var blueStrength = TacticalHudStyle.Label("", 14, blue);
+        strength.AddChild(blueStrength);
+        strength.AddChild(TacticalHudStyle.Label($"Red {redEstimatedStrength:N0}", 14, red));
+        var ratio = TacticalHudStyle.Label("", 13, BriefingMuted);
+        strength.AddChild(ratio);
+        var meter = new ProgressBar { ShowPercentage = false, MaxValue = 1,
+            Step = .001, CustomMinimumSize = new Vector2(0, 6) };
+        meter.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = red.Darkened(.55f) });
+        meter.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = blue.Darkened(.2f) });
+        builder.AddChild(meter);
+        builder.AddChild(TacticalHudStyle.Label("Estimated strength · Defenses excluded", 12, BriefingMuted));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         builder.AddChild(scroll);
@@ -231,6 +242,11 @@ public partial class LevelBriefing : Control
         {
             balance.Text = $"{armyBudget.Credits - armyBudget.Spent:N0} / {armyBudget.Credits:N0} CR left";
             totals.Text = $"{armyBudget.Spent:N0} spent  ·  {armyBudget.Selected:N0} units";
+            blueStrength.Text = $"Blue {armyBudget.Strength:N0}";
+            ratio.Text = redEstimatedStrength > 0 ? $"{armyBudget.Strength / (double)redEstimatedStrength:P0} of Red" : "No Red unit rating";
+            long combined = armyBudget.Strength + redEstimatedStrength;
+            meter.Visible = combined > 0;
+            meter.Value = combined > 0 ? armyBudget.Strength / (double)combined : 0;
             if (deploy != null) deploy.Disabled = armyBudget.Selected == 0;
         }
 

@@ -98,3 +98,28 @@ covered cell. Density 0% leaves existing paint alone.
 ### Skirmish army settings
 
 Set **Credit Budget** or **Fixed Roster** in Map Settings. Budget mode uses Starting Credits, the Blue unit limit and the optional unit whitelist. Fixed mode uses the authored preset quantities. Both configurations are retained when switching modes. Map Settings changes participate in undo and redo.
+
+#### Skirmish Budget Estimator
+
+In **Map Settings → Credit Budget**, refresh the estimate after authoring Red
+forces. Starting units and reserves use saved Battle Ratings. Painted Red
+reserves replace fallback reserves. Aircraft count toward starting strength and
+defenses are counted separately.
+
+Red cost combines starting and reserve counts by stable ID and uses the usual
+rounded Fabricator subtotal. Unpriced ground types are compared to a priced
+unit in the same role, nearest in size tier and then rating, using its credits
+per rating. Aircraft without an authored recipe and units without a comparable
+role keep the estimate incomplete.
+
+The parity sample picks a middle-efficiency eligible unit per role and divides
+credits and ground slots evenly. The reference budget is the greater of Red
+equivalent cost and the minimum sample budget that reaches Red strength, when
+the sample can reach it. This is one legal sample mix. It can leave some credits
+and slots unused, and terrain, fortifications and matchups can change outcomes.
+
+Difficulty presets and the custom slider scale the Blue reference budget. Use
+the map adjustment to account for scenario conditions. Estimates round upward
+to the next 50 Credits below 5,000 or 100 Credits at larger values. **Apply
+Suggested Budget** fills the editable Starting Credits field. **Apply
+settings** commits it as an undoable change, and saving the map persists it.

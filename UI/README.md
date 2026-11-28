@@ -27,3 +27,5 @@ The two pages live in `Menus/AutoBattler/` and share button styling through `Sha
 `Menus/LevelBriefing.cs` presents the authored map before deployment. Skirmishes use a dark navy/cyan command-screen treatment with chamfered panels, a square top-down live map preview rendered once, a compact map legend, faction-tinted enemy and preset army totals, wrapping icon/count chips with hover names, and support ability previews for Editor Test Clash. The Back and Deploy buttons retain their existing navigation and keyboard focus behavior. This styling is local to the Skirmishes briefing; other menus retain their existing appearance. No gameplay or support ability availability changes.
 
 Budget Skirmishes include a scrollable **Build Blue Army** column on the briefing screen. The map and enemy roster stay visible while per-type sliders update Credits and unit totals. Deploy unlocks after selecting a valid army.
+
+The budget briefing compares the purchased Blue army’s Battle Rating with Red starting and reinforcement strength. Defenses are separate. The strength bar is informational and the authored Credits still govern purchases.

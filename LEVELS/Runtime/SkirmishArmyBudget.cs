@@ -10,8 +10,11 @@ internal sealed class SkirmishArmyBudget
 {
     internal readonly record struct Offer(UnitDefinition Unit, Vector3I Recipe, string Unavailable)
     {
-        internal long Cost(int count) => checked(((long)count * Recipe.Y + Recipe.X - 1) / Recipe.X);
+        internal long Cost(int count) => BatchCost(count, Recipe);
     }
+
+    internal static long BatchCost(long count, Vector3I recipe) =>
+        checked((count * recipe.Y + recipe.X - 1) / recipe.X);
 
     private readonly Dictionary<string, Offer> offers;
     private readonly Dictionary<string, int> quantities = new();
@@ -19,12 +22,14 @@ internal sealed class SkirmishArmyBudget
     internal static int DefaultArenaCapacity =>
         Math.Clamp(GD.Load<BenchmarkConfig>("res://BENCHMARK/CONFIG/DefaultBenchmark.tres").MaxSoldiers, 1000, 100000);
 
+    internal int UnitLimit => unitLimit;
     internal readonly int Credits;
+    internal long Strength { get; private set; }
     internal int Selected { get; private set; }
     internal long Spent { get; private set; }
     internal IEnumerable<Offer> Offers => offers.Values;
 
-    internal SkirmishArmyBudget(CommandSandbox map, int arenaCapacity)
+    internal SkirmishArmyBudget(CommandSandbox map, int arenaCapacity, int? blueLimit = null, string[] allowedOverride = null)
     {
         var rules = map.AutoBattlerRules;
         Credits = rules.SkirmishCredits;
@@ -32,10 +37,10 @@ internal sealed class SkirmishArmyBudget
             .Where(group => group.Faction == CommandUnitPlacement.Team.Red).Sum(group => (long)group.SoldierCount) ?? 0;
         long staged = RedReserveFormation.Groups(map).Sum(group => (long)group.SoldierCount);
         long reserves = staged > 0 ? staged : Math.Max(0, rules.RedReserveCount);
-        unitLimit = (int)Math.Clamp(Math.Min((long)rules.BlueUnitLimit, arenaCapacity - red - reserves), 0, arenaCapacity);
+        unitLimit = (int)Math.Clamp(Math.Min((long)(blueLimit ?? rules.BlueUnitLimit), arenaCapacity - red - reserves), 0, arenaCapacity);
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
         var prices = ProductionRecipes.LoadDefault();
-        var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
+        var allowed = allowedOverride ?? rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         offers = new();
         foreach (var unit in catalog.Definitions.Concat(catalog.Aircraft))
         {
@@ -67,6 +72,7 @@ internal sealed class SkirmishArmyBudget
         int previous = Quantity(id);
         Spent += offer.Cost(count) - offer.Cost(previous);
         Selected += count - previous;
+        Strength += (long)(count - previous) * SkirmishForceEstimate.Rating(offer.Unit);
         if (count == 0) quantities.Remove(id);
         else quantities[id] = count;
     }

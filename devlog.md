@@ -868,3 +868,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Skirmish briefing: Compacted army builder rows and kept slider tracks stable while enforcing the shared budget on the edited unit.
 
 - 2026-11-28 — BATTLE-RATING2: Rebalanced the 22-unit catalogue using compiled weapon behavior and added explicit rating calculation and application in the Entity Editor. Documented the audit and assumptions.
+
+- 2026-11-28 — SKIRMISH-BALANCE1: Added authoring-only budget recommendations with Red reserve and aircraft strength, Fabricator-equivalent pricing, eligibility warnings and difficulty multipliers. Added a live Blue/Red strength comparison to the briefing.

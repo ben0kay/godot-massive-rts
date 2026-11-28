@@ -86,6 +86,7 @@ public partial class LevelEditor
         var presetCounts = new List<(string Id, SpinBox Count)>();
         OptionButton armyMode = null;
         SpinBox credits = null;
+        VBoxContainer budgetFields = null;
         if (CampaignCatalog.IsSkirmish(campaign.Id))
         {
             Heading(parent, "Skirmish army", 17);
@@ -95,7 +96,7 @@ public partial class LevelEditor
             armyMode.Select((int)rules.SkirmishMode);
             parent.AddChild(armyMode);
 
-            var budgetFields = new VBoxContainer();
+            budgetFields = new VBoxContainer();
             parent.AddChild(budgetFields);
             credits = Number(budgetFields, "Starting Credits", rules.SkirmishCredits, 1, int.MaxValue);
             var fixedFields = new VBoxContainer();
@@ -128,9 +129,14 @@ public partial class LevelEditor
             types.AddChild(item);
             checks.Add((unit.Id, item));
         }
+        string[] AllowedDraft() => restrict.ButtonPressed
+            ? checks.Where(item => item.Box.ButtonPressed).Select(item => item.Id).ToArray() : Array.Empty<string>();
+        if (budgetFields != null)
+            AddBudgetEstimator(budgetFields, credits, allowance, AllowedDraft, restrict, checks.Select(item => item.Box));
+
         return () =>
         {
-            string[] chosen = restrict.ButtonPressed ? checks.Where(item => item.Box.ButtonPressed).Select(item => item.Id).ToArray() : Array.Empty<string>();
+            string[] chosen = AllowedDraft();
             if (restrict.ButtonPressed && chosen.Length == 0) throw new InvalidOperationException("Select at least one permitted unit type.");
             int oldAllowance = rules.BlueUnitLimit, nextAllowance = (int)allowance.Value;
             string[] oldAllowed = rules.AllowedBlueUnitIds;
@@ -153,6 +159,82 @@ public partial class LevelEditor
             return (() => Apply(oldAllowance, oldAllowed, oldMode, oldCredits, oldArmy),
                 () => Apply(nextAllowance, chosen, nextMode, nextCredits, armyMode == null ? oldArmy : newArmy));
         };
+    }
+
+    private void AddBudgetEstimator(VBoxContainer parent, SpinBox credits, SpinBox allowance, Func<string[]> allowed,
+        CheckBox restrict, IEnumerable<CheckBox> unitFilters)
+    {
+        Heading(parent, "Skirmish Budget Estimator", 17);
+        var authored = Heading(parent, $"Current authored allowance  {map.AutoBattlerRules.SkirmishCredits:N0} CR", 15);
+        var report = Heading(parent, "", 14);
+        report.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var pricing = Heading(parent, "", 13);
+        pricing.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var difficulty = new OptionButton();
+        parent.AddChild(difficulty);
+        foreach (var (title, percent) in new[] { ("Very Easy", 150), ("Easy", 125), ("Balanced", 100),
+                     ("Hard", 80), ("Very Hard", 60), ("Extreme", 40), ("Custom", 0) })
+            difficulty.AddItem(percent == 0 ? title : $"{title} · {percent}%", percent);
+        difficulty.Select(2);
+        var custom = new HSlider { MinValue = 25, MaxValue = 200, Step = 1, Value = 100, Scrollable = false };
+        var customLabel = Heading(parent, "", 14);
+        parent.AddChild(custom);
+        var adjustment = Number(parent, "Map adjustment (% of estimated budget)", 100, 25, 200);
+        var suggestion = Heading(parent, "", 16);
+        suggestion.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
+        SkirmishBudgetEstimator estimate = null;
+        int suggested = 0;
+        var apply = UIButtonFactory.Create("Apply Suggested Budget", () => credits.Value = suggested, UIButtonStyle.Primary);
+        void UpdateSuggestion()
+        {
+            bool useCustom = difficulty.GetSelectedId() == 0;
+            custom.Visible = customLabel.Visible = useCustom;
+            customLabel.Text = $"Custom allowance  {custom.Value:0}%";
+            suggested = estimate?.Suggested(useCustom ? custom.Value : difficulty.GetSelectedId(), adjustment.Value) ?? 0;
+            apply.Disabled = suggested <= 0;
+            if (estimate == null) { suggestion.Text = "Enter a budget manually or refresh the estimate."; return; }
+            string warning = estimate.Warning(suggested);
+            suggestion.Text = suggested > 0
+                ? $"Suggested Blue allowance  {suggested:N0} CR\nSample Blue strength  {estimate.SampleStrength(suggested):N0}"
+                : "No complete recommendation. Enter an allowance manually.";
+            if (!string.IsNullOrEmpty(warning)) suggestion.Text += "\n" + warning;
+        }
+        void RefreshEstimate()
+        {
+            try
+            {
+                string[] selected = allowed();
+                estimate = new SkirmishBudgetEstimator(map, (int)allowance.Value,
+                    restrict.ButtonPressed && selected.Length == 0 ? new[] { "" } : selected);
+                var red = estimate.Red;
+                report.Text = $"Red units  {red.TotalCount:N0}  ·  Defenses  {red.Defenses:N0}\n" +
+                    $"Starting strength  {red.StartingStrength:N0}  ·  Reinforcements  {red.ReserveStrength:N0}\n" +
+                    $"{(estimate.Complete ? "Equivalent" : "Partial")} Red cost  {estimate.EquivalentCredits:N0} CR";
+                if (estimate.Complete && estimate.ReferenceCredits > estimate.EquivalentCredits)
+                    report.Text += $"\nBlue mix parity reference  {estimate.ReferenceCredits:N0} CR";
+                pricing.Text = string.Join("\n", estimate.PricingNotes);
+                pricing.Visible = pricing.Text.Length > 0;
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException)
+            {
+                estimate = null;
+                report.Text = error.Message;
+                pricing.Hide();
+            }
+            UpdateSuggestion();
+        }
+        parent.AddChild(UIButtonFactory.Create("Refresh Estimate", RefreshEstimate, UIButtonStyle.Compact));
+        parent.AddChild(apply);
+        difficulty.ItemSelected += _ => UpdateSuggestion();
+        custom.ValueChanged += _ => UpdateSuggestion();
+        adjustment.ValueChanged += _ => UpdateSuggestion();
+        allowance.ValueChanged += _ => RefreshEstimate();
+        restrict.Toggled += _ => RefreshEstimate();
+        foreach (var filter in unitFilters) filter.Toggled += _ => RefreshEstimate();
+        credits.ValueChanged += value => authored.Text =
+            $"Authored {map.AutoBattlerRules.SkirmishCredits:N0} CR  ·  Draft {value:N0} CR";
+        RefreshEstimate();
     }
 
     private void ShowReinforcementSettings()
