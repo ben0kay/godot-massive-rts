@@ -974,3 +974,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | NIGHT1 moonlight and Hexagon headlights.** Strengthened directional blue highlights and fake ground shadows, added a night-only batched faction-tinted Hexagon headlight, and raised projectile glow onto painted water surfaces.
 
 - 2026-11-29 — Moved Battlefield Events from the top right to the bottom left, directly above Battle Overview; existing responsive dock sizing and event behavior retained. UI-only, source reviewed; owner visual validation pending.
+
+- 2026-11-29 — Enabled Hexagon Siege Infantry targeting of units and structures, retaining unit preference, 12-unit structure detection range and 100% base structure damage. Resource-only change; existing cleave and stomp behavior unchanged. Source reviewed; owner gameplay validation pending.
