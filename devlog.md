@@ -922,3 +922,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — PROC-FOREST2 — Fixed C# definite-assignment errors by wiring percentage slider preview invalidation after the preview label and Generate button are initialized. Forest generation and slider behavior unchanged; source reviewed, owner build pending.
 
 - 2026-11-28 — CONQUEST2.5 — Added Vesper’s 3D strategic terrain, orthographic camera, shared faction borders and terrain picking, projected labels, strategic landmarks, and a contextual command HUD. Verified border geometry in a bounded check. Godot .NET gameplay and visual validation pending.
+
+- 2026-11-28 — Reduced Tank SizeMultiplier by 20% (1.395 → 1.116), Twin Rocket Launcher by 10% (1.25 → 1.125), and increased Diamond Cavalry by 10% (1.35 → 1.485). Shared mesh, footprint and mount scaling retained; tiers and authored combat stats unchanged. Resource review only; owner placement and visual checks pending.
