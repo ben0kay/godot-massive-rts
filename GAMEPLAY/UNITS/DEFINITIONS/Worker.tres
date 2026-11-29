@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "worker"
+CreditPrice = 30
 DamageType = "None"
 BattleRating = 30
 DisplayName = "Worker"

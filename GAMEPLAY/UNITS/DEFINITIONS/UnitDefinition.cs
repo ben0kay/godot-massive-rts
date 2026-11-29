@@ -17,6 +17,8 @@ public partial class UnitDefinition : Resource
     [Export] public string DisplayName { get; set; } = "";
     [Export] public string Role { get; set; } = "";
 
+    [Export(PropertyHint.Range, "0,1000000,1")] public int CreditPrice { get; set; }
+
     public const int MaxBattleRating = 1000000;
     [Export(PropertyHint.Range, "0,1000000,1")] public int BattleRating { get; set; } = 100;
 

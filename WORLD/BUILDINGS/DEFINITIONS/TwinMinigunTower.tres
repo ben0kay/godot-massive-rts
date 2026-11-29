@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "twin_minigun_tower"
+CreditValue = 650
 DamageType = "Kinetic"
 DisplayName = "Twin Minigun Tower"
 Width = 2

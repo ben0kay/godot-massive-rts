@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "rally_commander"
+CreditPrice = 500
 DamageType = "Melee"
 DisplayName = "Rally Commander"
 Role = "Armoured melee leader with a timed rally pulse"

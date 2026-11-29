@@ -11,7 +11,7 @@ namespace MassiveRts;
 
 public partial class RuntimeEntityEditor : Control
 {
-    private sealed record Draft(UnitDefinition Unit, string Path, byte[] Baseline)
+    private sealed record Draft(UnitDefinition Unit, string Path, byte[] Baseline, bool Aircraft)
     {
         public readonly Dictionary<PropertyInfo, object> Saved = new();
         public string[] SavedMounts { get; set; } = MountSnapshot(Unit);
@@ -125,10 +125,10 @@ public partial class RuntimeEntityEditor : Control
         try
         {
             var catalog = ResourceLoader.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-            foreach (var source in catalog.Definitions)
+            foreach (var source in catalog.Definitions.Concat(catalog.Aircraft).Where(unit => unit != null))
             {
                 var draft = new Draft((UnitDefinition)source.Duplicate(), source.ResourcePath,
-                    File.ReadAllBytes(ProjectSettings.GlobalizePath(source.ResourcePath)));
+                    File.ReadAllBytes(ProjectSettings.GlobalizePath(source.ResourcePath)), catalog.Aircraft.Contains(source));
                 draft.Unit.RocketMounts = new Godot.Collections.Array<RocketMount>(
                     source.RocketMounts.Select(mount => mount == null ? null : (RocketMount)mount.Duplicate()));
                 foreach (var field in EditableFields) draft.Saved.Add(field, field.GetValue(draft.Unit));
@@ -195,7 +195,7 @@ public partial class RuntimeEntityEditor : Control
             return;
         }
 
-        model.Mesh = FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(Factions.Blue));
+        model.Mesh = PreviewMesh(draft);
         detectionRing.Hide();
         attackRing.Hide();
         detectionLabel.Hide();
@@ -239,9 +239,12 @@ public partial class RuntimeEntityEditor : Control
         var draft = current;
         rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
         BattleRatingControls.Add(fields, draft.Unit, rating);
+        fields.AddChild(MenuLayout.Label("Credit Price (per unit)"));
+        var price = Number(fields, draft.Unit.CreditPrice, 0, EntityCreditPricing.Maximum, 1);
+        price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
         foreach (var field in EditableFields)
         {
-            if (field.Name == nameof(UnitDefinition.BattleRating)) continue;
+            if (field.Name is nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice)) continue;
             bool dreadOnly = field.Name.StartsWith("Turret", StringComparison.Ordinal) || field.Name == nameof(UnitDefinition.HullLength) ||
                 field.Name == nameof(UnitDefinition.UseLegacyMiniguns);
             if (dreadOnly && current.Unit.Id != RuntimeUnitCatalog.DreadnaughtId) continue;
@@ -442,9 +445,13 @@ public partial class RuntimeEntityEditor : Control
         return number;
     }
 
+    private static Mesh PreviewMesh(Draft draft) => draft.Aircraft
+        ? AirSquadronVisuals.AircraftMesh(draft.Unit, UnitVisualConfig.Load())
+        : FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(Factions.Blue));
+
     private void RefreshPreview()
     {
-        selectedMesh = FacetedSoldierMeshes.CreatePlacementPreview(current.Unit, ArmyRenderer.FactionColor(Factions.Blue));
+        selectedMesh = PreviewMesh(current);
         model.Mesh = selectedMesh;
         RefreshDetection();
     }
@@ -535,7 +542,8 @@ public partial class RuntimeEntityEditor : Control
     private UnitCatalog DraftCatalog()
     {
         var result = new UnitCatalog();
-        foreach (var draft in drafts) result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
+        foreach (var draft in drafts)
+            (draft.Aircraft ? result.Aircraft : result.Definitions).Add((UnitDefinition)draft.Unit.Duplicate());
         return result;
     }
 
@@ -612,6 +620,8 @@ public partial class RuntimeEntityEditor : Control
         try
         {
             DraftCatalog().Compile(1f);
+            if (!EntityCreditPricing.IsValid(draft.Unit.CreditPrice))
+                throw new InvalidOperationException("Credit price must be between 0 and 1,000,000.");
             if (string.IsNullOrWhiteSpace(draft.Unit.DisplayName))
                 throw new InvalidOperationException("Enter a display name before saving.");
             if (!draft.Path.StartsWith("res://", StringComparison.Ordinal) ||

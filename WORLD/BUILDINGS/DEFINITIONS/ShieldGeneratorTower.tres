@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "shield_generator"
+CreditValue = 1000
 DamageType = "None"
 DisplayName = "Shield Generator"
 Width = 2

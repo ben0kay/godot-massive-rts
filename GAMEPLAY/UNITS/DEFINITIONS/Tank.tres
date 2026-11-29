@@ -37,6 +37,7 @@ RecoilDistance = 0.336
 [resource]
 script = ExtResource("1")
 Id = "tank"
+CreditPrice = 1000
 DamageType = "Explosive"
 DisplayName = "Tank"
 Role = "Heavy direct-fire armor"

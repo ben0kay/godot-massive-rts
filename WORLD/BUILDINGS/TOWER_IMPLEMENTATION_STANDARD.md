@@ -151,3 +151,5 @@ The change adds no obstacle queries to the per-tick combat path and preserves th
 ### Twin Minigun Tower extension
 
 The `twin_minigun_tower` definition uses the existing projectile weapon scheduler with the direct-fire variant selected by stable ID. It reuses staggered acquisition, yaw/pitch, alternating muzzle index and projectile pool. A projectile optionally carries its source footprint for direct static weapon shots; cover and terrain clip those segments while the source rectangle is excluded. Renderer variant is distinct from Broadside, with three lazy batches (base, head, paired barrels). Cost is resource-driven. Do not use the Broadside muzzle for this tower. Other tower behavior is unchanged.
+
+Author a positive **Credit valuation** for every combat defense. The Skirmish estimator uses it for placed Red combat defenses. Fortress Defense continues to use the separate Carbon build cost. Citadels have zero objective valuation.

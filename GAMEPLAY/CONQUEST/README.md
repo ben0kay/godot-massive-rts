@@ -17,13 +17,13 @@ Each faction starts with 2,000 Credits and a Fabricator in its capital. Westhave
 | Order | Credits | Result |
 | --- | ---: | --- |
 | Build Fabricator | 750 | Completes at the next round boundary |
-| Basic Infantry | 250 | 25 units added to the garrison |
-| Archers | 300 | 20 units added to the garrison |
-| Strong Infantry | 350 | 10 units added to the garrison |
+| Basic Infantry | 125 | 25 units added to the garrison |
+| Archers | 240 | 20 units added to the garrison |
+| Strong Infantry | 150 | 10 units added to the garrison |
 | Tank | 1,000 | 1 unit added to the garrison |
 | Recruit Commander | 500 | Forms an army from the garrison and moves starting next round |
 
-Orders are paid up front, with one queued construction or production order per territory. Production requires a completed Fabricator. Recruit at a completed Fabricator with a nonempty garrison and a vacant commander slot. Use the transfer controls to move units between a stationed army and its garrison. Each transfer conserves unit counts and leaves at least one unit in the army.
+Unit production is priced at the authored per-unit Credit price × batch size. Existing orders have already been paid. Orders are paid up front, with one queued construction or production order per territory. Production requires a completed Fabricator. Recruit at a completed Fabricator with a nonempty garrison and a vacant commander slot. Use the transfer controls to move units between a stationed army and its garrison. Each transfer conserves unit counts and leaves at least one unit in the army.
 
 ## Auto-resolve and saving
 

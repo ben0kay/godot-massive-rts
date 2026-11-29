@@ -2,12 +2,27 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Godot;
 
 namespace MassiveRts;
 
 internal sealed record ConquestSite(bool Fabricator, ConquestOrder Order, Dictionary<string, int> Garrison);
 internal sealed record ConquestOrder(string UnitId);
-internal sealed record ConquestRecipe(string UnitId, int Count, int Credits);
+internal sealed record ConquestRecipe(string UnitId, int Count)
+{
+    public int? Credits
+    {
+        get
+        {
+            var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
+            var source = catalog?.Definitions.FirstOrDefault(unit => unit?.Id == UnitId);
+            var unit = source == null ? null : ResourceLoader.Load<UnitDefinition>(source.ResourcePath,
+                cacheMode: ResourceLoader.CacheMode.Ignore);
+            return unit != null && EntityCreditPricing.IsConfigured(unit.CreditPrice)
+                ? checked((int)EntityCreditPricing.Cost(Count, unit.CreditPrice)) : null;
+        }
+    }
+}
 
 internal sealed partial record ConquestCampaign
 {
@@ -21,8 +36,8 @@ internal sealed partial record ConquestCampaign
 
     public static IReadOnlyList<ConquestRecipe> Recipes { get; } = Array.AsReadOnly(new ConquestRecipe[]
     {
-        new(RuntimeUnitCatalog.CircleId, 25, 250), new(RuntimeUnitCatalog.TriangleId, 20, 300),
-        new(RuntimeUnitCatalog.SquareId, 10, 350), new(RuntimeUnitCatalog.TankId, 1, 1000)
+        new(RuntimeUnitCatalog.CircleId, 25), new(RuntimeUnitCatalog.TriangleId, 20),
+        new(RuntimeUnitCatalog.SquareId, 10), new(RuntimeUnitCatalog.TankId, 1)
     });
 
     public Dictionary<string, ConquestSite> Sites { get; init; }
@@ -43,7 +58,10 @@ internal sealed partial record ConquestCampaign
         return Owners[id] == ActiveFaction ? null : "Select a territory owned by the active faction.";
     }
 
-    public string OrderBlocked(string id, ConquestRecipe recipe)
+    public string OrderBlocked(string id, ConquestRecipe recipe) =>
+        OrderBlocked(id, recipe, recipe == null ? FabricatorCost : recipe.Credits);
+
+    private string OrderBlocked(string id, ConquestRecipe recipe, int? cost)
     {
         string blocked = ManagementBlocked(id);
         if (blocked != null) return blocked;
@@ -53,7 +71,8 @@ internal sealed partial record ConquestCampaign
         if (recipe != null && site?.Fabricator != true) return "Build a Fabricator first.";
         if (recipe != null && site.Garrison.GetValueOrDefault(recipe.UnitId) + recipe.Count > MaxUnitsPerType)
             return "The garrison is at capacity for that unit.";
-        return Credits(ActiveFaction) < (recipe?.Credits ?? FabricatorCost) ? "Insufficient Credits." : null;
+        if (!cost.HasValue) return "Credit price unconfigured.";
+        return Credits(ActiveFaction) < cost.Value ? "Insufficient Credits." : null;
     }
 
     // =========================================================
@@ -61,9 +80,10 @@ internal sealed partial record ConquestCampaign
     public ConquestCampaign QueueOrder(string id, ConquestRecipe recipe)
     {
         if (recipe != null && !Recipes.Contains(recipe)) throw new InvalidOperationException("Unknown production recipe.");
-        Require(OrderBlocked(id, recipe));
+        int? cost = recipe == null ? FabricatorCost : recipe.Credits;
+        Require(OrderBlocked(id, recipe, cost));
         var site = SiteAt(id) ?? new ConquestSite(false, null, new());
-        return Spend(recipe?.Credits ?? FabricatorCost) with
+        return Spend(cost.Value) with
         {
             Sites = new(Sites) { [id] = site with { Order = new(recipe?.UnitId) } }
         };

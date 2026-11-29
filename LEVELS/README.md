@@ -57,7 +57,7 @@ Save registers the level in the selected list. Existing Campaign levels retain t
 paths. Existing Offense Level001 appears under Skirmishes → Offense.
 
 Skirmish Map Settings can author a Credit Budget or a Fixed Roster. Budget maps
-use the scrollable briefing sliders to buy a temporary army with Fabricator
+use the scrollable briefing sliders to buy a temporary army with per-unit Credit
 prices. The purchased roster carries into deployment and survives retry.
 Leaving the level discards the selection. Editor test deployment
 remains an unrestricted authoring tool. Offense maps require a Red Citadel, while

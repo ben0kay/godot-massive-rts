@@ -12,7 +12,8 @@ internal sealed class SkirmishBudgetEstimator
     private enum Role { Melee, Ranged, Siege, Support, Other }
 
     internal readonly SkirmishForceEstimate Red;
-    internal readonly long EquivalentCredits;
+    internal readonly long GroundCredits, AircraftCredits, ReserveCredits, DefenseCredits;
+    internal long EquivalentCredits => checked(GroundCredits + AircraftCredits + ReserveCredits + DefenseCredits);
     internal readonly string[] PricingNotes;
     internal readonly bool Complete;
     private readonly SkirmishArmyBudget.Offer[] eligible;
@@ -23,7 +24,7 @@ internal sealed class SkirmishBudgetEstimator
 
     internal SkirmishBudgetEstimator(CommandSandbox map, int blueLimit, string[] allowed)
     {
-        var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
+        var catalog = EntityCreditPricing.LoadUnits();
         Red = new SkirmishForceEstimate(map, catalog);
         var budget = new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity, blueLimit, allowed);
         limit = budget.UnitLimit;
@@ -33,54 +34,67 @@ internal sealed class SkirmishBudgetEstimator
         sample = eligible.GroupBy(offer => Classify(offer.Unit)).OrderBy(group => group.Key)
             .Select(group =>
             {
-                var sorted = group.OrderBy(offer => SkirmishForceEstimate.Rating(offer.Unit) * (double)offer.Recipe.X / offer.Recipe.Y)
+                var sorted = group.OrderBy(offer => SkirmishForceEstimate.Rating(offer.Unit) / (double)offer.Price)
                     .ThenBy(offer => offer.Unit.Id, StringComparer.Ordinal).ToArray();
                 return sorted[(sorted.Length - 1) / 2];
             }).ToArray();
 
-        var recipes = ProductionRecipes.LoadDefault();
-        var pricedGround = catalog.Definitions.Where(unit => unit != null && SkirmishForceEstimate.Rating(unit) > 0 &&
-            recipes.TryGetBatch(unit.Id, out var recipe) && recipe.Y > 0).ToArray();
+        var priced = catalog.Definitions.Concat(catalog.Aircraft)
+            .Where(unit => unit != null && EntityCreditPricing.IsConfigured(unit.CreditPrice) &&
+                SkirmishForceEstimate.Rating(unit) > 0).ToArray();
         var notes = new List<string>();
         bool complete = true;
-        long equivalent = 0;
         foreach (var entry in Red.Entries)
         {
-            if (entry.Unit != null && recipes.TryGetBatch(entry.Id, out var recipe) && recipe.Y > 0)
+            int price = entry.Unit?.CreditPrice ?? 0;
+            if (!EntityCreditPricing.IsConfigured(price))
             {
-                equivalent = checked(equivalent + SkirmishArmyBudget.BatchCost(entry.Count, recipe));
-                continue;
-            }
-
-            UnitDefinition comparison = null;
-            if (entry.Unit != null && !entry.Aircraft && SkirmishForceEstimate.Rating(entry.Unit) > 0 &&
-                Classify(entry.Unit) != Role.Other)
-                comparison = pricedGround.Where(unit => Classify(unit) == Classify(entry.Unit))
-                    .OrderBy(unit => Math.Abs(unit.SizeTier - entry.Unit.SizeTier))
-                    .ThenBy(unit => Math.Abs(SkirmishForceEstimate.Rating(unit) - SkirmishForceEstimate.Rating(entry.Unit)))
+                string name = entry.Unit?.DisplayName ?? entry.Id;
+                int rating = SkirmishForceEstimate.Rating(entry.Unit);
+                var comparison = rating == 0 ? null : priced.Where(unit => catalog.Aircraft.Contains(unit) == entry.Aircraft &&
+                        (entry.Aircraft || Classify(unit) == Classify(entry.Unit)))
+                    .OrderBy(unit => Math.Abs(SkirmishForceEstimate.Rating(unit) - rating))
                     .ThenBy(unit => unit.Id, StringComparer.Ordinal).FirstOrDefault();
-            string name = entry.Unit?.DisplayName ?? entry.Id;
-            if (comparison == null)
+                if (comparison == null)
+                {
+                    complete = false;
+                    notes.Add($"{name} ×{entry.Count:N0} has no configured price or comparable rating and is excluded.");
+                    continue;
+                }
+                price = (int)Math.Clamp(Math.Ceiling((decimal)rating * comparison.CreditPrice /
+                    SkirmishForceEstimate.Rating(comparison)), 1, EntityCreditPricing.Maximum);
+                notes.Add($"{name} ×{entry.Count:N0} estimated at {price:N0} CR/unit using {comparison.DisplayName}.");
+            }
+            long starting = EntityCreditPricing.Cost(entry.Starting, price);
+            if (entry.Aircraft) AircraftCredits = checked(AircraftCredits + starting);
+            else GroundCredits = checked(GroundCredits + starting);
+            ReserveCredits = checked(ReserveCredits + EntityCreditPricing.Cost(entry.Reserve, price));
+        }
+
+        foreach (var placed in Red.DefenseDefinitions
+            .GroupBy(defense => defense?.Id ?? "", StringComparer.Ordinal))
+        {
+            var authored = placed.First();
+            var defense = authored == null || string.IsNullOrEmpty(authored.ResourcePath) ? authored :
+                ResourceLoader.Load<BuildingDefinition>(authored.ResourcePath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep) ?? authored;
+            if (defense != null && (defense.Id == "citadel" ||
+                !(defense.AttacksSoldiers || defense.AirMissileMagazine > 0 || defense.ShieldEmitterEnabled))) continue;
+            if (defense == null || !EntityCreditPricing.IsConfigured(defense.CreditValue))
             {
                 complete = false;
-                notes.Add($"{name} ×{entry.Count:N0} has no comparable Fabricator price.");
+                notes.Add($"{defense?.DisplayName ?? "Unknown defense"} ×{placed.Count():N0} has no Credit valuation and is excluded.");
                 continue;
             }
-            recipes.TryGetBatch(comparison.Id, out var quote);
-            long estimate = (long)Math.Ceiling((decimal)entry.Count * SkirmishForceEstimate.Rating(entry.Unit) *
-                quote.Y / ((decimal)SkirmishForceEstimate.Rating(comparison) * quote.X));
-            equivalent = checked(equivalent + estimate);
-            notes.Add($"{name} ×{entry.Count:N0} ≈ {estimate:N0} CR using {comparison.DisplayName} CR per rating.");
+            DefenseCredits = checked(DefenseCredits + EntityCreditPricing.Cost(placed.Count(), defense.CreditValue));
         }
 
         Complete = complete;
         PricingNotes = notes.ToArray();
-        EquivalentCredits = equivalent;
     }
 
     internal int Suggested(double difficulty, double adjustment)
     {
-        if (!Complete || EquivalentCredits <= 0 || limit <= 0 || eligible.Length == 0) return 0;
+        if (EquivalentCredits <= 0 || limit <= 0 || eligible.Length == 0) return 0;
         // A sample mix must never inflate the unrestricted player budget.
         double amount = EquivalentCredits * difficulty * adjustment / 10000;
         int step = amount < LargeBudgetThreshold ? SmallStep : LargeStep;
@@ -96,7 +110,7 @@ internal sealed class SkirmishBudgetEstimator
             var offer = sample[i];
             long share = credits / sample.Length + (i < credits % sample.Length ? 1 : 0);
             int slots = limit / sample.Length + (i < limit % sample.Length ? 1 : 0);
-            long count = Math.Min(slots, share * offer.Recipe.X / offer.Recipe.Y);
+            long count = Math.Min(slots, share / offer.Price);
             strength += count * SkirmishForceEstimate.Rating(offer.Unit);
         }
         return strength;
@@ -116,7 +130,7 @@ internal sealed class SkirmishBudgetEstimator
         string strongestName = "";
         foreach (var offer in eligible)
         {
-            long count = Math.Min(limit, (long)suggested * offer.Recipe.X / offer.Recipe.Y);
+            long count = Math.Min(limit, (long)suggested / offer.Price);
             long strength = count * SkirmishForceEstimate.Rating(offer.Unit);
             if (strength <= strongest) continue;
             strongest = strength;

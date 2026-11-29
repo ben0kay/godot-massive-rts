@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "pikeman"
+CreditPrice = 15
 DamageType = "Melee"
 BattleRating = 250
 DisplayName = "Pikeman"

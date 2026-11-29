@@ -68,7 +68,7 @@ Illustrative first chapter only, not an instruction to create maps:
 
 ## 5. Credits, rewards and the growing army
 
-Keep recruitment and research purchases permanent and transactional. Reuse the existing Missions/AutoBattler recruitment configuration and shared unit catalogue; do not assume Skirmish Fabricator prices must also become Missions prices. Balance both acquisition and upgrade costs against campaign earnings. Buying one unit type or upgrade should not automatically invalidate other playstyles.
+Keep recruitment and research purchases permanent and transactional. Use the Missions recruitment configuration for availability and the unit catalogue for base Credit prices. Balance both acquisition and upgrade costs against campaign earnings. Buying one unit type or upgrade should not automatically invalidate other playstyles.
 
 Author each mission's first-clear victory reward in level metadata. Retain the earlier anti-farming proposal: base payout once per mission per profile; optional best-survival bonus pays only the improvement over the previously claimed best result. Defeat, withdrawal and stalemate pay zero by default. No repeated base Credits from replay, reload, repeated callbacks or pressing Continue twice. A replay may legitimately earn a documented incremental bonus.
 

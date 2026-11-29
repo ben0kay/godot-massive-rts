@@ -51,6 +51,7 @@ IndependentAim = true
 [resource]
 script = ExtResource("1")
 Id = "dreadnaught"
+CreditPrice = 500
 DamageType = "Melee"
 DisplayName = "Dreadnaught"
 Role = "Super-heavy melee hull with four miniguns and a deck rocket cannon"

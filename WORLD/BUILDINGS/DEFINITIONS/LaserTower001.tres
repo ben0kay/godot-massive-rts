@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "laser_tower_001"
+CreditValue = 1000
 DamageType = "Energy"
 DisplayName = "Railgun Tower"
 MinimumRange = 6.0

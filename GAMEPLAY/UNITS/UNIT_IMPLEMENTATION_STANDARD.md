@@ -101,30 +101,11 @@ Use the Aircraft array in DefaultUnitCatalog.tres, not the ground OrderedIds lis
 - Save the final `BattleRating` in the unit's .tres. The calculator is an authoring recommendation, not a runtime stat multiplier. In the Entity Editor use Calculate Recommended Rating / Apply Recommended Rating (shared `BattleRatingControls`, adjustment 0.1–5×), then save; the owner can also enter a manual rating. The Godot editor add-on lists aircraft; the in-game editor's unit-test workflow remains ground-only. Do not overwrite manual ratings on unrelated edits or recalculate an existing roster without authorization.
 - BATTLE-RATING2 examples (snapshot, not fixed balance requirements): Circle 100, Square 240, Hexagon 2,200, Tank 5,600, Dreadnaught 14,900, Mobile Generator 290. Check live resources before using a figure; the audit is not a promise of current stats or win probability.
 
-#### Step 2 — Choose a sensible shared purchase cost
+#### Step 2 — Author a per-unit Credit price
 
-- For units intended for Fabricator production and/or currently supported budget Skirmish purchasing, the single shared price source is `../PRODUCTION/FabricatorRecipes.tres`. Its stable-ID Vector3i stores X = units per batch, Y = total Carbon cost, Z = seconds per batch. `ProductionRecipes.LoadDefault()/TryGetBatch()` validates the resource; ground recipes compile against catalogue indices. Valid batch size is 1–256, nonnegative Carbon cost and positive production time; budget purchases require a **positive** price.
-- Skirmishes interpret the same price in Credits. Effective price per unit is Y/X; the exact subtotal for a chosen quantity is `SkirmishArmyBudget.BatchCost(count, recipe) = ceil(count × Y / X)`. Round once per type subtotal, not per individual unit. A full batch must cost exactly Y Credits; production time is not charged in Skirmishes.
-- Choose batch size and production seconds to suit the unit's production role, not solely to achieve a price. Compare comparable units by effective cost per unit, final BattleRating, strength per credit (`BattleRating × X / Y`), weapon/target restrictions and battlefield role. Review cost trade-offs against at least two nearby options where available. A useful **authoring heuristic** is to use the typical cost-per-rating of comparable priced units to propose an individual cost, then choose a clean positive batch cost and compare again. This is a balancing recommendation, not an implemented automatic pricing formula; no universal exchange rate or automatic repricing.
-- Prefer sensible round batch prices (e.g. multiples of 5, 10, 25 or 50 as appropriate) while retaining the intended effective price. Use a batch size of one for rare heavy vehicles where appropriate. Do not assume a Tier 4 unit must always be priced the same as another Tier 4 unit.
-- Examples from the reviewed data:
-
-  | Reference unit | Saved rating (BATTLE-RATING2) | Fabricator batch | Effective credits/unit | Rating/credit |
-  | --- | ---: | ---: | ---: | ---: |
-  | Circle | 100 | 20 for 100 | 5 | 20.00 |
-  | Square | 240 | 10 for 150 | 15 | 16.00 |
-  | Hexagon | 2,200 | 2 for 250 | 125 | 17.60 |
-  | Tank | 5,600 | 1 for 1,000 | 1,000 | 5.60 |
-  | Twin Rocket Launcher | 240 | 4 for 400 | 100 | 2.40 |
-  | Light Artillery | 1,600 | 3 for 600 | 200 | 8.00 |
-  | Rally Commander | 800 | 1 for 500 | 500 | 1.60 |
-  | Siege Ram | 1,400 | 1 for 250 | 250 | 5.60 |
-  | Mobile Generator | 290 | 1 for 180 | 180 | 1.61 |
-  | Dreadnaught | 14,900 | No recipe | Unavailable | — |
-
-  These are comparisons, not targets to copy blindly. In particular, support value depends on allies, and Siege Ram pricing is provisional. Large differences in rating/credit should prompt review and explanation, not silent changes to existing prices.
-- Confirm intended availability. Adding a positive recipe for a ground unit may expose it in **both** Fortress Defense production and Budget Skirmishes (subject to allowed units/capacity). Do not add a recipe merely to give an otherwise unavailable unit a theoretical value. Missing recipes are intentional for some units; aircraft purchases are currently disabled even if priced because their deployment path is not integrated. Worker uses separate Citadel production. If the requested role is not meant to be purchased, report that it is unpriced. Campaign recruitment has a separate persistent price and unlock resource; do not silently alter it or assume it shares Fabricator prices.
-- Document the proposed rating, multiplier/assumptions, batch size/cost/time, effective individual price, rating/credit and availability in the implementation report. If the price is not explicitly specified, use a clearly labelled provisional recommendation within authorized production scope; do not rebalance existing units as part of adding a new one.
+- Give every ground and air definition a positive `CreditPrice` in its existing resource. A zero price means unconfigured and disables purchases. Credits are independent of Battle Rating and physical size. Compare cost per unit and rating per Credit with comparable roles.
+- A purchase costs quantity × Credit price. Missions uses its explicit recruitment roster and unlock list. Budget Skirmishes use their existing purchase roster and authored scenario restrictions. Conquest uses its existing batch availability and sizes.
+- Fortress Defense keeps its independent `FabricatorRecipes.tres` Carbon costs, batch sizes and production durations. Add production recipes only when that unit is intended to be produced.
 
 #### Step 3 — Check impact on Skirmish authoring
 
@@ -213,9 +194,9 @@ A unit should be usable in all **requested** workflows, not merely appear in a c
 
 - Entity Editor: the ground definition list is catalogue-fed, with editable resource drafts and previews. Inspect RefreshCatalogue and the relevant field form (including weapon mounts). Ensure the new data is visible, saves, reloads, previews correctly, and validates. Aircraft may require a separate workflow; check rather than assume.
 - Benchmark and Level Editor: inspect catalogue-fed selectors, painting/deployment, all factions, strength display, save/load, reinforcement staging and opening orders. Check any fixed roster choices, arrays and preview switches. Verify stable ID resolution and physical placement clearance.
-- Campaign/Missions/Skirmishes: keep existing authored rosters and levels intact. For recruitment, the current AutoBattlerRecruitment reads ground Definitions and DefaultAutoBattlerRecruitment.tres Prices and InitiallyAvailable. Add a positive price only when intended; keep locked versus starting availability explicit. BattleRating is not price. Do not insert a unit into starting armies or unlock lists without authorization.
+- Campaign/Missions/Skirmishes: keep existing authored rosters and levels intact. For recruitment, the current AutoBattlerRecruitment reads ground Definitions and DefaultAutoBattlerRecruitment.tres RecruitableUnitIds and InitiallyAvailable. Author a positive Credit price for each unit; keep locked versus starting availability explicit. BattleRating is not price. Do not insert a unit into starting armies or unlock lists without authorization.
 - Fortress Defense and Budget Skirmishes: follow section 3D for the shared recipe price, effective per-unit cost, availability and strength review. Add a recipe only when the intended production/purchase availability is authorized; check release clearance, rally and queue behavior. Workers use separate Citadel production. Aircraft currently lack supported budget purchasing/deployment.
-- Current integration gap to remember: catalogue registration does not imply an offer or recipe. Tank has a Fabricator recipe but no default recruitment price. Rally Commander and Siege Ram also have Fabricator recipes. Dreadnaught has a recruitment price but no Fabricator recipe. Missing Fabricator recipes are intentionally unavailable, not an error; explicitly malformed recipes still fail validation. This is a scope check, not permission to change those defaults.
+- Current integration gap to remember: catalogue registration does not imply an offer or recipe. Tank has a Fabricator recipe and is outside the default Missions recruitment roster. Rally Commander and Siege Ram also have Fabricator recipes. Dreadnaught is in the Missions recruitment roster and has no Fabricator recipe. Missing Fabricator recipes are intentionally unavailable, not an error; explicitly malformed recipes still fail validation. This is a scope check, not permission to change those defaults.
 
 Read [production guide](../PRODUCTION/README.md) and relevant mode docs. Search the live tree for the reference unit ID, index and shape to find hardcoded branches, not to blindly copy every occurrence.
 
@@ -237,7 +218,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - [ ] Confirm role, scope, tier, proposed stats, target categories and modes.
 - [ ] Author resource and append stable registration; preserve old IDs/indices.
 - [ ] Use the shared rating calculator, review specialist assumptions, round and save the final BattleRating; report the comparison with nearby units.
-- [ ] Where purchasing is authorized, choose a justified shared Fabricator batch size/cost/time, verify effective credit price and rating/credit, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
+- [ ] Where purchasing is authorized, choose an individual Credit price, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
 - [ ] Reuse existing combat, targeting, movement and visual paths; add only missing approved behavior.
 - [ ] Verify mesh/outline, muzzle, mounts, faction tint and appropriate opt-ins.
 - [ ] Verify editor fields, placement, save/load and reinforcement lifecycle; recruitment/production if authorized.

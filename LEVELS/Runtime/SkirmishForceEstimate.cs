@@ -14,7 +14,8 @@ internal sealed class SkirmishForceEstimate
     }
 
     internal readonly Entry[] Entries;
-    internal readonly int Defenses;
+    internal readonly BuildingDefinition[] DefenseDefinitions;
+    internal int Defenses => DefenseDefinitions.Length;
     internal long TotalCount => Entries.Sum(entry => entry.Count);
     internal long StartingStrength => Entries.Sum(entry => entry.Starting * Rating(entry.Unit));
     internal long ReserveStrength => Entries.Sum(entry => entry.Reserve * Rating(entry.Unit));
@@ -48,8 +49,9 @@ internal sealed class SkirmishForceEstimate
             remaining -= count;
         }
         Entries = entries.ToArray();
-        Defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
-            .Count(defense => defense.Red) ?? 0;
+        DefenseDefinitions = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
+            .Where(defense => defense.Red).Select(defense => defense.EffectiveDefinition).ToArray()
+            ?? Array.Empty<BuildingDefinition>();
     }
 
     private static void Add(Dictionary<string, long> counts, string id, int count)

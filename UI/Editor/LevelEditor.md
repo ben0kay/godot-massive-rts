@@ -106,11 +106,11 @@ forces. Starting units and reserves use saved Battle Ratings. Painted Red
 reserves replace fallback reserves. Aircraft count toward starting strength and
 defenses are counted separately.
 
-Red cost combines starting and reserve counts by stable ID and uses the usual
-rounded Fabricator subtotal. Unpriced ground types are compared to a priced
-unit in the same role, nearest in size tier and then rating, using its credits
-per rating. Aircraft without an authored recipe and units without a comparable
-role keep the estimate incomplete.
+The Red value breakdown shows ground starters, aircraft, reserves and combat
+defenses. Units use quantity × Credit Price and towers use their authored
+Credit valuation. Citadels and noncombat scenery are excluded. Missing unit
+prices use a comparable Battle Rating when available. Estimates and exclusions
+are listed, and a partial recommendation can use the known subtotal.
 
 The budget reference is Red's equivalent purchase cost only. The illustrative
 Blue sample picks a middle-efficiency eligible unit per role and divides credits
@@ -129,3 +129,5 @@ settings** commits it as an undoable change, and saving the map persists it.
 ### Battlefield environment
 
 Under **Map Settings → Environment**, set the map's **Darkness (%)** and optionally enable **Darkness Affects Detection**. The darkness field previews lighting as you adjust it. **Apply Settings** records both settings as one undoable edit, and saving the map persists them. Older maps default to daylight with detection changes disabled. Tactical battle and Benchmark overrides leave the map settings intact. Retry Deployment restores the tactical map's authored darkness.
+
+In the Entity Editor, select a ground unit or aircraft to edit **Credit Price (per unit)** and save with **Save to Project**. Tower **Credit valuation** is editable in the Godot Inspector and unit-editor addon.

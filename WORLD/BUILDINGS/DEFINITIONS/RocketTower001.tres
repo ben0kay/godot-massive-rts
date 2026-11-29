@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "rocket_tower_001"
+CreditValue = 1000
 DamageType = "Explosive"
 DisplayName = "Broadside Artillery Tower"
 Width = 3

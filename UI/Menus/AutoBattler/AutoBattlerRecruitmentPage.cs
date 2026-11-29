@@ -102,7 +102,7 @@ internal sealed partial class AutoBattlerRecruitmentPage : VBoxContainer
             owned.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             owned.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             stats.AddChild(owned);
-            var price = CardLabel($"{offer.Price:N0} cr / unit", 15, muted: !offer.Available);
+            var price = CardLabel(offer.Price > 0 ? $"{offer.Price:N0} cr / unit" : "Price unconfigured", 15, muted: !offer.Available);
             if (offer.Available) price.AddThemeColorOverride("font_color", new Color("#ffda93"));
             stats.AddChild(price);
 

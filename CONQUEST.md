@@ -182,3 +182,5 @@ Vesper now uses a deterministic miniature 3D landscape built from the existing t
 ## 14. Open decisions for owner review
 
 Initial map size, exact movement allowance, faction turn order details, strategic currency/Carbon conversion, construction timing, Citadel prerequisite, structure slot limits, relocation/selling, persistent HP/repairs, captured base ownership, retreat/casualty policies, battle interruption and unfinished production rules. The owner's persistent layout and permanent destroyed-structure losses are settled design requirements; the suggested defaults around them can be adjusted before implementation.
+
+Strategic unit batches use the shared authored unit Credit price × existing batch size. Already paid orders retain their original payment.

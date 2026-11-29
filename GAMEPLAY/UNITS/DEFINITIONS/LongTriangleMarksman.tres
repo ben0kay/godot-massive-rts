@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "long_triangle_marksman"
+CreditPrice = 26
 DamageType = "Energy"
 BattleRating = 180
 DisplayName = "Marksman"

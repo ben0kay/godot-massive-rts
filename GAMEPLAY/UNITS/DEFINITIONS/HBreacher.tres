@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "h_breacher"
+CreditPrice = 28
 DamageType = "Melee"
 BattleRating = 230
 DisplayName = "H Breacher"

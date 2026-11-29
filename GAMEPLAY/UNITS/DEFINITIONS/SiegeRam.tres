@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "siege_ram"
+CreditPrice = 250
 DamageType = "Melee"
 DisplayName = "Siege Ram"
 Role = "Heavy anti-structure siege"

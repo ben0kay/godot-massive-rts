@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "prism_lance"
+CreditPrice = 120
 DamageType = "Energy"
 DisplayName = "Prism Lance"
 Role = "Long-range unit with a charged piercing beam"

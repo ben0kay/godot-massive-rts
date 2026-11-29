@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "hexagon_siege"
+CreditPrice = 125
 DamageType = "Melee"
 BattleRating = 2200
 DisplayName = "Siege Infantry"

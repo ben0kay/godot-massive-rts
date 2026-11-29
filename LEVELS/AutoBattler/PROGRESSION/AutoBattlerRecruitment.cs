@@ -9,7 +9,6 @@ namespace MassiveRts;
 internal sealed class AutoBattlerRecruitment
 {
     private const string ConfigPath = "res://LEVELS/AutoBattler/PROGRESSION/DefaultAutoBattlerRecruitment.tres";
-    private const string UnitsPath = "res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres";
 
     internal sealed record Offer(UnitDefinition Unit, int Price, bool Available);
     private readonly Dictionary<string, Offer> offers = new(StringComparer.Ordinal);
@@ -19,21 +18,22 @@ internal sealed class AutoBattlerRecruitment
 
     public AutoBattlerRecruitment()
     {
-        var catalog = GD.Load<UnitCatalog>(UnitsPath);
+        var catalog = EntityCreditPricing.LoadUnits();
         var config = GD.Load<AutoBattlerRecruitmentConfig>(ConfigPath);
-        if (catalog?.Definitions == null || config?.Prices == null || config.InitiallyAvailable == null)
+        if (catalog?.Definitions == null || config?.RecruitableUnitIds == null || config.InitiallyAvailable == null)
             throw new InvalidOperationException("AutoBattler recruitment configuration is unavailable.");
 
         units = catalog.Definitions.Where(unit => unit != null).ToDictionary(unit => unit.Id, StringComparer.Ordinal);
         var available = new HashSet<string>(config.InitiallyAvailable, StringComparer.Ordinal);
-        if (available.Any(id => !config.Prices.ContainsKey(id)))
-            throw new InvalidOperationException("A starting recruit is missing its price.");
+        if (available.Any(id => !config.RecruitableUnitIds.Contains(id)))
+            throw new InvalidOperationException("A starting recruit is missing from the recruitment roster.");
 
-        foreach (var entry in config.Prices)
+        foreach (string id in config.RecruitableUnitIds)
         {
-            if (!CampaignCatalog.ValidId(entry.Key) || entry.Value <= 0 || !units.TryGetValue(entry.Key, out var unit))
-                throw new InvalidOperationException($"Invalid recruitment offer for {entry.Key}.");
-            offers.Add(entry.Key, new Offer(unit, entry.Value, available.Contains(entry.Key)));
+            if (!CampaignCatalog.ValidId(id) || !units.TryGetValue(id, out var unit))
+                throw new InvalidOperationException($"Invalid recruitment offer for {id}.");
+            int price = EntityCreditPricing.IsConfigured(unit.CreditPrice) ? unit.CreditPrice : 0;
+            offers.Add(id, new Offer(unit, price, available.Contains(id) && price > 0));
         }
     }
 
@@ -51,7 +51,7 @@ internal sealed class AutoBattlerRecruitment
             reason = "Choose a positive recruitment quantity.";
         else
         {
-            cost = checked((long)offer.Price * quantity);
+            cost = EntityCreditPricing.Cost(quantity, offer.Price);
             if (cost > state.Credits) reason = "Insufficient Credits.";
             else if ((long)state.Owned(unitId) + quantity > int.MaxValue)
                 reason = "That quantity exceeds the roster save limit.";

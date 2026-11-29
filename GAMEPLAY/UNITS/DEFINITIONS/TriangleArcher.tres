@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "triangle_archer"
+CreditPrice = 12
 DamageType = "Energy"
 AimSpreadDegrees = 3.0
 ForestDeflectionChance = 0.5

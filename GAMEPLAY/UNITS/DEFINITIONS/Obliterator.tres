@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("2_faujc")
 Id = "obliterator"
+CreditPrice = 55
 DamageType = "Melee"
 DisplayName = "Obliterator"
 Role = "Fast single-target assault unit"

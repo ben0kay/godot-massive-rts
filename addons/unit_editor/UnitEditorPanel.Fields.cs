@@ -59,6 +59,9 @@ public partial class UnitEditorPanel
             value => Unit.BattleRating = (int)value, 0, UnitDefinition.MaxBattleRating, 1, "",
             tooltip: "Saved strength per unit. Applying a recommendation updates this draft field.");
         BattleRatingControls.Add(card, Unit, rating);
+        Number(nameof(Unit.CreditPrice), "Credit price per unit", () => Unit.CreditPrice,
+            value => Unit.CreditPrice = (int)value, 0, EntityCreditPricing.Maximum, 1, " CR",
+            tooltip: "Zero leaves the purchase price unconfigured.");
 
         Section("Appearance and size");
         Number(nameof(Unit.SizeTier), "Size tier", () => Unit.SizeTier, v => Unit.SizeTier = v, 1, 5, 0.5, "",
@@ -302,6 +305,9 @@ public partial class UnitEditorPanel
         Row("Stable ID", new LineEdit { Text = defense.Id, Editable = false }, "Used by deployment saves.");
         TextField(nameof(defense.DisplayName), "Display name", defense.DisplayName, value => defense.DisplayName = value);
 
+        Number(nameof(defense.CreditValue), "Credit valuation", () => defense.CreditValue,
+            value => defense.CreditValue = (int)value, 0, EntityCreditPricing.Maximum, 1, " CR",
+            tooltip: "Used by the Skirmish estimator.");
         Number(nameof(defense.Health), "Health", () => defense.Health, value => defense.Health = value,
             1, 50000, 1, " HP", unbounded: true);
 

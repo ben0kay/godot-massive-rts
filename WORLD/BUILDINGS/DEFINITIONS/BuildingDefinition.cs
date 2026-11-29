@@ -50,6 +50,7 @@ public partial class BuildingDefinition : Resource
     [Export(PropertyHint.Range, "0.1,30,0.1")] public float AirMissileReloadSeconds { get; set; } = 8f;
     [Export(PropertyHint.Range, "0.5,3,0.1")] public float AirMissileVisualScale { get; set; } = 1f;
     [ExportGroup("Shield field")]
+    [Export(PropertyHint.Range, "0,1000000,1")] public int CreditValue { get; set; }
     [Export] public int BuildCost { get; set; } = 1000;
     [Export] public bool ShieldEmitterEnabled { get; set; }
     [Export] public float ShieldRadius { get; set; } = 14f;

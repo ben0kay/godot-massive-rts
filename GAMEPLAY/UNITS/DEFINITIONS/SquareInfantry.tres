@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "square_infantry"
+CreditPrice = 15
 DamageType = "Melee"
 BattleRating = 240
 DisplayName = "Strong Infantry"

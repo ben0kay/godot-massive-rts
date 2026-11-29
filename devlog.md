@@ -976,3 +976,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Moved Battlefield Events from the top right to the bottom left, directly above Battle Overview; existing responsive dock sizing and event behavior retained. UI-only, source reviewed; owner visual validation pending.
 
 - 2026-11-29 — Enabled Hexagon Siege Infantry targeting of units and structures, retaining unit preference, 12-unit structure detection range and 100% base structure damage. Resource-only change; existing cleave and stomp behavior unchanged. Source reviewed; owner gameplay validation pending.
+
+- **2026-11-29 | ECONOMY1 — Source Implemented / Awaiting Owner Validation.** Authored Credit prices for ground units and aircraft, separated purchase eligibility, migrated Missions, Skirmish and Conquest quotes, and added Red valuation breakdowns for aircraft, reserves and defenses. Fortress Defense Carbon recipes and existing save formats stay intact.

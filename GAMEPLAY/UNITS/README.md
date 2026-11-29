@@ -181,7 +181,7 @@ Paint it in the Benchmark or Level Editor. In Fortress Defense the Fabricator pr
 
 ## Obliterator
 
-The Obliterator is a Tier 2 melee assault unit with a tapered hull and a raised center ridge. Its Size Multiplier is **0.9×**, reducing its mesh dimensions and collision footprint by 10%. It uses Elite Infantry's 285 HP and 22 base damage with a higher base speed of 3.5. Its single-target opener deals 33 raw damage per new enemy, then 22 on repeat hits. It is available in the unit catalogue, AutoBattler recruitment for 40 credits, and the Fabricator in batches of four for 220 Carbon.
+The Obliterator is a Tier 2 melee assault unit with a tapered hull and a raised center ridge. Its Size Multiplier is **0.9×**, reducing its mesh dimensions and collision footprint by 10%. It uses Elite Infantry's 285 HP and 22 base damage with a higher base speed of 3.5. Its single-target opener deals 33 raw damage per new enemy, then 22 on repeat hits. It is available in the unit catalogue, AutoBattler recruitment for 55 Credits, and the Fabricator in batches of four for 220 Carbon.
 
 ## Obliterator and Prism Lance visual trials
 
@@ -270,3 +270,34 @@ This visual leaves movement, facing, weapons and collision intact.
 Aircraft refinement: enhanced default meshes use more neutral gunmetal and a stronger baked directional bevel contrast, with faction colors reserved for inset plates and restrained trim. Only cached mesh geometry and baked tones change; flight, hit/weapon anchors, exhaust, authored stats and legacy/custom mesh selection are unchanged. Owner visual validation pending.
 
 See [Battle Rating](BATTLE_RATING.md) for the per-unit audit and the authoring calculator.
+
+Each catalogue entry, including aircraft, has an authored individual Credit price. Edit it in the Entity Editor, Godot Inspector or unit-editor addon. Fortress Defense Fabricator recipes use Carbon.
+
+### ECONOMY1 initial prices
+
+The migration uses rounded former Fabricator cost per unit where available. Aircraft, Interceptor and Worker use provisional values. Dreadnaught retains its prior Missions valuation.
+
+| Unit | Credits per unit | Previous Missions price |
+| --- | ---: | ---: |
+| Light Artillery | 200 | 120 |
+| Basic Infantry | 5 | 5 |
+| Cavalry | 25 | 22 |
+| Dreadnaught | 500 | 500 |
+| H Breacher | 28 | 25 |
+| Heavy Bomber | 500 | — |
+| Siege Infantry | 125 | 100 |
+| Interceptor | 30 | — |
+| Marksman | 26 | 24 |
+| Mobile Generator | 180 | — |
+| Obliterator | 55 | 40 |
+| Elite Infantry | 55 | 40 |
+| Pikeman | 15 | 14 |
+| Prism Lance | 120 | 85 |
+| Rally Commander | 500 | 100 |
+| Siege Ram | 250 | 100 |
+| Strong Infantry | 15 | 12 |
+| Tank | 1,000 | — |
+| Archer | 12 | 10 |
+| Twin Rocket Launcher | 100 | 45 |
+| V-wing | 150 | — |
+| Worker | 30 | — |

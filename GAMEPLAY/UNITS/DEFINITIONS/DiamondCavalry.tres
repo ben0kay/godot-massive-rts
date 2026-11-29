@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "diamond_cavalry"
+CreditPrice = 25
 DamageType = "Melee"
 BattleRating = 440
 DisplayName = "Cavalry"

@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "chevron_artillery"
+CreditPrice = 200
 DamageType = "Explosive"
 BattleRating = 1600
 DisplayName = "Light Artillery"

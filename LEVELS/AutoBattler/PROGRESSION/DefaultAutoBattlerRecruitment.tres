@@ -4,22 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-Prices = Dictionary[String, int]({
-"circle_infantry": 5,
-"square_infantry": 12,
-"triangle_archer": 10,
-"pikeman": 14,
-"diamond_cavalry": 22,
-"long_triangle_marksman": 24,
-"pentagon_elite": 40,
-"obliterator": 40,
-"h_breacher": 25,
-"siege_ram": 100,
-"twin_rocket_launcher": 45,
-"prism_lance": 85,
-"hexagon_siege": 100,
-"chevron_artillery": 120,
-"dreadnaught": 500,
-"rally_commander": 100
-})
+RecruitableUnitIds = PackedStringArray("circle_infantry", "square_infantry", "triangle_archer", "pikeman", "diamond_cavalry", "long_triangle_marksman", "pentagon_elite", "obliterator", "h_breacher", "siege_ram", "twin_rocket_launcher", "prism_lance", "hexagon_siege", "chevron_artillery", "dreadnaught", "rally_commander")
 InitiallyAvailable = PackedStringArray("circle_infantry", "square_infantry", "triangle_archer", "obliterator", "siege_ram", "rally_commander")

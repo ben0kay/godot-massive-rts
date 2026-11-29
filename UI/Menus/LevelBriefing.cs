@@ -303,9 +303,7 @@ public partial class LevelBriefing : Control
                 continue;
             }
 
-            var price = offer.Recipe;
-            string quote = price.Y % price.X == 0
-                ? $"{price.Y / price.X:N0} CR/u" : $"≈{(double)price.Y / price.X:0.##} CR/u";
+            string quote = $"{offer.Price:N0} CR/u";
             var unitPrice = TacticalHudStyle.Label(quote, 12, creditGreen, HorizontalAlignment.Right);
             row.AddChild(unitPrice);
             priceColumn.Add(unitPrice);
@@ -315,7 +313,7 @@ public partial class LevelBriefing : Control
             var slider = new HSlider { Step = 1, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(56, 0), MaxValue = armyBudget.Maximum(offer),
                 AccessibilityName = $"{offer.Unit.DisplayName} quantity",
-                TooltipText = $"{price.X:N0} units cost {price.Y:N0} Credits. The remaining budget limits how many you can add." };
+                TooltipText = $"Each unit costs {offer.Price:N0} Credits. The remaining budget limits how many you can add." };
             slider.Editable = slider.MaxValue > 0;
             row.AddChild(slider);
             var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);

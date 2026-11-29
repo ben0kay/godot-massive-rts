@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "interceptor_infantry"
+CreditPrice = 30
 DamageType = "Melee"
 BattleRating = 280
 DisplayName = "Interceptor"

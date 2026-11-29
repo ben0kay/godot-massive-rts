@@ -77,7 +77,8 @@ public partial class ConquestScreen : Control
                 throw new InvalidOperationException("The unit catalogue is missing a Conquest recipe unit.");
             store = new ConquestStore(ProfileStore.Selected.Id, ratings);
             foreach (var recipe in ConquestCampaign.Recipes)
-                production.AddItem($"{recipe.Count} {units[recipe.UnitId]} · {recipe.Credits:N0} cr");
+                production.AddItem($"{recipe.Count} {units[recipe.UnitId]} · " +
+                    (recipe.Credits is int cost ? $"{cost:N0} CR" : "Price unconfigured"));
             production.Select(0);
             campaign = store.Open(out bool recovered);
             var army = campaign.Armies.Values.FirstOrDefault(army => army.Faction == ConquestFaction.Blue);

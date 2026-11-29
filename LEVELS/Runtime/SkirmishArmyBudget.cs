@@ -8,13 +8,21 @@ namespace MassiveRts;
 
 internal sealed class SkirmishArmyBudget
 {
-    internal readonly record struct Offer(UnitDefinition Unit, Vector3I Recipe, string Unavailable)
+    internal readonly record struct Offer(UnitDefinition Unit, int Price, string Unavailable)
     {
-        internal long Cost(int count) => BatchCost(count, Recipe);
+        internal long Cost(int count) => EntityCreditPricing.Cost(count, Price);
     }
 
-    internal static long BatchCost(long count, Vector3I recipe) =>
-        checked((count * recipe.Y + recipe.X - 1) / recipe.X);
+    // Preserve the original Budget roster independently of Carbon production recipes.
+    private static readonly HashSet<string> Purchasable = new(StringComparer.Ordinal)
+    {
+        "circle_infantry", "square_infantry", "pikeman",
+        "triangle_archer", "long_triangle_marksman", "diamond_cavalry",
+        "pentagon_elite", "obliterator", "hexagon_siege",
+        "chevron_artillery", "twin_rocket_launcher", "prism_lance",
+        "mobile_generator", "h_breacher", "tank",
+        "rally_commander", "siege_ram",
+    };
 
     private readonly Dictionary<string, Offer> offers;
     private readonly Dictionary<string, int> quantities = new();
@@ -38,19 +46,20 @@ internal sealed class SkirmishArmyBudget
         long staged = RedReserveFormation.Groups(map).Sum(group => (long)group.SoldierCount);
         long reserves = staged > 0 ? staged : Math.Max(0, rules.RedReserveCount);
         unitLimit = (int)Math.Clamp(Math.Min((long)(blueLimit ?? rules.BlueUnitLimit), arenaCapacity - red - reserves), 0, arenaCapacity);
-        var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
-        var prices = ProductionRecipes.LoadDefault();
+        var catalog = EntityCreditPricing.LoadUnits();
         var allowed = allowedOverride ?? rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         offers = new();
         foreach (var unit in catalog.Definitions.Concat(catalog.Aircraft))
         {
             if (unit == null || (allowed.Length > 0 && !allowed.Contains(unit.Id))) continue;
             string unavailable = null;
-            if (!prices.TryGetBatch(unit.Id, out var recipe) || recipe.Y <= 0)
-                unavailable = "No Fabricator price";
-            else if (catalog.Aircraft.Contains(unit))
+            if (catalog.Aircraft.Contains(unit))
                 unavailable = "Aircraft deployment unavailable";
-            offers.TryAdd(unit.Id, new Offer(unit, recipe, unavailable));
+            else if (!Purchasable.Contains(unit.Id))
+                unavailable = "Unavailable for purchase";
+            else if (!EntityCreditPricing.IsConfigured(unit.CreditPrice))
+                unavailable = "Credit price unconfigured";
+            offers.TryAdd(unit.Id, new Offer(unit, unit.CreditPrice, unavailable));
         }
     }
 
@@ -61,7 +70,7 @@ internal sealed class SkirmishArmyBudget
         if (offer.Unavailable != null) return 0;
         int current = Quantity(offer.Unit.Id);
         long available = Credits - Spent + offer.Cost(current);
-        long affordable = available <= 0 ? 0 : checked(available * offer.Recipe.X) / offer.Recipe.Y;
+        long affordable = available <= 0 ? 0 : available / offer.Price;
         return (int)Math.Min(affordable, unitLimit - Selected + current);
     }
 
