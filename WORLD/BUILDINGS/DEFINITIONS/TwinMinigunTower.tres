@@ -11,7 +11,6 @@ DisplayName = "Twin Minigun Tower"
 Width = 2
 Depth = 2
 Health = 1000.0
-ArmourClass = "Fortified"
 MinimumRange = 3.0
 MaximumRange = 39.0
 Damage = 4.0

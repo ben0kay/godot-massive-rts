@@ -5,7 +5,5 @@
 [resource]
 script = ExtResource("1")
 Health = 350.0
-ArmourClass = "Medium"
-Armour = 0.0
 BuildSeconds = 4.0
 CarbonPerSecond = 5

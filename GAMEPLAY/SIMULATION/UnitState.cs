@@ -398,16 +398,28 @@ public sealed class UnitState
         Dirty[id] = true;
     }
 
-    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1, Vector2 deathImpulse = default)
+    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1, Vector2 deathImpulse = default,
+        float secondaryDamage = 0f, int secondaryType = 0)
     {
         if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
         ref readonly var defender = ref Catalog[Type[id]];
-        float resolved = DamageRules.Resolve(damage, defender.DamageTaken);
+        float resolved = Mathf.Max(0f, damage);
         var impact = heavyStrength > 0f ? HitFeedback?.HeavyImpact : null;
         bool react = impact != null && impact.IncludesTier(defender.SizeTier) &&
             Shields?.IsProtecting(id) != true;
-        resolved = Shields?.Absorb(id, resolved) ?? resolved;
+        if (secondaryDamage > 0f && secondaryType is >= 1 and <= 7)
+        {
+            float total = resolved + secondaryDamage;
+            float fraction = (Shields?.Absorb(id, total) ?? total) / total;
+            resolved = defender.Resistances.Resolve(resolved * fraction, damageType) +
+                defender.Resistances.Resolve(secondaryDamage * fraction, secondaryType);
+        }
+        else
+        {
+            resolved = Shields?.Absorb(id, resolved) ?? resolved;
+            resolved = defender.Resistances.Resolve(resolved, damageType);
+        }
         Health[id] = Mathf.Max(0, previous - resolved);
         if (ArmyStatistics != null) ArmyStatistics[Faction[id]].Health -= previous - Health[id];
         if (Health[id] == 0)

@@ -14,7 +14,6 @@ Height = 0.4125
 SizeTier = 1.0
 Speed = 4.0
 TurnDegreesPerSecond = 270.0
-ArmourClass = "Light"
 Health = 85.0
 ChargeResistance = 0.45
 Damage = 12.0

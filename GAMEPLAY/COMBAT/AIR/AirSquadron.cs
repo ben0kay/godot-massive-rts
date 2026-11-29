@@ -17,8 +17,9 @@ public partial class AirSquadron : Node3D
     {
         internal byte Faction;
         internal UnitDefinition Unit;
-        internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage, DamageTaken;
-        internal int DamageType, Armour;
+        internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage;
+        internal DamageResistances Resistances;
+        internal int DamageType;
         internal int BombType, BombsRemaining;
         internal Vector2? BombOrder, LockedBombPoint;
         internal Vector2 BombCenter, BombAxis;
@@ -106,7 +107,7 @@ public partial class AirSquadron : Node3D
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
                 Damage = unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Explosive : WeaponDamageType.Energy),
-                Armour = damageRules.ArmourClass(unit.ArmourClass), DamageTaken = 1f - Mathf.Clamp(unit.Armour, 0f, 1f),
+                Resistances = new DamageResistances(unit.DamageResistancePercent),
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
                 Heading = heading, Forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)),
                 AltitudeOffset = offset, Reacquire = (id % 12) * 0.015f
@@ -366,7 +367,7 @@ public partial class AirSquadron : Node3D
         ref var enemy = ref fighters[target];
         if (enemy.Health <= 0f) return;
         float previous = enemy.Health;
-        enemy.Health -= DamageRules.Resolve(damage, enemy.DamageTaken);
+        enemy.Health -= enemy.Resistances.Resolve(damage, damageType);
         armyStatistics[enemy.Faction].Health += (double)Mathf.Max(0f, enemy.Health) - previous;
         if (enemy.Health <= 0f) BeginCrash(ref enemy, target);
     }

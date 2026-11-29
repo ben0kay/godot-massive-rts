@@ -40,7 +40,7 @@ public partial class SelectionHud : VBoxContainer
                 ref readonly var stats = ref infoCatalog[i];
                 var damageType = (WeaponDamageType)stats.DamageType;
                 combatInfo[i] = damageType == WeaponDamageType.None ? "Noncombat" :
-                    stats.UnitDamagePercent >= 0f || stats.StructureDamagePercent >= 0f
+                    stats.Conditional.Units != 1f || stats.Conditional.Structures != 1f
                     ? $"{damageType} · {stats.AgainstUnits(stats.Damage):0.##} damage vs units · {stats.AgainstStructures(stats.Damage):0.##} vs structures"
                     : $"{stats.Damage:0.##} {damageType} damage";
             }

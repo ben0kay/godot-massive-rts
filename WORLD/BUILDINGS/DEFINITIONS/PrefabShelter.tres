@@ -10,6 +10,5 @@ DisplayName = "Prefab Shelter"
 Width = 2
 Depth = 2
 Health = 500.0
-ArmourClass = "Fortified"
 Damage = 0.0
 AttacksSoldiers = false

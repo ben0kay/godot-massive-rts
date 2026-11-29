@@ -21,7 +21,7 @@ public partial class RuntimeEntityEditor : Control
 
     private static readonly PropertyInfo[] EditableFields = typeof(UnitDefinition).GetProperties()
         .Where(field => field.GetCustomAttribute<ExportAttribute>() != null && field.Name != nameof(UnitDefinition.Id)
-            && field.Name != nameof(UnitDefinition.ArmourClass)
+            && field.Name != nameof(UnitDefinition.ArmourClass) && field.Name != nameof(UnitDefinition.Armour)
             && field.Name != nameof(UnitDefinition.RocketMounts)
             && !field.Name.StartsWith("TurretRocket", StringComparison.Ordinal)
             && field.Name != nameof(UnitDefinition.Projectile)).ToArray();
@@ -357,6 +357,37 @@ public partial class RuntimeEntityEditor : Control
                     status.Text = "Enter a valid projectile resource path.";
                 else Apply(projectile);
             };
+        }
+        else if (field.Name == nameof(UnitDefinition.DamageResistancePercent))
+        {
+            title.Text = "Damage resistances & vulnerabilities";
+            foreach (var type in Enum.GetValues<WeaponDamageType>())
+            {
+                if (type == WeaponDamageType.None) continue;
+                var resistanceRow = new HBoxContainer();
+                fields.AddChild(resistanceRow);
+                var icon = DamageTypePresentation.Icon(type);
+                if (icon != null) resistanceRow.AddChild(new TextureRect { Texture = icon });
+                var typeLabel = MenuLayout.Label(type.ToString());
+                typeLabel.AddThemeColorOverride("font_color", DamageTypePresentation.Colour(type));
+                resistanceRow.AddChild(typeLabel);
+                var input = Number(resistanceRow, new DamageResistances(draft.Unit.DamageResistancePercent).Modifier((int)type), -100, 200, .1);
+                input.Suffix = "%";
+                input.ValueChanged += value =>
+                {
+                    var updated = new float[7];
+                    var old = draft.Unit.DamageResistancePercent;
+                    if (old != null) Array.Copy(old, updated, Math.Min(old.Length, updated.Length));
+                    updated[(int)type - 1] = (float)value;
+                    Apply(updated);
+                };
+                resistanceRow.AddChild(UIButtonFactory.Create("Reset", () => input.Value = 0, UIButtonStyle.Compact));
+            }
+            row.AddChild(UIButtonFactory.Create("Reset all", () =>
+            {
+                Apply(Array.Empty<float>());
+                SelectUnit(drafts.IndexOf(draft));
+            }, UIButtonStyle.Compact));
         }
         else if (currentValue is Vector3 position)
         {

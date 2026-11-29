@@ -54,7 +54,7 @@ public sealed class RuntimeBuildingCatalog
                     ? rules.DamageType(definition.DamageType, definition.AirMissileMagazine > 0 || definition.Projectile?.ExplodesOnImpact == true
                         ? WeaponDamageType.Explosive : definition.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic)
                     : (int)WeaponDamageType.None,
-                Clamp(definition.Health, 1f, 1000000f, 1000f), rules.ArmourClass(definition.ArmourClass), definition.Armour, projectileType,
+                Clamp(definition.Health, 1f, 1000000f, 1000f), new DamageResistances(definition.DamageResistancePercent), projectileType,
                 ShieldEmitterStats.Compile(definition.ShieldEmitterEnabled, definition.ShieldRadius, definition.ShieldCapacity,
                     definition.ShieldRegenerationPerSecond, definition.ShieldDecayPerSecond),
                 new AirDefenseStats(Mathf.Clamp(definition.AirMissileMagazine, 0, 12),
@@ -82,7 +82,7 @@ public readonly record struct AirDefenseStats(int Magazine, float ReloadSeconds,
 public readonly record struct BurningStats(float DamagePerSecond, float Duration, float Interval, float Chance);
 
 public readonly record struct BuildingStats(string Id, string Name, int Width, int Depth, float MinimumRange,
-    float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, int ArmourClass, float Armour, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
+    float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, DamageResistances Resistances, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
     bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default)
 {
     internal TowerWeapon Weapon => AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None

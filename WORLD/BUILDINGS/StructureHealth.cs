@@ -5,9 +5,8 @@ namespace MassiveRts;
 
 internal class StructureHealth
 {
-    private readonly float damageTaken;
+    private readonly DamageResistances resistances;
     public readonly byte Faction;
-    public readonly int ArmourClass;
     public readonly ObstacleRectangle Area;
     public readonly float MaxHealth;
     public float Health { get; private set; }
@@ -16,19 +15,18 @@ internal class StructureHealth
     public bool Destroyed => Health <= 0f;
 
     public StructureHealth(ObstacleRectangle area, byte faction, float health,
-        DamageRules rules, int armourClass, float armour)
+        DamageResistances resistances)
     {
         Area = area;
         Faction = faction;
-        ArmourClass = armourClass;
-        damageTaken = 1f - (float.IsFinite(armour) ? Mathf.Clamp(armour, 0f, 1f) : 0f);
+        this.resistances = resistances;
         Health = MaxHealth = float.IsFinite(health) && health > 0f ? health : 1000f;
     }
 
     public void Damage(float amount, int damageType)
     {
         if (Destroyed || !float.IsFinite(amount) || amount <= 0f) return;
-        Health = Mathf.Max(0f, Health - DamageRules.Resolve(amount, damageTaken));
+        Health = Mathf.Max(0f, Health - resistances.Resolve(amount, damageType));
         if (Destroyed) OnDestroyed();
     }
 

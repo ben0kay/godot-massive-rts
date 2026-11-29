@@ -14,7 +14,7 @@ UNIT2 exposes the ordinary melee facing angle, cleave secondary target cap (0–
 
 ## DMG2 weapon classification
 
-Weapon definitions compile to Melee, Kinetic, Explosive, Energy, Electrical, Thermal, or Corrosive. Unarmed entities use None. The archived DMG1 matrix is no longer loaded by the combat catalogue. Armour-class labels remain in older resources for compatibility. Independent percentage Armour, shields, elevation, category damage, named matchup bonuses and hit effects apply through the existing paths. A target-category override of −1 uses full base damage. Tank cannon remains 180 base Explosive damage and loses the former Fortified multiplier.
+Weapon definitions compile to Melee, Kinetic, Explosive, Energy, Electrical, Thermal, or Corrosive. Unarmed entities use None. The archived DMG1 matrix is no longer loaded by the combat catalogue. Armour-class labels remain in older resources for compatibility. Shields, elevation, category damage, named matchup bonuses and hit effects use the existing paths. A target-category override of −1 uses full base damage. Tank cannon remains 180 base Explosive damage and loses the former Fortified multiplier.
 
 Railgun Tower's Energy beam applies one Thermal burn when it damages health. Burning defaults to 2 DPS, a 0.5-second tick and a 3-second duration. Eligible beam contact refreshes the duration without restarting the tick interval. The defense system tracks active affected soldiers and uses the regular damage path and tower kill count. The editor exposes the burn values and application chance.
 
@@ -55,3 +55,8 @@ BattleSupport runs the Blue-only Level Editor Clash sandbox airstrike and repair
 ### Darkness and detection
 
 **Darkness Affects Detection** is off by default. If enabled, NIGHT1 scales ordinary ground-unit automatic acquisition radii by up to 20% at dusk and 40% at deep night, with a floor for close melee contact. The existing long-range pursuit tree uses an 80-world-unit reference radius scaled by the same curve for positive darkness, with at least the scheduled local acquisition radius. Daylight pursuit keeps its original unbounded search. These values can be tuned in `VISUALS/RENDERING/DefaultBattlefieldNight.tres`. Queries keep their existing eligibility and target-retention rules. Explicit Focus Target, weapon reach, projectiles, aircraft, independent weapons and defense tower targeting keep their current behavior.
+
+
+## DMG3 foundation
+
+Ground receivers absorb shields first, then apply the remaining damage against typed resistance. Aircraft and structures apply their typed resistance on receipt. Seven signed percentage values follow the canonical weapon damage type order (Melee through Corrosive), with neutral defaults and an authored range of −100% to +200%. General Armour and ArmourClass remain loadable as deprecated fields with no combat effect. Existing category, matchup and first-hit modifiers compile into one conditional rules value with their existing scope. Existing Railgun Burning ticks resolve as Thermal damage.

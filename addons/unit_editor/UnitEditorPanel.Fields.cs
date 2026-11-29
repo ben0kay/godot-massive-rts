@@ -102,7 +102,8 @@ public partial class UnitEditorPanel
         Section("Defense");
         represented.Add(nameof(Unit.ArmourClass));
         Number(nameof(Unit.Health), "Health", () => Unit.Health, v => Unit.Health = v, 0.001, 1000, 0.001, " HP", unbounded: true);
-        Number(nameof(Unit.Armour), "Armour", () => Unit.Armour * 100f, v => Unit.Armour = v / 100f, 0, 100, 0.1, "%");
+        represented.Add(nameof(Unit.Armour));
+        ResistanceFields(() => Unit.DamageResistancePercent, value => Unit.DamageResistancePercent = value);
         Number(nameof(Unit.ChargeResistance), "Charge resistance", () => Unit.ChargeResistance, v => Unit.ChargeResistance = v,
             0.01, 4, 0.01, "", tooltip: "Momentum consumed when this unit is struck by a charge.");
 
@@ -308,6 +309,8 @@ public partial class UnitEditorPanel
         Number(nameof(defense.Width), "Width", () => defense.Width, value => defense.Width = (int)value, 1, 16, 1, " cells");
         Number(nameof(defense.Depth), "Depth", () => defense.Depth, value => defense.Depth = (int)value, 1, 16, 1, " cells");
 
+        ResistanceFields(() => defense.DamageResistancePercent, value => defense.DamageResistancePercent = value);
+
         bool aa = AntiAirTowerMeshes.Variant(defense.Id) > 0;
         if (aa) Section("Guided anti-air");
         else AbilitySection("Static defense", nameof(defense.AttacksSoldiers), defense.AttacksSoldiers,
@@ -444,6 +447,40 @@ public partial class UnitEditorPanel
         editor.TooltipText = tooltip;
         row.AddChild(editor);
         return row;
+    }
+
+    private void ResistanceFields(Func<float[]> get, Action<float[]> set)
+    {
+        Section("Damage resistances & vulnerabilities");
+        var fields = new List<SpinBox>();
+        foreach (var type in Enum.GetValues<WeaponDamageType>())
+        {
+            if (type == WeaponDamageType.None) continue;
+            int index = (int)type - 1;
+            var row = new HBoxContainer();
+            var icon = DamageTypePresentation.Icon(type);
+            if (icon != null) row.AddChild(new TextureRect { Texture = icon });
+            var input = new SpinBox { MinValue = -100, MaxValue = 200, Step = .1, Suffix = "%" };
+            input.Value = new DamageResistances(get()).Modifier((int)type);
+            row.AddChild(input);
+            row.AddChild(UIButtonFactory.Create("Reset", () => input.Value = 0, UIButtonStyle.Compact));
+            input.ValueChanged += value =>
+            {
+                var authored = new float[7];
+                var previous = get();
+                if (previous != null) Array.Copy(previous, authored, Math.Min(previous.Length, authored.Length));
+                authored[index] = (float)value;
+                set(authored);
+                MarkEdited();
+            };
+            fields.Add(input);
+            Row(type.ToString(), row);
+        }
+        represented.Add(nameof(UnitDefinition.DamageResistancePercent));
+        Row("", UIButtonFactory.Create("Reset all", () =>
+        {
+            foreach (var field in fields) field.Value = 0;
+        }, UIButtonStyle.Compact));
     }
 
     private void TextField(string key, string label, string value, Action<string> set)

@@ -317,10 +317,7 @@ public static class CombatSystem
             }
             else
             {
-                float damage = type.AgainstUnits(type.Damage) * units.DamageMultiplier(i);
-                if (units.Type[target] == type.MeleeBonusTarget) damage *= type.MeleeBonusMultiplier;
-                if (damage > 0f && type.FirstHitMultiplier > 1f && units.RecordFirstHit(i, target))
-                    damage *= type.FirstHitMultiplier;
+                float damage = type.Conditional.SingleMelee(units, i, target, type.Damage * units.DamageMultiplier(i));
                 units.Damage(target, damage * ElevationCombat.AgainstUnit(units, i, target), type.UnitDamageType, melee: true, attacker: i);
             }
             if (!type.Ranged)

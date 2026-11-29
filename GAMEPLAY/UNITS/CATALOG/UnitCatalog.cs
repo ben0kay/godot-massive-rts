@@ -137,17 +137,17 @@ public readonly record struct UnitOutline(int Sides, float RadiusX, float Radius
 
 public readonly record struct UnitStats(string Id, string Name, UnitShape Shape, UnitOutline Outline, float Height,
     float Footprint, float Health, float Speed, float Damage, float Interval, float Reach,
-    float DamageTaken, bool Ranged, int ProjectileType, float MinimumFireRange,
+    DamageResistances Resistances, bool Ranged, int ProjectileType, float MinimumFireRange,
     bool CleaveEnabled, float CleaveExtraReach, float CleaveCosineSquared, float CleaveSecondaryFraction, int CleaveMaxAdditionalTargets, float MeleeFacingCosineSquared, TrampleStats Trample, float AccelerationRateOverride, ShockwaveStats Shockwave, RangedRecoilStats RangedRecoil,
-    int DamageType, int ArmourClass, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
-    float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, float UnitDamagePercent, float StructureDamagePercent,
-    int MeleeBonusTarget, float MeleeBonusMultiplier, float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float FirstHitMultiplier)
+    int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
+    float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
+    float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter)
 {
     internal bool DirectFire(ProjectileCatalog projectiles) =>
         !Ranged || PrismBeam.Enabled || projectiles.Flight(ProjectileType).ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
 
-    public float AgainstUnits(float amount) => UnitDamagePercent < 0f ? amount : amount * (UnitDamagePercent * 0.01f);
-    public float AgainstStructures(float amount) => StructureDamagePercent < 0f ? amount : amount * (StructureDamagePercent * 0.01f);
+    public float AgainstUnits(float amount) => amount * Conditional.Units;
+    public float AgainstStructures(float amount) => amount * Conditional.Structures;
     public int UnitDamageType => DamageType;
     public int StructureDamageType => DamageType;
     public bool TargetsUnits => (AllowedTargets & TargetCategory.Units) != 0;
@@ -395,7 +395,7 @@ public sealed class RuntimeUnitCatalog
                 outline, Positive(d.Height, 1.1f) * size, footprint, Positive(d.Health, 100f), Positive(d.Speed, 5f) * movementScale,
                 combat ? turret?.Weapon.Damage ?? Positive(d.Damage, 20f) : 0f,
                 turret?.Weapon.Interval ?? (!beam && ranged && primary.Count > 0 ? primary[0].Interval : Positive(d.Interval, 0.9f)), reach,
-                1f - Mathf.Clamp(float.IsFinite(d.Armour) ? d.Armour : 0f, 0f, 1f), ranged,
+                new DamageResistances(d.DamageResistancePercent), ranged,
                 ranged && !beam ? turret?.Weapon.Projectile ?? (primary.Count == 0 ? Projectiles.Register(d.Projectile) : primary[0].Projectile) : -1,
                 ranged ? turret?.Weapon.MinimumRange ?? (!beam && primary.Count > 0 ? primary[0].MinimumRange : ClampStat(d.MinimumFireRange, 0f, reach, 0f)) : 0f,
                 d.CleaveEnabled && d.Style == AttackStyle.Melee, d.EffectiveCleaveExtraReach, cosine * cosine, secondary, Mathf.Clamp(d.CleaveMaxAdditionalTargets, 0, UnitDefinition.MaxCleaveAdditionalTargets),
@@ -403,14 +403,16 @@ public sealed class RuntimeUnitCatalog
                 accelerationSeconds > 0f ? 1f / accelerationSeconds : 0f, shockwave, recoil,
                 combat ? turret?.Weapon.DamageType ?? DamageRules.DamageType(d.DamageType, !ranged ? WeaponDamageType.Melee :
                     d.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy)
-                    : (int)WeaponDamageType.None, DamageRules.ArmourClass(d.ArmourClass), beam ? d.AllowedTargets & TargetCategory.Units : turret?.Targets ?? d.AllowedTargets, d.PreferredTarget,
+                    : (int)WeaponDamageType.None, beam ? d.AllowedTargets & TargetCategory.Units : turret?.Targets ?? d.AllowedTargets, d.PreferredTarget,
                 ClampStat(d.StructureDetectionRange, 0f, 100f, 12f), ClampStat(d.TurnDegreesPerSecond, 0f, 720f, 0f),
                 ranged ? 0f : ClampStat(d.MeleeLungeDistance, 0f, 1f, 0f),
-                ClampStat(d.UnitDamagePercent, -1f, 1000f, -1f), ClampStat(d.StructureDamagePercent, -1f, 1000f, -1f),
-                Array.IndexOf(OrderedIds, d.MeleeBonusTargetId), ClampStat(d.MeleeBonusMultiplier, 1f, 10f, 1f), CompileSizeTier(d.SizeTier), prism,
+                new ConditionalDamage(ConditionalDamage.FromLegacyPercent(d.UnitDamagePercent),
+                    ConditionalDamage.FromLegacyPercent(d.StructureDamagePercent), Array.IndexOf(OrderedIds, d.MeleeBonusTargetId),
+                    ClampStat(d.MeleeBonusMultiplier, 1f, 10f, 1f),
+                    combat && !ranged && !d.CleaveEnabled ? ClampStat(d.FirstHitMultiplier, 1f, 10f, 1f) : 1f),
+                CompileSizeTier(d.SizeTier), prism,
                 ShieldEmitterStats.Compile(d.ShieldEmitterEnabled, d.ShieldRadius, d.ShieldCapacity,
-                    d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond),
-                combat && !ranged && !d.CleaveEnabled ? ClampStat(d.FirstHitMultiplier, 1f, 10f, 1f) : 1f);
+                    d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond));
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);

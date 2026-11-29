@@ -142,6 +142,13 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         AddWeapon(unit.Damage, unit.DamageType, units.Catalog.IndependentPrimary(type).HasValue ? "Cannon" : "");
         if (units.Catalog.RoofWeaponFor(type) is { } roof)
             AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun");
+        foreach (var damageType in Enum.GetValues<WeaponDamageType>())
+        {
+            float modifier = unit.Resistances.Modifier((int)damageType);
+            if (modifier == 0f) continue;
+            weaponDetail.AddChild(TacticalHudStyle.Label($"{damageType} {modifier:+0.#;-0.#}%", 12,
+                DamageTypePresentation.Colour(damageType)));
+        }
         if (!portraits.TryGetValue(type, out var mesh))
         {
             mesh = FacetedSoldierMeshes.CreatePlacementPreview(units.Catalog.Definition(type),

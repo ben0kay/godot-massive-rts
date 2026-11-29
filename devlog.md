@@ -958,3 +958,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — TARGET-PRIORITY1 and REPORT-HEATMAP1. Added deployment and live ground-unit priority, bounded tier-aware local acquisition, and faction-filtered Battlefield casualty reports for Missions and optional Skirmishes. Source implemented, awaiting owner validation.
 
 - **2026-11-29 | NIGHT1 | Source implemented.** Added shared daylight-to-night lighting controls for tactical battles and the Benchmark, authored map darkness with live editor preview, and optional ground-unit detection limits using existing spatial queries. Owner visual, gameplay and performance validation pending.
+
+- 2026-11-29 — DMG3 foundation. Retired general Armour at runtime, added neutral-by-default typed resistance and shield-first ground damage, and consolidated legacy conditional multipliers in compiled data. Generalized weapons, modifier sources and full editor authoring remain open.

@@ -53,7 +53,6 @@ Speed = 1.65
 AccelerationSecondsOverride = 1.25
 TurnDegreesPerSecond = 70.0
 Health = 1050.0
-ArmourClass = "Heavy"
 ChargeResistance = 0.95
 Style = 1
 Damage = 180.0

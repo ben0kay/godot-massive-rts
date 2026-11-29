@@ -19,7 +19,6 @@ Speed = 1.54
 AccelerationSecondsOverride = 1.0
 TurnDegreesPerSecond = 85.0
 Health = 900.0
-ArmourClass = "Heavy"
 ChargeResistance = 0.95
 Damage = 120.0
 UnitDamagePercent = 0.0

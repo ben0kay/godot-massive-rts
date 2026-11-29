@@ -46,7 +46,6 @@ internal sealed class CommandBuildings
     public CommandStructure Citadel { get; }
     public ObstacleField MovementField => field;
     public ObstacleField CoverField { get; private set; }
-    public string ArmourName(CommandStructure building) => units.Catalog.DamageRules.ArmourName(building.ArmourClass);
     public int ReservedWaveSlots { get; set; }
     public IReadOnlyList<CommandStructure> Structures => structures;
     public BatchRecipe Recipe(int id) => recipes[id];

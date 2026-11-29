@@ -13,7 +13,6 @@ Depth = 3
 MinimumRange = 27.0
 MaximumRange = 72.0
 Health = 1800.0
-ArmourClass = "Fortified"
 Damage = 36.0
 ShotsPerSecond = 0.85
 TurretDegreesPerSecond = 125.0

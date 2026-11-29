@@ -83,6 +83,9 @@ public partial class UnitDefinition : Resource
     [Export(PropertyHint.Range, "0,720,1,degrees")] public float TurnDegreesPerSecond { get; set; }
 
     [ExportGroup("Defense")]
+    [Export] public float[] DamageResistancePercent { get; set; } = System.Array.Empty<float>();
+
+    // Deprecated serialized fields retained for loading older definitions.
     [Export] public string ArmourClass { get; set; } = "Light";
     [Export] public float Health { get; set; } = 100f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float Armour { get; set; }

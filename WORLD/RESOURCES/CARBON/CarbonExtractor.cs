@@ -47,8 +47,7 @@ internal sealed class CarbonExtractor : CommandStructure
         Id = "carbon_extractor",
         DisplayName = "Carbon Extractor",
         Health = settings.Health,
-        ArmourClass = settings.ArmourClass,
-        Armour = settings.Armour,
+        DamageResistancePercent = settings.DamageResistancePercent,
         AttacksSoldiers = false
     };
 

@@ -16,7 +16,6 @@ SizeMultiplier = 1.242
 SizeTier = 2.0
 Speed = 2.7
 TurnDegreesPerSecond = 180.0
-ArmourClass = "Medium"
 Health = 260.0
 ChargeResistance = 1.2
 Damage = 18.0

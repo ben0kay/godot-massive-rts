@@ -70,9 +70,9 @@ internal static class BattleRatingCalculator
             }
             if (stats.Trample.Enabled)
                 extra += primary * Math.Min(.25, .03 * stats.Trample.MaxHits * stats.Trample.DamageMultiplier);
-            if (stats.FirstHitMultiplier > 1)
-                extra += primary * (stats.FirstHitMultiplier - 1) * .20;
-            if (stats.MeleeBonusTarget >= 0)
+            if (stats.Conditional.FirstHitMultiplier > 1)
+                extra += primary * (stats.Conditional.FirstHitMultiplier - 1) * .20;
+            if (stats.Conditional.MeleeBonusTarget >= 0)
                 extra += primary * (stats.MeleeBonusMultiplier - 1) * .10;
         }
         else if (stats.TargetsStructures)
