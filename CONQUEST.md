@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Design date:** 2026-11-28  
-**Status:** Proposed. The Conquest menu placeholder exists; the strategic campaign and persistent territorial base system described here are not implemented. This document is a planning brief, not authorization to implement every phase.
+**Status:** CONQUEST1 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
 
 ## 1. Vision and mode boundaries
 
@@ -154,7 +154,7 @@ These phases are independently reviewable. Do not implement later phases without
 
 ## 11. CONQUEST1 — First Codex implementation brief
 
-Implement only after the owner asks to start CONQUEST1.
+The foundation uses automatic New/Continue per profile and a cancellable pending encounter. Canceling withdraws the order before movement or ownership changes.
 
 - Replace the Conquest placeholder under Profile → Campaign → Conquest with an interactive strategic map using existing menu conventions. Provide New/Continue or equivalent safe profile-local entry and return to Campaign.
 - Create a small deterministic handcrafted prototype with about 12 connected irregular territories, a Blue player army, Red opposing army and neutral regions; include simple illustrative biome metadata and ownership colors.

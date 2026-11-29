@@ -10,6 +10,7 @@ internal static class MenuNavigation
     public const string Boot = "res://UI/Menus/BootScreen.tscn";
     public const string Main = "res://UI/Menus/MainMenu.tscn";
     public const string Campaign = "res://UI/Menus/CampaignMenu.tscn";
+    public const string Conquest = "res://LEVELS/Conquest/Conquest.tscn";
     public const string Options = "res://UI/Menus/OptionsMenu.tscn";
 
     public static void Open(Node source, string path)

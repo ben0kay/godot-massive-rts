@@ -8,7 +8,7 @@ namespace MassiveRts;
 
 public partial class FrontMenu : Control
 {
-    public enum MenuScreen { Boot, Main, Campaign, Options, Skirmishes, FortressDefense, About, Conquest, Missions }
+    public enum MenuScreen { Boot, Main, Campaign, Options, Skirmishes, FortressDefense, About, Missions = 8 }
     [Export] public MenuScreen Screen { get; set; }
     internal string ReturnCampaignId { get; set; }
     private VBoxContainer campaignModes;
@@ -38,7 +38,6 @@ public partial class FrontMenu : Control
             MenuScreen.Boot => "Select Profile",
             MenuScreen.Main => "Godot Massive RTS",
             MenuScreen.Campaign => "Campaign",
-            MenuScreen.Conquest => "Conquest",
             MenuScreen.Missions => "Missions",
             MenuScreen.Skirmishes => "Skirmishes",
             MenuScreen.FortressDefense => "Fortress Defense",
@@ -59,13 +58,9 @@ public partial class FrontMenu : Control
             case MenuScreen.Boot: BuildBoot(); break;
             case MenuScreen.Main: BuildMain(); break;
             case MenuScreen.Campaign:
-                AddButton("Conquest", () => MenuNavigation.OpenMode(this, MenuScreen.Conquest), UIButtonStyle.Primary).GrabFocus();
+                AddButton("Conquest", () => MenuNavigation.Open(this, MenuNavigation.Conquest), UIButtonStyle.Primary).GrabFocus();
                 AddButton("Missions", () => MenuNavigation.OpenMode(this, MenuScreen.Missions), UIButtonStyle.Primary);
                 AddButton("Back", Back);
-                break;
-            case MenuScreen.Conquest:
-                content.AddChild(MenuLayout.Label("The territory-map campaign is planned.", muted: true));
-                AddButton("Back", Back).GrabFocus();
                 break;
             case MenuScreen.Missions: BuildCampaign(); break;
             case MenuScreen.FortressDefense: BuildCampaign(); break;
@@ -353,7 +348,7 @@ public partial class FrontMenu : Control
             Report("");
             lastModeButton?.GrabFocus();
         }
-        else if (Screen is MenuScreen.Conquest or MenuScreen.Missions)
+        else if (Screen == MenuScreen.Missions)
             MenuNavigation.Open(this, MenuNavigation.Campaign);
         else MenuNavigation.Open(this, MenuNavigation.Main);
     }

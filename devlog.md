@@ -908,3 +908,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Increased directional slope contrast on Steel Slate and Industrial ground for readability at battle zoom. Awaiting Godot visual validation.
 
 - 2026-11-28 — EARTH1 — Added Natural Earth base terrain with seamless world-space soil/gravel, mipmapped detail and slope shading, selected initially for new editor levels. Existing map styles, terrain geometry and painted overlays unchanged. Source review only; owner Godot shader/visual/GPU validation pending.
+
+- 2026-11-28 — CONQUEST1 — Replaced the Campaign placeholder with a 12-territory strategic map, commander rosters, adjacent movement, captures, turns, cancellable hostile encounters and atomic profile saves. Source checks passed. Godot .NET gameplay validation pending.

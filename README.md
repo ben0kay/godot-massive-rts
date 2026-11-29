@@ -4,7 +4,7 @@
 
 Compose armies, paint their formations onto a battlefield, issue opening orders and watch thousands of autonomous ground units and aircraft fight. The emphasis is on mass-army spectacle, tactical experimentation, readable combat and smooth performance rather than intensive individual-unit micromanagement.
 
-> **Development status — 2026-11-28:** The project has progressed beyond the original BENCH0 prototype. Shared battle simulation, a 22-unit catalogue, tactical encounters, Fortress Defense, map/entity authoring, procedural terrain and numerous combat/visual systems are source implemented. Campaign progression is evolving; the Conquest territory map is planned and currently has a placeholder menu. Individual features remain subject to owner gameplay, visual and performance validation. No hardware FPS or maximum playable army size is guaranteed.
+> **Development status — 2026-11-28:** The project has progressed beyond the original BENCH0 prototype. Shared battle simulation, a 22-unit catalogue, tactical encounters, Fortress Defense, map/entity authoring, procedural terrain and numerous combat/visual systems are source implemented. Campaign progression is evolving; the Conquest strategic foundation is source implemented. Individual features remain subject to owner gameplay, visual and performance validation. No hardware FPS or maximum playable army size is guaranteed.
 
 ## Vision
 
@@ -14,7 +14,7 @@ Inspired by the mass-army spectacle of *We March as One* and the accessible tact
 - **Creative battle authoring:** paint armies, sculpt terrain, build fortified positions, set opening orders and experiment with different compositions and terrain.
 - **Tactical depth without excessive micromanagement:** positioning, unit counters, terrain, chokepoints, support coverage and army composition influence the outcome.
 - **Distinctive minimalist sci-fi presentation:** geometric silhouettes, faction-colored armor, faceted mechanical models, gunmetal structures and readable combat effects.
-- **Multiple strategic experiences:** standalone tactical battles, authored missions, longer base-defense games and a future territory-conquest campaign.
+- **Multiple strategic experiences:** standalone tactical battles, authored missions, longer base-defense games and a territory-conquest campaign.
 
 The long-term ambition is to support tens of thousands of units, with 100,000 as a stretch benchmark workload rather than a promised playable count. Gameplay, readability and measured performance take priority over decorative complexity.
 
@@ -40,7 +40,7 @@ The current player-facing menu separates Campaign, Skirmishes and Fortress Defen
 
 | Mode | Intended experience | Current development state |
 | --- | --- | --- |
-| **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | Menu placeholder; strategic territory map and encounter/result loop planned. |
+| **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST1 source implemented with a 12-territory map, adjacent moves, captures, turns, pending encounters and profile saves. Battle resolution is planned. |
 | **Campaign → Missions** | Authored Clash, Offense and Defense missions. Starting armies, mission-specific credit allowances, unit purchases and upgrades. | Menu and authoring destinations exist; reuses existing campaign systems. Mission-specific economy and progression still need alignment with the end goal. |
 | **Skirmishes — Instant Action** | Build a temporary Blue army on the briefing screen with level-authored Credits, then deploy against authored opponents. Fixed-roster challenges remain available. | Budget sliders reuse Fabricator prices. Skirmish purchases are local to the attempt. Scenario content and gameplay validation ongoing. |
 | **Fortress Defense** | Build and defend a Citadel through escalating waves, using Carbon, workers, production and defenses. | Existing playable command mode and authoring tools; continued gameplay and performance development. |
@@ -176,7 +176,7 @@ The current foundation is the shared simulation and authoring tools. The next st
 - Continue tuning mass-battle performance, navigation, separation, targeting, unit balance and visual readability.
 - Expand authored Skirmishes and validate the short Clash, Offense and Defense encounter loops.
 - Align the existing Missions campaign with its intended mission-specific starting armies, credit allowances, upgrade rules and progression.
-- Prototype Conquest with a small connected territory map, participating army stacks, one fortress and shared live/auto-resolved battle results before expanding its scope.
+- Validate the [Conquest strategic foundation](GAMEPLAY/CONQUEST/README.md). Later phases cover strategic AI, battle resolution and persistent settlements.
 - Continue Fortress Defense production, commands, wave content and mode-specific integration as requested.
 
 See [endgoal.md](endgoal.md) for the authoritative future design. Historical milestone plans and feature READMEs may predate current implementations; inspect actual source and recent development history before treating old status labels as authoritative.
