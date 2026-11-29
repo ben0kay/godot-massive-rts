@@ -4,10 +4,11 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum LiveOrder { Move, AttackMove, Halt, Guard, Return, Counterattack, Flank, Pincer, Focus, Auto, StandGround, GuardArea, Bombard }
+internal enum LiveOrder { Move, AttackMove, Halt, Guard, Return, Counterattack, Pincer, Focus, Auto, StandGround, GuardArea, Bombard }
 
 internal sealed class LiveTacticalOrders
 {
+    internal const int MaxWaypoints = 12;
     internal sealed record Route(Vector3[] Points, Vector3 Center, float ArrivalRadius = 0);
     private sealed class Entry
     {
@@ -44,12 +45,52 @@ internal sealed class LiveTacticalOrders
         pending[id] = (kind, route, target, structure, offset, stopRadius);
     }
 
-    public bool Feedback(int id, out (Route Route, StructureHealth Structure, int Target) group, out Vector3 point, out LiveOrder kind)
+    // Pending replacements take precedence; extending a route never resets its current leg.
+    internal bool TryWaypointRoute(int id, out Route route, out Vector3 offset)
+    {
+        route = null;
+        offset = default;
+        if (pending.TryGetValue(id, out var queued))
+        {
+            if (queued.Kind is not (LiveOrder.Move or LiveOrder.AttackMove)) return false;
+            route = queued.Route;
+            offset = queued.Offset;
+        }
+        else if (active.TryGetValue(id, out var entry) && entry.Kind is LiveOrder.Move or LiveOrder.AttackMove)
+        {
+            route = entry.Route;
+            offset = entry.Offset;
+        }
+        return route != null;
+    }
+
+    internal void ExtendWaypointRoute(int id, Route route)
+    {
+        if (pending.TryGetValue(id, out var queued))
+            pending[id] = (queued.Kind, route, queued.Target, queued.Structure, queued.Offset, queued.StopRadius);
+        else if (active.TryGetValue(id, out var entry))
+        {
+            entry.Route = route;
+            entry.Stalled = 0;
+        }
+    }
+
+    public bool Feedback(int id, out (Route Route, StructureHealth Structure, int Target) group,
+        out Vector3 point, out LiveOrder kind, out int leg)
     {
         group = default;
         point = default;
         kind = default;
-        if (!active.TryGetValue(id, out var entry) || pending.ContainsKey(id)) return false;
+        leg = 0;
+        if (pending.TryGetValue(id, out var queued))
+        {
+            if (queued.Route == null) return false;
+            kind = queued.Kind;
+            group = (queued.Route, null, -1);
+            point = units.OnTerrain(queued.Route.Points[0] + queued.Offset);
+            return true;
+        }
+        if (!active.TryGetValue(id, out var entry)) return false;
         kind = entry.Kind;
         if (kind == LiveOrder.Focus && FocusValid(entry))
         {
@@ -65,7 +106,8 @@ internal sealed class LiveTacticalOrders
         }
         if (entry.Route == null) return false;
         group = (entry.Route, null, -1);
-        point = units.OnTerrain(entry.Route.Points[^1] + entry.Offset);
+        leg = entry.Leg;
+        point = units.OnTerrain(entry.Route.Points[leg] + entry.Offset);
         return true;
     }
 
@@ -183,7 +225,7 @@ internal sealed class LiveTacticalOrders
     }
 
     private static bool TravellingSilently(LiveOrder? kind) =>
-        kind is LiveOrder.Move or LiveOrder.Flank or LiveOrder.Pincer or LiveOrder.StandGround or LiveOrder.GuardArea;
+        kind is LiveOrder.Move or LiveOrder.Pincer or LiveOrder.StandGround or LiveOrder.GuardArea;
     public bool SuppressWeapons(int id) => TravellingSilently(Kind(id));
     public bool IsFocus(int id) => Kind(id) == LiveOrder.Focus;
     public bool Holding(int id) => Kind(id) == LiveOrder.Halt;
@@ -216,8 +258,14 @@ internal sealed class LiveTacticalOrders
         }
         if (entry.Route == null) return false;
         var route = entry.Route.Points;
-        while (entry.Leg + 1 < route.Length && HorizontalDistance(position, route[entry.Leg] + entry.Offset) <= 2f)
+        // Cluster orders need individual arrival radii at intermediate waypoints too,
+        // otherwise a large army can jam around one exact point.
+        float passingRadius = entry.Route.ArrivalRadius > 0 ? Mathf.Max(2f, entry.StopRadius) : 2f;
+        while (entry.Leg + 1 < route.Length && HorizontalDistance(position, route[entry.Leg] + entry.Offset) <= passingRadius)
+        {
             entry.Leg++;
+            entry.Stalled = 0;
+        }
         goal = route[entry.Leg] + entry.Offset;
         final = entry.Leg + 1 == route.Length;
         return true;

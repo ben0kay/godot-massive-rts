@@ -84,3 +84,5 @@ Tiles show available counts, with unit names and the deployed/reserve breakdown
 on hover. The bottom-right Reserves control opens the per-unit reserve and arrival
 settings. Fight remains disabled until the existing deployment checks pass.
 The map's placement ghost continues to show valid brush positions.
+
+The tactical multi-selection dock also shows summed live BattleRating, HP-weighted health of currently selected survivors, and the number with veteran rank above zero. Click a type tile to filter the current selection to that type. The upper-right Battlefield Events dock is a static placeholder for future event publishing; no scanning or event processing is added.

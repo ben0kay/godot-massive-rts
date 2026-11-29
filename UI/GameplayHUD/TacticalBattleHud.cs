@@ -17,7 +17,7 @@ internal sealed partial class TacticalBattleHud : Control
     private static bool overviewExpanded = true;
     private readonly FactionReadout[] readouts = new FactionReadout[Factions.Count];
     private readonly List<byte> factions = new();
-    private VBoxContainer command, scenario, controls, overview, mapDock;
+    private VBoxContainer command, scenario, controls, overview, mapDock, eventsDock;
     private HBoxContainer commandRow, objectiveDock;
     private GridContainer overviewGrid;
     private Label clock, objectiveText, arrivals;
@@ -91,6 +91,12 @@ internal sealed partial class TacticalBattleHud : Control
         controlRow.AddChild(speedButton);
         withdrawButton = TacticalHudStyle.Button("Withdraw", "End the current battle", withdraw);
         controlRow.AddChild(withdrawButton);
+
+        eventsDock = Dock();
+        var eventsPanel = TacticalHudStyle.Panel(eventsDock, TacticalHudStyle.Silver);
+        eventsPanel.CustomMinimumSize = new Vector2(188, 0);
+        eventsPanel.AddChild(TacticalHudStyle.Label("BATTLEFIELD EVENTS", 11, TacticalHudStyle.Silver));
+        eventsPanel.AddChild(TacticalHudStyle.Label("No events recorded", 12, TacticalHudStyle.Text));
 
         overview = Dock();
         var sheet = TacticalHudStyle.Panel(overview, TacticalHudStyle.Silver);
@@ -199,7 +205,7 @@ internal sealed partial class TacticalBattleHud : Control
     private void Arrange()
     {
         if (mapDock == null) return;
-        foreach (var dock in new[] { command, scenario, controls, overview, mapDock }) dock.ResetSize();
+        foreach (var dock in new[] { command, scenario, controls, overview, mapDock, eventsDock }) dock.ResetSize();
         const float margin = 12;
         scenario.Position = new Vector2(margin, margin);
         controls.Position = new Vector2(Size.X - controls.Size.X - margin, margin);
@@ -208,6 +214,11 @@ internal sealed partial class TacticalBattleHud : Control
             Size.X * .5f + command.Size.X * .5f > controls.Position.X - margin)
             top += Mathf.Max(scenario.Size.Y, controls.Size.Y) + margin;
         command.Position = new Vector2((Size.X - command.Size.X) * .5f, top);
+        float eventY = controls.Position.Y + controls.Size.Y + 8;
+        float eventX = Size.X - eventsDock.Size.X - margin;
+        if (eventX < command.Position.X + command.Size.X + margin)
+            eventY = Mathf.Max(eventY, command.Position.Y + command.Size.Y + 8);
+        eventsDock.Position = new Vector2(eventX, eventY);
         overview.Position = new Vector2(margin, Size.Y - overview.Size.Y - margin);
         mapDock.Position = Size - mapDock.Size - Vector2.One * margin;
         ArrangeSelectionDock();

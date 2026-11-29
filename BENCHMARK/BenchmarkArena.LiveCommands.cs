@@ -19,7 +19,6 @@ public partial class BenchmarkArena
     private bool liveAdd;
     private Vector3? liveDestination;
     private (LiveTacticalOrders.Route Route, int[] Ids)[] livePreview;
-    private int flankSide = 1;
     private LiveTacticalOrders.Route[] livePreviewRoutes;
 
     private void StartLiveCommands()
@@ -35,18 +34,24 @@ public partial class BenchmarkArena
         dock.Position -= new Vector2(0, 12);
         liveBar = dock;
         liveSelectionDock = tacticalHud.AddSelectionDock(dock);
+        liveSelectionDock.FilterRequested += type =>
+        {
+            liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id) || units.Type[id] != type);
+            CancelRightGesture();
+            CancelLivePreview();
+            RefreshLiveSelection();
+        };
         var panel = TacticalHudStyle.Panel(dock, TacticalHudStyle.Silver);
         liveCount = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
         panel.AddChild(liveCount);
         var row = new GridContainer { Columns = 5, MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.AddChild(row);
-        Add(LiveOrder.Move, "↑ Move", "Click a destination. Quick right-click ground also moves, and right-drag lays out a formation.");
+        Add(LiveOrder.Move, "↑ Move", "Click a destination. Quick right-click moves; Shift + right-click appends a waypoint; right-drag lays out a formation.");
         Add(LiveOrder.AttackMove, "↗ Attack Move", "Engage nearby enemies along the route, then resume movement.");
         Add(LiveOrder.Halt, "■ Halt", "Stop and fight only within weapon reach.");
         Add(LiveOrder.Guard, "◇ Guard", "Engage enemies near the current post.");
         Add(LiveOrder.Return, "↶ Guard & Return", "Return to the post after each engagement.");
         Add(LiveOrder.Counterattack, "⇥ Counterattack", "Guard until the first engagement ends, then auto attack.");
-        Add(LiveOrder.Flank, "↪ Flank", "Click a destination. Right-click to swap sides, then click again to confirm.");
         Add(LiveOrder.Pincer, "⇉ Pincer", "Click a destination to preview both wings, then click again to confirm.");
         Add(LiveOrder.Focus, "⊕ Focus Target", "Click an enemy ground unit or structure to focus it.");
         Add(LiveOrder.Auto, "Auto Attack", "Clear orders and resume autonomous combat.");
@@ -124,8 +129,7 @@ public partial class BenchmarkArena
         tacticalHud?.ArrangeSelectionDock();
         if (!liveBar.Visible) return;
         liveCount.Text = $"{liveSelection.Count:N0} selected";
-        liveStatus.Text = message ?? string.Join(", ",
-            liveSelection.GroupBy(id => units.Type[id]).Select(group => $"{catalog[group.Key].Name} ×{group.Count():N0}"));
+        liveStatus.Text = message ?? "Shift + right-click · Add waypoint";
     }
 
     private void HighlightLiveTool()
@@ -322,8 +326,8 @@ public partial class BenchmarkArena
         {
             int[] members = groups[wing];
             Vector3 origin = LiveCenter(members);
-            bool lateral = kind is LiveOrder.Flank or LiveOrder.Pincer;
-            int sign = kind == LiveOrder.Pincer ? (wing == 0 ? -1 : 1) : flankSide;
+            bool lateral = kind == LiveOrder.Pincer;
+            int sign = wing == 0 ? -1 : 1;
             float width = 0;
             foreach (int id in members)
                 width = Mathf.Max(width, Mathf.Abs((units.Position[id] - origin).Dot(side)) * .72f + catalog[units.Type[id]].Footprint);
@@ -331,14 +335,14 @@ public partial class BenchmarkArena
             Vector3[] points = lateral ? FindApproach(members, origin, final, side * sign, width) : new[] { final };
             if (points == null)
             {
-                RefreshLiveSelection("No clear lateral approach for this formation. Try a different target or flank side.");
+                RefreshLiveSelection("No clear lateral approach for this formation. Try a different target.");
                 return false;
             }
             preview[wing] = (new LiveTacticalOrders.Route(points, origin), members);
         }
         livePreview = preview;
         livePreviewRoutes = preview.Select(wing => wing.Route).ToArray();
-        RefreshLiveSelection(kind == LiveOrder.Flank ? "Click to confirm · Right-click swaps approach" : "Click to confirm both wings");
+        RefreshLiveSelection("Click to confirm both wings");
         return true;
     }
 

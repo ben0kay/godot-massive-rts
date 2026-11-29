@@ -17,7 +17,7 @@ internal sealed partial class LiveCommandOverlay : Node2D
     private Vector3 pingPoint;
     private ulong pingTime;
     private bool hasPing;
-    private readonly Dictionary<(LiveTacticalOrders.Route Route, StructureHealth Structure, int Target), (Vector3 From, Vector3 To, int Count, LiveOrder Kind)> lines = new();
+    private readonly Dictionary<(LiveTacticalOrders.Route Route, StructureHealth Structure, int Target, int Leg, LiveOrder Kind), (Vector3 From, Vector3 To, int Count, LiveOrder Kind)> lines = new();
     internal Action<LiveCommandOverlay> Gesture { get; set; }
 
     internal void Ping(Vector3 point)
@@ -101,7 +101,7 @@ internal sealed partial class LiveCommandOverlay : Node2D
             string glyph = units.LiveOrders.Kind(id) switch
             {
                 LiveOrder.Move => "↑", LiveOrder.AttackMove => "↗", LiveOrder.Halt => "■", LiveOrder.Guard => "◇",
-                LiveOrder.Return => "↶", LiveOrder.Counterattack => "⇥", LiveOrder.Flank => "↪", LiveOrder.Pincer => "⇉",
+                LiveOrder.Return => "↶", LiveOrder.Counterattack => "⇥", LiveOrder.Pincer => "⇉",
                 LiveOrder.Focus => "⊕", LiveOrder.Bombard => "◎", LiveOrder.StandGround => "▣",
                 LiveOrder.GuardArea => "◈", _ => ""
             };
@@ -122,24 +122,39 @@ internal sealed partial class LiveCommandOverlay : Node2D
         foreach (int id in selection)
         {
             if (++inspected > 1024) break;
-            if (!units.LiveOrders.Controls(id) || !units.LiveOrders.Feedback(id, out var group, out var target, out var kind))
+            if (!units.LiveOrders.Controls(id) || !units.LiveOrders.Feedback(id, out var group, out var target, out var kind, out int leg))
                 continue;
-            if (!lines.TryGetValue(group, out var line) && lines.Count >= 16) continue;
-            lines[group] = (line.From + units.Position[id] + Vector3.Up * .4f, line.To + target, line.Count + 1, kind);
+            var key = (group.Route, group.Structure, group.Target, leg, kind);
+            if (!lines.TryGetValue(key, out var line) && lines.Count >= 16) continue;
+            lines[key] = (line.From + units.Position[id] + Vector3.Up * .4f, line.To + target, line.Count + 1, kind);
         }
         ulong now = Time.GetTicksMsec();
         float pulse = .55f + .27f * Mathf.Sin(now * .008f);
         float directionPhase = (now % 1500UL) / 1500f;
-        foreach (var line in lines.Values)
+        foreach (var (key, line) in lines)
         {
             Vector3 origin = line.From / line.Count;
             Vector3 destination = line.To / line.Count;
             if (camera.IsPositionBehind(origin) || camera.IsPositionBehind(destination)) continue;
             Vector2 from = camera.UnprojectPosition(origin), to = camera.UnprojectPosition(destination);
             bool focus = line.Kind == LiveOrder.Focus;
-            Color color = focus ? new Color(1f, .28f, .3f, pulse) : new Color(1f, 1f, 1f, .38f);
-            DrawLine(from, to, color, line.Count > 1 ? 2 : 1, true);
+            Color color = OrderColor(line.Kind, pulse);
+            DrawOrderSegment(from, to, color, line.Kind, line.Count > 1 ? 2 : 1);
             DrawDirectionArrow(from, to, color, directionPhase);
+            if (key.Route is { } route && route.Points.Length > 1)
+            {
+                Vector3 offset = destination - route.Points[key.Leg];
+                DrawWaypoint(to, key.Leg + 1, color);
+                for (int i = key.Leg + 1; i < route.Points.Length; i++)
+                {
+                    Vector3 point = route.Points[i] + offset;
+                    if (camera.IsPositionBehind(point)) break;
+                    Vector2 next = camera.UnprojectPosition(point);
+                    DrawOrderSegment(to, next, color, line.Kind, 1);
+                    DrawWaypoint(next, i + 1, color);
+                    to = next;
+                }
+            }
             if (focus)
             {
                 DrawArc(to, 9, 0, Mathf.Tau, 20, color, 1.4f, true);
@@ -149,6 +164,35 @@ internal sealed partial class LiveCommandOverlay : Node2D
             else if (line.Kind == LiveOrder.Bombard)
                 DrawGroundRing(destination, 2.7f, new Color("ffc57b"));
         }
+    }
+
+    private static Color OrderColor(LiveOrder kind, float pulse) => kind switch
+    {
+        LiveOrder.Focus => new Color(1f, .28f, .3f, pulse),
+        LiveOrder.AttackMove => new Color(.98f, .68f, .30f, .55f),
+        LiveOrder.Pincer => new Color(.36f, .78f, .88f, .55f),
+        LiveOrder.GuardArea or LiveOrder.Return => new Color(.46f, .80f, .56f, .52f),
+        LiveOrder.StandGround => new Color(.70f, .76f, .95f, .50f),
+        LiveOrder.Bombard => new Color(1f, .53f, .29f, .55f),
+        _ => new Color(.85f, .90f, .96f, .42f)
+    };
+
+    private void DrawOrderSegment(Vector2 from, Vector2 to, Color color, LiveOrder kind, float width)
+    {
+        if (kind is LiveOrder.AttackMove or LiveOrder.Pincer or LiveOrder.GuardArea or LiveOrder.Return or LiveOrder.Bombard)
+            DrawDashedLine(from, to, color, width, 8f);
+        else DrawLine(from, to, color, width, true);
+    }
+
+    private void DrawWaypoint(Vector2 point, int number, Color color)
+    {
+        if (!GetViewportRect().HasPoint(point)) return;
+        DrawCircle(point, 9, new Color("102333dd"), antialiased: true);
+        DrawArc(point, 9, 0, Mathf.Tau, 16, new Color(color, .8f), 1, true);
+        string text = number.ToString();
+        var font = ThemeDB.FallbackFont;
+        float width = font.GetStringSize(text, fontSize: 10).X;
+        DrawString(font, point + new Vector2(-width * .5f, 4), text, fontSize: 10, modulate: new Color(color, .9f));
     }
 
     // One faint travelling chevron per existing shared line, not per unit.

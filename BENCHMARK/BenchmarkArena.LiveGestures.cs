@@ -1,5 +1,6 @@
 // Handles clicks, formation drags, and radial orders for points or drawn formations.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -11,11 +12,11 @@ public partial class BenchmarkArena
     private RightGesture rightGesture;
     private static readonly LiveOrder[] RadialOrders =
     {
-        LiveOrder.AttackMove, LiveOrder.Bombard, LiveOrder.StandGround, LiveOrder.GuardArea, LiveOrder.Flank, LiveOrder.Pincer
+        LiveOrder.AttackMove, LiveOrder.Bombard, LiveOrder.StandGround, LiveOrder.GuardArea, LiveOrder.Pincer
     };
     private static readonly string[] RadialLabels =
     {
-        "Attack Move", "Bombard", "Stand Ground", "Guard Area", "Flank", "Pincer"
+        "Attack Move", "Bombard", "Stand Ground", "Guard Area", "Pincer"
     };
     private static readonly LiveOrder[] FormationOrders =
     {
@@ -37,13 +38,6 @@ public partial class BenchmarkArena
         if (mouse.Pressed)
         {
             if (liveSelection.Count == 0 || liveDrag.HasValue) return false;
-            if (liveTool == LiveOrder.Flank && liveDestination is { } end)
-            {
-                flankSide *= -1;
-                PreviewLive(LiveOrder.Flank, end);
-                rightGesture = RightGesture.Consumed;
-                return true;
-            }
             if (liveTool != null)
             {
                 CancelLivePreview();
@@ -60,10 +54,13 @@ public partial class BenchmarkArena
         }
         if (rightGesture == RightGesture.None) return false;
         UpdateRightGesture(mouse.Position);
-        if (rightGesture == RightGesture.Pending && HeldLongEnough()) OpenRadial();
+        if (rightGesture == RightGesture.Pending && !gestureFreeform && HeldLongEnough()) OpenRadial();
         switch (rightGesture)
         {
-            case RightGesture.Pending: ContextClick(rightPress); break;
+            case RightGesture.Pending:
+                if (gestureFreeform) AppendLiveWaypoint(rightGround);
+                else ContextClick(rightPress);
+                break;
             case RightGesture.Radial:
                 int sector = RadialSector(RadialOrders.Length);
                 if (sector >= 0) IssueRadial(RadialOrders[sector]);
@@ -90,7 +87,7 @@ public partial class BenchmarkArena
             CancelRightGesture();
             return;
         }
-        if (rightGesture == RightGesture.Pending && HeldLongEnough()) OpenRadial();
+        if (rightGesture == RightGesture.Pending && !gestureFreeform && HeldLongEnough()) OpenRadial();
         if (rightGesture == RightGesture.Formation && formationValid &&
             Time.GetTicksMsec() - formationRestAt >= Config.LiveRadialHoldSeconds * 1000)
         {
@@ -149,7 +146,7 @@ public partial class BenchmarkArena
     private void IssueRadial(LiveOrder kind)
     {
         if (RadialBlocked(kind) is { } reason) { RefreshLiveSelection(reason); return; }
-        if (kind is LiveOrder.Flank or LiveOrder.Pincer)
+        if (kind == LiveOrder.Pincer)
         {
             liveTool = kind;
             PreviewLive(kind, rightGround);
@@ -170,6 +167,65 @@ public partial class BenchmarkArena
         int target = PickSoldier(screen, friendly: false);
         if (target >= 0) IssueLive(LiveOrder.Focus, target: target);
         else IssueCluster(LiveOrder.Move, rightGround);
+    }
+
+    // =========================================================
+    // Append once per distinct shared route, preserving current legs and formation offsets.
+    private void AppendLiveWaypoint(Vector3 target)
+    {
+        if (!InsideLiveMap(target)) return;
+        target = units.OnTerrain(target);
+        var extended = new Dictionary<LiveTacticalOrders.Route, LiveTacticalOrders.Route>();
+        var fresh = new List<int>();
+        int added = 0, excluded = 0;
+        foreach (int id in liveSelection)
+        {
+            if (!units.LiveOrders.Controls(id)) continue;
+            if (!units.LiveOrders.TryWaypointRoute(id, out var route, out var offset))
+            {
+                fresh.Add(id);
+                continue;
+            }
+            if (route.Points.Length >= LiveTacticalOrders.MaxWaypoints ||
+                !ValidGroundPoint(target + offset, catalog[units.Type[id]]))
+            { excluded++; continue; }
+            if (!extended.TryGetValue(route, out var next))
+            {
+                var points = new Vector3[route.Points.Length + 1];
+                route.Points.CopyTo(points, 0);
+                points[^1] = target;
+                extended.Add(route, next = route with { Points = points });
+            }
+            units.LiveOrders.ExtendWaypointRoute(id, next);
+            added++;
+        }
+        // Units without an existing move/attack-move begin a shared ordinary move.
+        if (fresh.Count > 0)
+        {
+            fresh.Sort();
+            float area = 0;
+            foreach (int id in fresh)
+            {
+                float radius = catalog[units.Type[id]].Footprint + .15f;
+                area += radius * radius;
+            }
+            float arrival = fresh.Count > 1 ? Mathf.Sqrt(area / .68f) : 0;
+            var route = new LiveTacticalOrders.Route(new[] { target }, LiveCenter(fresh.ToArray()), arrival);
+            float filled = 0;
+            foreach (int id in fresh)
+            {
+                var stats = catalog[units.Type[id]];
+                if (!ValidGroundPoint(target, stats)) { excluded++; continue; }
+                float radius = stats.Footprint + .15f;
+                filled += radius * radius;
+                float stop = arrival > 0 ? Mathf.Max(0, Mathf.Sqrt(filled / .68f) - radius) : 0;
+                units.LiveOrders.Queue(id, LiveOrder.Move, route, -1, null, Vector3.Zero, stop);
+                added++;
+            }
+        }
+        if (added > 0) liveOverlay.Ping(target);
+        RefreshLiveSelection($"Waypoint · {added:N0} ordered" +
+            (excluded > 0 ? $" · {excluded:N0} blocked or route full" : ""));
     }
 
     private bool InsideLiveMap(Vector3 point) => Mathf.Abs(point.X) <= BattleBoundary && Mathf.Abs(point.Z) <= BattleBoundary;

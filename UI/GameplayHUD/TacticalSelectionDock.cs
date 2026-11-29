@@ -8,7 +8,11 @@ namespace MassiveRts;
 internal sealed partial class TacticalSelectionDock : VBoxContainer
 {
     private readonly Dictionary<byte, Mesh> portraits = new();
-    private Label title, stats, combinedKills;
+    private Label title, stats, combinedKills, strength, groupHealth, veterans;
+    private ProgressBar healthBar;
+    internal event Action<byte> FilterRequested;
+    private long previousStrength = -1;
+    private int previousHealth = -1, previousVeterans = -1;
     private VBoxContainer groupDetail;
     private GridContainer composition;
     private readonly int[] typeCounts = new int[256], previousCounts = new int[256];
@@ -51,6 +55,16 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         panel.AddChild(groupDetail);
         combinedKills = TacticalHudStyle.Label("", 13, TacticalHudStyle.Text);
         groupDetail.AddChild(combinedKills);
+        strength = TacticalHudStyle.Label("", 12, Factions.Color(Factions.Blue).Lightened(.3f));
+        groupDetail.AddChild(strength);
+        groupHealth = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
+        groupDetail.AddChild(groupHealth);
+        healthBar = new ProgressBar { MaxValue = 100, ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 5), MouseFilter = MouseFilterEnum.Ignore };
+        healthBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color("6eb69a") });
+        groupDetail.AddChild(healthBar);
+        veterans = TacticalHudStyle.Label("", 12, new Color("dfc17c"));
+        groupDetail.AddChild(veterans);
         composition = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
         composition.AddThemeConstantOverride("h_separation", 8);
         composition.AddThemeConstantOverride("v_separation", 3);
@@ -116,11 +130,36 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             TacticalHudStyle.Set(title, $"{selected.Count:N0} units selected");
         }
         Array.Clear(typeCounts);
-        long kills = 0;
+        long kills = 0, rating = 0;
+        double hp = 0, maximum = 0;
+        int veteranCount = 0;
         foreach (int id in selected)
         {
-            typeCounts[units.Type[id]]++;
+            byte type = units.Type[id];
+            typeCounts[type]++;
             kills += units.KillCount(id);
+            rating += units.Catalog.BattleRating(type);
+            float maxHealth = units.Catalog[type].Health;
+            maximum += maxHealth;
+            hp += Math.Clamp(units.Health[id] / units.AttackMultiplier(id), 0f, maxHealth);
+            if (units.VeteranRank(id) > 0) veteranCount++;
+        }
+        int health = maximum > 0 ? Mathf.RoundToInt((float)(hp * 100 / maximum)) : 0;
+        if (rating != previousStrength)
+        {
+            previousStrength = rating;
+            TacticalHudStyle.Set(strength, $"Strength  {rating:N0}");
+        }
+        if (health != previousHealth)
+        {
+            previousHealth = health;
+            TacticalHudStyle.Set(groupHealth, $"Army health  {health}%");
+            healthBar.Value = health;
+        }
+        if (veteranCount != previousVeterans)
+        {
+            previousVeterans = veteranCount;
+            TacticalHudStyle.Set(veterans, $"Veterans  {veteranCount:N0}");
         }
         if (kills != previousKills)
         {
@@ -146,6 +185,17 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                     CustomMinimumSize = new Vector2(80, 24)
                 };
                 row.AddThemeConstantOverride("separation", 4);
+                byte filterType = (byte)type;
+                row.MouseFilter = MouseFilterEnum.Stop;
+                row.MouseDefaultCursorShape = CursorShape.PointingHand;
+                row.GuiInput += input =>
+                {
+                    if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                    {
+                        row.AcceptEvent();
+                        FilterRequested?.Invoke(filterType);
+                    }
+                };
                 var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
                 icon.SetAircraft(units.Catalog.Definition(type));
                 icon.SetColor(Factions.Color(Factions.Blue));
@@ -164,7 +214,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                 typeLabels[type] = quantity;
             }
             TacticalHudStyle.Set(typeLabels[type], $"×{count:N0}");
-            typeRows[type].TooltipText = $"{units.Catalog[type].Name} ×{count:N0}";
+            typeRows[type].TooltipText = $"{units.Catalog[type].Name} ×{count:N0} · Click to select only this type";
             typeRows[type].Show();
         }
     }
