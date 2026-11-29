@@ -51,18 +51,38 @@ public sealed class DeploymentLayout
     public ObstacleLayout Obstacles { get; private set; }
 
     // =========================================================
-    internal static IEnumerable<Vector2I> RectangleSoldierSlots(ObstacleRectangle area, float spread, float footprint)
+    internal static IEnumerable<Vector2I> RectangleSoldierSlots(ObstacleRectangle area, float spread, float footprint,
+        bool evenlySpaced = false)
     {
         int subdivisions = SoldierSubdivisions;
+        float step = area.GridSize / subdivisions;
         int stride = Mathf.Max(1, Mathf.Max(Mathf.RoundToInt(spread * subdivisions),
-            Mathf.CeilToInt(footprint * 2f / (area.GridSize / subdivisions))));
+            Mathf.CeilToInt(footprint * 2f / step)));
         int spanX = area.Width * subdivisions - subdivisions / 2;
         int spanZ = area.Depth * subdivisions - subdivisions / 2;
-        if ((long)((spanX + stride - 1) / stride) * ((spanZ + stride - 1) / stride) > 100_000)
+        int startX = area.X * subdivisions, startZ = area.Z * subdivisions;
+        int countX = (spanX + stride - 1) / stride, countZ = (spanZ + stride - 1) / stride;
+        if (evenlySpaced)
+        {
+            // Soldier coordinates are measured from cell centers. Fit the full footprint
+            // inside the dragged rectangle before distributing the slots across it.
+            int inset = Mathf.CeilToInt(footprint / step);
+            stride = Mathf.Max(subdivisions, 2 * inset);
+            startX += inset - subdivisions / 2;
+            startZ += inset - subdivisions / 2;
+            spanX = area.Width * subdivisions - 2 * inset;
+            spanZ = area.Depth * subdivisions - 2 * inset;
+            countX = spanX < 0 ? 0 : spanX / stride + 1;
+            countZ = spanZ < 0 ? 0 : spanZ / stride + 1;
+        }
+        if ((long)countX * countZ > 100_000)
             throw new System.InvalidOperationException("Rectangle exceeds 100,000 placement positions. Use a smaller area or wider spacing.");
-        for (int z = 0; z < spanZ; z += stride)
-        for (int x = 0; x < spanX; x += stride)
-            yield return new Vector2I(area.X * subdivisions + x, area.Z * subdivisions + z);
+        for (int z = 0; z < countZ; z++)
+        for (int x = 0; x < countX; x++)
+            yield return new Vector2I(startX + Offset(x, countX, spanX), startZ + Offset(z, countZ, spanZ));
+
+        int Offset(int index, int count, int span) => !evenlySpaced ? index * stride :
+            count == 1 ? span / 2 : (int)((long)index * span / (count - 1));
     }
 
     public const int MaxBuildings = 64;

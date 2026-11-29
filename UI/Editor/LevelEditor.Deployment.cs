@@ -242,7 +242,7 @@ public partial class LevelEditor
         rectangleStart = null;
         cursor.Hide();
         WorldPoint(mouse.Position, out var last);
-        try { EditSoldierRectangle(RectangleArea(first, ClampedCell(last)), mouse.ButtonIndex == MouseButton.Right); }
+        try { EditSoldierRectangle(RectangleArea(first, ClampedCell(last)), mouse.ButtonIndex == MouseButton.Right, mouse.CtrlPressed); }
         catch (Exception error)
         {
             GD.PushError($"Soldier rectangle failed: {error}");
@@ -261,7 +261,7 @@ public partial class LevelEditor
     private static ObstacleRectangle RectangleArea(Vector2I a, Vector2I b) => new(
         Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(a.X - b.X) + 1, Math.Abs(a.Y - b.Y) + 1);
 
-    private void EditSoldierRectangle(ObstacleRectangle area, bool erase)
+    private void EditSoldierRectangle(ObstacleRectangle area, bool erase, bool evenlySpaced = false)
     {
         var groups = map.GetNode(UnitContainerName).GetChildren().OfType<CommandUnitPlacement>().ToArray();
         if (erase) { EraseRectangle(area, groups); return; }
@@ -294,7 +294,7 @@ public partial class LevelEditor
         var collision = editingReserve || blocked.Length == 0 ? null : new ObstacleField(blocked, half);
         Vector2 center = (area.Min + area.Max) * 0.5f;
         var offsets = new List<Vector2>();
-        foreach (var cell in DeploymentLayout.RectangleSoldierSlots(area, densityScale, radius))
+        foreach (var cell in DeploymentLayout.RectangleSoldierSlots(area, densityScale, radius, evenlySpaced))
         {
             var slot = new SoldierPlacement(cell.X, cell.Y, faction, type);
             var point = slot.Position();

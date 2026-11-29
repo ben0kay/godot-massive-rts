@@ -932,3 +932,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — TACTICAL-COMMANDS1 — Added live Blue ground selection, movement and guard orders, Flank, Pincer, Focus Target, and capped route and order feedback in short tactical campaigns and Skirmishes. Source reviewed. Godot .NET gameplay validation pending.
 
 - 2026-11-29 — TACTICAL-COMMANDS2 — Added contextual right-click, radial hold, shared formation drag, natural group arrival, terrain bombardment, and grouped command feedback. Source checked. Godot .NET gameplay validation pending.
+
+- 2026-11-29 — Added Ctrl-drag for evenly spaced unit rectangles in the Level Editor and battle deployment. Shared slot generation uses grid and footprint spacing. Source checked. Godot .NET validation pending.

@@ -310,7 +310,7 @@ public partial class LevelEditor
                     Heading(context, soldierPaintMode switch
                     {
                         SoldierPaintMode.Brush => "Click to paint. Right-click to erase.",
-                        SoldierPaintMode.Rectangle => "Drag to fill. Right-drag to erase.",
+                        SoldierPaintMode.Rectangle => "Drag to fill. Ctrl-drag for even spacing. Right-drag to erase.",
                         _ => "Click to place a formation."
                     }, 15);
                     break;
