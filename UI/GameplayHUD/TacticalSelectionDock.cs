@@ -103,9 +103,9 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         if (targetPriority != null)
         {
             int value = -1;
-            foreach (int id in selected)
+            foreach (int selectedId in selected)
             {
-                int current = units.TargetPriority(id);
+                int current = units.TargetPriority(selectedId);
                 if (value >= 0 && value != current) { value = TargetPriorityPicker.Mixed; break; }
                 value = current;
             }

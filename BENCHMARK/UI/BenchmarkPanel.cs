@@ -409,7 +409,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
 		darknessSlider = LabeledSlider(lightingControls, "Darkness", 100, InitialDarkness, 1, "%");
-		darknessSlider.FocusMode = FocusModeEnum.None;
+		darknessSlider.FocusMode = Control.FocusModeEnum.None;
 		darknessSlider.Scrollable = false;
 		darknessSlider.ValueChanged += value => DarknessChanged?.Invoke((float)value);
 		var nightDetection = new CheckButton { Text = "Darkness Affects Detection", ButtonPressed = InitialDarknessDetection };

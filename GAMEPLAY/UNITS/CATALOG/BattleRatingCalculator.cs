@@ -73,7 +73,7 @@ internal static class BattleRatingCalculator
             if (stats.Conditional.FirstHitMultiplier > 1)
                 extra += primary * (stats.Conditional.FirstHitMultiplier - 1) * .20;
             if (stats.Conditional.MeleeBonusTarget >= 0)
-                extra += primary * (stats.MeleeBonusMultiplier - 1) * .10;
+                extra += primary * (stats.Conditional.MeleeBonusMultiplier - 1) * .10;
         }
         else if (stats.TargetsStructures)
         {
