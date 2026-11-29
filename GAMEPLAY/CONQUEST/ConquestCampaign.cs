@@ -41,9 +41,9 @@ internal sealed partial record ConquestCampaign(int Version, string WorldId, int
     public static ConquestCampaign Create(string profileId)
     {
         var blue = new ConquestArmy("vanguard", "Vanguard Command", ConquestFaction.Blue, "haven", MovementAllowance,
-            new() { [UnitCatalog.CircleId] = 320, [UnitCatalog.TriangleId] = 120, [UnitCatalog.TankId] = 6 });
+            new() { [RuntimeUnitCatalog.CircleId] = 320, [RuntimeUnitCatalog.TriangleId] = 120, [RuntimeUnitCatalog.TankId] = 6 });
         var red = new ConquestArmy("iron-legion", "Iron Legion", ConquestFaction.Red, "iron", MovementAllowance,
-            new() { [UnitCatalog.SquareId] = 260, [UnitCatalog.ChevronId] = 18, [UnitCatalog.TankId] = 8 });
+            new() { [RuntimeUnitCatalog.SquareId] = 260, [RuntimeUnitCatalog.ChevronId] = 18, [RuntimeUnitCatalog.TankId] = 8 });
         return new ConquestCampaign(1, ConquestWorld.Id, ConquestWorld.Revision, profileId, 1, ConquestFaction.Blue,
             ConquestWorld.Territories.ToDictionary(item => item.Key, item => item.Value.InitialOwner),
             new() { [blue.Id] = blue, [red.Id] = red }, null).Upgrade();

@@ -21,8 +21,8 @@ internal sealed partial record ConquestCampaign
 
     public static IReadOnlyList<ConquestRecipe> Recipes { get; } = Array.AsReadOnly(new ConquestRecipe[]
     {
-        new(UnitCatalog.CircleId, 25, 250), new(UnitCatalog.TriangleId, 20, 300),
-        new(UnitCatalog.SquareId, 10, 350), new(UnitCatalog.TankId, 1, 1000)
+        new(RuntimeUnitCatalog.CircleId, 25, 250), new(RuntimeUnitCatalog.TriangleId, 20, 300),
+        new(RuntimeUnitCatalog.SquareId, 10, 350), new(RuntimeUnitCatalog.TankId, 1, 1000)
     });
 
     public Dictionary<string, ConquestSite> Sites { get; init; }
