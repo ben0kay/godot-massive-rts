@@ -48,4 +48,4 @@ Tier 2+ ground meshes follow the terrain triangle under their rendered position,
 
 Darkness ranges from 0% (existing daylight) through 25% (late afternoon), 50% (dusk), 75% (night) and 100% (deep night). **Camera → Darkness** in tactical battles and **Rendering → Lighting** in the Benchmark adjust it live. The same directional light and ambient fill use the current lighting controls as their daylight baseline. Shared shader parameters dim baked terrain, scenery and unlit surfaces, while weapon and building glow are kept separate from the ambient floors. Changes apply on control events and the scene resets shared shader values on exit.
 
-Tune the endpoints in `DefaultBattlefieldNight.tres`. At 100%, the starting settings use 10% of baseline sun strength, 25% of baseline ambient fill, a cool tint and 22% of baked surface brightness before tinting.
+Tune the endpoints in `DefaultBattlefieldNight.tres`. At 100%, the starting settings use 10% of baseline sun strength, 25% of baseline ambient fill, a cool tint and 6% of baked surface light before tinting. The night setting also darkens the viewport background and increases the unit rim, dome edge, and laser effects.

@@ -966,3 +966,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — REPORT-HEATMAP1 follow-up: Enabled detailed battlefield casualty reports by default for Skirmishes, matching Missions. Existing mode-specific configuration toggle remains available. Source reviewed; owner gameplay validation pending.
 
 - 2026-11-29 — Replaced the Tank cannon's orange box projectile with the shared faceted artillery warhead mesh at 0.50× visual scale. Existing direct flight, splash, shield weight, launch effects, glow and roof minigun unchanged. Resource-only visual change; owner validation pending.
+
+- **2026-11-29 | NIGHT1 contrast pass.** Fixed darkness on standard slate ground and map edges, deepened night exposure and the backdrop, and lifted cool unit rims, faction accents, laser streaks, and shield edges using shared shaders and existing effect batches.

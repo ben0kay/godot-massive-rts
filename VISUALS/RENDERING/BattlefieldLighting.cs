@@ -10,6 +10,8 @@ internal static class BattlefieldLighting
     internal static BattlefieldNightConfig LoadNightConfig() =>
         GD.Load<BattlefieldNightConfig>("res://VISUALS/RENDERING/DefaultBattlefieldNight.tres");
 
+    private const string DarknessParameter = "battlefield_darkness";
+    private static Color? daylightBackground;
     private const string NightSurfaceParameter = "battlefield_surface_light";
     private const string AmbientFillParameter = "battlefield_ambient_fill";
 
@@ -20,7 +22,11 @@ internal static class BattlefieldLighting
         float strength = DefaultSunPercent / 100f, float fill = DefaultFillPercent / 100f)
     {
         var tint = Colors.White.Lerp(night.MoonlightTint, darkness);
-        float surface = Mathf.Lerp(1f, night.UnshadedMultiplier, darkness);
+        // Interpolate exposure in stops so dusk already reads darker on baked surfaces.
+        float surface = Mathf.Pow(Mathf.Max(0.001f, night.UnshadedMultiplier), darkness);
+        daylightBackground ??= RenderingServer.GetDefaultClearColor();
+        RenderingServer.SetDefaultClearColor(daylightBackground.Value.Lerp(new Color("#050913"), darkness));
+        RenderingServer.GlobalShaderParameterSet(DarknessParameter, darkness);
         if (sun != null)
         {
             sun.LightEnergy = strength * Mathf.Lerp(1f, night.SunMultiplier, darkness);
@@ -32,6 +38,12 @@ internal static class BattlefieldLighting
 
     internal static void Reset()
     {
+        if (daylightBackground is Color background)
+        {
+            RenderingServer.SetDefaultClearColor(background);
+            daylightBackground = null;
+        }
+        RenderingServer.GlobalShaderParameterSet(DarknessParameter, 0f);
         SetAmbientFill(DefaultFillPercent / 100f);
         RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, Vector3.One);
     }

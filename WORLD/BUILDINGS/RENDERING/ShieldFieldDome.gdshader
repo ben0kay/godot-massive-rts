@@ -4,6 +4,7 @@ render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
 
 uniform float center_opacity : hint_range(0.0, 0.15) = 0.012;
 uniform float rim_opacity : hint_range(0.0, 0.35) = 0.12;
+global uniform float battlefield_darkness;
 varying float local_height;
 varying vec3 dome_point;
 varying flat vec4 contact;
@@ -35,5 +36,6 @@ void fragment() {
         opacity += ripple * (0.10 + weight * 0.085);
         ALBEDO = mix(ALBEDO, vec3(1.0), ripple * 0.66);
     }
-    ALPHA = opacity;
+    EMISSION = COLOR.rgb * rim * battlefield_darkness * 0.70;
+    ALPHA = clamp(opacity + battlefield_darkness * rim * 0.18, 0.0, 1.0);
 }

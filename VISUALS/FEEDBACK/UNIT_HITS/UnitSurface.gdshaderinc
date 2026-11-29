@@ -205,6 +205,7 @@ void vertex() {
     }
 }
 
+global uniform float battlefield_darkness;
 #ifdef BATTLEFIELD_LIT
 global uniform float battlefield_ambient_fill;
 #else
@@ -234,6 +235,12 @@ void fragment() {
     }
 #ifdef BATTLEFIELD_LIT
     EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
+    float moon_facing = max(dot(NORMAL, normalize(mat3(VIEW_MATRIX) * vec3(-0.48, 0.70, 0.53))), 0.0);
+    float rim = 1.0 - max(dot(NORMAL, VIEW), 0.0);
+    float armor_kind = mod(abs(UV.x), 4.0);
+    float faction_accent = use_two_tone_armor ? step(1.5, armor_kind) : 0.45;
+    vec3 moon_rim = vec3(0.10, 0.23, 0.52) * rim * rim * moon_facing;
+    EMISSION += battlefield_darkness * (ALBEDO * moon_rim + ALBEDO * faction_accent * 0.28);
 #else
     ALBEDO *= battlefield_surface_light;
     EMISSION = vec3(0.0);

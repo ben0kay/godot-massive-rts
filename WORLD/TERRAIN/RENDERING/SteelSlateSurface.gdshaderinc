@@ -85,13 +85,10 @@ void fragment() {
         vec3 exterior = vec3(0.065, 0.075, 0.095);
         ALBEDO = mix(exterior, mix(edge, ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
     }
-#ifdef RECEIVE_BATTLEFIELD_SHADOWS
-    #ifdef SLATE_UNSHADED
+#ifdef SLATE_UNSHADED
     ALBEDO *= battlefield_surface_light;
 #endif
-    EMISSION = ALBEDO * 0.48;
-#ifndef SLATE_UNSHADED
-    EMISSION *= battlefield_surface_light;
-#endif
+#ifdef RECEIVE_BATTLEFIELD_SHADOWS
+    EMISSION = ALBEDO * 0.48 * battlefield_surface_light;
 #endif
 }

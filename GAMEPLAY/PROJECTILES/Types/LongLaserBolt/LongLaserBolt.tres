@@ -2,22 +2,11 @@
 
 [ext_resource type="Script" uid="uid://b8s6x4pabd81d" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 
-[sub_resource type="Shader" id="1"]
-code = "shader_type spatial;
-render_mode unshaded, cull_disabled;
-varying vec3 faction_tint;
-void vertex() { faction_tint = COLOR.rgb; }
-void fragment() {
-    // Mostly bright neutral energy with a subtle tint from the firing faction.
-    vec3 bolt = mix(vec3(0.91, 0.95, 1.0), faction_tint, 0.40);
-    ALBEDO = bolt;
-    EMISSION = bolt * 0.20;
-}
-"
+[ext_resource type="Shader" path="res://GAMEPLAY/PROJECTILES/Shared/LaserBolt.gdshader" id="laser"]
 
 [sub_resource type="ShaderMaterial" id="2"]
 render_priority = 0
-shader = SubResource("1")
+shader = ExtResource("laser")
 
 [sub_resource type="BoxMesh" id="3"]
 material = SubResource("2")
