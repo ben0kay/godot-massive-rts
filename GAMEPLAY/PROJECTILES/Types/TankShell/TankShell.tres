@@ -1,14 +1,8 @@
-[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 
-[sub_resource type="StandardMaterial3D" id="ShellMaterial"]
-shading_mode = 0
-albedo_color = Color(1, 0.76, 0.41, 1)
-
-[sub_resource type="BoxMesh" id="ShellMesh"]
-material = SubResource("ShellMaterial")
-size = Vector3(0.17, 0.17, 0.72)
+[ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -17,7 +11,8 @@ ArcHeight = 0.0
 ArcHeightPerDistance = 0.0
 DomeImpactWeight = 2
 BlocksOnObstacles = true
-VisualMesh = SubResource("ShellMesh")
+VisualMesh = ExtResource("2")
+VisualSizeMultiplier = 0.5
 ExplodesOnImpact = true
 ExplosionRadius = 3.45
 ExplosionEdgeFraction = 0.35

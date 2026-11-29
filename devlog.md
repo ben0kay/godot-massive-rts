@@ -964,3 +964,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Compiler fixes.** Qualified the Benchmark darkness slider focus enum, updated the battle rating estimate to read the compiled conditional melee bonus, and resolved a local variable name collision in the tactical selection dock.
 
 - 2026-11-29 — REPORT-HEATMAP1 follow-up: Enabled detailed battlefield casualty reports by default for Skirmishes, matching Missions. Existing mode-specific configuration toggle remains available. Source reviewed; owner gameplay validation pending.
+
+- 2026-11-29 — Replaced the Tank cannon's orange box projectile with the shared faceted artillery warhead mesh at 0.50× visual scale. Existing direct flight, splash, shield weight, launch effects, glow and roof minigun unchanged. Resource-only visual change; owner validation pending.

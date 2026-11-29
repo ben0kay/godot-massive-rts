@@ -70,3 +70,7 @@ is checked before personal shield absorption, including shield-breaking hits.
 Ground-unit shots with `ObstacleFireMode.RequiresDirectLineOfSight` use the shooter's terrain height and the intended unit's ground height or the structure footprint center. The accepted shot stores its adjusted outgoing damage in the existing pool. Hits and splash use that stored value with the normal falloff. The selected mount's projectile determines eligibility. This includes direct explosive Tank shells and miniguns, while indirect artillery and rockets, aircraft and static towers keep their existing damage.
 
 Direct-fire ground-unit launches on elevated maps also check the muzzle-to-aim segment against the terrain surface. A ridge that intersects the segment prevents the launch. This check runs at firing time, and indirect weapons retain their existing trajectory and impact rules.
+
+### Tank cannon shell visual
+
+TankShell.tres reuses the existing BroadsideWarhead.obj faceted steel, bronze-nose and dark-band mesh at 0.50× visual scale (Light Artillery uses 0.65×). Nominal dimensions are 0.24 × 0.24 × 0.465 world units, before any mount-specific scaling. Local -Z remains forward. The original orange box is replaced; direct flight, speed 82, splash radius 3.45, edge fraction, dome weight, launch effects and ground glow are unchanged. The separate roof minigun projectile is unaffected. Existing cosmetic dome tracer dimensions follow the selected mesh.
