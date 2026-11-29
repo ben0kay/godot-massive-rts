@@ -918,3 +918,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — PROC-FOREST2 — Dense forest now grows compact connected pockets from the interior of the largest woodland components rather than selecting scattered canopy noise peaks; total forest coverage and obstacle budgets retained. Forest coverage and rock density now use percentage sliders. Source reviewed; owner preview and map validation pending.
 
 - 2026-11-28 — Refined ability airstrike/repair transports with thick gunmetal/faction airframe, 12% slower flight (105 to 92.4), white fading wingtip wisps and offset terrain-sampled fake shadows. Repair drones now have metallic faceted armor, faction accents and shader-spun twin rotors. Preserved damage/healing/drop/flight path rules; travel timing increases with lower speed. Source review only; owner validation pending.
+
+- 2026-11-28 — PROC-FOREST2 — Fixed C# definite-assignment errors by wiring percentage slider preview invalidation after the preview label and Generate button are initialized. Forest generation and slider behavior unchanged; source reviewed, owner build pending.

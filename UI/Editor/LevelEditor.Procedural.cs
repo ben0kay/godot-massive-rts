@@ -77,11 +77,7 @@ public partial class LevelEditor
             var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = tooltip };
             form.AddChild(slider);
-            slider.ValueChanged += value =>
-            {
-                label.Text = $"{title} · {(int)value}%{suffix}";
-                Invalidate();
-            };
+            slider.ValueChanged += value => label.Text = $"{title} · {(int)value}%{suffix}";
             return slider;
         }
         var forest = Percentage("Forest coverage", " of map",
@@ -138,6 +134,9 @@ public partial class LevelEditor
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
+        // Wire preview invalidation only after its captured controls are initialized.
+        foreach (var slider in new[] { forest, denseForest, rock })
+            slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered();
 
