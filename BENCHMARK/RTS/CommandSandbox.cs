@@ -613,6 +613,7 @@ public partial class CommandSandbox : Node3D
         projectileRenderer.AdvanceEffects((float)delta);
         impactRings.Advance((float)delta);
         impactRings.AdvanceBattleGroundEffects((float)delta);
+        units.Wrecks?.AdvanceCosmetic((float)delta);
         bool feedbackChanged = units.HitFeedback.Advance(units, (float)delta);
         if (units.RangedRecoil?.Active == true)
         {

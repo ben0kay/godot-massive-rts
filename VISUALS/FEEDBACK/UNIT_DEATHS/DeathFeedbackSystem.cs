@@ -6,22 +6,23 @@ namespace MassiveRts;
 
 public sealed class DeathFeedbackSystem
 {
-    public const float SplatSeconds = 3f;
-    public const float SplatFadeSeconds = 1.2f;
     public const int SplatCapacity = 1024;
 
     public readonly record struct Fragment(Vector3 Start, Vector2 Travel, Vector3 Size,
         float MiddleGround, float EndGround, float Lift, float Flight, float Bounce,
         float Yaw, float Spin, Color Tint);
 
-    public readonly record struct Splat(Vector3 Ground, byte Type, byte Faction, uint Seed, float Age, float Angle, float Stretch);
+    public readonly record struct Splat(Vector3 Ground, byte Type, byte Faction, uint Seed, double Born, float Angle, float Stretch);
     private readonly Fragment[] fragments;
     private readonly float[] ages;
     private readonly Splat[] splats = new Splat[SplatCapacity];
     private readonly int deathsPerTick;
     private readonly float spread, upward, bounce;
     private uint sequence;
-    private int emittedThisTick;
+    private int emittedThisTick, splatHead;
+    private double splatClock;
+    internal float SplatLifetime { get; private set; }
+    internal float SplatFadeDuration { get; private set; }
 
     public uint Revision { get; private set; }
     public int Count { get; private set; }
@@ -35,6 +36,7 @@ public sealed class DeathFeedbackSystem
 
     public DeathFeedbackSystem(UnitVisualConfig settings)
     {
+        SetSplatTiming(settings.SplatLifetime, settings.SplatFadeDuration);
         FragmentsPerDeath = Mathf.Clamp(settings.FragmentsPerDeath, 4, 6);
         int capacity = settings.UseUnitFracture && settings.MaxDetailedDeathsPerTick > 0
             ? Math.Min(Mathf.Clamp(settings.MaxDetailedDeaths, 0, 512),
@@ -54,7 +56,35 @@ public sealed class DeathFeedbackSystem
     internal float GetAge(int index) => ages[index];
     internal ref readonly Fragment GetFragment(int index, int piece) =>
         ref fragments[index * FragmentsPerDeath + piece];
-    public Splat GetSplat(int index) => splats[index];
+    internal int SplatDrawCount => splatHead + SplatCount > SplatCapacity ? SplatCapacity
+        : SplatCount == 0 ? 0 : splatHead + SplatCount;
+
+    internal bool TryGetSplat(int slot, out Splat splat, out float opacity)
+    {
+        splat = splats[slot];
+        opacity = 0f;
+        if ((slot - splatHead + SplatCapacity) % SplatCapacity >= SplatCount) return false;
+        opacity = Mathf.Clamp((SplatLifetime - (float)(splatClock - splat.Born)) / SplatFadeDuration, 0f, 1f);
+        return true;
+    }
+
+    internal void SetSplatTiming(float lifetime, float fade)
+    {
+        SplatLifetime = FiniteRange(lifetime, 1f, 60f, 10f);
+        SplatFadeDuration = FiniteRange(fade, .1f, Mathf.Min(10f, SplatLifetime), 2f);
+        ExpireSplats();
+        Revision++;
+    }
+
+    private void ExpireSplats()
+    {
+        while (SplatCount > 0 && splatClock - splats[splatHead].Born >= SplatLifetime)
+        {
+            splatHead = (splatHead + 1) % SplatCapacity;
+            SplatCount--;
+        }
+        if (SplatCount == 0) splatHead = 0;
+    }
 
     public void BeginTick() => emittedThisTick = 0;
 
@@ -65,7 +95,6 @@ public sealed class DeathFeedbackSystem
     {
         if (!Enabled) return;
         bool detailed = allowFragments && Count < Capacity && emittedThisTick < deathsPerTick;
-        if (!detailed && SplatCount == SplatCapacity) return;
 
         uint seed = unchecked(++sequence * 2654435761u);
         if (detailed)
@@ -74,19 +103,19 @@ public sealed class DeathFeedbackSystem
             ages[Count++] = 0f;
             emittedThisTick++;
         }
-        if (SplatCount < SplatCapacity)
+        float stretch = Mathf.Min(1f, impulse.Length());
+        float angle = (seed & 255u) * (Mathf.Tau / 256f);
+        if (stretch > .001f)
         {
-            float stretch = Mathf.Min(1f, impulse.Length());
-            float angle = (seed & 255u) * (Mathf.Tau / 256f);
-            if (stretch > .001f)
-            {
-                angle = -Mathf.Atan2(impulse.Y, impulse.X);
-                float offset = Mathf.Clamp(defender.Footprint * .65f, .22f, .9f);
-                ground += new Vector3(impulse.X, 0, impulse.Y) * offset;
-                ground.Y = terrain?.At(ground.X, ground.Z) ?? ground.Y;
-            }
-            splats[SplatCount++] = new Splat(ground, type, faction, seed, 0f, angle, stretch);
+            angle = -Mathf.Atan2(impulse.Y, impulse.X);
+            float offset = Mathf.Clamp(defender.Footprint * .65f, .22f, .9f);
+            ground += new Vector3(impulse.X, 0, impulse.Y) * offset;
+            ground.Y = terrain?.At(ground.X, ground.Z) ?? ground.Y;
         }
+        int slot = (splatHead + SplatCount) % SplatCapacity;
+        splats[slot] = new Splat(ground, type, faction, seed, splatClock, angle, stretch);
+        if (SplatCount == SplatCapacity) splatHead = (splatHead + 1) % SplatCapacity;
+        else SplatCount++;
         Revision++;
     }
 
@@ -160,17 +189,14 @@ public sealed class DeathFeedbackSystem
             ages[i] = ages[last];
             Array.Copy(fragments, last * FragmentsPerDeath, fragments, i * FragmentsPerDeath, FragmentsPerDeath);
         }
-        for (int i = SplatCount - 1; i >= 0; i--)
-        {
-            float age = splats[i].Age + delta;
-            if (age >= SplatSeconds) splats[i] = splats[--SplatCount];
-            else splats[i] = splats[i] with { Age = age };
-        }
+        splatClock += delta;
+        ExpireSplats();
     }
 
     public void Clear()
     {
-        sequence = 0;
+        splatClock = 0;
+        splatHead = 0;
         emittedThisTick = 0;
         if (Count == 0 && SplatCount == 0) return;
         Count = SplatCount = 0;

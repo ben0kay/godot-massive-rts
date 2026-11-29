@@ -29,6 +29,9 @@ public partial class UnitDefinition : Resource
     [Export] public float Height { get; set; } = 1.1f;
     [Export(PropertyHint.Range, "0.5,3.0,0.05")] public float SizeMultiplier { get; set; } = 1f;
     [Export(PropertyHint.Range, "1,5,0.5,or_greater")] public float SizeTier { get; set; } = 1f;
+    [Export] public bool LeavesVisualWreck { get; set; }
+    [Export(PropertyHint.Range, "0,95,1")] public float WreckBurialPercent { get; set; } = 65f;
+    [Export(PropertyHint.Range, "1,120,1")] public float VisualWreckLifetime { get; set; } = 30f;
     [Export] public bool LeavesNavigationWreck { get; set; }
     [Export] public bool BurningWreckEnabled { get; set; }
     [Export(PropertyHint.Range, "1,120,0.5")] public float WreckFireDuration { get; set; } = 20f;

@@ -468,9 +468,10 @@ public sealed class UnitState
             SetPrismCharge(id, 0f);
         }
         bool wreck = Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) == true;
+        bool cosmeticWreck = !wreck && Wrecks?.TryAddCosmetic(Position[id], Type[id], Facing[id]) == true;
         if (!wreck || deathImpulse != Vector2.Zero)
             DeathFeedback?.Emit(Position[id], Type[id], Faction[id], Facing[id], Catalog[Type[id]], Grounding?.Field,
-                deathImpulse, allowFragments: !wreck);
+                deathImpulse, allowFragments: !wreck && !cosmeticWreck);
         Dirty[id] = true;
     }
 }

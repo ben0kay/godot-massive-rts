@@ -26,6 +26,11 @@ public partial class RuntimeEntityEditor : Control
             && !field.Name.StartsWith("TurretRocket", StringComparison.Ordinal)
             && field.Name != nameof(UnitDefinition.Projectile)).ToArray();
 
+    private static bool IsWreckField(PropertyInfo field) =>
+        field.Name is nameof(UnitDefinition.LeavesVisualWreck) or nameof(UnitDefinition.VisualWreckLifetime)
+            or nameof(UnitDefinition.LeavesNavigationWreck) or nameof(UnitDefinition.BurningWreckEnabled) ||
+        field.Name.StartsWith("Wreck", StringComparison.Ordinal);
+
     private static readonly PropertyInfo[] MountFields = typeof(RocketMount).GetProperties()
         .Where(field => field.GetCustomAttribute<ExportAttribute>() != null).ToArray();
 
@@ -244,12 +249,18 @@ public partial class RuntimeEntityEditor : Control
         price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
         foreach (var field in EditableFields)
         {
-            if (field.Name is nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice)) continue;
+            if (field.Name is nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice) || IsWreckField(field)) continue;
             bool dreadOnly = field.Name.StartsWith("Turret", StringComparison.Ordinal) || field.Name == nameof(UnitDefinition.HullLength) ||
                 field.Name == nameof(UnitDefinition.UseLegacyMiniguns);
             if (dreadOnly && current.Unit.Id != RuntimeUnitCatalog.DreadnaughtId) continue;
             if (field.Name == nameof(UnitDefinition.Shape) && current.Unit.Id == RuntimeUnitCatalog.DreadnaughtId) continue;
             AddField(current, field);
+        }
+        if (!current.Aircraft)
+        {
+            fields.AddChild(MenuLayout.Label("Death & Wreckage"));
+            foreach (var field in EditableFields)
+                if (IsWreckField(field)) AddField(current, field);
         }
         AddMountFields(current);
         RefreshPreview();

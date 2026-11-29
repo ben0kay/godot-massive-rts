@@ -992,3 +992,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — FIRE1 / FIRE2 source implemented. Hexagon wreck fires and Broadside impact fires share bounded flame, glow and smoke batches. Broadside fires at 0.60 shots/s and its ground impacts add cosmetic craters. Source checks passed. In-engine presentation validation pending.
 
 - 2026-11-29 — Added a live Blue Army Cost Credits estimate to unlimited Level Editor Test Clash deployment, including painted troops, aircraft and reserves; unpriced units flagged. Cached counts and shared entity prices, no budget enforcement or combat changes. Source review only; owner validation pending.
+
+- 2026-11-29 — DEATHFX1 / WRECK2 source implemented. Added live splat lifetime and fade controls with oldest-first recycling, and enabled bounded, pass-through wreckage on Square Infantry. In-engine visual and gameplay validation pending.

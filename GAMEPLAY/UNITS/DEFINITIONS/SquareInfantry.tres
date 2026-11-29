@@ -4,6 +4,9 @@
 
 [resource]
 script = ExtResource("1")
+LeavesVisualWreck = true
+WreckBurialPercent = 65.0
+VisualWreckLifetime = 30.0
 Id = "square_infantry"
 CreditPrice = 15
 DamageType = "Melee"

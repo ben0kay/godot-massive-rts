@@ -22,6 +22,7 @@ internal sealed partial class WreckField : Node3D
     internal ShockwaveRenderer FireEffects { private get; set; }
     private TerrainHeightField terrain;
     private bool[] enabledTypes;
+    private CosmeticWrecks cosmetic;
     private MultiMesh[] meshes;
     private int[] meshCounts;
     private bool changed;
@@ -46,12 +47,26 @@ internal sealed partial class WreckField : Node3D
         return wrecks;
     }
 
+    internal void AdvanceCosmetic(float delta) => cosmetic?.Advance(delta);
+
+    internal bool TryAddCosmetic(Vector3 ground, byte type, Vector2 facing)
+    {
+        var definition = catalog.Definition(type);
+        if (enabledTypes[type] || !definition.LeavesVisualWreck) return false;
+        cosmetic ??= new CosmeticWrecks(this, catalog);
+        cosmetic.Add(ground, type, Heading(facing, catalog[type].Shape), definition);
+        return true;
+    }
+
+    private static float Heading(Vector2 facing, UnitShape shape) =>
+        facing == Vector2.Zero ? 0f : shape == UnitShape.Diamond
+            ? Mathf.Atan2(-facing.Y, facing.X) : Mathf.Atan2(-facing.X, -facing.Y);
+
     internal bool TryAdd(Vector3 ground, byte type, Vector2 facing)
     {
         if (!enabledTypes[type] || wrecks.Count + husks.Count >= Capacity) return false;
         ref readonly var stats = ref catalog[type];
-        float yaw = facing == Vector2.Zero ? 0f : stats.Shape == UnitShape.Diamond
-            ? Mathf.Atan2(-facing.Y, facing.X) : Mathf.Atan2(-facing.X, -facing.Y);
+        float yaw = Heading(facing, stats.Shape);
         float x = stats.Outline.RadiusX * 0.64f, z = stats.Outline.RadiusZ * 0.64f;
         float cosine = Mathf.Abs(Mathf.Cos(yaw)), sine = Mathf.Abs(Mathf.Sin(yaw));
         Vector2 halfSize = new(x * cosine + z * sine, x * sine + z * cosine);

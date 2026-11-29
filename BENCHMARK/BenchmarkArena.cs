@@ -163,6 +163,8 @@ public partial class BenchmarkArena : Node3D
         buildings ??= new RuntimeBuildingCatalog(authoredBuildings, catalog.DamageRules, catalog.Projectiles);
         panel = new BenchmarkPanel
         {
+            InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
+            InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
             CircleMeshToggle = CreateCircleMeshToggle(),
             InitialDarkness = AuthoredDarkness,
@@ -269,6 +271,7 @@ public partial class BenchmarkArena : Node3D
         deathRenderer = new DeathEffectRenderer();
         AddChild(deathRenderer);
         deathRenderer.Initialize(catalog, deathFeedback);
+        panel.SplatTimingChanged += deathFeedback.SetSplatTiming;
         panel.DeathEffects.Toggled += enabled =>
         {
             deathFeedback.Enabled = enabled;
@@ -923,6 +926,7 @@ public partial class BenchmarkArena : Node3D
             }
             smoothingWasEnabled = smooth;
             shockwaves.AdvanceBattleGroundEffects(steps * Config.TickSeconds);
+            units.Wrecks?.AdvanceCosmetic(steps * Config.TickSeconds);
             AdvanceAutoBattlerClock(steps);
             if (campaignHud != null)
             {
@@ -940,6 +944,7 @@ public partial class BenchmarkArena : Node3D
         {
             // Standalone benchmarks can run out of simulated targets before their aftermath fades.
             shockwaves.AdvanceBattleGroundEffects((float)delta * BattleSpeed);
+            units?.Wrecks?.AdvanceCosmetic((float)delta * BattleSpeed);
         }
         if (!paused)
         {

@@ -74,6 +74,10 @@ public partial class UnitVisualConfig : Resource
     [Export(PropertyHint.Range, "0.3,2,0.01")] public float FragmentLifetime { get; set; } = 0.9f;
     [Export(PropertyHint.Range, "0.05,1,0.01")] public float FragmentFadeDuration { get; set; } = 0.35f;
 
+    [ExportGroup("Ground Splats")]
+    [Export(PropertyHint.Range, "1,60,0.1")] public float SplatLifetime { get; set; } = 10f;
+    [Export(PropertyHint.Range, "0.1,10,0.1")] public float SplatFadeDuration { get; set; } = 2f;
+
     [ExportGroup("Crumble Budget")]
     [Export(PropertyHint.Range, "0,512,1")] public int MaxDetailedDeaths { get; set; } = 256;
     [Export(PropertyHint.Range, "0,3000,1")] public int MaxActiveFragments { get; set; } = 1500;

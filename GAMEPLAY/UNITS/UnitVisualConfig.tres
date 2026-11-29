@@ -51,3 +51,5 @@ UseMuzzleSmoke = true
 UseUnitFracture = true
 ShowShieldShells = true
 MaxShieldShells = 512
+SplatLifetime = 10.0
+SplatFadeDuration = 2.0

@@ -66,18 +66,6 @@ public partial class UnitEditorPanel
         Section("Appearance and size");
         Number(nameof(Unit.SizeTier), "Size tier", () => Unit.SizeTier, v => Unit.SizeTier = v, 1, 5, 0.5, "",
             tooltip: "Authored physical size class. Mesh and collision scaling are controlled by Size multiplier.", unbounded: true);
-        Flag(nameof(Unit.LeavesNavigationWreck), "Leaves blocking wreck", Unit.LeavesNavigationWreck,
-            value => Unit.LeavesNavigationWreck = value, () => Unit.SizeTier >= 3f);
-        Flag(nameof(Unit.BurningWreckEnabled), "Burning wreck", Unit.BurningWreckEnabled,
-            v => Unit.BurningWreckEnabled = v, () => Unit.SizeTier >= 3f && Unit.LeavesNavigationWreck);
-        Number(nameof(Unit.WreckFireDuration), "Wreck fire duration", () => Unit.WreckFireDuration,
-            v => Unit.WreckFireDuration = v, 1, 120, 0.5, " s", () => Unit.BurningWreckEnabled);
-        Number(nameof(Unit.WreckFireScale), "Wreck fire size", () => Unit.WreckFireScale,
-            v => Unit.WreckFireScale = v, 0.15, 4, 0.05, "×", () => Unit.BurningWreckEnabled);
-        Flag(nameof(Unit.WreckFireSmokeEnabled), "Wreck smoke", Unit.WreckFireSmokeEnabled,
-            v => Unit.WreckFireSmokeEnabled = v, () => Unit.BurningWreckEnabled);
-        Flag(nameof(Unit.WreckFireGlowEnabled), "Wreck glow", Unit.WreckFireGlowEnabled,
-            v => Unit.WreckFireGlowEnabled = v, () => Unit.BurningWreckEnabled);
         Flag(nameof(Unit.LeavesTreadMarks), "Leaves tread marks", Unit.LeavesTreadMarks,
             value => Unit.LeavesTreadMarks = value, () => true);
         Flag(nameof(Unit.UseGroundAura), "Fake ground glow", Unit.UseGroundAura,
@@ -102,6 +90,26 @@ public partial class UnitEditorPanel
         Number(nameof(Unit.ArtilleryBarrelElevationDegrees), "Artillery barrel elevation", () => Unit.ArtilleryBarrelElevationDegrees,
             v => Unit.ArtilleryBarrelElevationDegrees = v, 0, 75, 1, "°", () => Unit.Shape == UnitShape.Chevron,
             "Fixed upward angle. The mesh and launch origin share the same raised tip.");
+
+        Section("Death & Wreckage");
+        Flag(nameof(Unit.LeavesVisualWreck), "Leaves cosmetic wreck", Unit.LeavesVisualWreck,
+            value => Unit.LeavesVisualWreck = value, () => !Unit.LeavesNavigationWreck || Unit.SizeTier < 3f);
+        Number(nameof(Unit.WreckBurialPercent), "Cosmetic burial", () => Unit.WreckBurialPercent,
+            value => Unit.WreckBurialPercent = value, 0, 95, 1, "%", () => Unit.LeavesVisualWreck);
+        Number(nameof(Unit.VisualWreckLifetime), "Cosmetic lifetime", () => Unit.VisualWreckLifetime,
+            value => Unit.VisualWreckLifetime = value, 1, 120, 1, " s", () => Unit.LeavesVisualWreck);
+        Flag(nameof(Unit.LeavesNavigationWreck), "Leaves blocking wreck", Unit.LeavesNavigationWreck,
+            value => Unit.LeavesNavigationWreck = value, () => Unit.SizeTier >= 3f);
+        Flag(nameof(Unit.BurningWreckEnabled), "Burning wreck", Unit.BurningWreckEnabled,
+            v => Unit.BurningWreckEnabled = v, () => Unit.SizeTier >= 3f && Unit.LeavesNavigationWreck);
+        Number(nameof(Unit.WreckFireDuration), "Wreck fire duration", () => Unit.WreckFireDuration,
+            v => Unit.WreckFireDuration = v, 1, 120, 0.5, " s", () => Unit.BurningWreckEnabled);
+        Number(nameof(Unit.WreckFireScale), "Wreck fire size", () => Unit.WreckFireScale,
+            v => Unit.WreckFireScale = v, 0.15, 4, 0.05, "×", () => Unit.BurningWreckEnabled);
+        Flag(nameof(Unit.WreckFireSmokeEnabled), "Wreck smoke", Unit.WreckFireSmokeEnabled,
+            v => Unit.WreckFireSmokeEnabled = v, () => Unit.BurningWreckEnabled);
+        Flag(nameof(Unit.WreckFireGlowEnabled), "Wreck glow", Unit.WreckFireGlowEnabled,
+            v => Unit.WreckFireGlowEnabled = v, () => Unit.BurningWreckEnabled);
 
         Section("Movement");
         Number(nameof(Unit.Speed), "Base speed", () => Unit.Speed, v => Unit.Speed = v, 0.001, 100, 0.001, " u/s", unbounded: true);

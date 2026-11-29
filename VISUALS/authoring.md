@@ -207,3 +207,8 @@ Support drops: use the cached BomberPayloadMesh for the large nose-down airstrik
 ### Battlefield fires and impact craters
 
 Use the [shared fire renderer](FEEDBACK/FIRE/README.md) for sustained wreck and impact flames. Configure a unit's burning wreck or a projectile's fire and crater through Entity Editor. The shared shader batches render the flames, terrain-relative orange halos and charcoal smoke. The halo responds to battlefield darkness. Configure crater radius and lifetime on the projectile resource.
+
+
+### Cosmetic unit wreckage
+
+Enable **Leaves cosmetic wreck** under **Death & Wreckage** for pass-through remains. Burial and lifetime tune its settled height and expiry. The renderer reuses the authored unit silhouette with a neutral wreck material. See [death effects](FEEDBACK/UNIT_DEATHS/README.md) for the shared budgets and live splat controls.

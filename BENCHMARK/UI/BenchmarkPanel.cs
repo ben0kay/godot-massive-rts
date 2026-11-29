@@ -39,6 +39,9 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly CheckButton groundShadows = new() { Text = "Ground shadows", ButtonPressed = true };
 	public bool GroundShadows => groundShadows.ButtonPressed;
 	public RuntimeUnitCatalog Catalog { private get; set; }
+	internal float InitialSplatLifetime { get; init; } = 10f;
+	internal float InitialSplatFade { get; init; } = 2f;
+	internal event Action<float, float> SplatTimingChanged;
 	public readonly CheckButton DeathEffects = new() { Text = "Death effects", ButtonPressed = true };
 	public readonly HSlider PaintSpread = new() { MinValue = 0, MaxValue = 3, Step = 0.1, Value = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 	private readonly CheckButton smoothMotion = new() { Text = "Smooth soldier motion", ButtonPressed = true };
@@ -469,6 +472,16 @@ public partial class BenchmarkPanel : CanvasLayer
 		var display = Section(column, "Display and controls", false, out _);
 		display.AddChild(smoothMotion);
 		display.AddChild(DeathEffects);
+		var splatLifetime = LabeledSlider(display, "Splat lifetime", 60, InitialSplatLifetime, 0.1, " s", min: 1);
+		var splatFade = LabeledSlider(display, "Splat fade duration", Math.Min(10, splatLifetime.Value),
+			Math.Min(InitialSplatFade, splatLifetime.Value), 0.1, " s", min: 0.1);
+		void UpdateSplatTiming() => SplatTimingChanged?.Invoke((float)splatLifetime.Value, (float)splatFade.Value);
+		splatLifetime.ValueChanged += lifetime =>
+		{
+			splatFade.MaxValue = Math.Min(10, lifetime);
+			UpdateSplatTiming();
+		};
+		splatFade.ValueChanged += _ => UpdateSplatTiming();
 		groundShadows.Toggled += enabled => GroundShadowsChanged?.Invoke(enabled);
 		display.AddChild(groundShadows);
 		display.AddChild(attackRangesToggle);
@@ -531,9 +544,9 @@ public partial class BenchmarkPanel : CanvasLayer
 		left.OffsetBottom = right.OffsetBottom = unitBar.Visible ? -unitBar.BarHeight - 24 : -12;
 	}
 
-	private static HSlider LabeledSlider(VBoxContainer column, string title, double max, double initial, double step, string suffix)
+	private static HSlider LabeledSlider(VBoxContainer column, string title, double max, double initial, double step, string suffix, double min = 0)
 	{
-		var slider = new HSlider { MaxValue = max, Value = initial, Step = step, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = initial, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		var controls = new HBoxContainer();
 		var value = new Label { Text = $"{initial:0.#}{suffix}", CustomMinimumSize = new Vector2(52f, 0f) };
 		controls.AddChild(slider);

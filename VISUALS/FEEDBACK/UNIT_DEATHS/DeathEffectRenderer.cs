@@ -11,6 +11,8 @@ public partial class DeathEffectRenderer : Node3D
     private readonly MultiMesh[] pieces = new MultiMesh[2];
     private readonly float[][] pieceBuffers = new float[2][];
     private MultiMesh groundSplats;
+    private readonly uint[] splatSeeds = new uint[DeathFeedbackSystem.SplatCapacity];
+    private readonly float[] splatOpacities = new float[DeathFeedbackSystem.SplatCapacity];
     private uint syncedRevision;
 
     public void Initialize(RuntimeUnitCatalog units, DeathFeedbackSystem pool)
@@ -191,25 +193,31 @@ void fragment() { ALBEDO = tint.rgb; ALPHA = tint.a; }"
         if (syncedRevision == pool.Revision) return;
         syncedRevision = pool.Revision;
         SyncFragments(pool);
-        for (int i = 0; i < pool.SplatCount; i++)
+        int drawCount = pool.SplatDrawCount;
+        for (int i = 0; i < drawCount; i++)
         {
-            var splat = pool.GetSplat(i);
-            float variation = ((splat.Seed >> 8) & 255u) / 255f;
-            float radius = Mathf.Clamp(catalog[splat.Type].Footprint * (0.55f + 0.20f * variation),
-                0.30f, 0.78f);
-            var rotation = new Basis(Vector3.Up, splat.Angle);
-            Basis basis = splat.Stretch <= .001f
-                ? rotation.Scaled(new Vector3(radius, 1f, radius * (0.84f + 0.24f * variation)))
-                : rotation * Basis.Identity.Scaled(new Vector3(
-                    radius * (1f + 4.4f * splat.Stretch), 1f,
-                    radius * (0.84f + 0.24f * variation) * (1f - .22f * splat.Stretch)));
-            groundSplats.SetInstanceTransform(i, new Transform3D(basis,
-                splat.Ground + Vector3.Up * 0.028f));
-            float fade = Mathf.Clamp((DeathFeedbackSystem.SplatSeconds - splat.Age) /
-                DeathFeedbackSystem.SplatFadeSeconds, 0f, 1f);
-            Color color = ArmyRenderer.FactionColor(splat.Faction).Darkened(0.20f);
+            bool active = pool.TryGetSplat(i, out var splat, out float fade);
+            bool replaced = active && (splatSeeds[i] != splat.Seed || splatOpacities[i] == 0f);
+            if (replaced)
+            {
+                splatSeeds[i] = splat.Seed;
+                float variation = ((splat.Seed >> 8) & 255u) / 255f;
+                float radius = Mathf.Clamp(catalog[splat.Type].Footprint * (0.55f + 0.20f * variation),
+                    0.30f, 0.78f);
+                var rotation = new Basis(Vector3.Up, splat.Angle);
+                Basis basis = splat.Stretch <= .001f
+                    ? rotation.Scaled(new Vector3(radius, 1f, radius * (0.84f + 0.24f * variation)))
+                    : rotation * Basis.Identity.Scaled(new Vector3(
+                        radius * (1f + 4.4f * splat.Stretch), 1f,
+                        radius * (0.84f + 0.24f * variation) * (1f - .22f * splat.Stretch)));
+                groundSplats.SetInstanceTransform(i, new Transform3D(basis,
+                    splat.Ground + Vector3.Up * 0.028f));
+            }
+            if (!replaced && splatOpacities[i] == fade) continue;
+            splatOpacities[i] = fade;
+            Color color = active ? ArmyRenderer.FactionColor(splat.Faction).Darkened(0.20f) : Colors.Transparent;
             groundSplats.SetInstanceColor(i, new Color(color.R, color.G, color.B, 0.64f * fade));
         }
-        groundSplats.VisibleInstanceCount = pool.SplatCount;
+        groundSplats.VisibleInstanceCount = drawCount;
     }
 }

@@ -59,7 +59,7 @@ public static class FacetedSoldierMeshes
     // =========================================================
     // A narrow inset top ring creates a single, lightly shaded bevel around every silhouette.
     // The shoulders retain the original outer footprint, and the bottoms remain at -height/2.
-    internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint)
+    internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint, bool wreckMaterial = false)
     {
         float size = UnitOutline.EffectiveSize(unit);
         UnitVisualConfig visuals = UnitVisualConfig.Load();
@@ -68,7 +68,7 @@ public static class FacetedSoldierMeshes
         Material material = new StandardMaterial3D { AlbedoColor = tint, VertexColorUseAsAlbedo = true,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         var mount = PrimaryMount(unit);
-        if (twoToneArmor || mount != null)
+        if (!wreckMaterial && (twoToneArmor || mount != null))
         {
             var armor = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCracks.gdshader") };
             armor.SetShaderParameter("show_fracture", false);
