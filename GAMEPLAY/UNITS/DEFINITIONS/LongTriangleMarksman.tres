@@ -19,6 +19,6 @@ ChargeResistance = 0.18
 Style = 1
 Damage = 13.0
 Interval = 1.7
-Reach = 48.0
+Reach = 40.8
 Projectile = ExtResource("2")
 RangedRecoilEnabled = true

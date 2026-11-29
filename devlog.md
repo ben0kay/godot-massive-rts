@@ -924,3 +924,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — CONQUEST2.5 — Added Vesper’s 3D strategic terrain, orthographic camera, shared faction borders and terrain picking, projected labels, strategic landmarks, and a contextual command HUD. Verified border geometry in a bounded check. Godot .NET gameplay and visual validation pending.
 
 - 2026-11-28 — Reduced Tank SizeMultiplier by 20% (1.395 → 1.116), Twin Rocket Launcher by 10% (1.25 → 1.125), and increased Diamond Cavalry by 10% (1.35 → 1.485). Shared mesh, footprint and mount scaling retained; tiers and authored combat stats unchanged. Resource review only; owner placement and visual checks pending.
+
+- 2026-11-28 — Reduced Triangle Archer range by 10% (25.6 → 23.04) and Marksman range by 15% (48 → 40.8). Other authored stats, Battle Rating and prices unchanged. Resource review only.
