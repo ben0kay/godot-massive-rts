@@ -8,18 +8,23 @@ internal sealed partial class BattleSupport : Node3D
 {
     internal enum Ability { Airstrike, Repair }
     internal const float BlastRadius = 14f, RepairRadius = 18f;
-    private const float FlightSpeed = 105f, FlightHeight = 49f, DropSeconds = .75f;
+    private const float FlightSpeed = 92.4f, FlightHeight = 49f, DropSeconds = .75f;
     private const float RepairSeconds = 12f, RepairTick = .3f;
     private const int MaxActive = 12;
     private readonly List<Mission> missions = new();
-    private readonly Mesh planeMesh, wingMesh, tailMesh, bombMesh, podMesh, droneMesh;
+    private readonly Mesh planeMesh, bombMesh, podMesh, droneMesh, shadowMesh;
+    private readonly ShaderMaterial supportArmor;
+    private readonly StandardMaterial3D shadowMaterial;
+    private readonly ImmediateMesh trails = new();
+    private const int TrailSegments = 14;
+    private const float TrailLength = 18f;
     internal bool Active => missions.Count > 0;
 
     private sealed class Mission
     {
         internal Ability Ability;
         internal Vector3 Target, Approach;
-        internal MeshInstance3D Plane, Payload;
+        internal MeshInstance3D Plane, Payload, Shadow;
         internal MeshInstance3D[] Drones;
         internal int[] Patients;
         internal float Age, DropAt, ExitAt, RepairIn;
@@ -28,13 +33,36 @@ internal sealed partial class BattleSupport : Node3D
 
     internal BattleSupport()
     {
-        planeMesh = new CapsuleMesh { Radius = 1.1f, Height = 11f,
-            Material = Paint(new Color("#627488")) };
-        wingMesh = Box(new Vector3(3.3f, .35f, 12f), "#43556a");
-        tailMesh = Box(new Vector3(1.5f, .27f, 5f), "#43556a");
+        planeMesh = AirframeMeshes.Support;
+        droneMesh = AirframeMeshes.RepairDrone;
+        supportArmor = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://GAMEPLAY/COMBAT/SUPPORT/SupportArmor.gdshader")
+        };
+        // The current support sandbox is Blue-only. Keep the palette source
+        // shared so this can be extended to other factions later.
+        supportArmor.SetShaderParameter("faction_tint", Factions.Color(Factions.Blue));
+        shadowMesh = CreateShadow();
+        shadowMaterial = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.025f, 0.035f, 0.055f, 0.42f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled
+        };
         bombMesh = Box(new Vector3(.8f, 1.5f, .8f), "#d8894a");
         podMesh = Box(new Vector3(2.1f, 1.45f, 2.1f), "#537985");
-        droneMesh = Box(new Vector3(.62f, .25f, .46f), "#9de9df");
+        AddChild(new MeshInstance3D
+        {
+            Mesh = trails,
+            MaterialOverride = new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
     }
 
     private static StandardMaterial3D Paint(Color color) => new()
@@ -57,12 +85,16 @@ internal sealed partial class BattleSupport : Node3D
     {
         if (missions.Count >= MaxActive) return false;
         Vector3 approach = new(-boundary - 16f, target.Y + FlightHeight, target.Z);
-        var plane = Model(wingMesh, approach);
-        plane.AddChild(new MeshInstance3D { Mesh = planeMesh, RotationDegrees = new Vector3(0f, 0f, -90f) });
-        plane.AddChild(new MeshInstance3D { Mesh = tailMesh, Position = new Vector3(-3.8f, .35f, 0f) });
+        var plane = Model(planeMesh, approach);
+        plane.MaterialOverride = supportArmor;
+        plane.RotationDegrees = new Vector3(0f, 90f, 0f); // +Z mesh, +X flight.
+        var shadow = Model(shadowMesh, approach);
+        shadow.MaterialOverride = shadowMaterial;
+        shadow.RotationDegrees = plane.RotationDegrees;
+        shadow.Visible = false;
         missions.Add(new Mission
         {
-            Ability = ability, Target = target, Approach = approach, Plane = plane,
+            Ability = ability, Target = target, Approach = approach, Plane = plane, Shadow = shadow,
             DropAt = (target.X - approach.X) / FlightSpeed,
             ExitAt = 2f * (boundary + 16f) / FlightSpeed
         });
@@ -78,7 +110,12 @@ internal sealed partial class BattleSupport : Node3D
             if (mission.Plane != null)
             {
                 mission.Plane.Position = mission.Approach + Vector3.Right * (mission.Age * FlightSpeed);
-                if (mission.Age >= mission.ExitAt) Remove(ref mission.Plane);
+                if (mission.Age >= mission.ExitAt)
+                {
+                    Remove(ref mission.Plane);
+                    Remove(ref mission.Shadow);
+                }
+                else UpdateShadow(mission, units.Grounding?.Field);
             }
             float sinceDrop = mission.Age - mission.DropAt;
             if (sinceDrop < 0f) continue;
@@ -101,7 +138,10 @@ internal sealed partial class BattleSupport : Node3D
                     mission.Drones = new MeshInstance3D[3];
                     mission.Patients = new[] { -1, -1, -1 };
                     for (int drone = 0; drone < mission.Drones.Length; drone++)
+                    {
                         mission.Drones[drone] = Model(droneMesh, mission.Target + Vector3.Up * 1.2f);
+                        mission.Drones[drone].MaterialOverride = supportArmor;
+                    }
                 }
             }
             if (mission.Drones != null)
@@ -124,6 +164,78 @@ internal sealed partial class BattleSupport : Node3D
             }
             if (mission.Plane == null && mission.Payload == null) missions.RemoveAt(i);
         }
+        SyncTrails();
+    }
+
+    // Same offset, depth and tint convention as AirSquadronVisuals.
+    private static void UpdateShadow(Mission mission, TerrainHeightField terrain)
+    {
+        Vector3 position = mission.Plane.Position;
+        float ground = terrain?.At(position.X, position.Z) ?? 0f;
+        Vector2 offset = GroundShadowMeshes.SceneryOffset(Mathf.Max(0f, position.Y - ground));
+        float x = position.X + offset.X, z = position.Z + offset.Y;
+        mission.Shadow.Position = new Vector3(x, (terrain?.At(x, z) ?? 0f) + 0.08f, z);
+        mission.Shadow.Visible = true;
+    }
+
+    // Flight is straight and constant speed, so the historical wingtip path
+    // is analytic. One bounded line surface, no sample buffers or particles.
+    private void SyncTrails()
+    {
+        trails.ClearSurfaces();
+        bool drawing = false;
+        foreach (var mission in missions)
+        {
+            if (mission.Plane == null) continue;
+            float length = Mathf.Min(TrailLength, mission.Age * FlightSpeed);
+            if (length <= 0.001f) continue;
+            if (!drawing)
+            {
+                trails.SurfaceBegin(Mesh.PrimitiveType.Lines);
+                drawing = true;
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 tip = AirframeMeshes.SupportWingtip;
+                tip.X *= side;
+                // Rotate the local +Z-forward wingtip into world +X.
+                Vector3 start = mission.Plane.Position + new Vector3(tip.Z, tip.Y, -tip.X);
+                for (int segment = 0; segment < TrailSegments; segment++)
+                {
+                    float a = segment / (float)TrailSegments, b = (segment + 1f) / TrailSegments;
+                    trails.SurfaceSetColor(new Color(1f, 1f, 1f, 0.5f * (1f - a)));
+                    trails.SurfaceAddVertex(start - Vector3.Right * (a * length));
+                    trails.SurfaceSetColor(new Color(1f, 1f, 1f, 0.5f * (1f - b)));
+                    trails.SurfaceAddVertex(start - Vector3.Right * (b * length));
+                }
+            }
+        }
+        if (drawing) trails.SurfaceEnd();
+    }
+
+    // Flat non-overlapping silhouette matching the support hull and wing span.
+    private static Mesh CreateShadow()
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        void Triangle(Vector2 a, Vector2 b, Vector2 c)
+        {
+            surface.AddVertex(new Vector3(a.X, 0f, a.Y));
+            surface.AddVertex(new Vector3(b.X, 0f, b.Y));
+            surface.AddVertex(new Vector3(c.X, 0f, c.Y));
+        }
+        Triangle(new(-0.78f,-4.8f), new(0.78f,-4.8f), new(0.98f,3.4f));
+        Triangle(new(-0.78f,-4.8f), new(0.98f,3.4f), new(-0.98f,3.4f));
+        Triangle(new(-0.98f,3.4f), new(0.98f,3.4f), new(0f,5.2f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Triangle(new(side*0.88f,-1.9f), new(side*2.7f,-1.72f), new(side*6f,-0.8f));
+            Triangle(new(side*0.88f,-1.9f), new(side*6f,-0.8f), new(side*5.85f,0.1f));
+            Triangle(new(side*0.88f,-1.9f), new(side*5.85f,0.1f), new(side*0.98f,2.15f));
+            Triangle(new(side*0.81f,-4.55f), new(side*2.45f,-4.38f), new(side*2.25f,-3.65f));
+            Triangle(new(side*0.81f,-4.55f), new(side*2.25f,-3.65f), new(side*0.85f,-2.98f));
+        }
+        return surface.Commit();
     }
 
     private static void Repair(Mission mission, UnitState units, SpatialGrid grid, float dt, float padding)

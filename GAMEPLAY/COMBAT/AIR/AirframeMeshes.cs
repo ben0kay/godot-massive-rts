@@ -5,7 +5,8 @@ namespace MassiveRts;
 
 internal static class AirframeMeshes
 {
-    private static Mesh interceptor, bomber;
+    private static Mesh interceptor, bomber, support, repairDrone;
+    private enum Model { Interceptor, Bomber, Support, RepairDrone }
     private static ShaderMaterial armor;
     internal static ShaderMaterial Armor => armor ??= new ShaderMaterial
     {
@@ -13,9 +14,13 @@ internal static class AirframeMeshes
     };
 
     internal static Mesh Get(bool heavy) =>
-        heavy ? (bomber ??= Build(true)) : (interceptor ??= Build(false));
+        heavy ? (bomber ??= Build(Model.Bomber)) : (interceptor ??= Build(Model.Interceptor));
 
-    private static Mesh Build(bool heavy)
+    internal static Mesh Support => support ??= Build(Model.Support);
+    internal static Mesh RepairDrone => repairDrone ??= Build(Model.RepairDrone);
+    internal static readonly Vector3 SupportWingtip = new(6f, 0f, -0.80f);
+
+    private static Mesh Build(Model model)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -23,7 +28,7 @@ internal static class AirframeMeshes
 
         // Convex XZ outlines; pronounced bevel ring, closed underside and flat caps.
         // Baked face shades keep the current inexpensive unshaded look.
-        void Plate(Vector2[] outline, float bottomY, float topY, int kind, float shade)
+        void Plate(Vector2[] outline, float bottomY, float topY, int kind, float shade, bool rotor = false)
         {
             Vector2 center = Vector2.Zero;
             foreach (var p in outline) center += p;
@@ -40,7 +45,7 @@ internal static class AirframeMeshes
                     // Directional baked contrast gives volume without real lights.
                     float side = 1f - Mathf.Abs(normal.Y);
                     float directional = Mathf.Clamp(1f - side * (0.12f + 0.11f * normal.X + 0.13f * normal.Z), 0.66f, 1f);
-                    surface.SetUV(new Vector2(kind, shade * light * directional));
+                    surface.SetUV(new Vector2(rotor ? kind + 4 : kind, shade * light * directional));
                     surface.AddVertex(v);
                 }
             }
@@ -63,11 +68,11 @@ internal static class AirframeMeshes
         }
 
         // Centered rectangular hull parts, bevels produced by the same builder.
-        void Block(float x, float z, float width, float length, float bottom, float top, int kind, float shade = 1f)
+        void Block(float x, float z, float width, float length, float bottom, float top, int kind, float shade = 1f, bool rotor = false)
         {
             float w = width * 0.5f, l = length * 0.5f;
             Plate(new[] { new Vector2(x-w,z-l), new Vector2(x+w,z-l),
-                new Vector2(x+w,z+l), new Vector2(x-w,z+l) }, bottom, top, kind, shade);
+                new Vector2(x+w,z+l), new Vector2(x-w,z+l) }, bottom, top, kind, shade, rotor);
         }
 
         void SidePlate(int side, Vector2[] points, float bottom, float top, int kind, float shade = 1f)
@@ -81,7 +86,64 @@ internal static class AirframeMeshes
             Plate(points, bottom, top, kind, shade);
         }
 
-        if (!heavy)
+        if (model == Model.Support)
+        {
+            // Transport / support aircraft: original approximately 12 x 11
+            // silhouette, thicker closed hull, swept wings and dual nacelles.
+            Plate(new[] { new Vector2(-0.72f,-4.8f), new Vector2(0.72f,-4.8f),
+                new Vector2(1.15f,-1.6f), new Vector2(1.10f,3.4f),
+                new Vector2(0.45f,5.2f), new Vector2(-0.45f,5.2f),
+                new Vector2(-1.10f,3.4f), new Vector2(-1.15f,-1.6f) },
+                -0.83f, 0.94f, Steel, 1f);
+            Block(0f, -0.25f, 1.45f, 6.7f, 0.78f, 1.19f, Paint, 0.92f);
+            Plate(new[] { new Vector2(-0.65f,2.5f), new Vector2(0.65f,2.5f),
+                new Vector2(0.56f,3.8f), new Vector2(0.24f,4.65f),
+                new Vector2(-0.24f,4.65f), new Vector2(-0.56f,3.8f) },
+                0.82f, 1.40f, Steel, 0.98f);
+            Block(0f, 3.85f, 0.82f, 0.44f, 1.22f, 1.44f, Trim, 0.82f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                SidePlate(side, new[] { new Vector2(0.85f,-1.9f), new Vector2(2.7f,-1.72f),
+                    new Vector2(6f,-0.80f), new Vector2(5.85f,0.10f), new Vector2(1.05f,2.15f) },
+                    -0.34f, 0.32f, Steel, 0.98f);
+                SidePlate(side, new[] { new Vector2(1.50f,-1.25f), new Vector2(2.65f,-1.34f),
+                    new Vector2(4.90f,-0.67f), new Vector2(1.55f,1.38f) },
+                    0.24f, 0.47f, Paint, 0.94f);
+                SidePlate(side, new[] { new Vector2(5.43f,-0.84f), new Vector2(6f,-0.80f),
+                    new Vector2(5.85f,0.10f) }, 0.26f, 0.36f, Trim, 0.83f);
+                Block(side * 2.05f, -0.16f, 1.0f, 3.25f, -0.65f, 0.83f, Steel);
+                Block(side * 2.05f, -0.10f, 0.66f, 1.6f, 0.74f, 1.02f, Paint, 0.9f);
+                Block(side * 2.05f, -1.77f, 0.74f, 0.26f, -0.40f, 0.48f, Steel, 0.55f);
+                Block(side * 2.05f, -1.92f, 0.49f, 0.06f, -0.22f, 0.31f, Trim, 0.83f);
+                SidePlate(side, new[] { new Vector2(0.53f,-4.55f), new Vector2(2.45f,-4.38f),
+                    new Vector2(2.25f,-3.65f), new Vector2(0.62f,-2.98f) },
+                    -0.06f, 0.26f, Steel, 0.92f);
+                Block(side * 0.58f, -3.85f, 0.24f, 1.35f, 0.68f, 1.45f, Steel, 0.94f);
+                Block(side * 0.58f, -3.85f, 0.22f, 0.56f, 1.38f, 1.53f, Paint, 0.95f);
+            }
+            Block(0f, -0.20f, 1.02f, 2.65f, -0.93f, -0.72f, Steel, 0.52f);
+        }
+        else if (model == Model.RepairDrone)
+        {
+            // Compact quad-style support drone with twin counter-rotating
+            // two-blade rotors. Tagged blade vertices spin in SupportArmor.
+            Block(0f, 0f, 0.62f, 0.46f, -0.14f, 0.14f, Steel, 1f);
+            Block(0f, 0.01f, 0.42f, 0.32f, 0.09f, 0.22f, Paint, 0.94f);
+            Block(0f, 0.16f, 0.22f, 0.06f, 0.18f, 0.24f, Trim, 0.91f);
+            Block(0f, -0.02f, 0.20f, 0.19f, -0.19f, -0.11f, Trim, 0.74f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.38f;
+                Block(x * 0.67f, 0f, 0.32f, 0.12f, -0.035f, 0.055f, Steel, 0.82f);
+                Block(x, 0f, 0.19f, 0.20f, -0.05f, 0.16f, Steel);
+                Block(x, 0f, 0.15f, 0.15f, 0.12f, 0.19f, Paint);
+                Block(x, 0f, 0.065f, 0.065f, 0.18f, 0.24f, Steel);
+                Block(x, 0f, 0.44f, 0.067f, 0.235f, 0.265f, Steel, 1f, rotor: true);
+                Block(x, 0f, 0.067f, 0.44f, 0.239f, 0.269f, Steel, 0.88f, rotor: true);
+                Block(x, 0f, 0.085f, 0.085f, 0.26f, 0.28f, Trim, 0.85f);
+            }
+        }
+        else if (model == Model.Interceptor)
         {
             // Long narrow spine, pointed +Z nose, raised faceted cockpit.
             Plate(new[] { new Vector2(-0.27f,-0.75f), new Vector2(0.27f,-0.75f),
