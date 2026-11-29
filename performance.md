@@ -21,7 +21,11 @@ Keep core simulation, movement and attack execution at 0.0167 s (60 Hz).
 - Expose both intervals in the Benchmark UI for live comparison.
 - At 20,000 eligible units, scheduled local searches fall from 100,000/s to roughly 66,667/s without targets or 40,000/s with valid targets. These are theoretical search counts, not measured FPS gains.
 
-**Implementation:** `BENCHMARK/CONFIG/BenchmarkConfig.cs`, `GAMEPLAY/COMBAT/CombatSystem.cs`, and the existing Benchmark UI.
+### Implementation sketch
+
+1. Add two live controls in Benchmark configuration and UI. Use 0.2 s for both to reproduce the baseline.
+2. In `CombatSystem.Acquire`, pick the interval after validating the current target. Convert it to acquisition steps and stagger by unit ID. Use the shorter schedule as soon as a target is lost.
+3. Keep the existing cadence for live and opening orders and calculate long-range pursuit timing independently. Count actual local searches, including fallback searches, for the comparison.
 
 ## PERF2 — Cache blocked line of sight
 
@@ -34,7 +38,11 @@ Keep core simulation, movement and attack execution at 0.0167 s (60 Hz).
 - Initially focus on the shared ground-unit path; leave separate aircraft and tower targeting alone.
 - Expose the blocked-sight cache interval and an off/baseline option in the Benchmark UI; measure query counts, CPU time and responsiveness near cover.
 
-**Implementation:** Inspect `GAMEPLAY/SIMULATION/MovementSystem.cs`, `GAMEPLAY/COMBAT/CombatSystem.cs`, shared obstacle sight queries, and Benchmark configuration/UI. Reuse existing obstacle revision/cache mechanisms where applicable.
+### Implementation sketch
+
+1. Start with `MovementSystem`'s repeated obstacle LOS check. Store one blocked result per attacker with the target ID, sampled endpoints, effective obstacle field identity or revision, and expiry tick. Use simulation time.
+2. Recheck when the entry expires, either endpoint moves far enough, or the target or obstacle context changes. Keep steering toward clear sight while a blocked entry is active.
+3. In `CombatSystem`, reuse the entry only to reject a blocked attempt with matching endpoints and sight rules. Preserve fresh obstacle and terrain checks before allowing attacks. Compare off, 0.1 s and 0.2 s on the same cover-heavy map and record actual LOS calls and cache hits.
 
 ## Investigation only — navigation corridor rechecking
 
