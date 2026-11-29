@@ -950,3 +950,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Added colored tactical order lines, shared Shift-right-click waypoint queues (12-point cap), multi-selection strength/health/veteran totals and type filtering, and an upper-right Battlefield Events placeholder. Removed standalone Flank, retained Pincer and Shift-drag formations; documented future Missions intelligence upgrades and report ideas. Source reviewed; owner build/gameplay validation pending.
 
 - 2026-11-29 — Battlefield events and mission results. Added a bounded promotion feed, doubled veterancy kill thresholds, and added Mission reports with battle totals and top Blue performers. Source implemented, awaiting owner validation.
+
+- 2026-11-29 — Battlefield promotion follow-up. Limited feed entries to Blue promotions and increased veterancy kill thresholds progressively above Tier 1. Source implemented, awaiting owner validation.

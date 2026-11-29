@@ -105,7 +105,9 @@ public sealed class UnitState
         int rank = ranks[attacker];
         if (rank == PromotionKills.Length) return;
         float tier = Catalog[Type[attacker]].SizeTier;
-        int required = 2 * Mathf.CeilToInt(PromotionKills[rank] * (1f + .5f * Mathf.Max(0f, tier - 1f)));
+        float tiersAboveOne = Mathf.Max(0f, tier - 1f);
+        float tierMultiplier = 1f + tiersAboveOne * (.5f + .05f * tiersAboveOne);
+        int required = 2 * Mathf.CeilToInt(PromotionKills[rank] * tierMultiplier);
         if (total < required) return;
         ranks[attacker]++;
         promotedAt ??= new ulong[Health.Length];

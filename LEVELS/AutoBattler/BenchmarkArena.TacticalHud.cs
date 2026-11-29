@@ -60,7 +60,10 @@ public partial class BenchmarkArena
             autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest);
         tacticalHud.Begin(units, airSquadron, HasCitadelObjective ? offenseCitadel : null, IsDefense, expected);
         units.UnitPromoted = (id, rank) =>
-            tacticalHud.RecordPromotion(AutoBattlerElapsedSeconds, units.Faction[id], catalog[units.Type[id]].Name, rank);
+        {
+            if (units.Faction[id] != Factions.Blue) return;
+            tacticalHud.RecordPromotion(AutoBattlerElapsedSeconds, Factions.Blue, catalog[units.Type[id]].Name, rank);
+        };
         tacticalHud.SetArrivals(ReserveCountdown());
         UpdateTacticalControls();
         minimapRefreshClock = 0;
