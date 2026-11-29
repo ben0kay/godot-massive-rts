@@ -254,6 +254,30 @@ public partial class BenchmarkArena
             (AuthoredRedReserve > 0 ? $"\nRed reinforcements: {AuthoredRedReserve:N0}" : "") +
             (BlueAircraftCount + RedAircraftCount > 0 ? $"\nAircraft: Blue {BlueAircraftCount} · Red {RedAircraftCount}" : ""),
             CampaignStartError());
+
+        if (IsEditorClashTest)
+        {
+            // The campaign painter holds only Blue placements; Red is authored separately.
+            // Quote cached per-type counts, actual reserves and compiled aircraft flights.
+            long credits = 0, unpriced = 0;
+            void Quote(long count, UnitDefinition definition)
+            {
+                if (count <= 0) return;
+                if (definition != null && EntityCreditPricing.IsConfigured(definition.CreditPrice))
+                    credits += EntityCreditPricing.Cost(count, definition.CreditPrice);
+                else unpriced += count;
+            }
+
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                byte type = (byte)i;
+                Quote((long)layout.CountForType(type) + Reserved(type), catalog.Definition(type));
+            }
+            foreach (var flight in aircraftFlights)
+                if (flight.Faction == Factions.Blue) Quote(flight.Count, flight.Unit);
+
+            campaignHud.ShowTestArmyCost(credits, unpriced);
+        }
     }
 
     private void StartCampaignBattle()

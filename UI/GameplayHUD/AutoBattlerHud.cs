@@ -13,6 +13,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private VBoxContainer placementShell;
     private VBoxContainer unitPage;
     private Label trapStatus;
+    private Label testArmyCost;
     internal VBoxContainer DeploymentOrderControls { get; private set; }
     private readonly Label status = MenuLayout.Label("", muted: true);
     private readonly Label blueRating = TacticalHudStyle.Label("", 15, Factions.Color(Factions.Blue).Lightened(.35f));
@@ -329,6 +330,20 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     internal void ReportDisruptors(string message)
     {
         if (trapStatus != null) trapStatus.Text = message;
+    }
+
+    internal void ShowTestArmyCost(long credits, long unpriced)
+    {
+        if (testArmyCost == null)
+        {
+            testArmyCost = TacticalHudStyle.Label("", 13, new Color("e9ca83"), HorizontalAlignment.Right);
+            testArmyCost.MouseFilter = Control.MouseFilterEnum.Pass;
+            testArmyCost.TooltipText = "Estimated Credits for deployed Blue troops, aircraft and reserved reinforcements. Units without a configured price are excluded. Test Clash remains unlimited.";
+            unitPage.AddChild(testArmyCost);
+            unitPage.MoveChild(testArmyCost, 0);
+        }
+        TacticalHudStyle.Set(testArmyCost, $"BLUE ARMY COST: {credits:N0} Credits" +
+            (unpriced > 0 ? $"  ·  {unpriced:N0} unpriced" : ""));
     }
 
     internal void ShowDeployment(Func<byte, (int Available, string Detail)> counts, long blue, long red,
