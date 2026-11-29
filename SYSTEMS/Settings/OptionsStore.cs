@@ -1,4 +1,4 @@
-// Persists global display preferences and applies them on Boot or after a successful save.
+// Persists global display, audio and narration preferences and applies them on Boot or after a successful save.
 using System.Text.Json.Serialization;
 using Godot;
 
@@ -7,7 +7,29 @@ namespace MassiveRts;
 internal sealed record GameOptions(
     [property: JsonRequired] int Version,
     [property: JsonRequired] bool Fullscreen,
-    [property: JsonRequired] bool VSync);
+    [property: JsonRequired] bool VSync,
+    float MasterVolume = 1f,
+    float MusicVolume = 1f,
+    float AmbienceVolume = 1f,
+    float WorldVolume = 1f,
+    float UiVolume = 1f,
+    float VoiceVolume = 1f,
+    bool NarrationText = true,
+    bool InstantNarration = false)
+{
+    public float Volume(int bus) => bus switch
+    {
+        0 => MasterVolume, 1 => MusicVolume, 2 => AmbienceVolume,
+        3 => WorldVolume, 4 => UiVolume, 5 => VoiceVolume, _ => 1f
+    };
+
+    public GameOptions WithVolume(int bus, float volume) => bus switch
+    {
+        0 => this with { MasterVolume = volume }, 1 => this with { MusicVolume = volume },
+        2 => this with { AmbienceVolume = volume }, 3 => this with { WorldVolume = volume },
+        4 => this with { UiVolume = volume }, 5 => this with { VoiceVolume = volume }, _ => this
+    };
+}
 
 internal static class OptionsStore
 {
@@ -25,7 +47,17 @@ internal static class OptionsStore
     {
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
         DisplayServer.WindowSetVsyncMode(options.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        AudioManager.Instance?.ApplyOptions(options);
     }
 
-    private static bool Valid(GameOptions options) => options.Version == 1;
+    private static bool Valid(GameOptions options)
+    {
+        if (options.Version != 1) return false;
+        for (int bus = 0; bus < AudioManager.BusNames.Length; bus++)
+        {
+            float volume = options.Volume(bus);
+            if (!float.IsFinite(volume) || volume < 0 || volume > 1) return false;
+        }
+        return true;
+    }
 }

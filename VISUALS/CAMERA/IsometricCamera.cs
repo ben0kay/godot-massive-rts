@@ -11,6 +11,7 @@ public partial class IsometricCamera : Camera3D
     internal bool FreeRoam { get; private set; }
 
     private Vector3 focus = Vector3.Zero;
+    internal Vector3 AudioFocus => focus;
     private Vector3 velocity;
     private float targetSize = 180;
     private float yawDegrees = 45f;

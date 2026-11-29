@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="MissionDialogueSequence" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://LEVELS/Presentation/MissionDialogueSequence.cs" id="1"]
+[ext_resource type="Script" path="res://LEVELS/Presentation/MissionDialogueDefinition.cs" id="2"]
+[ext_resource type="Script" path="res://AUDIO/AudioDefinition.cs" id="3"]
+
+[sub_resource type="Resource" id="MissingVoice"]
+script = ExtResource("3")
+Id = "audio1_debug_missing"
+Category = 4
+Positional = false
+
+[sub_resource type="Resource" id="deployment"]
+script = ExtResource("2")
+Id = "deployment"
+Speaker = "Command Test"
+Text = "Deployment is ready. This text-only transmission uses an optional cue with no stream."
+TriggerType = 0
+MinimumHoldSeconds = 2.0
+VoiceDefinition = SubResource("MissingVoice")
+
+[sub_resource type="Resource" id="start"]
+script = ExtResource("2")
+Id = "start"
+Speaker = "Command Test"
+Text = "Battle started. The clock now advances in simulation seconds."
+TriggerType = 1
+MinimumHoldSeconds = 2.0
+
+[sub_resource type="Resource" id="timed"]
+script = ExtResource("2")
+Id = "timed"
+Speaker = "Command Test"
+Text = "Ten simulation seconds have elapsed."
+TriggerType = 2
+MinimumHoldSeconds = 2.0
+TriggerSeconds = 10.0
+
+[sub_resource type="Resource" id="event"]
+script = ExtResource("2")
+Id = "event"
+Speaker = "Command Test"
+Text = "Named event received. A diagnostic tone plays for this transmission."
+TriggerType = 3
+MinimumHoldSeconds = 2.0
+TriggerEventId = "voiced"
+VoiceCueId = "audio1_debug_voice"
+OncePerAttempt = false
+
+[sub_resource type="Resource" id="reserve"]
+script = ExtResource("2")
+Id = "reserve"
+Speaker = "Command Test"
+Text = "Blue reserves have reached the battlefield."
+TriggerType = 4
+MinimumHoldSeconds = 2.0
+TriggerEventId = "blue"
+
+[sub_resource type="Resource" id="victory"]
+script = ExtResource("2")
+Id = "victory"
+Speaker = "Command Test"
+Text = "Victory transmission. Queued battlefield dialogue has been cleared."
+TriggerType = 5
+MinimumHoldSeconds = 2.0
+
+[sub_resource type="Resource" id="defeat"]
+script = ExtResource("2")
+Id = "defeat"
+Speaker = "Command Test"
+Text = "Defeat transmission. Queued battlefield dialogue has been cleared."
+TriggerType = 6
+MinimumHoldSeconds = 2.0
+
+[resource]
+script = ExtResource("1")
+Entries = Array[ExtResource("2")]([SubResource("deployment"), SubResource("start"), SubResource("timed"), SubResource("event"), SubResource("reserve"), SubResource("victory"), SubResource("defeat")])

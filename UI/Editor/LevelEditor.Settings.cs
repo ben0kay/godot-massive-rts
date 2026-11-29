@@ -59,6 +59,18 @@ public partial class LevelEditor
         Heading(form, "Description", 15);
         levelDescription = new TextEdit { Text = metadata.Description, CustomMinimumSize = new Vector2(0, 70), WrapMode = TextEdit.LineWrappingMode.Boundary };
         form.AddChild(levelDescription);
+        LineEdit dialoguePath = null;
+        CheckButton previewDialogue = null;
+        if (CampaignCatalog.IsMission(campaign.Id))
+        {
+            var dialogueForm = Page("Dialogue");
+            Heading(dialogueForm, "Mission dialogue sequence resource", 15);
+            dialoguePath = new LineEdit { Text = metadata.MissionDialoguePath ?? "", PlaceholderText = "res://LEVELS/…/Dialogue/MissionDialogue.tres" };
+            dialogueForm.AddChild(dialoguePath);
+            previewDialogue = new CheckButton { Text = "Use mission dialogue in this editor’s playtests",
+                ButtonPressed = previewMissionDialogue };
+            dialogueForm.AddChild(previewDialogue);
+        }
         var environment = Page("Environment");
         var darknessSetting = Number(environment, "Darkness (%)", metadata.DarknessPercent, 0, 100, 1);
         var detectionSetting = new CheckButton { Text = "Darkness Affects Detection", ButtonPressed = metadata.DarknessAffectsDetection };
@@ -92,8 +104,14 @@ public partial class LevelEditor
                     new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)yawDegrees.Value)),
                         new Vector3((float)x.Value, cameraMarker.Position.Y, (float)z.Value)),
                     (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed);
+                string previousDialogue = metadata.MissionDialoguePath ?? "";
+                string nextDialogue = dialoguePath?.Text.Trim() ?? previousDialogue;
+                if (nextDialogue != previousDialogue && nextDialogue.Length > 0 &&
+                    (!nextDialogue.StartsWith("res://", StringComparison.Ordinal) || !ResourceLoader.Exists(nextDialogue) ||
+                     ResourceLoader.Load(nextDialogue) is not MissionDialogueSequence))
+                    throw new InvalidOperationException("Choose an existing res:// MissionDialogueSequence resource.");
                 var rules = readRules();
-                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection) values, Action rulesAction)
+                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection) values, Action rulesAction, string dialogue)
                 {
                     metadata.DisplayName = values.Title;
                     metadata.Description = values.Description;
@@ -103,13 +121,15 @@ public partial class LevelEditor
                     map.BaseTerrain = values.Terrain;
                     metadata.DarknessPercent = values.Darkness;
                     metadata.DarknessAffectsDetection = values.Detection;
+                    metadata.MissionDialoguePath = dialogue;
                     PreviewEditorDarkness(values.Darkness);
                     rulesAction();
                     RefreshMap(terrainChanged: before.Item3 != after.Item3);
                     FrameEditor();
                 }
-                Apply(after, rules.Redo);
-                Remember(() => Apply(before, rules.Undo), () => Apply(after, rules.Redo));
+                Apply(after, rules.Redo, nextDialogue);
+                Remember(() => Apply(before, rules.Undo, previousDialogue), () => Apply(after, rules.Redo, nextDialogue));
+                if (previewDialogue != null) previewMissionDialogue = previewDialogue.ButtonPressed;
                 settingsDialog.Hide();
                 if (after.Item3 < before.Item3) SetStatus("Map size reduced. Content outside the new boundary is retained.");
             }

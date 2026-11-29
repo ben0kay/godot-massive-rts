@@ -256,6 +256,7 @@ public partial class BenchmarkArena
             if (wave?.Pending != true || reserveClock < wave.Seconds) return;
             float distance = (reserveClock - wave.Seconds) * wave.MarchSpeed;
             if (wave.Lanes != null && wave.Marching == null) BeginReserveMarch(wave);
+            int previouslyReleased = wave.Released;
             while (wave.Pending && budget > 0)
             {
                 if (wave.Lanes != null && distance < wave.Lanes[wave.Released].Distance) break;
@@ -266,6 +267,8 @@ public partial class BenchmarkArena
                 if (wave.Lanes != null) units.MoveSpeed[id] = wave.MarchSpeed;
                 budget--;
             }
+            if (previouslyReleased == 0 && wave.Released > 0)
+                missionDialogue?.Trigger(MissionDialogueTrigger.ReinforcementsArrived, wave == blueWave ? "blue" : "red");
             if (!wave.Pending) ClearReserveMarch(wave);
         }
     }

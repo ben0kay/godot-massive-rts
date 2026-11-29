@@ -88,7 +88,7 @@ public partial class FrontMenu : Control
             Run(() =>
             {
                 OptionsStore.Apply(OptionsStore.Load(out bool recovered));
-                if (recovered) Report("Recovered display options from the previous backup.");
+                if (recovered) Report("Recovered options from the previous backup.");
             });
         }
 
@@ -291,15 +291,13 @@ public partial class FrontMenu : Control
         Run(() =>
         {
             var options = OptionsStore.Load(out bool recovered);
-            if (recovered) Report("Recovered display options from the previous backup.");
+            if (recovered) Report("Recovered options from the previous backup.");
             var window = new Button();
             var vsync = new Button();
             UIButtonFactory.Apply(window);
             UIButtonFactory.Apply(vsync);
             content.AddChild(window);
             content.AddChild(vsync);
-            content.MoveChild(back, -1);
-
             void UpdateLabels()
             {
                 window.Text = options.Fullscreen ? "Display Mode  ·  Fullscreen" : "Display Mode  ·  Windowed";
@@ -316,6 +314,46 @@ public partial class FrontMenu : Control
 
             window.Pressed += () => Run(() => Change(options with { Fullscreen = !options.Fullscreen }));
             vsync.Pressed += () => Run(() => Change(options with { VSync = !options.VSync }));
+            var categories = new[] { "Master", "Music", "Ambience", "World sound effects", "UI", "Voice" };
+            for (int i = 0; i < categories.Length; i++)
+            {
+                int bus = i;
+                var row = new HBoxContainer();
+                content.AddChild(row);
+                var label = MenuLayout.Label(categories[bus]);
+                label.CustomMinimumSize = new Vector2(220, 0);
+                row.AddChild(label);
+                var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5,
+                    Value = Mathf.Round(options.Volume(bus) * 100), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                slider.AccessibilityName = categories[bus] + " volume";
+                row.AddChild(slider);
+                var readout = MenuLayout.Label($"{slider.Value:0}%");
+                readout.CustomMinimumSize = new Vector2(60, 0);
+                row.AddChild(readout);
+                bool dragging = false;
+                slider.DragStarted += () => dragging = true;
+                slider.ValueChanged += value =>
+                {
+                    readout.Text = $"{value:0}%";
+                    var updated = options.WithVolume(bus, (float)(value / 100));
+                    if (dragging)
+                        AudioManager.Instance?.ApplyOptions(updated);
+                    else Run(() => Change(updated));
+                };
+                slider.DragEnded += changed =>
+                {
+                    dragging = false;
+                    if (changed) Run(() => Change(options.WithVolume(bus, (float)(slider.Value / 100))));
+                };
+            }
+
+            var narration = new CheckButton { Text = "Mission narration text", ButtonPressed = options.NarrationText };
+            content.AddChild(narration);
+            narration.Toggled += enabled => Run(() => Change(options with { NarrationText = enabled }));
+            var instant = new CheckButton { Text = "Instant text reveal", ButtonPressed = options.InstantNarration };
+            content.AddChild(instant);
+            instant.Toggled += enabled => Run(() => Change(options with { InstantNarration = enabled }));
+            content.MoveChild(back, -1);
             UpdateLabels();
             window.GrabFocus();
         });

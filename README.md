@@ -31,6 +31,7 @@ Import the root `project.godot` using **Godot 4.7 .NET** with the required .NET 
 | **F6 — `UI/Editor/LevelEditor.tscn`** | Direct map authoring and temporary tactical playtests. |
 | **F6 — `BENCHMARK/BenchmarkArena.tscn`** | Independent simulation and rendering stress tests. |
 | **F6 — `BENCHMARK/RTS/CommandSandbox.tscn`** | Fortress Defense command and gameplay test scene. |
+| **F6 — `DEBUG/Audio/AudioTester.tscn`** | Shared audio and mission transmission diagnostics using in-memory tones. |
 
 See the [Level Editor guide](UI/Editor/LevelEditor.md), [level authoring guide](LEVELS/README.md) and [Benchmark guide](BENCHMARK/README.md) for detailed controls.
 
@@ -93,6 +94,10 @@ The shared battle systems have evolved substantially beyond the original melee/r
 Fortress Defense includes a Citadel, Carbon deposits, workers, extractors, Fabricators, rally/production controls, defensive structures and authored enemy waves. The defensive catalogue includes direct-fire, artillery, rocket, railgun, minigun, shield and anti-air options, including the Missile Barrage and Long-Range AA towers. Walls, barricades and wrecks add battlefield obstacles.
 
 See the [building guide](WORLD/BUILDINGS/README.md) and [Tower Implementation Standard](WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md). Build eligibility, wave support and balance are mode-dependent.
+
+## Audio and mission narration
+
+[AUDIO1](AUDIO/README.md) provides shared playback, independent volume options and a [mission transmission authoring workflow](LEVELS/Presentation/README.md). Written transmissions can run without recorded clips.
 
 ## Level Editor and battle sandbox
 

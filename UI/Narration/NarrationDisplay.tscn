@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://UI/Narration/NarrationDisplay.cs" id="1"]
+[ext_resource type="Resource" path="res://UI/Narration/DefaultNarrationConfig.tres" id="2"]
+
+[node name="NarrationDisplay" type="CanvasLayer"]
+layer = 8
+script = ExtResource("1")
+Config = ExtResource("2")

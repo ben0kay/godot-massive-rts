@@ -47,6 +47,7 @@ public partial class LevelEditor : Node
     }
     private string activeId;
     private bool dirty, previewing;
+    private bool previewMissionDialogue;
     private UnitDefinition[] units, aircraft;
     private Button undoButton, redoButton;
     private readonly Stack<(Action Undo, Action Redo)> undo = new(), redo = new();
@@ -485,6 +486,7 @@ public partial class LevelEditor : Node
         EndPaint();
         bool testSkirmishClash = mode.IsAutoBattler && CampaignCatalog.IsSkirmish(mode.CampaignId) &&
             map.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.EliminateEnemy;
+        bool previewDialogue = previewMissionDialogue && CampaignCatalog.IsMission(mode.CampaignId) && !string.IsNullOrWhiteSpace(metadata.MissionDialoguePath);
         try { LevelEditorSave.ValidateContent(mode, map, skipSkirmishRoster: testSkirmishClash); }
         catch (Exception error) { SetStatus(error.Message); return; }
         var packed = new PackedScene();
@@ -501,7 +503,7 @@ public partial class LevelEditor : Node
                 arena.Config = (BenchmarkConfig)arena.Config.Duplicate();
                 test.LevelSettings = metadata;
                 arena.EnableSupportTest = test.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.EliminateEnemy;
-                if (testSkirmishClash)
+                if (testSkirmishClash || previewDialogue)
                     arena.ConfigureEditorClashTest(test, mode.CampaignId, StopTest);
                 else
                     arena.ConfigureAutoBattlerPlaytest(test);

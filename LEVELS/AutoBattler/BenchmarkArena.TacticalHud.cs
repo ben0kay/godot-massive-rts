@@ -45,6 +45,11 @@ public partial class BenchmarkArena
     {
         if (offenseBattleEnded) return;
         paused = !paused;
+        if (campaignBattleRunning)
+        {
+            missionDialogue?.Pause(paused);
+            AudioManager.Instance?.PauseWorld(this, paused);
+        }
         panel.PauseButton.Text = paused ? "Resume" : "Pause";
     }
 

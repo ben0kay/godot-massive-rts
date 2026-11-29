@@ -289,6 +289,7 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     private void Clear()
     {
+        AudioManager.Instance?.StopOwnedBy(this);
         ResetSupport();
         generatedMixedRoster = false;
         armyBalanceHud?.Reset();
@@ -463,7 +464,10 @@ public partial class BenchmarkArena : Node3D
         }
         else camera.Frame(100);
         UpdateDeploymentStatus();
+        missionDialogue?.BeginAttempt();
     }
+
+    public override void _ExitTree() => AudioManager.Instance?.StopOwnedBy(this);
 
     private const string SavedBattlesDirectory = "user://benchmark_presets";
 
@@ -840,6 +844,9 @@ public partial class BenchmarkArena : Node3D
                     campaignHud.ShowBattle();
                     StartTacticalHud();
                     StartLiveCommands();
+                    missionDialogue?.Trigger(MissionDialogueTrigger.BattleStarted);
+                    missionDialogue?.AdvanceClock(0);
+                    missionDialogue?.Flush();
                 }
                 supportControls?.Show();
                 panel.Summary.ResetSamples();
@@ -917,6 +924,7 @@ public partial class BenchmarkArena : Node3D
             if (campaignHud != null)
             {
                 UpdateCampaignOutcome(steps);
+                missionDialogue?.Flush();
                 AdvanceTacticalMinimap(delta, steps);
             }
             else if (!offenseBattleEnded && ReserveCapacity > 0)

@@ -11,6 +11,14 @@ public partial class BenchmarkArena
     private const float CampaignBattleTimeLimit = 300f;
     private AutoBattlerCampaignState campaignRoster;
     private AutoBattlerHud campaignHud;
+    private MissionDialogueController missionDialogue;
+
+    // =========================================================
+    // Runtime objective owners can publish an authored mission event by stable ID.
+    internal void PublishMissionEvent(string id)
+    {
+        if (campaignBattleRunning) missionDialogue?.Trigger(MissionDialogueTrigger.MissionEvent, id);
+    }
     private HashSet<string> allowedCampaignUnits;
     private HashSet<Vector2I> campaignZoneCells;
     private readonly Dictionary<Vector2I, List<SoldierPlacement>> campaignRedBuckets = new();
@@ -48,6 +56,7 @@ public partial class BenchmarkArena
     {
         if (steps == 0 || autoBattlerPlaytestMap == null) return;
         tacticalHud?.SetClock(AutoBattlerElapsedSeconds);
+        if (campaignBattleRunning) missionDialogue?.AdvanceClock(AutoBattlerElapsedSeconds);
         int seconds = (int)AutoBattlerElapsedSeconds;
         if (autoBattlerClock != null && seconds != (int)((autoBattlerElapsedTicks - steps) * (double)Config.TickSeconds))
             TacticalHudStyle.Set(autoBattlerClock, $"{seconds / 60:00}:{seconds % 60:00}");
@@ -109,6 +118,18 @@ public partial class BenchmarkArena
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
             spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
         AddChild(campaignHud);
+        string dialoguePath = autoBattlerPlaytestMap.LevelSettings.MissionDialoguePath;
+        if (CampaignCatalog.IsMission(battleCampaignId) && !string.IsNullOrWhiteSpace(dialoguePath))
+        {
+            var sequence = ResourceLoader.Exists(dialoguePath)
+                ? ResourceLoader.Load(dialoguePath) as MissionDialogueSequence : null;
+            if (sequence != null)
+            {
+                missionDialogue = new MissionDialogueController(sequence);
+                AddChild(missionDialogue);
+            }
+            else GD.PushWarning($"Could not load mission dialogue: {dialoguePath}");
+        }
         campaignHud.AddDisruptorControls(campaignRoster.OwnedDisruptorTiles, enabled =>
         {
             painter.CancelDrag();
@@ -267,6 +288,7 @@ public partial class BenchmarkArena
     {
         if (!campaignBattleRunning) return;
         campaignBattleRunning = false;
+        AudioManager.Instance?.StopOwnedBy(this);
         units.UnitPromoted = null;
         ClearLiveCommands();
         paused = true;
@@ -317,6 +339,7 @@ public partial class BenchmarkArena
             (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
         campaignHud.ShowMissionReport(skirmish ? result : victory ? "Victory" : "Defeat", reason, seconds,
             Casualties(Factions.Blue), Casualties(Factions.Red), detail, MissionTopPerformers(), battlefield);
+        missionDialogue?.EndAttempt(result == "Withdrawn" ? null : victory);
     }
 
     // =========================================================

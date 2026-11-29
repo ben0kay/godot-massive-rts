@@ -13,6 +13,8 @@ public partial class LevelDefinition : Resource
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = "";
     [Export(PropertyHint.File, "*.tscn,*.scn")] public string ScenePath { get; set; } = "";
     [Export] public bool Enabled { get; set; } = true;
+    // A file path keeps voice clips out of the campaign catalogue's dependency tree.
+    [Export(PropertyHint.File, "*.tres,*.res")] public string MissionDialoguePath { get; set; } = "";
 
     [Export(PropertyHint.Range, "0,100,1")] public int DarknessPercent { get; set; }
     [Export] public bool DarknessAffectsDetection { get; set; }

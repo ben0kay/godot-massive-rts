@@ -119,6 +119,10 @@ Extend the existing in-game Level Editor rather than making a separate map edito
 
 Keep this metadata independent of Skirmish's existing per-level Credit Budget / Fixed Roster settings. Never read a Skirmish budget as a Mission starting balance or overwrite the player's permanent army when entering a mission. Preserve existing level assets, IDs, registration, mode-specific save destinations and unrestricted editor playtest behavior. Authoring tools should allow one to reorder mixed mission types without migrating or losing progress.
 
+### Mission transmissions
+
+Set the level's **Mission Dialogue Path** to a sequence resource to enable typewriter transmissions with optional recorded speech. See the [mission dialogue guide](LEVELS/Presentation/README.md) for available triggers, editor previews and clip ownership.
+
 ### Mission balance estimator (proposed)
 
 Build on the existing Skirmish budget estimator and shared Battle Rating calculation where useful, but adapt it to a cumulative campaign. Display enemy strength, roster/structure cost estimate, expected earnings before this mission (starting Credits plus prior first-clear rewards and optional survival bonus ranges), example player investment mixes and suggested reward ranges. Distinguish raw counts from combat power and account for objective/terrain factors qualitatively unless measured. Estimates are advisory; never cap deployment, auto-modify Red forces or silently adjust rewards. Keep actual player balances separate from authoring reference estimates.
