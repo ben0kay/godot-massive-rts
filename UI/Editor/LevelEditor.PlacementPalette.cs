@@ -113,7 +113,7 @@ public partial class LevelEditor
                 {
                     if (i < units.Length)
                     {
-                        icon.SetOutline(UnitOutline.FromDefinition(units[i], UnitOutline.EffectiveSize(units[i])));
+                        icon.SetUnit(units[i]);
                         icon.SetColor(enemy);
                         return;
                     }
