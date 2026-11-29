@@ -67,6 +67,8 @@ internal sealed class OpeningOrders
         return result.active.Count == 0 ? null : result;
     }
 
+    internal void Cancel(int id) => active.Remove(id);
+
     internal bool Active(int id) => active.ContainsKey(id);
     internal bool Holding(int id) => active[id].Route == null;
     internal Vector3 Goal(int id, Vector3 position, float footprint, out bool finalWaypoint)

@@ -42,6 +42,11 @@ public static class CombatSystem
         {
             int i = activeIds == null ? slot : activeIds[slot];
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (units.LiveOrders?.Kind(i) != null)
+            {
+                if (i % localInterval == localPhase) units.LiveOrders.Acquire(i, grid, config, obstacles, tick);
+                continue;
+            }
             if (!units.Catalog[units.Type[i]].TargetsUnits) { units.Target[i] = -1; continue; }
             if (units.OpeningOrders?.Active(i) == true)
             {
@@ -191,6 +196,7 @@ public static class CombatSystem
                 visualsChanged |= units.SetPrismCharge(i, 0f);
                 continue;
             }
+            if (units.LiveOrders?.SuppressWeapons(i) == true) continue;
             if (type.PrismBeam.Enabled)
             {
                 bool interrupted = commands?.HasCommand(i) == true && !commands.IsAttackMove(i);
@@ -205,7 +211,7 @@ public static class CombatSystem
                     visualsChanged = units.Dirty[i] = true;
             }
             var turret = units.HasIndependentPrimary ? units.Catalog.IndependentPrimary(units.Type[i]) : null;
-            if (turret is PrimaryTurret primary && units.Catalog.RoofWeaponFor(units.Type[i]) is RoofWeapon roof &&
+            if (units.LiveOrders?.IsFocus(i) != true && turret is PrimaryTurret primary && units.Catalog.RoofWeaponFor(units.Type[i]) is RoofWeapon roof &&
                 (commands?.HasCommand(i) != true || commands.IsAttackMove(i)))
                 visualsChanged |= units.EnsureRoofWeapons().Step(units, i, primary, roof, grid, projectiles, obstacles, dt, fireRateMultiplier);
             if (turret.HasValue) units.PrimaryTurrets?.BeginTick(i);

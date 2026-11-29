@@ -238,8 +238,8 @@ These are independently authorized stages. They supersede the scope/order of the
 | MISSIONS5 — Tutorial and narrative | Guided first missions, gradual mechanic introduction, story briefings/chapter presentation and owner-authored content. | Planned |
 | MISSIONS6 — Presentation and polish | Headquarters/research presentation, army overview, useful deployment templates and results refinements. | Planned |
 | MISSIONS7 — Custom objectives and event authoring | Per-mission .tres resources, objective tracker/evaluator, Mission Event Editor, timed waves and custom win/failure conditions. See Section 7.1. | Planned |
-| MISSIONS8 — Live tactical command foundation | Reuse Fortress Defense selection/movement, contextual orders and batched order indicators in Missions. See Sections 7.2–7.3. | Planned |
-| MISSIONS9 — Advanced tactical commands | Flank, Pincer and Focus Target with shared navigation, target overrides, order previews and safe cancellation/invalidity. See Sections 7.2–7.3. | Planned |
+| MISSIONS8 — Live tactical command foundation | Reuse Fortress Defense selection/movement, contextual orders and batched order indicators in Missions. See Sections 7.2–7.3. | Source implemented in TACTICAL-COMMANDS1 / awaiting owner validation |
+| MISSIONS9 — Advanced tactical commands | Flank, Pincer and Focus Target with shared navigation, target overrides, order previews and safe cancellation/invalidity. See Sections 7.2–7.3. | Source implemented in TACTICAL-COMMANDS1 / awaiting owner validation |
 
 ### Stage boundaries and owner acceptance
 
@@ -279,3 +279,5 @@ These are proposed milestone names/order; they are not implementation authorizat
 Read README.md, CodePreferences.md, endgoal.md, this document, applicable AGENTS.md and relevant live source before implementation. The older [AutoBattler progression plan](LEVELS/AutoBattler/CAMPAIGN_PROGRESSION_IMPLEMENTATION_PLAN.md) contains valuable detailed transaction, deployment and modifier guardrails; this root document governs current Missions direction. The older [original design](LEVELS/AutoBattler/AUTOBATTLER_CAMPAIGN_DESIGN.md) is historical context. Do not interpret obsolete per-mission allowances, casualty uncertainty or separate battle-type progress as current requirements.
 
 Follow one focused commit per authorized stage, concise append-only devlog entry for implementation, brief source/diff review and one practical dotnet build if available. Owner handles extensive Godot visual/gameplay/performance validation. Mark source-implemented stages Awaiting Owner Validation, not Accepted. Documentation-only work needs no devlog entry or build. Do not alter Conquest, Skirmishes or other modes as part of Missions unless explicitly authorized for a shared-system integration.
+
+TACTICAL-COMMANDS1 brings live ground commands, selection and advanced orders from MISSIONS8–9 into shared short tactical battles. The same controls are available in Skirmishes for testing. See the [live commands guide](GAMEPLAY/SIMULATION/COMMANDS/README.md). Mission objectives and the event editor remain separate milestones.

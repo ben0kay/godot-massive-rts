@@ -159,7 +159,8 @@ internal sealed class InterceptorLauncher
         for (int index = slice; index < launchers.Count && count < Capacity; index += slices)
         {
             int id = launchers[index];
-            if (!ground.IsCombatant(id) || ground.InDenseForest(ground.Position[id])) continue;
+            if (!ground.IsCombatant(id) || ground.InDenseForest(ground.Position[id]) ||
+                ground.LiveOrders?.SuppressWeapons(id) == true || ground.LiveOrders?.IsFocus(id) == true) continue;
             byte faction = ground.Faction[id];
             if ((faction == Factions.Blue && !blueTargets) || (faction == Factions.Red && !redTargets)) continue;
             if (readyAt != null && clock < readyAt[id]) continue;

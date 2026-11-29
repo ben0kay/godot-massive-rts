@@ -292,6 +292,7 @@ public partial class BenchmarkArena : Node3D
         tacticalHud?.Reset();
         battleSpeedIndex = 1;
         ShowAutoBattlerClock(false);
+        ClearLiveCommands();
         campaignBattleRunning = false;
         if (airSquadron != null)
         {
@@ -736,6 +737,7 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     public override void _Process(double delta)
     {
+        AdvanceLiveCommandUi();
         if (!paused && !spawning && units?.Wrecks?.ConsumeObstacleChange((float)delta) == true)
         {
             obstacles = units.Wrecks.Combine(baseMovementObstacles, BattleBoundary);
@@ -826,6 +828,7 @@ public partial class BenchmarkArena : Node3D
                     campaignBattleRunning = true;
                     campaignHud.ShowBattle();
                     StartTacticalHud();
+                    StartLiveCommands();
                 }
                 supportControls?.Show();
                 panel.Summary.ResetSamples();
@@ -992,7 +995,7 @@ public partial class BenchmarkArena : Node3D
         for (int slot = step % interval; slot < autoAttackCount; slot += interval)
         {
             int id = autoAttackIds == null ? slot : autoAttackIds[slot];
-            if (!units.IsCombatant(id)) continue;
+            if (!units.IsCombatant(id) || units.LiveOrders?.OverridesStructure(id, defenseCombat, BattleSight, obstacles, tick, navigation) == true) continue;
             ref readonly var type = ref catalog[units.Type[id]];
             bool opening = units.OpeningOrders?.Active(id) == true;
             var sight = StructureCombat.Sight(type, units, BattleSight);
@@ -1032,6 +1035,7 @@ public partial class BenchmarkArena : Node3D
 
     private void Step(float dt)
     {
+        units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
         deathFeedback.BeginTick();
         units.Disruptors?.Step(units, dt);

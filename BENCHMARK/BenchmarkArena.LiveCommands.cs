@@ -1,0 +1,358 @@
+// Connects battle-local selection and commands to the tactical HUD and shared simulation.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace MassiveRts;
+
+public partial class BenchmarkArena
+{
+    private readonly HashSet<int> liveSelection = new();
+    private LiveCommandOverlay liveOverlay;
+    private Control liveBar;
+    private Label liveStatus;
+    private LiveOrder? liveTool;
+    private Vector2? liveDrag;
+    private bool liveAdd;
+    private Vector3? liveDestination;
+    private (LiveTacticalOrders.Route Route, int[] Ids)[] livePreview;
+    private int flankSide = 1;
+    private LiveTacticalOrders.Route[] livePreviewRoutes;
+
+    private void StartLiveCommands()
+    {
+        if (tacticalHud == null || !(CampaignCatalog.IsSkirmish(battleCampaignId)
+                ? Config.SkirmishLiveCommands : Config.MissionLiveCommands)) return;
+        units.LiveOrders = new LiveTacticalOrders(units);
+        var dock = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        tacticalHud.AddChild(dock);
+        dock.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        dock.GrowHorizontal = Control.GrowDirection.Both;
+        dock.GrowVertical = Control.GrowDirection.Begin;
+        dock.Position -= new Vector2(0, 12);
+        liveBar = dock;
+        var panel = TacticalHudStyle.Panel(dock, TacticalHudStyle.Silver);
+        var row = new GridContainer { Columns = 5, MouseFilter = Control.MouseFilterEnum.Ignore };
+        panel.AddChild(row);
+        Add(LiveOrder.Move, "↑ Move", "Click a position to move. Right-click ground for the same order.");
+        Add(LiveOrder.AttackMove, "↗ Attack Move", "Engage nearby enemies along the route, then resume movement.");
+        Add(LiveOrder.Halt, "■ Halt", "Stop and fight only within weapon reach.");
+        Add(LiveOrder.Guard, "◇ Guard", "Engage enemies near the current post.");
+        Add(LiveOrder.Return, "↶ Guard & Return", "Return to the post after each engagement.");
+        Add(LiveOrder.Counterattack, "⇥ Counterattack", "Guard until the first engagement ends, then auto attack.");
+        Add(LiveOrder.Flank, "↪ Flank", "Click a destination. Right-click to swap sides, then click again to confirm.");
+        Add(LiveOrder.Pincer, "⇉ Pincer", "Click a destination to preview both wings, then click again to confirm.");
+        Add(LiveOrder.Focus, "⊕ Focus Target", "Click an enemy ground unit or structure to focus it.");
+        Add(LiveOrder.Auto, "Auto Attack", "Clear orders and resume autonomous combat.");
+        liveStatus = TacticalHudStyle.Label("", 13, TacticalHudStyle.Text);
+        panel.AddChild(liveStatus);
+        dock.Hide();
+
+        liveOverlay = new LiveCommandOverlay(units, camera, Config, liveSelection,
+            () => (liveDrag, livePreviewRoutes, campaignBattleRunning));
+        tacticalHud.AddChild(liveOverlay);
+
+        void Add(LiveOrder order, string label, string hint)
+        {
+            row.AddChild(TacticalHudStyle.Button(label, hint, () =>
+            {
+                CancelLivePreview();
+                if (order is LiveOrder.Halt or LiveOrder.Guard or LiveOrder.Return or LiveOrder.Counterattack or LiveOrder.Auto)
+                    IssueLive(order);
+                else
+                {
+                    liveTool = order;
+                    liveStatus.Text = hint;
+                }
+            }));
+        }
+    }
+
+    private void ClearLiveCommands()
+    {
+        liveBar?.QueueFree();
+        liveOverlay?.QueueFree();
+        liveBar = null;
+        liveOverlay = null;
+        liveSelection.Clear();
+        liveDrag = null;
+        CancelLivePreview();
+        if (units != null) units.LiveOrders = null;
+    }
+
+    private void AdvanceLiveCommandUi()
+    {
+        if (liveBar == null) return;
+        if (liveDrag.HasValue && !Input.IsMouseButtonPressed(MouseButton.Left)) liveDrag = null;
+        if (liveSelection.Count == 0 || Engine.GetProcessFrames() % 24 != 0) return;
+        int before = liveSelection.Count;
+        liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
+        if (before != liveSelection.Count) RefreshLiveSelection();
+    }
+
+    private void CancelLivePreview()
+    {
+        liveTool = null;
+        livePreview = null;
+        livePreviewRoutes = null;
+        liveDestination = null;
+    }
+
+    private void RefreshLiveSelection(string message = null)
+    {
+        liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
+        liveBar.Visible = liveSelection.Count > 0 && campaignBattleRunning;
+        if (!liveBar.Visible) return;
+        liveStatus.Text = message ?? $"{liveSelection.Count:N0} selected · " + string.Join(", ",
+            liveSelection.GroupBy(id => units.Type[id]).Select(group => $"{catalog[group.Key].Name} ×{group.Count():N0}"));
+    }
+
+    private bool HandleLiveCommandInput(InputEvent input)
+    {
+        if (!campaignBattleRunning || units?.LiveOrders == null || tacticalHud?.Visible != true || camera.FreeRoam) return false;
+        if (input.IsActionPressed("ui_cancel") && (liveSelection.Count > 0 || liveTool != null))
+        {
+            if (liveTool == null) liveSelection.Clear();
+            liveDrag = null;
+            CancelLivePreview();
+            RefreshLiveSelection();
+        }
+        else if (input is InputEventMouseButton mouse)
+        {
+            if (mouse.ButtonIndex == MouseButton.Right && mouse.Pressed && liveSelection.Count > 0)
+            {
+                if (liveTool == LiveOrder.Flank && liveDestination is { } end)
+                {
+                    flankSide *= -1;
+                    PreviewLive(LiveOrder.Flank, end);
+                }
+                else if (liveTool != null)
+                {
+                    CancelLivePreview();
+                    RefreshLiveSelection();
+                }
+                else if (painter.TryGround(mouse.Position, out var point))
+                    IssueGround(LiveOrder.Move, point);
+            }
+            else if (mouse.ButtonIndex == MouseButton.Left)
+            {
+                if (mouse.Pressed && liveTool is { } tool)
+                {
+                    if (tool == LiveOrder.Focus) FocusAt(mouse.Position);
+                    else if (livePreview != null && liveDestination is { } destination)
+                    { if (PreviewLive(tool, destination)) IssueLive(tool, livePreview); }
+                    else if (painter.TryGround(mouse.Position, out var target)) IssueGround(tool, target);
+                }
+                else if (mouse.Pressed)
+                {
+                    // Preserve a plain click on a tower for the existing inspection handler.
+                    if (PickStructure(mouse.Position) != null && PickSoldier(mouse.Position, friendly: true) < 0) return false;
+                    liveDrag = mouse.Position;
+                    liveAdd = mouse.ShiftPressed;
+                }
+                else if (liveDrag is { } start)
+                {
+                    liveDrag = null;
+                    if (!liveAdd) liveSelection.Clear();
+                    if (start.DistanceSquaredTo(mouse.Position) <= 36)
+                    {
+                        int id = PickSoldier(mouse.Position, friendly: true);
+                        if (id >= 0 && (!liveSelection.Add(id) && liveAdd)) liveSelection.Remove(id);
+                    }
+                    else
+                    {
+                        var rect = new Rect2(start, mouse.Position - start).Abs();
+                        for (int id = 0; id < units.Count; id++)
+                            if (units.LiveOrders.Controls(id) && rect.HasPoint(ProjectSoldier(id))) liveSelection.Add(id);
+                    }
+                    RefreshLiveSelection();
+                }
+                else return false;
+            }
+            else return false;
+        }
+        else return false;
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
+    private Vector2 ProjectSoldier(int id) => camera.UnprojectPosition(
+        units.Position[id] + Vector3.Up * (catalog[units.Type[id]].Height * .52f));
+
+    private int PickSoldier(Vector2 point, bool friendly)
+    {
+        int picked = -1;
+        float distance = 16 * 16;
+        for (int id = 0; id < units.Count; id++)
+        {
+            if (friendly ? !units.LiveOrders.Controls(id) :
+                units.Faction[id] == Factions.Blue || !units.IsCombatant(id) || units.IsAirborne(id) ||
+                !units.CanDetectGroundTargetFromOutsideTrench(id)) continue;
+            float candidate = ProjectSoldier(id).DistanceSquaredTo(point);
+            if (candidate >= distance) continue;
+            distance = candidate;
+            picked = id;
+        }
+        return picked;
+    }
+
+    private StructureHealth PickStructure(Vector2 point)
+    {
+        if (defenseSystem == null) return null;
+        Vector3 from = camera.ProjectRayOrigin(point), direction = camera.ProjectRayNormal(point);
+        StructureHealth result = null;
+        float nearest = float.PositiveInfinity;
+        for (int i = 0; i < defenseSystem.Structures.Count; i++)
+        {
+            if (!defenseSystem.TryGetTower(i, out var tower, out _, out var center)) continue;
+            float enter = 0, exit = nearest;
+            var min = tower.Area.Min;
+            var max = tower.Area.Max;
+            if (!ClipAxis(from.X, direction.X, min.X, max.X, ref enter, ref exit) ||
+                !ClipAxis(from.Z, direction.Z, min.Y, max.Y, ref enter, ref exit) ||
+                !ClipAxis(from.Y, direction.Y, center.Y - Config.ObstacleHeight - .25f, center.Y + 1, ref enter, ref exit)) continue;
+            nearest = enter;
+            result = tower;
+        }
+        return result;
+    }
+
+    private void FocusAt(Vector2 point)
+    {
+        var structure = PickStructure(point);
+        if (structure?.Faction == Factions.Blue) structure = null;
+        int target = structure == null ? PickSoldier(point, friendly: false) : -1;
+        if (target < 0 && structure == null)
+        {
+            RefreshLiveSelection("Select a visible enemy ground unit or structure.");
+            return;
+        }
+        IssueLive(LiveOrder.Focus, target: target, structure: structure);
+    }
+
+    private void IssueGround(LiveOrder kind, Vector3 destination)
+    {
+        if (!PreviewLive(kind, destination)) return;
+        if (kind is LiveOrder.Move or LiveOrder.AttackMove) IssueLive(kind, livePreview);
+    }
+
+    // =========================================================
+    // Split by geography and certify shared corridors for the lateral orders.
+    private bool PreviewLive(LiveOrder kind, Vector3 destination)
+    {
+        liveDestination = destination;
+        livePreview = null;
+        livePreviewRoutes = null;
+        int[] ids = liveSelection.Where(units.LiveOrders.Controls).ToArray();
+        if (ids.Length == 0 || (kind == LiveOrder.Pincer && ids.Length < 2))
+        {
+            RefreshLiveSelection("Pincer requires at least two living ground units.");
+            return false;
+        }
+        Vector3 center = LiveCenter(ids);
+        Vector3 direction = destination - center;
+        direction.Y = 0;
+        if (direction.LengthSquared() < 1)
+        {
+            RefreshLiveSelection("Choose a destination away from the formation.");
+            return false;
+        }
+        Vector3 side = direction.Normalized().Cross(Vector3.Up);
+        if (kind == LiveOrder.Pincer)
+            Array.Sort(ids, (a, b) =>
+            {
+                int order = units.Position[a].Dot(side).CompareTo(units.Position[b].Dot(side));
+                return order == 0 ? a.CompareTo(b) : order;
+            });
+        int[][] groups = kind == LiveOrder.Pincer ? new[] { ids[..(ids.Length / 2)], ids[(ids.Length / 2)..] } : new[] { ids };
+        var preview = new (LiveTacticalOrders.Route Route, int[] Ids)[groups.Length];
+        for (int wing = 0; wing < groups.Length; wing++)
+        {
+            int[] members = groups[wing];
+            Vector3 origin = LiveCenter(members);
+            bool lateral = kind is LiveOrder.Flank or LiveOrder.Pincer;
+            int sign = kind == LiveOrder.Pincer ? (wing == 0 ? -1 : 1) : flankSide;
+            float width = 0;
+            foreach (int id in members)
+                width = Mathf.Max(width, Mathf.Abs((units.Position[id] - origin).Dot(side)) * .72f + catalog[units.Type[id]].Footprint);
+            Vector3 final = kind == LiveOrder.Pincer ? destination + side * (sign * width) : destination;
+            Vector3[] points = lateral ? FindApproach(members, origin, final, side * sign, width) : new[] { final };
+            if (points == null)
+            {
+                RefreshLiveSelection("No clear lateral approach for this formation. Try a different target or flank side.");
+                return false;
+            }
+            preview[wing] = (new LiveTacticalOrders.Route(points, origin), members);
+        }
+        livePreview = preview;
+        livePreviewRoutes = preview.Select(wing => wing.Route).ToArray();
+        RefreshLiveSelection(kind == LiveOrder.Flank ? "Click to confirm · Right-click swaps approach" : "Click to confirm both wings");
+        return true;
+    }
+
+    private Vector3[] FindApproach(int[] ids, Vector3 from, Vector3 to, Vector3 side, float width)
+    {
+        float radius = 0, tier = 0;
+        foreach (int id in ids)
+        {
+            var type = catalog[units.Type[id]];
+            radius = Mathf.Max(radius, ObstacleField.Xz(units.Position[id] - from).Length() * .72f + type.Footprint);
+            tier = Mathf.Max(tier, type.SizeTier);
+        }
+        var field = obstacles?.ForTier(tier);
+        Vector2 start = ObstacleField.Xz(from), finish = ObstacleField.Xz(to);
+        if (!Inside(finish)) return null;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 via = from.Lerp(to, .45f) + side * ((Config.LiveFlankOffset + width) * (1 - i * .18f));
+            Vector2 waypoint = ObstacleField.Xz(via);
+            if (!Inside(waypoint) || field?.BlocksCorridor(start, waypoint, radius) == true ||
+                field?.BlocksCorridor(waypoint, finish, radius) == true) continue;
+            return new[] { units.OnTerrain(via), units.OnTerrain(to) };
+        }
+        return null;
+        bool Inside(Vector2 point) => Mathf.Abs(point.X) + radius <= BattleBoundary &&
+            Mathf.Abs(point.Y) + radius <= BattleBoundary;
+    }
+
+    private Vector3 LiveCenter(int[] ids)
+    {
+        Vector3 center = Vector3.Zero;
+        foreach (int id in ids) center += units.Position[id];
+        return center / ids.Length;
+    }
+
+    private void IssueLive(LiveOrder kind, (LiveTacticalOrders.Route Route, int[] Ids)[] routes = null,
+        int target = -1, StructureHealth structure = null)
+    {
+
+        int issued = 0, excluded = 0;
+        if (routes != null)
+        {
+            foreach (var (route, ids) in routes)
+                foreach (int id in ids)
+                {
+                    Vector3 offset = (units.Position[id] - route.Center) * .72f;
+                    var stats = catalog[units.Type[id]];
+                    if (!units.LiveOrders.Controls(id) || !ValidGroundPoint(route.Points[^1] + offset, stats))
+                    { excluded++; continue; }
+                    units.LiveOrders.Queue(id, kind, route, -1, null);
+                    issued++;
+                }
+        }
+        else
+            foreach (int id in liveSelection)
+            {
+                if (!units.LiveOrders.Controls(id)) continue;
+                var stats = catalog[units.Type[id]];
+                if (kind == LiveOrder.Focus && (stats.Outline.IsDreadnaught ||
+                    (structure != null ? !stats.TargetsStructures || stats.AgainstStructures(stats.Damage) <= 0 : !stats.TargetsUnits)))
+                { excluded++; continue; }
+                units.LiveOrders.Queue(id, kind, null, target, structure);
+                issued++;
+            }
+        CancelLivePreview();
+        RefreshLiveSelection($"{kind} · {issued:N0} ordered" + (excluded == 0 ? "" : $" · {excluded:N0} excluded"));
+    }
+}

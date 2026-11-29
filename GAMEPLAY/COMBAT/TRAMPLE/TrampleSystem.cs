@@ -110,7 +110,8 @@ public sealed class TrampleSystem
             charge.BypassThisTick = false;
             if (!units.IsCombatant(id) || units.IsAirborne(id)) continue;
             charge.Recovery = Mathf.Max(0f, charge.Recovery - dt);
-            if (units.OpeningOrders?.Active(id) == true && units.OpeningOrders.Holding(id))
+            if (units.LiveOrders?.Holding(id) == true || units.LiveOrders?.SuppressWeapons(id) == true ||
+                (units.OpeningOrders?.Active(id) == true && units.OpeningOrders.Holding(id)))
             {
                 if (charge.Active) End(units, id, ref charge);
                 charge.RunUp = 0f;

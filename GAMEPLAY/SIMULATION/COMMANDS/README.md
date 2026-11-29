@@ -1,0 +1,11 @@
+# Live tactical commands
+
+TACTICAL-COMMANDS1 is source implemented and awaiting owner validation in short Missions and Skirmishes. Start a battle, click or drag to select Blue ground units, and hold Shift to add or toggle selection. Right-click ground to Move. Escape cancels a pending tool, then clears selection. The contextual HUD exposes Move, Attack Move, Halt, Guard, Guard & Return, Counterattack, Flank, Pincer, Focus Target and Auto Attack.
+
+Click a destination once to preview Flank or Pincer and again to confirm. Right-click while previewing Flank to switch sides. Lateral orders use conservative formation envelopes and try four shared corridor candidates per wing. Narrow passages can be rejected for a large selection even when individual soldiers would fit. At the end of the approach the units resume autonomous combat. Move and lateral approaches suspend voluntary attacks while marching. Attack Move engages local targets and keeps its original route. Guard uses a local post, Guard & Return restores that post between engagements, and Counterattack resumes autonomy after contact ends.
+
+Focus accepts visible enemy ground units or structures. Eligibility follows the primary weapon and structure damage rules. Dreadnaughts are excluded from Focus because their legacy multi-weapon targeting runs independently. Aircraft retain their existing flight AI. Focus blocks automatic targeting and independent roof/AA shots, while existing projectiles and incidental damage continue. Orders expire when invalid or after roughly 12 simulation seconds without progress or firing. The simulation appends unit IDs and does not reuse them within a battle.
+
+`LiveTacticalOrders` stores compact membership and shared routes. Replacement commands supersede queued work for the same IDs. Assignment is bounded per simulation tick. Movement reuses the existing obstacle navigation and route budgets. Selection and preview calculations run on input. A shared overlay projects capped badges and formation routes without per-unit nodes. The overlay follows the tactical HUD’s cinematic visibility.
+
+`BenchmarkConfig` exposes separate Missions and Skirmish availability, assignments per fixed tick, lateral offset, badge toggle, size and visible count. Fortress Defense and standalone Benchmark keep their normal controls.

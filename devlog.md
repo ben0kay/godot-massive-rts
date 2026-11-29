@@ -928,3 +928,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — Reduced Triangle Archer range by 10% (25.6 → 23.04) and Marksman range by 15% (48 → 40.8). Other authored stats, Battle Rating and prices unchanged. Resource review only.
 
 - 2026-11-28 — MISSIONS1 — Unified registered Clash, Offense and Defense missions under one ordered Headquarters and shared permanent roster. Retained legacy profile identities and debug access. Source checked. Godot .NET gameplay validation pending.
+
+- 2026-11-29 — TACTICAL-COMMANDS1 — Added live Blue ground selection, movement and guard orders, Flank, Pincer, Focus Target, and capped route and order feedback in short tactical campaigns and Skirmishes. Source reviewed. Godot .NET gameplay validation pending.

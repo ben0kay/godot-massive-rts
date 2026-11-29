@@ -25,6 +25,12 @@ public static class MovementSystem
             int i = activeIds == null ? slot : activeIds[slot];
             if (voluntaryMovement != null) voluntaryMovement[i] = 0;
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (units.LiveOrders?.Holding(i) == true)
+            {
+                units.MoveSpeed[i] = 0f;
+                melee?.Reset(i);
+                continue;
+            }
             if (trample?.OverridesMovement(i) == true)
             {
                 melee?.Reset(i);
@@ -50,7 +56,10 @@ public static class MovementSystem
                 units.MoveSpeed[i] = 0f;
                 continue;
             }
-            bool followRoute = !exitingForest && hasOrder && !hasTarget && !hasStructure && !movementMode;
+            bool liveFinal = true;
+            Vector3 liveGoal = default;
+            bool liveRoute = units.LiveOrders?.TryGoal(i, units.Position[i], out liveGoal, out liveFinal) == true;
+            bool followRoute = !exitingForest && (hasOrder || liveRoute) && !hasTarget && !hasStructure && !movementMode;
             bool followingLastPosition = !hasTarget && !liveTarget && !movementMode && target >= 0 &&
                 units.Alive > units.FactionAlive[units.Faction[i]];
             if (!exitingForest && !hasTarget && !movementMode && !followingLastPosition && !hasStructure && !followRoute)
@@ -63,9 +72,9 @@ public static class MovementSystem
             if (!hasTarget) melee?.Reset(i);
             // Hold the firing line until there is a living target worth moving toward.
             if (!exitingForest && rangedCombat && !hasTarget && !hasStructure && !followRoute && units.MoveSpeed[i] == 0f) continue;
-            bool finalWaypoint = false;
+            bool finalWaypoint = liveFinal;
             Vector3 destination = exitingForest ? forestExit : movementMode ? units.Goal[i] : hasStructure
-                ? structureCombat.ApproachGoal(i) : followRoute ? opening.Goal(i, units.Position[i], type.Footprint, out finalWaypoint) : units.Position[target];
+                ? structureCombat.ApproachGoal(i) : followRoute ? (liveRoute ? liveGoal : opening.Goal(i, units.Position[i], type.Footprint, out finalWaypoint)) : units.Position[target];
             if (hasStructure && structureCombat.CanHit(i, type, structure, StructureCombat.Sight(type, units, sight)))
             {
                 units.MoveSpeed[i] = 0f;
@@ -81,7 +90,16 @@ public static class MovementSystem
                 float reach = type.Ranged ? units.RangedReach(i, type) :
                     CombatSystem.MeleeContact(type.MeleeAttackRadius, defender.Footprint, separationGap);
                 float distanceSquared = offset.LengthSquared();
-                bool inRange = (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
+                if (units.LiveOrders?.IsFocus(i) == true && type.MinimumFireRange > 0 &&
+                    ObstacleField.Xz(offset).LengthSquared() < type.MinimumFireRange * type.MinimumFireRange)
+                {
+                    Vector2 away = -ObstacleField.Xz(offset).Normalized();
+                    if (away == Vector2.Zero) away = Vector2.Right;
+                    destination = units.Position[i] + new Vector3(away.X, 0, away.Y) * (type.MinimumFireRange + 1f);
+                    offset = destination - units.Position[i];
+                    hasTarget = false;
+                }
+                bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
                 float sightRange = steerMelee ? reach + 0.075f : reach;
                 // Water is transparent to projectile sight but still separates melee targets.
                 var attackSight = type.Ranged ? sight : movementField ?? sight;
@@ -112,7 +130,7 @@ public static class MovementSystem
                 }
                 if (rangedCombat && units.MoveSpeed[i] == 0f && hasClearShot) continue;
                 // A small inward margin maintains contact through separation corrections.
-                stop = inside || terrainBlocked ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
+                stop = !hasTarget || inside || terrainBlocked ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
             }
             bool detouring = false, routeCorner = false;
             if (navigation != null)
@@ -143,7 +161,11 @@ public static class MovementSystem
             bool finishingRoute = followRoute && finalWaypoint && !detouring && distance <= stop + OpeningArrivalMargin;
             if (distance <= stop || finishingRoute)
             {
-                if (finishingRoute) opening.CompleteRoute(i);
+                if (finishingRoute)
+                {
+                    if (liveRoute) units.LiveOrders.Arrive(i);
+                    else opening.CompleteRoute(i);
+                }
                 if (steerMelee) melee.ResetSidestep(i);
                 // Movement-only mode continuously marches back and forth along separate lanes.
                 if (movementMode && !detouring) units.Goal[i].X = -units.Goal[i].X;
@@ -153,7 +175,7 @@ public static class MovementSystem
             bool keepMoving = routeCorner || (passingWaypoint && !detouring);
             float remaining = distance - stop;
             float topSpeed = units.TravelSpeed(i, type);
-            if (followRoute) topSpeed = Mathf.Min(topSpeed, opening.CruiseSpeed(i));
+            if (followRoute && !liveRoute) topSpeed = Mathf.Min(topSpeed, opening.CruiseSpeed(i));
             float advanceSpeed = topSpeed;
             float speed = advanceSpeed;
             float rampRate = type.Ranged ? rangedRampRate : meleeRampRate;

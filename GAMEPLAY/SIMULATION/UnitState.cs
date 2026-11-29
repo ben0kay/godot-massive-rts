@@ -88,6 +88,8 @@ public sealed class UnitState
     }
 
     internal bool IsRetreating(int id) => retreating?[id] == true;
+    internal LiveTacticalOrders LiveOrders { get; set; }
+
     internal bool IsCombatant(int id) => Health[id] > 0f && !IsRetreating(id);
 
     private void CreditKill(int attacker, int victim)

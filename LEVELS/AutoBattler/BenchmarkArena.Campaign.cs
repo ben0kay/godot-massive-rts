@@ -243,6 +243,7 @@ public partial class BenchmarkArena
     {
         if (!campaignBattleRunning) return;
         campaignBattleRunning = false;
+        ClearLiveCommands();
         paused = true;
         if (HasCitadelObjective) offenseBattleEnded = true;
         // All original Blue IDs precede Red IDs in the all-auto-attack snapshot.
