@@ -97,6 +97,7 @@ internal partial class ConquestMap : Control
 
             var center = territory.Center;
             string owner = campaign.Owners[territory.Id].ToString();
+            if (campaign.SiteAt(territory.Id)?.Fabricator == true) owner += " · Fabricator";
             DrawString(font, center + new Vector2(-88, -10), territory.Name,
                 HorizontalAlignment.Center, 176, 18, new Color("edf6fc"));
             DrawString(font, center + new Vector2(-88, 12), pending ? "Encounter pending" : owner,

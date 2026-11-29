@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Design date:** 2026-11-28  
-**Status:** CONQUEST1 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
+**Status:** CONQUEST1 and CONQUEST2 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
 
 ## 1. Vision and mode boundaries
 
@@ -168,6 +168,12 @@ Owner acceptance: enter Conquest from a selected profile, pan/zoom and select te
 
 Follow CodePreferences: one focused commit, minimal source/diff review and one practical C# build if available, owner handles extended Godot/gameplay/FPS testing. Add the required devlog entry for actual implementation and report unverified checks.
 
-## 12. Open decisions for owner review
+## 12. CONQUEST2 — Initial strategic rules
+
+Both factions start with 2,000 Credits and one Fabricator at their capital. The round boundary pays 200 Credits per capital and 100 per other owned territory, completes paid site orders and restores army movement. The same transition runs after Red's move or after resolving a Red attack. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for production prices and the current casualty and capture rules.
+
+Fabricators, garrisons and queued orders are territory-level campaign data. Tactical layouts, individual structure IDs and live battle sessions come in later phases. Conquest 1 saves carry forward existing map control, armies, turn and pending attacks.
+
+## 13. Open decisions for owner review
 
 Initial map size, exact movement allowance, faction turn order details, strategic currency/Carbon conversion, construction timing, Citadel prerequisite, structure slot limits, relocation/selling, persistent HP/repairs, captured base ownership, retreat/casualty policies, battle interruption and unfinished production rules. The owner's persistent layout and permanent destroyed-structure losses are settled design requirements; the suggested defaults around them can be adjusted before implementation.

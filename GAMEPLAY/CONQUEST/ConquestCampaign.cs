@@ -11,12 +11,30 @@ internal sealed record ConquestArmy(string Id, string Name, ConquestFaction Fact
 internal sealed record ConquestEncounter(string Id, int Turn, string AttackerId, string DefenderId,
     string OriginId, string TerritoryId);
 
-internal sealed record ConquestCampaign(int Version, string WorldId, int WorldRevision, string ProfileId,
+internal sealed partial record ConquestCampaign(int Version, string WorldId, int WorldRevision, string ProfileId,
     int Turn, ConquestFaction ActiveFaction, Dictionary<string, ConquestFaction> Owners,
     Dictionary<string, ConquestArmy> Armies, ConquestEncounter Pending)
 {
     public const int MovementAllowance = 1;
-    private const int SaveVersion = 1;
+    private const int SaveVersion = 2;
+
+    public ConquestBattleResult LastBattle { get; init; }
+    public ConquestFaction Victor => !Owners.ContainsValue(ConquestFaction.Red) ? ConquestFaction.Blue :
+        !Owners.ContainsValue(ConquestFaction.Blue) ? ConquestFaction.Red : ConquestFaction.Neutral;
+
+    internal ConquestCampaign Upgrade() => Version == 1 ? this with
+    {
+        Version = SaveVersion, BlueCredits = StartingCredits, RedCredits = StartingCredits,
+        Sites = Owners.Where(entry => IsCapital(entry.Key) &&
+            entry.Value == ConquestWorld.Territories[entry.Key].InitialOwner)
+            .ToDictionary(entry => entry.Key, _ => new ConquestSite(true, null, new())),
+        LastBattle = null
+    } : this;
+
+    private static void Require(string blocked)
+    {
+        if (blocked != null) throw new InvalidOperationException(blocked);
+    }
 
     // =========================================================
     // Only authored starting ownership and roster counts enter a new campaign.
@@ -26,23 +44,26 @@ internal sealed record ConquestCampaign(int Version, string WorldId, int WorldRe
             new() { [UnitCatalog.CircleId] = 320, [UnitCatalog.TriangleId] = 120, [UnitCatalog.TankId] = 6 });
         var red = new ConquestArmy("iron-legion", "Iron Legion", ConquestFaction.Red, "iron", MovementAllowance,
             new() { [UnitCatalog.SquareId] = 260, [UnitCatalog.ChevronId] = 18, [UnitCatalog.TankId] = 8 });
-        return new(SaveVersion, ConquestWorld.Id, ConquestWorld.Revision, profileId, 1, ConquestFaction.Blue,
+        return new ConquestCampaign(1, ConquestWorld.Id, ConquestWorld.Revision, profileId, 1, ConquestFaction.Blue,
             ConquestWorld.Territories.ToDictionary(item => item.Key, item => item.Value.InitialOwner),
-            new() { [blue.Id] = blue, [red.Id] = red }, null);
+            new() { [blue.Id] = blue, [red.Id] = red }, null).Upgrade();
     }
 
-    public ConquestArmy HostileAt(string territoryId, ConquestFaction faction) =>
-        Armies.Values.FirstOrDefault(army => army.TerritoryId == territoryId && army.Faction != faction);
+    public bool IsDefended(string id, ConquestFaction attacker) =>
+        Owners[id] != attacker && (ArmyAt(id) != null || SiteAt(id) is { Fabricator: true } ||
+            SiteAt(id)?.Garrison.Count > 0);
 
     public string MoveBlocked(string armyId, string destination)
     {
-        if (Pending != null) return "Cancel the pending encounter before issuing another order.";
+        if (Pending != null) return "Resolve the pending encounter before issuing another order.";
+        if (Victor != ConquestFaction.Neutral) return "The campaign has ended.";
         if (armyId == null || !Armies.TryGetValue(armyId, out var army) || army.Faction != ActiveFaction)
-            return "Select a Blue commander to issue orders.";
+            return "Select a commander of the active faction to issue orders.";
         if (army.MovesLeft == 0) return "This commander has moved. End the turn to restore movement.";
         if (destination == army.TerritoryId) return "Select a neighboring territory.";
         if (!ConquestWorld.Territories[army.TerritoryId].Neighbors.Contains(destination))
             return "Commanders can only move to an adjacent territory.";
+        if (ArmyAt(destination)?.Faction == army.Faction) return "A friendly commander already occupies that territory.";
         return null;
     }
 
@@ -50,62 +71,81 @@ internal sealed record ConquestCampaign(int Version, string WorldId, int WorldRe
     // Return a new state so a failed disk write leaves the previous map and turn intact.
     public ConquestCampaign Move(string armyId, string destination)
     {
-        string blocked = MoveBlocked(armyId, destination);
-        if (blocked != null) throw new InvalidOperationException(blocked);
+        Require(MoveBlocked(armyId, destination));
         var army = Armies[armyId];
-        var defender = HostileAt(destination, army.Faction);
-        if (defender != null)
-            return this with { Pending = new(Guid.NewGuid().ToString("N"), Turn, armyId, defender.Id,
+        if (IsDefended(destination, army.Faction))
+            return this with { Pending = new(Guid.NewGuid().ToString("N"), Turn, armyId, ArmyAt(destination)?.Id,
                 army.TerritoryId, destination) };
 
+        var sites = new Dictionary<string, ConquestSite>(Sites);
+        if (Owners[destination] != army.Faction) sites.Remove(destination);
         return this with
         {
+            Sites = sites,
             Armies = new(Armies) { [armyId] = army with { TerritoryId = destination, MovesLeft = army.MovesLeft - 1 } },
             Owners = new(Owners) { [destination] = army.Faction }
         };
     }
 
-    public ConquestCampaign CancelEncounter() => this with { Pending = null };
-
-    public ConquestCampaign EndTurn()
+    public ConquestCampaign CancelEncounter()
     {
-        if (Pending != null) throw new InvalidOperationException("Cancel the pending encounter before ending the turn.");
-        if (Turn == int.MaxValue) throw new InvalidOperationException("The campaign turn limit has been reached.");
-        return this with
-        {
-            Turn = Turn + 1,
-            Armies = Armies.ToDictionary(item => item.Key, item => item.Value with { MovesLeft = MovementAllowance })
-        };
+        Require(Pending != null && ActiveFaction == ConquestFaction.Blue ? null : "Only Blue attack orders can be canceled.");
+        return this with { Pending = null };
     }
 
     // =========================================================
-    // Check references and invariants before accepting a primary save or backup.
-    public bool IsValid(string profileId, IReadOnlyDictionary<string, string> units)
+    // Validate saved references and invariants before accepting a primary or backup.
+    public bool IsValid(string profileId, IReadOnlyDictionary<string, int> units)
     {
         var world = ConquestWorld.Territories;
-        if (Version != SaveVersion || WorldId != ConquestWorld.Id || WorldRevision != ConquestWorld.Revision ||
-            ProfileId != profileId || ActiveFaction != ConquestFaction.Blue || Turn < 1 ||
-            Owners == null || Owners.Count != world.Count || Armies == null || Armies.Count == 0)
+        if (Version is not (1 or SaveVersion) || WorldId != ConquestWorld.Id || WorldRevision != ConquestWorld.Revision ||
+            ProfileId != profileId || ActiveFaction is not (ConquestFaction.Blue or ConquestFaction.Red) ||
+            (Version == 1 && ActiveFaction != ConquestFaction.Blue) || Turn < 1 ||
+            Owners == null || Owners.Count != world.Count || Armies == null)
             return false;
         foreach (var entry in Owners)
             if (!world.ContainsKey(entry.Key) || !Enum.IsDefined(entry.Value)) return false;
-        foreach (var entry in Armies)
+        var occupied = new HashSet<string>();
+        bool ValidRoster(Dictionary<string, int> roster) => roster != null &&
+            roster.All(item => units.ContainsKey(item.Key) && item.Value is > 0 and <= MaxUnitsPerType);
+        foreach (var (id, army) in Armies)
         {
-            var army = entry.Value;
-            if (army == null || army.Id != entry.Key || string.IsNullOrWhiteSpace(army.Id) ||
-                string.IsNullOrWhiteSpace(army.Name) || army.Faction is not (ConquestFaction.Blue or ConquestFaction.Red) ||
+            if (army == null || army.Id != id || string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(army.Name) ||
+                army.Faction is not (ConquestFaction.Blue or ConquestFaction.Red) ||
                 army.TerritoryId == null || !Owners.TryGetValue(army.TerritoryId, out var owner) || owner != army.Faction ||
-                army.MovesLeft is < 0 or > MovementAllowance || army.Roster == null || army.Roster.Count == 0 ||
-                army.Roster.Any(item => !units.ContainsKey(item.Key) || item.Value <= 0))
+                !occupied.Add(army.TerritoryId) || army.MovesLeft is < 0 or > MovementAllowance ||
+                !ValidRoster(army.Roster) || army.Roster.Count == 0)
                 return false;
         }
-
-        if (Pending == null) return true;
-        return Guid.TryParseExact(Pending.Id, "N", out var id) && id != Guid.Empty && Pending.Turn == Turn &&
-            Pending.AttackerId != null && Armies.TryGetValue(Pending.AttackerId, out var attacker) &&
+        if (Version == 1) return Upgrade().IsValid(profileId, units);
+        if (Sites == null || BlueCredits is < 0 or > MaxCredits || RedCredits is < 0 or > MaxCredits) return false;
+        foreach (var (id, site) in Sites)
+        {
+            if (!Owners.TryGetValue(id, out var owner) || owner == ConquestFaction.Neutral ||
+                site == null || !ValidRoster(site.Garrison)) return false;
+            if (site.Order == null) continue;
+            if (site.Order.UnitId == null)
+            {
+                if (site.Fabricator) return false;
+            }
+            else
+            {
+                var recipe = Recipes.FirstOrDefault(item => item.UnitId == site.Order.UnitId);
+                if (!site.Fabricator || recipe == null || !units.ContainsKey(recipe.UnitId) ||
+                    site.Garrison.GetValueOrDefault(recipe.UnitId) + recipe.Count > MaxUnitsPerType) return false;
+            }
+        }
+        if (LastBattle is { } last && (!ValidEncounterId(last.Id) || last.TerritoryId == null ||
+            !world.ContainsKey(last.TerritoryId) || last.Winner is not (ConquestFaction.Blue or ConquestFaction.Red) ||
+            last.AttackerLosses < 0 || last.DefenderLosses < 0)) return false;
+        if (Pending == null) return ActiveFaction == ConquestFaction.Blue;
+        if (ActiveFaction == ConquestFaction.Red && Turn == int.MaxValue) return false;
+        return Victor == ConquestFaction.Neutral && ValidEncounterId(Pending.Id) && Pending.Id != LastBattle?.Id &&
+            Pending.Turn == Turn && Pending.AttackerId != null && Armies.TryGetValue(Pending.AttackerId, out var attacker) &&
             attacker.Faction == ActiveFaction && attacker.MovesLeft > 0 && attacker.TerritoryId == Pending.OriginId &&
             world[attacker.TerritoryId].Neighbors.Contains(Pending.TerritoryId) &&
-            Pending.DefenderId != null && Armies.TryGetValue(Pending.DefenderId, out var defender) &&
-            defender.Faction != attacker.Faction && defender.TerritoryId == Pending.TerritoryId;
+            IsDefended(Pending.TerritoryId, attacker.Faction) && ArmyAt(Pending.TerritoryId)?.Id == Pending.DefenderId;
     }
+
+    private static bool ValidEncounterId(string id) => Guid.TryParseExact(id, "N", out var guid) && guid != Guid.Empty;
 }
