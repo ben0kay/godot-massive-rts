@@ -962,3 +962,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — DMG3 foundation. Retired general Armour at runtime, added neutral-by-default typed resistance and shield-first ground damage, and consolidated legacy conditional multipliers in compiled data. Generalized weapons, modifier sources and full editor authoring remain open.
 
 - **2026-11-29 | Compiler fixes.** Qualified the Benchmark darkness slider focus enum, updated the battle rating estimate to read the compiled conditional melee bonus, and resolved a local variable name collision in the tactical selection dock.
+
+- 2026-11-29 — REPORT-HEATMAP1 follow-up: Enabled detailed battlefield casualty reports by default for Skirmishes, matching Missions. Existing mode-specific configuration toggle remains available. Source reviewed; owner gameplay validation pending.

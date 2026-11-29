@@ -53,7 +53,7 @@ public partial class BenchmarkConfig : Resource
     [Export] public bool MissionLiveTargetPriority { get; set; } = true;
     [Export] public bool SkirmishLiveTargetPriority { get; set; } = true;
     [Export] public bool MissionCasualtyReport { get; set; } = true;
-    [Export] public bool SkirmishCasualtyReport { get; set; }
+    [Export] public bool SkirmishCasualtyReport { get; set; } = true;
     [Export] public bool MissionLiveCommands { get; set; } = true;
     [Export] public bool SkirmishLiveCommands { get; set; } = true;
     [Export(PropertyHint.Range, "16,4096,16")] public int LiveCommandAssignments { get; set; } = 256;
