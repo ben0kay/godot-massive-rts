@@ -344,6 +344,9 @@ internal sealed class FortressWaves
             units.Position[id].DistanceSquaredTo(units.Position[unitTarget]) > reach * reach;
     }
 
+    internal void ConfigureDarknessDetection(float darkness, BattlefieldNightConfig config) =>
+        grid.ConfigureDarknessDetection(darkness, config);
+
     private void AcquireDefenderTargets(ObstacleField field, bool structuresOnly = false)
     {
         for (int id = 0; id < units.Count; id++)
@@ -367,7 +370,7 @@ internal sealed class FortressWaves
 
             bool refresh = id % AcquisitionInterval == tick % AcquisitionInterval;
             if (!onlyStructures && (!attackMove || target < 0 || type.PrismBeam.Enabled) && refresh)
-                target = grid.FindEnemy(units, id, range, combat.QueryCandidateLimit, tick, sight,
+                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, range, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, sight,
                     minimumRange: type.MinimumFireRange,
                     meleeReachPadding: type.Ranged || canPursue ? -1f : SeparationGap + CombatSystem.MeleeContactTolerance);
             if (type.TargetsStructures)
@@ -424,7 +427,7 @@ internal sealed class FortressWaves
             if (target >= 0 && (units.Health[target] <= 0 ||
                 units.Position[id].DistanceSquaredTo(units.Position[target]) > detect * detect)) target = -1;
             if ((target < 0 || type.PrismBeam.Enabled) && refresh)
-                target = grid.FindEnemy(units, id, detect, combat.QueryCandidateLimit, tick, Sight(type, field), minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f);
+                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, detect, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, Sight(type, field), minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f);
         }
 
         if (!type.TargetsUnits) target = -1;

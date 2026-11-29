@@ -16,6 +16,8 @@ void vertex() {
     map_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     float shore_distance = UV.x;
     float depth = smoothstep(0.12, depth_fade_distance, shore_distance);
@@ -45,7 +47,7 @@ void fragment() {
     float rim_light = exp(-abs(shore_distance - 0.19) * 7.0) *
         (0.62 + 0.38 * sin(broad) * sin(broad));
     ALBEDO = color;
-    EMISSION = mix(color, sky, fresnel) + vec3(0.018, 0.18, 0.23) * rim_light;
+    EMISSION = (mix(color, sky, fresnel) + vec3(0.018, 0.18, 0.23) * rim_light) * battlefield_surface_light;
 }
 
 void light() {

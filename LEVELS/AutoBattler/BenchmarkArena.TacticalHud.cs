@@ -37,6 +37,8 @@ public partial class BenchmarkArena
                 battleSpeedIndex = (battleSpeedIndex + 1) % BattleSpeeds.Length;
                 UpdateTacticalControls();
             }, () => FinishCampaignBattle("Withdrawn"), camera);
+        tacticalHud.SetDarkness(darkness * 100f);
+        tacticalHud.DarknessChanged += SetDarkness;
     }
 
     private void ToggleBattlePause()

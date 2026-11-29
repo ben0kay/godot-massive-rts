@@ -31,6 +31,8 @@ float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
     return max(coverage.x * fade.x, coverage.y * fade.y);
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     float stone = texture(stone_noise, ground_xz * patch_scale).r;
     vec3 grain = texture(stone_normal, ground_xz * grain_scale).rgb * 2.0 - 1.0;
@@ -84,6 +86,12 @@ void fragment() {
         ALBEDO = mix(exterior, mix(edge, ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
     }
 #ifdef RECEIVE_BATTLEFIELD_SHADOWS
+    #ifdef SLATE_UNSHADED
+    ALBEDO *= battlefield_surface_light;
+#endif
     EMISSION = ALBEDO * 0.48;
+#ifndef SLATE_UNSHADED
+    EMISSION *= battlefield_surface_light;
+#endif
 #endif
 }

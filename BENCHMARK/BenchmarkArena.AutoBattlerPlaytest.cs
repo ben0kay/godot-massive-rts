@@ -107,15 +107,16 @@ public partial class BenchmarkArena
     private void PrepareAutoBattlerPlaytest()
     {
         var map = autoBattlerPlaytestMap;
-        var sun = BattlefieldLighting.AddSun(map);
-        var defaultBasis = sun.Basis;
+        playtestSun = BattlefieldLighting.AddSun(map);
+        var defaultBasis = playtestSun.Basis;
         panel.PlaytestLightingChanged += (strength, fill, direction) =>
         {
-            sun.LightEnergy = strength;
-            sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(direction));
-            BattlefieldLighting.SetAmbientFill(fill);
+            sunStrength = strength;
+            ambientFill = fill;
+            playtestSun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(direction));
+            ApplyBattlefieldLight();
         };
-        TreeExiting += () => BattlefieldLighting.SetAmbientFill(BattlefieldLighting.DefaultFillPercent / 100f);
+        ApplyBattlefieldLight();
         litUnitMaterials = BattlefieldLighting.CreateUnitMaterials(catalog, battleUnitVisuals);
         map.UpdateGroundBounds();
         blueDisruptorView = new MultiMeshInstance3D { Visible = false };

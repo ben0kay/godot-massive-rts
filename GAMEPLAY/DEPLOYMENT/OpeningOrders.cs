@@ -114,7 +114,7 @@ internal sealed class OpeningOrders
         float radius = stats.Ranged ? units.RangedReach(id, stats) :
             Mathf.Max(config.CellSize * 2f, stats.MeleeDetectionReach + units.MaxFootprint);
         units.Target[id] = stats.TargetsUnits
-            ? grid.FindEnemy(units, id, radius, config.QueryCandidateLimit, tick,
+            ? grid.FindEnemy(units, id, grid.DetectionRadius(units, id, radius), config.QueryCandidateLimit, tick,
                 stats.DirectFire(units.Catalog.Projectiles) ? cover : null, minimumRange: stats.MinimumFireRange)
             : -1;
     }

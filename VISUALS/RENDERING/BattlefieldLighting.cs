@@ -7,10 +7,34 @@ internal static class BattlefieldLighting
 {
     internal const int DefaultSunPercent = 350;
     internal const int DefaultFillPercent = 40;
+    internal static BattlefieldNightConfig LoadNightConfig() =>
+        GD.Load<BattlefieldNightConfig>("res://VISUALS/RENDERING/DefaultBattlefieldNight.tres");
+
+    private const string NightSurfaceParameter = "battlefield_surface_light";
     private const string AmbientFillParameter = "battlefield_ambient_fill";
 
     internal static void SetAmbientFill(float fill) =>
         RenderingServer.GlobalShaderParameterSet(AmbientFillParameter, fill);
+
+    internal static void Apply(DirectionalLight3D sun, BattlefieldNightConfig night, float darkness,
+        float strength = DefaultSunPercent / 100f, float fill = DefaultFillPercent / 100f)
+    {
+        var tint = Colors.White.Lerp(night.MoonlightTint, darkness);
+        float surface = Mathf.Lerp(1f, night.UnshadedMultiplier, darkness);
+        if (sun != null)
+        {
+            sun.LightEnergy = strength * Mathf.Lerp(1f, night.SunMultiplier, darkness);
+            sun.LightColor = tint;
+        }
+        SetAmbientFill(fill * Mathf.Lerp(1f, night.AmbientMultiplier, darkness));
+        RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, new Vector3(tint.R, tint.G, tint.B) * surface);
+    }
+
+    internal static void Reset()
+    {
+        SetAmbientFill(DefaultFillPercent / 100f);
+        RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, Vector3.One);
+    }
 
     internal static DirectionalLight3D AddSun(Node3D battlefield)
     {
@@ -24,6 +48,9 @@ internal static class BattlefieldLighting
         battlefield.AddChild(sun);
         return sun;
     }
+
+    internal static ShaderMaterial CreateVertexSurface() =>
+        new() { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/BattlefieldVertexSurface.gdshader") };
 
     internal static Material[] CreateUnitMaterials(RuntimeUnitCatalog catalog, UnitVisualConfig unitVisuals)
     {

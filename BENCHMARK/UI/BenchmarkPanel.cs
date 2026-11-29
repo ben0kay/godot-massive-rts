@@ -15,6 +15,13 @@ public partial class BenchmarkPanel : CanvasLayer
 	public event Action<bool> CameraFreeRoamChanged;
 	internal event Action<BenchmarkLighting> LightingChanged;
 	internal event Action<float, float, float> PlaytestLightingChanged;
+	internal event Action<float> DarknessChanged;
+	internal event Action<bool> DarknessDetectionChanged;
+	internal int InitialDarkness { get; init; }
+	internal bool InitialDarknessDetection { get; init; }
+	private HSlider darknessSlider;
+
+	internal void SetDarkness(float percent) => darknessSlider.Value = percent;
 	internal event Action<float> ShadowDistanceChanged;
 	private readonly SpinBox shadowDistance = new() { MinValue = 100, MaxValue = 6000, Step = 50, Value = 1800 };
 	internal float ShadowDistance => (float)shadowDistance.Value;
@@ -400,9 +407,17 @@ public partial class BenchmarkPanel : CanvasLayer
 		}
 		var renderingControls = Section(column, "Rendering", false, out _);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
+		var lightingControls = Section(renderingControls, "Lighting", true, out _);
+		darknessSlider = LabeledSlider(lightingControls, "Darkness", 100, InitialDarkness, 1, "%");
+		darknessSlider.FocusMode = FocusModeEnum.None;
+		darknessSlider.Scrollable = false;
+		darknessSlider.ValueChanged += value => DarknessChanged?.Invoke((float)value);
+		var nightDetection = new CheckButton { Text = "Darkness Affects Detection", ButtonPressed = InitialDarknessDetection };
+		lightingControls.AddChild(nightDetection);
+		nightDetection.Toggled += enabled => DarknessDetectionChanged?.Invoke(enabled);
 		if (AutoBattlerPlaytest)
 		{
-			var lighting = Section(renderingControls, "Lighting", true, out _);
+			var lighting = lightingControls;
 			var sun = LabeledSlider(lighting, "Sun strength", 400, BattlefieldLighting.DefaultSunPercent, 1, "%");
 			var fill = LabeledSlider(lighting, "Ambient fill", 200, BattlefieldLighting.DefaultFillPercent, 1, "%");
 			var direction = LabeledSlider(lighting, "Sun direction", 360, 0, 1, "°");
@@ -416,6 +431,7 @@ public partial class BenchmarkPanel : CanvasLayer
 				sun.Value = BattlefieldLighting.DefaultSunPercent;
 				fill.Value = BattlefieldLighting.DefaultFillPercent;
 				direction.Value = 0;
+				darknessSlider.Value = InitialDarkness;
 			});
 		}
 		if (!AutoBattlerPlaytest)
@@ -425,8 +441,8 @@ public partial class BenchmarkPanel : CanvasLayer
 			lighting.AddItem("Lit");
 			lighting.AddItem("Lit + real shadows");
 			lighting.Select(0);
-			Field(renderingControls, "Battlefield lighting", lighting);
-			var distanceRow = Field(renderingControls, "Shadow distance", shadowDistance);
+			Field(lightingControls, "Battlefield lighting", lighting);
+			var distanceRow = Field(lightingControls, "Shadow distance", shadowDistance);
 			distanceRow.Visible = false;
 			lighting.ItemSelected += index =>
 			{

@@ -125,3 +125,7 @@ the map adjustment to account for scenario conditions. Estimates round upward
 to the next 50 Credits below 5,000 or 100 Credits at larger values. **Apply
 Suggested Budget** fills the editable Starting Credits field. **Apply
 settings** commits it as an undoable change, and saving the map persists it.
+
+### Battlefield environment
+
+Under **Map Settings → Environment**, set the map's **Darkness (%)** and optionally enable **Darkness Affects Detection**. The darkness field previews lighting as you adjust it. **Apply Settings** records both settings as one undoable edit, and saving the map persists them. Older maps default to daylight with detection changes disabled. Tactical battle and Benchmark overrides leave the map settings intact. Retry Deployment restores the tactical map's authored darkness.

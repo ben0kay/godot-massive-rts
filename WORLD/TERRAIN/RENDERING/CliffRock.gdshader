@@ -21,6 +21,8 @@ void vertex() {
     cap = step(0.6, NORMAL.y);
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     vec3 p = world_position;
     float large = stone_noise(p * vec3(0.65, 1.5, 0.65));
@@ -32,7 +34,7 @@ void fragment() {
     float fissure = smoothstep(0.62, 0.86, stone_noise(p * vec3(2.1, 0.34, 2.1)));
     vec3 rock = mix(vec3(0.22, 0.22, 0.21), vec3(0.29, 0.29, 0.27), cap);
     ALBEDO = rock * (0.70 + broad * 0.32 + large * 0.24 + grit * 0.12 - (1.0 - cap) * (strata * 0.24 + fine_strata * 0.09 + fissure * 0.25) - cap * (1.0 - cap_cracks) * 0.22);
-    EMISSION = ALBEDO * 0.43;
+    EMISSION = ALBEDO * 0.43 * battlefield_surface_light;
     ROUGHNESS = 1.0;
 }
 

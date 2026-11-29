@@ -59,6 +59,18 @@ public partial class LevelEditor
         Heading(form, "Description", 15);
         levelDescription = new TextEdit { Text = metadata.Description, CustomMinimumSize = new Vector2(0, 70), WrapMode = TextEdit.LineWrappingMode.Boundary };
         form.AddChild(levelDescription);
+        var environment = Page("Environment");
+        var darknessSetting = Number(environment, "Darkness (%)", metadata.DarknessPercent, 0, 100, 1);
+        var detectionSetting = new CheckButton { Text = "Darkness Affects Detection", ButtonPressed = metadata.DarknessAffectsDetection };
+        environment.AddChild(detectionSetting);
+        darknessSetting.ValueChanged += value => PreviewEditorDarkness((float)value);
+        var dialog = settingsDialog;
+        var editedMap = map;
+        dialog.VisibilityChanged += () =>
+        {
+            if (!dialog.Visible && map == editedMap && runningTest == null)
+                PreviewEditorDarkness(metadata.DarknessPercent);
+        };
         var cameraForm = Page("Opening Camera");
         var zoom = Number(cameraForm, "Opening camera zoom", map.OpeningCameraSize, 30, 1800);
         var cameraMarker = map.GetNode<Marker3D>("CameraStart");
@@ -75,13 +87,13 @@ public partial class LevelEditor
             try
             {
                 string title = levelTitle.Text.Trim(), description = levelDescription.Text;
-                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain);
+                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain, metadata.DarknessPercent, metadata.DarknessAffectsDetection);
                 var after = (title, description, (float)mapSize.Value, (float)zoom.Value,
                     new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)yawDegrees.Value)),
                         new Vector3((float)x.Value, cameraMarker.Position.Y, (float)z.Value)),
-                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
+                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed);
                 var rules = readRules();
-                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain) values, Action rulesAction)
+                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection) values, Action rulesAction)
                 {
                     metadata.DisplayName = values.Title;
                     metadata.Description = values.Description;
@@ -89,6 +101,9 @@ public partial class LevelEditor
                     map.OpeningCameraSize = values.Zoom;
                     cameraMarker.Transform = values.Camera;
                     map.BaseTerrain = values.Terrain;
+                    metadata.DarknessPercent = values.Darkness;
+                    metadata.DarknessAffectsDetection = values.Detection;
+                    PreviewEditorDarkness(values.Darkness);
                     rulesAction();
                     RefreshMap(terrainChanged: before.Item3 != after.Item3);
                     FrameEditor();

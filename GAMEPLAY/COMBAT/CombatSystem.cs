@@ -67,7 +67,7 @@ public static class CombatSystem
                     current = -1;
                 if ((current < 0 || units.TargetPriority(i) != 0) && i % localInterval == localPhase)
                 {
-                    int found = grid.FindEnemy(units, i, reach, config.QueryCandidateLimit, tick, cover,
+                    int found = grid.FindEnemy(units, i, grid.DetectionRadius(units, i, reach), config.QueryCandidateLimit, tick, cover,
                         minimumRange: attacker.MinimumFireRange);
                     if (found >= 0) current = found;
                 }
@@ -86,6 +86,7 @@ public static class CombatSystem
             {
                 ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
                 float radius = type.Ranged ? units.RangedReach(i, type) : Mathf.Max(config.CellSize * 2, type.MeleeDetectionReach + units.MaxFootprint);
+                radius = grid.DetectionRadius(units, i, radius, config.SeparationGap + MeleeContactTolerance);
                 float distance = target >= 0 ? units.Position[i].DistanceSquaredTo(units.Position[target]) : float.PositiveInfinity;
                 if (refreshLocal)
                 {

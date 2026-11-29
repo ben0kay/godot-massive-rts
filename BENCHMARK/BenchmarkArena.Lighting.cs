@@ -7,7 +7,45 @@ internal enum BenchmarkLighting { Current, Lit, RealShadows }
 
 public partial class BenchmarkArena
 {
-    private DirectionalLight3D benchmarkSun;
+    private DirectionalLight3D benchmarkSun, playtestSun;
+    private BattlefieldNightConfig nightConfig;
+    private float darkness, sunStrength = BattlefieldLighting.DefaultSunPercent / 100f,
+        ambientFill = BattlefieldLighting.DefaultFillPercent / 100f;
+    private bool darknessAffectsDetection;
+    private int AuthoredDarkness => Mathf.Clamp(autoBattlerPlaytestMap?.LevelSettings?.DarknessPercent ?? 0, 0, 100);
+
+    private void ConfigureDarkness()
+    {
+        nightConfig = BattlefieldLighting.LoadNightConfig();
+        darkness = AuthoredDarkness / 100f;
+        darknessAffectsDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false;
+        panel.DarknessChanged += SetDarkness;
+        panel.DarknessDetectionChanged += enabled =>
+        {
+            darknessAffectsDetection = enabled;
+            ApplyDarknessDetection();
+        };
+        TreeExiting += BattlefieldLighting.Reset;
+        ApplyBattlefieldLight();
+    }
+
+    private void SetDarkness(float percent)
+    {
+        float next = Mathf.Clamp(percent / 100f, 0f, 1f);
+        if (darkness == next) return;
+        darkness = next;
+        ApplyBattlefieldLight();
+        ApplyDarknessDetection();
+        panel.SetDarkness(percent);
+        tacticalHud?.SetDarkness(percent);
+    }
+
+    private void ApplyBattlefieldLight() =>
+        BattlefieldLighting.Apply(playtestSun ?? benchmarkSun, nightConfig, darkness, sunStrength, ambientFill);
+
+    private void ApplyDarknessDetection() =>
+        grid?.ConfigureDarknessDetection(darknessAffectsDetection ? darkness : 0f, nightConfig);
+
     private Material[] litUnitMaterials;
     private ShaderMaterial shadowReceiver, plateauReceiver;
     private BenchmarkLighting benchmarkLighting;
@@ -90,6 +128,7 @@ public partial class BenchmarkArena
     {
         benchmarkSun = BattlefieldLighting.AddSun(this);
         benchmarkSun.DirectionalShadowMaxDistance = panel.ShadowDistance;
+        ApplyBattlefieldLight();
         litUnitMaterials = BattlefieldLighting.CreateUnitMaterials(catalog, battleUnitVisuals);
     }
 

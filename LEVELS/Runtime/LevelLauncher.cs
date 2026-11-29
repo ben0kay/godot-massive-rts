@@ -27,6 +27,7 @@ internal static class LevelLauncher
         }
 
         var scene = MenuNavigation.LoadScene(level.ScenePath).Instantiate();
+        if (scene is CommandSandbox fortress) fortress.LevelSettings = level;
         var session = new LevelSession(profile.Id, campaignId, levelId);
         scene.AddChild(new LevelExitInput(session, catalog.AllowDevelopmentCompletion && OS.IsDebugBuild()));
         MenuNavigation.Change(source, scene);

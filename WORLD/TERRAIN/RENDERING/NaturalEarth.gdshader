@@ -35,6 +35,8 @@ float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
     return max(coverage.x * fade.x, coverage.y * fade.y);
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     vec2 p = ground_world.xz;
     // Rotate and offset the second lookup to break recognizable repetition.
@@ -88,4 +90,5 @@ void fragment() {
         ALBEDO = mix(vec3(0.065, 0.075, 0.095),
             mix(vec3(0.64, 0.72, 0.81), ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
     }
+    ALBEDO *= battlefield_surface_light;
 }

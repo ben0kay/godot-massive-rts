@@ -52,7 +52,15 @@ internal sealed partial class TacticalBattleHud : Control
     }
     private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
-    private HSlider cameraYaw, cameraTilt;
+    private HSlider cameraYaw, cameraTilt, darknessSlider;
+    private Label darknessValue;
+    internal event Action<float> DarknessChanged;
+
+    internal void SetDarkness(float percent)
+    {
+        darknessSlider.SetValueNoSignal(percent);
+        darknessValue.Text = $"{percent:0}%";
+    }
     private Label cameraYawValue, cameraTiltValue;
     private Button cameraView;
     private int previousSecond = -1, page;
@@ -155,9 +163,9 @@ internal sealed partial class TacticalBattleHud : Control
         heading.AddChild(cameraView);
 
         (cameraYaw, cameraYawValue) = AddCameraSlider(panel, "Yaw", 0, 360, 1,
-            "Rotate the camera around the battlefield");
+            "Rotate the camera around the battlefield · Shift + arrows/WASD pans 3× faster.");
         (cameraTilt, cameraTiltValue) = AddCameraSlider(panel, "Tilt", 15, 85, .1,
-            "Adjust the isometric viewing angle");
+            "Adjust the isometric viewing angle · Shift + arrows/WASD pans 3× faster.");
         cameraYaw.ValueChanged += degrees =>
         {
             battleCamera.SetYawDegrees((float)degrees);
@@ -167,6 +175,13 @@ internal sealed partial class TacticalBattleHud : Control
         {
             battleCamera.SetTiltDegrees((float)degrees);
             cameraTiltValue.Text = $"{degrees:0.#}°";
+        };
+        (darknessSlider, darknessValue) = AddCameraSlider(panel, "Darkness", 0, 100, 1,
+            "Adjust battlefield lighting for this attempt");
+        darknessSlider.ValueChanged += percent =>
+        {
+            darknessValue.Text = $"{percent:0}%";
+            DarknessChanged?.Invoke((float)percent);
         };
         RefreshCameraControls();
     }
@@ -185,7 +200,7 @@ internal sealed partial class TacticalBattleHud : Control
             MinValue = minimum, MaxValue = maximum, Step = step,
             SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(78, 0),
             FocusMode = FocusModeEnum.None, Scrollable = false,
-            TooltipText = tooltip + " · Shift + arrows/WASD pans 3× faster."
+            TooltipText = tooltip
         };
         row.AddChild(slider);
         var value = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text, HorizontalAlignment.Right);

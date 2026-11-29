@@ -136,6 +136,24 @@ public sealed class SpatialGrid
         }
     }
     // =========================================================
+    private float darknessDetectionScale = 1f;
+    private float nightPursuitRange = float.PositiveInfinity;
+
+    internal void ConfigureDarknessDetection(float darkness, BattlefieldNightConfig config)
+    {
+        darknessDetectionScale = 1f - darkness * config.MaximumDetectionReduction;
+        nightPursuitRange = darkness > 0f ? config.NightPursuitReferenceRange * darknessDetectionScale : float.PositiveInfinity;
+    }
+
+    internal float DetectionRadius(UnitState units, int id, float daylightRadius, float contactPadding = 0f)
+    {
+        if (darknessDetectionScale == 1f) return daylightRadius;
+        ref readonly var stats = ref units.Catalog[units.Type[id]];
+        float contact = stats.Ranged ? stats.MinimumFireRange + 0.1f :
+            stats.MeleeAttackRadius + units.MaxFootprint + contactPadding;
+        return Mathf.Min(daylightRadius, Mathf.Max(contact, daylightRadius * darknessDetectionScale));
+    }
+
     public int FindEnemy(UnitState units, int id, float radius, int budget, int tick, ObstacleField clearSight = null, int rank = 1, int incumbent = -1, float minimumRange = 0f, float meleeReachPadding = -1f, Vector3? guardPost = null, float guardRadius = 0f)
     {
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
@@ -278,7 +296,9 @@ public sealed class SpatialGrid
                 start = built;
             }
         }
-        int best = FindNearestEnemy(units, units.Position[id], enemies, previous, concealment: true);
+        float maximum = Mathf.Max(localRadius, nightPursuitRange);
+        int best = FindNearestEnemy(units, units.Position[id], enemies, previous,
+            concealment: true, maximumSquared: maximum * maximum);
         if (measure)
         {
             long elapsed = Stopwatch.GetTimestamp() - start;
@@ -334,13 +354,13 @@ public sealed class SpatialGrid
         pursuitTreesReady = true;
     }
 
-    private int FindNearestEnemy(UnitState units, Vector3 position, int enemies, int previous, bool concealment = false)
+    private int FindNearestEnemy(UnitState units, Vector3 position, int enemies, int previous, bool concealment = false, float maximumSquared = float.PositiveInfinity)
     {
         int best = previous >= 0 && concealment && !units.CanDetectGroundTarget(position, previous) ? -1 : previous;
         for (int mask = enemies; mask != 0; mask &= mask - 1)
         {
             int faction = BitOperations.TrailingZeroCount(mask);
-            int found = pursuitTrees[faction].FindNearest(units, next, position, best, PrunePursuitCells, concealment);
+            int found = pursuitTrees[faction].FindNearest(units, next, position, best, PrunePursuitCells, concealment, maximumSquared);
             if (found >= 0) best = found;
         }
         return best;

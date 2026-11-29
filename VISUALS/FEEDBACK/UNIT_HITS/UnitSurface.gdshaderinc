@@ -207,6 +207,8 @@ void vertex() {
 
 #ifdef BATTLEFIELD_LIT
 global uniform float battlefield_ambient_fill;
+#else
+global uniform vec3 battlefield_surface_light;
 #endif
 
 void fragment() {
@@ -233,6 +235,7 @@ void fragment() {
 #ifdef BATTLEFIELD_LIT
     EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
 #else
+    ALBEDO *= battlefield_surface_light;
     EMISSION = vec3(0.0);
 #endif
     if (use_two_tone_armor || UV.x > 8.5) {

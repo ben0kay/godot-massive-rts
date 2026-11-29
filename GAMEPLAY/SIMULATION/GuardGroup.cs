@@ -49,7 +49,9 @@ public sealed class GuardGroup
                     counterattack && !offense && !type.PrismBeam.Enabled ? int.MaxValue : config.QueryCandidateLimit, tick,
                     type.PrismBeam.Enabled || (priority && type.DirectFire(units.Catalog.Projectiles)) ? obstacles : null,
                     minimumRange: type.PrismBeam.Enabled || priority ? type.MinimumFireRange : 0f,
-                    guardPost: post, guardRadius: type.Ranged && !hardGuard ? engagementRadius * 0.5f : engagementRadius);
+                    guardPost: post, guardRadius: grid.DetectionRadius(units, id,
+                        type.Ranged && !hardGuard ? engagementRadius * 0.5f : engagementRadius,
+                        config.SeparationGap + CombatSystem.MeleeContactTolerance));
                 if (found >= 0 || !priority || !engaged) units.Target[id] = found;
             }
             if (units.Target[id] >= 0) lastContact = tick;

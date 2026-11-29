@@ -72,11 +72,11 @@ internal sealed class OccupiedCellTree
         return index;
     }
 
-    public int FindNearest(UnitState units, int[] next, Vector3 origin, int previous, bool pruneCells, bool concealment = false)
+    public int FindNearest(UnitState units, int[] next, Vector3 origin, int previous, bool pruneCells, bool concealment = false, float maximumSquared = float.PositiveInfinity)
     {
         if (nodes.Count == 0) return -1;
         int best = previous >= 0 && units.IsCombatant(previous) && (!concealment || units.CanDetectGroundTarget(origin, previous)) ? previous : -1;
-        float bestDistance = best >= 0 ? origin.DistanceSquaredTo(units.Position[best]) : float.PositiveInfinity;
+        float bestDistance = best >= 0 ? Mathf.Min(maximumSquared, origin.DistanceSquaredTo(units.Position[best])) : maximumSquared;
         Search(0, units, next, origin, pruneCells, concealment, ref best, ref bestDistance);
         return best;
     }

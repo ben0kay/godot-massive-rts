@@ -11,11 +11,7 @@ public static class TerrainRenderer
     public static Node3D Build(TerrainHeightField field, float rise, float mapHalfWidth, bool includeSurround = true)
     {
         var root = new Node3D { Name = "PlateauTerrain" };
-        var material = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
+        var material = BattlefieldLighting.CreateVertexSurface();
         foreach (var chunk in field.Chunks)
         {
             using var surface = new SurfaceTool();

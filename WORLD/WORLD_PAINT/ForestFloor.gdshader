@@ -25,6 +25,8 @@ float noise_at(vec2 point) {
         mix(hash_point(cell + vec2(0.0, 1.0)), hash_point(cell + vec2(1.0)), f.x), f.y);
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     float patch = noise_at(world_xz * 0.52);
     float grit = texture(ground_detail, world_xz * 0.16).r;
@@ -54,5 +56,6 @@ void fragment() {
         vec3 pavement = mix(vec3(0.070, 0.079, 0.088), vec3(0.18, 0.19, 0.19), wear);
         ALBEDO = pavement * (1.0 - seam * 0.23);
     }
+    ALBEDO *= battlefield_surface_light;
     ALPHA = smoothstep(0.03, 0.33, UV.x + (grit - 0.5) * 0.13);
 }

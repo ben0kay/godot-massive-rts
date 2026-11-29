@@ -165,10 +165,13 @@ public partial class BenchmarkArena : Node3D
         {
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
             CircleMeshToggle = CreateCircleMeshToggle(),
+            InitialDarkness = AuthoredDarkness,
+            InitialDarknessDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false,
             ElevationDamageEnabled = Config.ElevationDamageEnabled,
             DeploymentAircraft = campaignRoster == null ? aircraftRoster : null
         };
         AddChild(panel);
+        ConfigureDarkness();
         panel.ElevationDamageChanged += enabled =>
         {
             if (units != null) units.ElevationDamageEnabled = enabled;
@@ -365,6 +368,7 @@ public partial class BenchmarkArena : Node3D
         }
         units = CreateUnitState();
         if (mode is BenchmarkMode.Melee or BenchmarkMode.Ranged) grid = new SpatialGrid(targetCount, Config.CellSize, profileTargeting: true);
+        ApplyDarknessDetection();
         projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
         Deployment chosenLayout = (Deployment)panel.LayoutChoice.Selected;
         generatedMixedRoster = chosenLayout == Deployment.MixedRoster && autoBattlerPlaytestMap == null;
@@ -447,6 +451,7 @@ public partial class BenchmarkArena : Node3D
     private void EnterDeployment()
     {
         if (painter.Visible) return;
+        if (autoBattlerPlaytestMap != null) SetDarkness(AuthoredDarkness);
         Clear();
         SetDeploymentEditing(true);
         if (autoBattlerPlaytestMap != null)
@@ -728,6 +733,7 @@ public partial class BenchmarkArena : Node3D
             units.Disruptors = new DisruptorGrid(blueDisruptors, redTraps);
         if (defenseSystem != null) defenseCombat = new StructureCombat(units, defenseSystem.Structures);
         grid = new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null);
+        ApplyDarknessDetection();
         projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
         deployment = new DeploymentFactory(snapshot, (ulong)settings.Seed);
         spawning = true;

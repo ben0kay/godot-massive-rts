@@ -32,6 +32,7 @@ float panel_random(ivec3 cell) {
 }
 
 global uniform float battlefield_ambient_fill;
+global uniform vec3 battlefield_surface_light;
 
 void fragment() {
     vec3 n = normalize(world_normal);
@@ -90,5 +91,5 @@ void fragment() {
         glow = tint * lamp * lamp_visibility * 2.2;
     }
     ALBEDO = basin_trim ? vec3(0.0) : steel;
-    EMISSION = steel * (basin_trim ? 1.0 : 0.58 * battlefield_ambient_fill) + glow;
+    EMISSION = steel * (basin_trim ? battlefield_surface_light : vec3(0.58 * battlefield_ambient_fill)) + glow;
 }

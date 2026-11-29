@@ -4,6 +4,7 @@ render_mode ambient_light_disabled, shadows_disabled;
 
 #include "res://VISUALS/RENDERING/SceneryLighting.gdshaderinc"
 global uniform float battlefield_ambient_fill;
+global uniform vec3 battlefield_surface_light;
 
 void fragment() {
     float part = UV2.y;
@@ -28,5 +29,5 @@ void fragment() {
         steel *= 0.66;
     }
     ALBEDO = steel;
-    EMISSION = steel * (0.35 + 0.58 * battlefield_ambient_fill) + glow;
+    EMISSION = steel * (0.35 * battlefield_surface_light + vec3(0.58 * battlefield_ambient_fill)) + glow;
 }

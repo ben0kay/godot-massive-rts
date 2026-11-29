@@ -158,7 +158,10 @@ public partial class CommandSandbox : Node3D
             return;
         }
         if (AuthoringPreview) return;
-        BattlefieldLighting.AddSun(this);
+        var night = BattlefieldLighting.LoadNightConfig();
+        float darkness = Mathf.Clamp((LevelSettings?.DarknessPercent ?? 0) / 100f, 0f, 1f);
+        BattlefieldLighting.Apply(BattlefieldLighting.AddSun(this), night, darkness);
+        TreeExiting += BattlefieldLighting.Reset;
         float halfWidth = MapSize * 0.5f;
         UpdateGroundBounds();
         var camera = new IsometricCamera { MaximumZoomSize = halfWidth * 3f, MapOverviewEnabled = true };
@@ -243,6 +246,8 @@ public partial class CommandSandbox : Node3D
             EnemiesPerRow, EnemyRowDelay, EnemySpawnRate, impactRings);
         projectileRenderer = new ProjectileRenderer();
         AddChild(projectileRenderer);
+        if (LevelSettings?.DarknessAffectsDetection == true)
+            waves.ConfigureDarknessDetection(darkness, night);
         projectileRenderer.Initialize(2048, catalog.Projectiles, waves.Projectiles, LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain);
 
         var hud = new CanvasLayer();

@@ -36,6 +36,15 @@ public partial class LevelEditor : Node
     private Button testButton;
     private IsometricCamera camera;
     private LevelDefinition metadata;
+    private DirectionalLight3D editorSun;
+    private BattlefieldNightConfig editorNight;
+
+    private void PreviewEditorDarkness(float percent)
+    {
+        float darkness = Mathf.Clamp(percent / 100f, 0f, 1f);
+        editorSun.Visible = darkness > 0f;
+        BattlefieldLighting.Apply(editorSun, editorNight, darkness);
+    }
     private string activeId;
     private bool dirty, previewing;
     private UnitDefinition[] units, aircraft;
@@ -333,6 +342,10 @@ public partial class LevelEditor : Node
         redDisruptorView = redDisruptorPreview = null;
         metadata = nextMetadata;
         AddChild(map);
+        editorNight ??= BattlefieldLighting.LoadNightConfig();
+        editorSun = BattlefieldLighting.AddSun(map);
+        map.TreeExiting += BattlefieldLighting.Reset;
+        PreviewEditorDarkness(metadata.DarknessPercent);
         EnsurePaint();
         camera = new IsometricCamera();
         map.AddChild(camera);
@@ -500,7 +513,11 @@ public partial class LevelEditor : Node
                 return;
             }
         }
-        else runningTest = test;
+        else
+        {
+            test.LevelSettings = metadata;
+            runningTest = test;
+        }
         map.Hide();
         camera.ProcessMode = ProcessModeEnum.Disabled;
         if (runningTest is SubViewportContainer presetView)
@@ -521,6 +538,7 @@ public partial class LevelEditor : Node
         runningTest.GetParent().RemoveChild(runningTest);
         runningTest.QueueFree();
         runningTest = null;
+        PreviewEditorDarkness(metadata.DarknessPercent);
         camera.ProcessMode = ProcessModeEnum.Inherit;
         camera.MakeCurrent();
         ShowEditor();

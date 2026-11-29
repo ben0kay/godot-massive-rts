@@ -9,6 +9,7 @@ internal static class UndergrowthMeshes
     internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail }
     internal const int ShapeCount = 7;
     private static Mesh[] meshes;
+    private static ShaderMaterial material;
 
     internal static Mesh Get(Shape shape)
     {
@@ -18,8 +19,7 @@ internal static class UndergrowthMeshes
 
     private static Mesh Build(Shape shape)
     {
-        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        material ??= BattlefieldLighting.CreateVertexSurface();
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);

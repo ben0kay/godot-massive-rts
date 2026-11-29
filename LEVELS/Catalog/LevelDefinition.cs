@@ -14,6 +14,9 @@ public partial class LevelDefinition : Resource
     [Export(PropertyHint.File, "*.tscn,*.scn")] public string ScenePath { get; set; } = "";
     [Export] public bool Enabled { get; set; } = true;
 
+    [Export(PropertyHint.Range, "0,100,1")] public int DarknessPercent { get; set; }
+    [Export] public bool DarknessAffectsDetection { get; set; }
+
     // Visual smoke velocity in world X/Z units per second. Positive X is east.
     [Export] public Vector2 SmokeWind { get; set; } = MuzzleSmoke.DefaultWind;
 

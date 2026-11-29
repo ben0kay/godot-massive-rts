@@ -20,6 +20,8 @@ float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
     return max(coverage.x * fade.x, coverage.y * fade.y);
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     float distance_to_edge = map_half_width - max(abs(world_position.x), abs(world_position.y));
     vec3 exterior = vec3(0.065, 0.075, 0.095);
@@ -35,4 +37,5 @@ void fragment() {
         ground = mix(ground, vec3(0.085, 0.10, 0.13), max(minor * 0.46, major * 0.78));
     }
     ALBEDO = mix(exterior, mix(edge, ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
+    ALBEDO *= battlefield_surface_light;
 }

@@ -43,3 +43,9 @@ The shared soldier meshes now bake **25% darker side faces** and **12.5% darker 
 ArmyRenderer caches opted-in unit types once and packs their live member slots into one lazy 256-instance additive ground-plane batch during Sync. The shader animates opacity from TIME even when the army is stationary; no per-unit timers, material instances or spatial queries. Position uses GroundPose (same interpolation as the blob shadow). Flat terrain approximation may clip slopes; depth testing stays enabled. Special reserve-entry clip renderers omit the aura. Only Mobile Generator opts in by default.
 
 Tier 2+ ground meshes follow the terrain triangle under their rendered position, with visual lean capped at 30 degrees. ArmyRenderer samples only when rewriting an eligible mesh transform on elevated terrain. Tier 1 and 1.5 units and airborne units skip the slope sample. Dreadnaught mount visuals follow the same tilt. Movement, collision and projectile origins stay in the simulation coordinate system.
+
+### Battlefield darkness
+
+Darkness ranges from 0% (existing daylight) through 25% (late afternoon), 50% (dusk), 75% (night) and 100% (deep night). **Camera → Darkness** in tactical battles and **Rendering → Lighting** in the Benchmark adjust it live. The same directional light and ambient fill use the current lighting controls as their daylight baseline. Shared shader parameters dim baked terrain, scenery and unlit surfaces, while weapon and building glow are kept separate from the ambient floors. Changes apply on control events and the scene resets shared shader values on exit.
+
+Tune the endpoints in `DefaultBattlefieldNight.tres`. At 100%, the starting settings use 10% of baseline sun strength, 25% of baseline ambient fill, a cool tint and 22% of baked surface brightness before tinting.

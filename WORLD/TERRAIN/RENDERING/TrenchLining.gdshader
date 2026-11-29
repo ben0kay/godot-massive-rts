@@ -12,6 +12,8 @@ void vertex() {
     trench_uv = vec2(dot(offset, axis), dot(offset, vec2(-axis.y, axis.x)));
 }
 
+global uniform vec3 battlefield_surface_light;
+
 void fragment() {
     float along = trench_uv.x;
     float side = abs(trench_uv.y);
@@ -36,5 +38,5 @@ void fragment() {
         if (panel < 0.045) { color *= 0.42; }
         if (!floor_panel && side > half_floor + 1.47) { color = vec3(0.40, 0.32, 0.19); }
     }
-    ALBEDO = color;
+    ALBEDO = color * battlefield_surface_light;
 }

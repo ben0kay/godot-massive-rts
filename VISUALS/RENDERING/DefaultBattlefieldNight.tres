@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BattlefieldNightConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://VISUALS/RENDERING/BattlefieldNightConfig.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+SunMultiplier = 0.1
+AmbientMultiplier = 0.25
+MoonlightTint = Color(0.72, 0.81, 1, 1)
+UnshadedMultiplier = 0.22
+NightPursuitReferenceRange = 80.0
+MaximumDetectionReduction = 0.4
