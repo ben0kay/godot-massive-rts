@@ -972,3 +972,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Compact AutoBattler deployment dock: two-row unit grid, 82×32 minimum tiles, smaller typography/padding, left-aligned inline mode/brush/density controls and responsive footer width. Reserve/Clear/Fight retain their behavior; narrow windows retain scrolling fallback. UI-only; owner validation pending.
 
 - **2026-11-29 | NIGHT1 moonlight and Hexagon headlights.** Strengthened directional blue highlights and fake ground shadows, added a night-only batched faction-tinted Hexagon headlight, and raised projectile glow onto painted water surfaces.
+
+- 2026-11-29 — Moved Battlefield Events from the top right to the bottom left, directly above Battle Overview; existing responsive dock sizing and event behavior retained. UI-only, source reviewed; owner visual validation pending.

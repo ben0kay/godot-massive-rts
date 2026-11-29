@@ -243,12 +243,10 @@ internal sealed partial class TacticalBattleHud : Control
             Size.X * .5f + command.Size.X * .5f > controls.Position.X - margin)
             top += Mathf.Max(scenario.Size.Y, controls.Size.Y) + margin;
         command.Position = new Vector2((Size.X - command.Size.X) * .5f, top);
-        float eventY = controls.Position.Y + controls.Size.Y + 8;
-        float eventX = Size.X - eventsDock.Size.X - margin;
-        if (eventX < command.Position.X + command.Size.X + margin)
-            eventY = Mathf.Max(eventY, command.Position.Y + command.Size.Y + 8);
-        eventsDock.Position = new Vector2(eventX, eventY);
         overview.Position = new Vector2(margin, Size.Y - overview.Size.Y - margin);
+        // Stack the event feed directly above the overview. Both docks already
+        // request a deferred Arrange when their minimum size changes.
+        eventsDock.Position = new Vector2(margin, overview.Position.Y - eventsDock.Size.Y - 8f);
         mapDock.Position = Size - mapDock.Size - Vector2.One * margin;
         ArrangeSelectionDock();
     }

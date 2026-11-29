@@ -102,3 +102,5 @@ The Battlefield tab overlays casualty density on the cached tactical terrain. A 
 ## Compact deployment dock
 
 AutoBattlerHud (Skirmishes, Missions and applicable editor playtests) uses a two-row grid of compact icon/count cards instead of the single eight-visible-card strip. Brush, Rectangle and Select sit left of brush sizes and density in one wrapping tool line. Dock-local buttons use 14px type/32px minimum height and roster counts 12px; menu typography is unchanged. The dock takes the available footer width, with the existing reserve/clear/fight strip to its right on wide displays and below on narrow displays. Horizontal scroll is retained only when the two-row grid cannot fit at its minimum card width. Unit selection, availability tooltips, reserve and deployment logic are unchanged. Owner viewport/layout validation pending.
+
+The Battlefield Events feed sits at the bottom left, 8 pixels above Battle Overview. Existing minimum-size layout updates keep it stacked as event rows appear or expire and the overview expands or collapses. Event lifetime, filtering and update cadence are unchanged.
