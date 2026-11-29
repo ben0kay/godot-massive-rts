@@ -20,6 +20,7 @@ ArcScale = 0.5
 [resource]
 script = ExtResource("1")
 Id = "twin_rocket_launcher"
+DamageType = "Explosive"
 DisplayName = "Twin Rocket Launcher"
 Role = "Medium-range indirect splash fire"
 BattleRating = 240

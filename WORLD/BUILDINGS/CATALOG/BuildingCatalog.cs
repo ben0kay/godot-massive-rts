@@ -50,14 +50,21 @@ public sealed class RuntimeBuildingCatalog
                 Clamp(definition.Damage, 0f, 100000f, 12f),
                 1f / Clamp(definition.ShotsPerSecond, 0.05f, 60f, 2f),
                 Mathf.DegToRad(Clamp(definition.TurretDegreesPerSecond, 1f, 3600f, 360f)),
-                Clamp(definition.BeamSeconds, 0.01f, 10f, 3f), definition.RequiresLineOfSight, definition.AttacksSoldiers, rules.DamageType(definition.DamageType),
+                Clamp(definition.BeamSeconds, 0.01f, 10f, 3f), definition.RequiresLineOfSight, definition.AttacksSoldiers, (definition.AttacksSoldiers || definition.AirMissileMagazine > 0) && definition.Damage > 0f
+                    ? rules.DamageType(definition.DamageType, definition.AirMissileMagazine > 0 || definition.Projectile?.ExplodesOnImpact == true
+                        ? WeaponDamageType.Explosive : definition.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic)
+                    : (int)WeaponDamageType.None,
                 Clamp(definition.Health, 1f, 1000000f, 1000f), rules.ArmourClass(definition.ArmourClass), definition.Armour, projectileType,
                 ShieldEmitterStats.Compile(definition.ShieldEmitterEnabled, definition.ShieldRadius, definition.ShieldCapacity,
                     definition.ShieldRegenerationPerSecond, definition.ShieldDecayPerSecond),
                 new AirDefenseStats(Mathf.Clamp(definition.AirMissileMagazine, 0, 12),
                     Clamp(definition.AirMissileReloadSeconds, 0.1f, 30f, 8f),
                     Clamp(definition.AirMissileVisualScale, 0.5f, 3f, 1f)),
-                definition.EjectShellCasings, Clamp(definition.ShellCasingScale, 0.1f, 3f, 0.4f)));
+                definition.EjectShellCasings, Clamp(definition.ShellCasingScale, 0.1f, 3f, 0.4f),
+                definition.BurningEnabled && projectileType < 0 && definition.AirMissileMagazine == 0
+                    ? new BurningStats(Clamp(definition.BurnDamagePerSecond, 0f, 100000f, 2f),
+                        Clamp(definition.BurnDuration, .05f, 60f, 3f), Clamp(definition.BurnTickInterval, .05f, 10f, .5f),
+                        Clamp(definition.BurnChance, 0f, 1f, 1f)) : default));
         }
     }
 
@@ -72,9 +79,11 @@ public readonly record struct AirDefenseStats(int Magazine, float ReloadSeconds,
     public bool Enabled => Magazine > 0;
 }
 
+public readonly record struct BurningStats(float DamagePerSecond, float Duration, float Interval, float Chance);
+
 public readonly record struct BuildingStats(string Id, string Name, int Width, int Depth, float MinimumRange,
     float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, int ArmourClass, float Armour, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
-    bool EjectShellCasings = false, float ShellCasingScale = 0.4f)
+    bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default)
 {
     internal TowerWeapon Weapon => AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
         : ProjectileType >= 0 ? TowerWeapon.Projectile : TowerWeapon.DirectBeam;

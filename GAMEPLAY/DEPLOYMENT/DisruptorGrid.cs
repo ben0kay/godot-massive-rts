@@ -40,7 +40,7 @@ internal sealed class DisruptorGrid
         elapsed -= 0.5f;
         for (int id = 0; id < units.Count; id++)
             if (units.Health[id] > 0f && Affects(units.Position[id], units.Faction[id]))
-                units.Damage(id, 1f);
+                units.Damage(id, 1f, (int)WeaponDamageType.Electrical);
     }
 
     internal sealed class LineTool

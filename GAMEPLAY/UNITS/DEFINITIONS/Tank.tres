@@ -9,6 +9,7 @@
 
 [sub_resource type="Resource" id="RoofMinigun"]
 script = ExtResource("3")
+DamageType = "Kinetic"
 IndependentAim = true
 AttachToPrimaryTurret = true
 Position = Vector3(0, 0.42, 0)
@@ -24,6 +25,7 @@ Interval = 0.18
 
 [sub_resource type="Resource" id="PrimaryCannon"]
 script = ExtResource("3")
+DamageType = "Explosive"
 IndependentAim = true
 ReplacePrimaryWeapon = true
 Position = Vector3(0, 0.448, 0.305)
@@ -35,6 +37,7 @@ RecoilDistance = 0.336
 [resource]
 script = ExtResource("1")
 Id = "tank"
+DamageType = "Explosive"
 DisplayName = "Tank"
 Role = "Heavy direct-fire armor"
 BattleRating = 5600
@@ -54,7 +57,6 @@ ArmourClass = "Heavy"
 ChargeResistance = 0.95
 Style = 1
 Damage = 180.0
-DamageType = "Impact"
 Interval = 2.7
 Reach = 42.0
 AllowedTargets = 3

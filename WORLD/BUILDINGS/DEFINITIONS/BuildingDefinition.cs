@@ -19,6 +19,13 @@ public partial class BuildingDefinition : Resource
     [Export] public string DamageType { get; set; } = "Standard";
     // Beam weapons deal Damage per second, with recovery equal to 1 / ShotsPerSecond.
     [Export] public float Damage { get; set; } = 12f;
+    [ExportGroup("Beam Burning")]
+    [Export] public bool BurningEnabled { get; set; }
+    [Export] public float BurnDamagePerSecond { get; set; } = 2f;
+    [Export] public float BurnDuration { get; set; } = 3f;
+    [Export] public float BurnTickInterval { get; set; } = .5f;
+    [Export(PropertyHint.Range, "0,1,0.01")] public float BurnChance { get; set; } = 1f;
+    [ExportGroup("")]
     [Export] public float ShotsPerSecond { get; set; } = 2f;
     [Export] public float TurretDegreesPerSecond { get; set; } = 360f;
     [Export] public float BeamSeconds { get; set; } = 3f;

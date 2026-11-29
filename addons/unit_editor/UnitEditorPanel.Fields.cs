@@ -100,7 +100,7 @@ public partial class UnitEditorPanel
             "Degrees per second while moving or aiming. Zero uses 300°/s. Circles skip turning.");
 
         Section("Defense");
-        TextField(nameof(Unit.ArmourClass), "Armour class", Unit.ArmourClass, value => Unit.ArmourClass = value);
+        represented.Add(nameof(Unit.ArmourClass));
         Number(nameof(Unit.Health), "Health", () => Unit.Health, v => Unit.Health = v, 0.001, 1000, 0.001, " HP", unbounded: true);
         Number(nameof(Unit.Armour), "Armour", () => Unit.Armour * 100f, v => Unit.Armour = v / 100f, 0, 100, 0.1, "%");
         Number(nameof(Unit.ChargeResistance), "Charge resistance", () => Unit.ChargeResistance, v => Unit.ChargeResistance = v,
@@ -116,11 +116,13 @@ public partial class UnitEditorPanel
             unbounded: true, visible: () => IsMelee);
 
         Section("Primary attack");
-        TextField(nameof(Unit.DamageType), "Damage type", Unit.DamageType, value => Unit.DamageType = value);
+        DamageTypeField(nameof(Unit.DamageType), Unit.DamageType, value => Unit.DamageType = value,
+            Unit.AllowedTargets == TargetCategory.None, Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee :
+                Unit.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy);
         Number(nameof(Unit.UnitDamagePercent), "Damage vs units", () => Unit.UnitDamagePercent,
-            v => Unit.UnitDamagePercent = v, -1, 1000, 1, "%", tooltip: "−1 uses the damage matrix. Otherwise this is the percentage of base damage.");
+            v => Unit.UnitDamagePercent = v, -1, 1000, 1, "%", tooltip: "−1 uses full base damage. Otherwise this is a percentage of base damage.");
         Number(nameof(Unit.StructureDamagePercent), "Damage vs structures", () => Unit.StructureDamagePercent,
-            v => Unit.StructureDamagePercent = v, -1, 1000, 1, "%", tooltip: "−1 uses the damage matrix. Otherwise this is the percentage of base damage.");
+            v => Unit.StructureDamagePercent = v, -1, 1000, 1, "%", tooltip: "−1 uses full base damage. Otherwise this is a percentage of base damage.");
         Number(nameof(Unit.MeleeLungeDistance), "Melee lunge", () => Unit.MeleeLungeDistance,
             v => Unit.MeleeLungeDistance = v, 0, 1, 0.01, " u", () => IsMelee);
         Flag(nameof(Unit.PulseOnAttack), "Pulse on attack", Unit.PulseOnAttack, value => Unit.PulseOnAttack = value, () => true);
@@ -313,7 +315,9 @@ public partial class UnitEditorPanel
         Number(nameof(defense.MinimumRange), "Minimum range", () => defense.MinimumRange, value => defense.MinimumRange = value, 0, 100, 0.1, " u");
         Number(nameof(defense.MaximumRange), "Maximum range", () => defense.MaximumRange, value => defense.MaximumRange = value, 0.1, 100, 0.1, " u");
         checks.Add(() => defense.MinimumRange <= defense.MaximumRange ? null : "Minimum range cannot exceed maximum range.");
-        TextField(nameof(defense.DamageType), "Damage type", defense.DamageType, value => defense.DamageType = value);
+        DamageTypeField(nameof(defense.DamageType), defense.DamageType, value => defense.DamageType = value,
+            !aa && !defense.AttacksSoldiers, aa || defense.Projectile?.ExplodesOnImpact == true
+                ? WeaponDamageType.Explosive : defense.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic);
         bool beam = !aa && defense.Projectile == null;
         Number(nameof(defense.Damage), beam ? "Beam damage per second" : "Damage",
             () => defense.Damage, value => defense.Damage = value, 0, 100000, 0.1, "");
@@ -323,6 +327,19 @@ public partial class UnitEditorPanel
         if (!aa) Number(nameof(defense.TurretDegreesPerSecond), "Turret turn rate", () => defense.TurretDegreesPerSecond,
             value => defense.TurretDegreesPerSecond = value, 1, 3600, 1, "°/s");
         if (beam) Number(nameof(defense.BeamSeconds), "Beam duration", () => defense.BeamSeconds, value => defense.BeamSeconds = value, 0.01, 10, 0.01, " s");
+        if (beam)
+        {
+            AbilitySection("Thermal Burning", nameof(defense.BurningEnabled), defense.BurningEnabled,
+                value => defense.BurningEnabled = value, () => defense.AttacksSoldiers, () => defense.BurningEnabled);
+            Number(nameof(defense.BurnDamagePerSecond), "Burn damage", () => defense.BurnDamagePerSecond,
+                value => defense.BurnDamagePerSecond = value, 0, 100000, .1, " /s", () => defense.BurningEnabled);
+            Number(nameof(defense.BurnDuration), "Burn duration", () => defense.BurnDuration,
+                value => defense.BurnDuration = value, .05, 60, .05, " s", () => defense.BurningEnabled);
+            Number(nameof(defense.BurnTickInterval), "Burn tick interval", () => defense.BurnTickInterval,
+                value => defense.BurnTickInterval = value, .05, 10, .05, " s", () => defense.BurningEnabled);
+            Number(nameof(defense.BurnChance), "Burn chance per hit", () => defense.BurnChance * 100f,
+                value => defense.BurnChance = value / 100f, 0, 100, 1, "%", () => defense.BurningEnabled);
+        }
         if (!beam && !aa) Number(nameof(defense.ProjectileArcScale), "Projectile arc multiplier", () => defense.ProjectileArcScale,
             value => defense.ProjectileArcScale = value, 0.5, 3, 0.05, "×");
         if (aa)
@@ -435,6 +452,24 @@ public partial class UnitEditorPanel
         var input = new LineEdit { Text = value };
         input.TextChanged += text => { set(text); MarkEdited(); };
         Row(label, input);
+    }
+
+    private void DamageTypeField(string key, string value, Action<string> set, bool allowNone, WeaponDamageType fallback)
+    {
+        represented.Add(key);
+        var input = new OptionButton();
+        var current = (WeaponDamageType)new DamageRules().DamageType(value, fallback);
+        if (allowNone && value == nameof(WeaponDamageType.None)) current = WeaponDamageType.None;
+        foreach (var type in Enum.GetValues<WeaponDamageType>())
+        {
+            if (type == WeaponDamageType.None && !allowNone) continue;
+            var icon = DamageTypePresentation.Icon(type);
+            if (icon == null) input.AddItem(type.ToString(), (int)type);
+            else input.AddIconItem(icon, type.ToString(), (int)type);
+            if (type == current) input.Select(input.ItemCount - 1);
+        }
+        input.ItemSelected += index => { set(((WeaponDamageType)input.GetItemId((int)index)).ToString()); MarkEdited(); };
+        Row("Primary damage type", input);
     }
 
     private void EnumField<T>(string key, string label, T value, Action<T> set) where T : struct, Enum

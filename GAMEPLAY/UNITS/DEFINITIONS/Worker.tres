@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "worker"
+DamageType = "None"
 BattleRating = 30
 DisplayName = "Worker"
 Role = "Noncombat utility drone"

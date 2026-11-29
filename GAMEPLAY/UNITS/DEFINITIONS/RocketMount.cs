@@ -29,6 +29,7 @@ public partial class RocketMount : Resource
     [Export] public float RecoilDistance { get; set; } = .24f;
     [Export] public float RecoilRecoverySeconds { get; set; } = .32f;
     [Export] public ProjectileDefinition Projectile { get; set; }
+    [Export] public string DamageType { get; set; } = "";
     [Export] public float Damage { get; set; } = -1f;
     [Export] public float MinimumRange { get; set; } = -1f;
     [Export] public float MaximumRange { get; set; } = -1f;
@@ -40,7 +41,7 @@ public partial class RocketMount : Resource
 }
 
 internal readonly record struct MountedRocket(Transform3D Pose, int Projectile, float Damage,
-    float MinimumRange, float MaximumRange, float Interval, bool TwinMinigunModel)
+    float MinimumRange, float MaximumRange, float Interval, bool TwinMinigunModel, int DamageType)
 {
     internal static Transform3D LocalPose(RocketMount mount, float size) =>
         new(new Basis(Vector3.Up, Mathf.DegToRad(mount.YawDegrees)) *

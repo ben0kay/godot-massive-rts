@@ -6,6 +6,8 @@ namespace MassiveRts;
 
 internal sealed class DefenseSystem
 {
+    private readonly BurningTargets burning = new();
+
     private struct Tower
     {
         public BuildingStats Stats;
@@ -139,6 +141,7 @@ internal sealed class DefenseSystem
     // Run before soldiers move so range queries use the positions indexed this tick.
     public void Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, ProjectileSystem projectiles, float dt, int acquisitionStep, float acquisitionSeconds)
     {
+        if (grid != null) burning.Step(units, dt);
         int refreshInterval = Mathf.Max(1, Mathf.RoundToInt(0.2f / acquisitionSeconds));
         for (int i = 0; i < towers.Length; i++)
         {
@@ -332,8 +335,11 @@ internal sealed class DefenseSystem
             if (!PiercingBeam.Intersect(units.Position[id] - from, along, reach, slope,
                 type.Footprint, type.Height, beamRadius, out float entry)) continue;
             nearest = Mathf.Min(nearest, entry);
+            float previous = units.Health[id];
             units.Damage(id, damage, tower.Stats.DamageType);
             if (units.Health[id] <= 0f) structures[index].Kills++;
+            else if (units.Health[id] < previous && tower.Stats.Burning.DamagePerSecond > 0f)
+                burning.Apply(id, tower.Stats.Burning, structures[index]);
         }
         if (!impact.HasValue && float.IsFinite(nearest)) impact = from + segment * (nearest / reach);
         renderer.ShowBeam(index, from, to, tower.Faction, impact, units.Grounding?.Field);

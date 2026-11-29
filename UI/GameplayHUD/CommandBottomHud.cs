@@ -166,7 +166,6 @@ public partial class CommandBottomHud : Control
         title.Text = production == null ? $"{building.DisplayName}   ·   {building.Health:N0} / {building.MaxHealth:N0} HP" :
             !building.Ready ? $"Fabricator   ·   Constructing {building.Built:P0}" :
             $"Fabricator   ·   {building.Health:N0} / {building.MaxHealth:N0} HP";
-        title.Text += $"   ·   {buildings.ArmourName(building)} armour";
         rallyControls.Visible = buildings.CanSetRally(building);
         if (rallyControls.Visible)
         {

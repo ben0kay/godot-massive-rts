@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "mobile_generator"
+DamageType = "Melee"
 DisplayName = "Mobile Generator"
 Role = "Slow melee support that charges nearby allied shields"
 BattleRating = 290

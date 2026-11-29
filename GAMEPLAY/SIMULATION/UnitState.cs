@@ -392,7 +392,7 @@ public sealed class UnitState
         if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
         ref readonly var defender = ref Catalog[Type[id]];
-        float resolved = Catalog.DamageRules.Resolve(damage, damageType, defender.ArmourClass, defender.DamageTaken);
+        float resolved = DamageRules.Resolve(damage, defender.DamageTaken);
         var impact = heavyStrength > 0f ? HitFeedback?.HeavyImpact : null;
         bool react = impact != null && impact.IncludesTier(defender.SizeTier) &&
             Shields?.IsProtecting(id) != true;

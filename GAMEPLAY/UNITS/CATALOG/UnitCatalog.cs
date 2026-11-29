@@ -148,8 +148,8 @@ public readonly record struct UnitStats(string Id, string Name, UnitShape Shape,
 
     public float AgainstUnits(float amount) => UnitDamagePercent < 0f ? amount : amount * (UnitDamagePercent * 0.01f);
     public float AgainstStructures(float amount) => StructureDamagePercent < 0f ? amount : amount * (StructureDamagePercent * 0.01f);
-    public int UnitDamageType => UnitDamagePercent < 0f ? DamageType : DamageRules.NeutralType;
-    public int StructureDamageType => StructureDamagePercent < 0f ? DamageType : DamageRules.NeutralType;
+    public int UnitDamageType => DamageType;
+    public int StructureDamageType => DamageType;
     public bool TargetsUnits => (AllowedTargets & TargetCategory.Units) != 0;
     public bool TargetsStructures => (AllowedTargets & TargetCategory.Structures) != 0;
     public float MeleeAttackRadius => Footprint + CleaveExtraReach;
@@ -208,7 +208,7 @@ public sealed class RuntimeUnitCatalog
 
     public RuntimeUnitCatalog(IEnumerable<UnitDefinition> definitions, float movementScale)
     {
-        DamageRules = new DamageRules(GD.Load<DamageMatrix>(DamageMatrix.DefaultPath));
+        DamageRules = new DamageRules();
         Projectiles = new ProjectileCatalog(movementScale);
         var byId = new Dictionary<string, UnitDefinition>(StringComparer.Ordinal);
         if (definitions == null) throw new ArgumentNullException(nameof(definitions));
@@ -401,7 +401,9 @@ public sealed class RuntimeUnitCatalog
                 d.CleaveEnabled && d.Style == AttackStyle.Melee, d.EffectiveCleaveExtraReach, cosine * cosine, secondary, Mathf.Clamp(d.CleaveMaxAdditionalTargets, 0, UnitDefinition.MaxCleaveAdditionalTargets),
                 facingCosine * facingCosine, trample,
                 accelerationSeconds > 0f ? 1f / accelerationSeconds : 0f, shockwave, recoil,
-                DamageRules.DamageType(d.DamageType), DamageRules.ArmourClass(d.ArmourClass), beam ? d.AllowedTargets & TargetCategory.Units : turret?.Targets ?? d.AllowedTargets, d.PreferredTarget,
+                combat ? turret?.Weapon.DamageType ?? DamageRules.DamageType(d.DamageType, !ranged ? WeaponDamageType.Melee :
+                    d.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy)
+                    : (int)WeaponDamageType.None, DamageRules.ArmourClass(d.ArmourClass), beam ? d.AllowedTargets & TargetCategory.Units : turret?.Targets ?? d.AllowedTargets, d.PreferredTarget,
                 ClampStat(d.StructureDetectionRange, 0f, 100f, 12f), ClampStat(d.TurnDegreesPerSecond, 0f, 720f, 0f),
                 ranged ? 0f : ClampStat(d.MeleeLungeDistance, 0f, 1f, 0f),
                 ClampStat(d.UnitDamagePercent, -1f, 1000f, -1f), ClampStat(d.StructureDamagePercent, -1f, 1000f, -1f),
@@ -430,8 +432,13 @@ public sealed class RuntimeUnitCatalog
             mount.IndependentAim && !mount.ReplacePrimaryWeapon ? 3f : Positive(unit.Interval, 0.9f));
         float damage = mount.Damage >= 0f ? mount.Damage :
             mount.TwinMinigunModel ? ClampStat(unit.TurretDamage, 0f, 200f, 3f) : Positive(unit.Damage, 20f);
+        var fallback = (mount.Projectile ?? unit.Projectile)?.ExplodesOnImpact == true
+            ? WeaponDamageType.Explosive : WeaponDamageType.Kinetic;
+        int damageType = DamageRules.DamageType(mount.DamageType,
+            mount.Projectile == null && !mount.TwinMinigunModel && unit.Style == AttackStyle.Ranged
+                ? (WeaponDamageType)DamageRules.DamageType(unit.DamageType, fallback) : fallback);
         return new MountedRocket(MountedRocket.LocalPose(mount, size), projectile,
-            damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel);
+            damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel, damageType);
     }
 
     // A full two-tier gap anchors the heavier unit against contact from the lighter one.

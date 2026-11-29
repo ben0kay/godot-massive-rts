@@ -155,6 +155,7 @@ public sealed class ProjectileSystem
         var mounts = units.Catalog.PrimaryRockets(units.Type[shooter]);
         int projectile = type.ProjectileType;
         float shotDamage = type.Damage;
+        int damageType = type.DamageType;
         Vector3 muzzle = units.Position[shooter] + Vector3.Up * (type.Height * 0.5f);
         var primary = units.Catalog.IndependentPrimary(units.Type[shooter]);
         Transform3D turretPose = default;
@@ -164,6 +165,7 @@ public sealed class ProjectileSystem
             muzzle = turretPose * turret.Muzzle;
             projectile = turret.Weapon.Projectile;
             shotDamage = turret.Weapon.Damage;
+            damageType = turret.Weapon.DamageType;
         }
         else if (mounts.Length > 0)
         {
@@ -172,6 +174,7 @@ public sealed class ProjectileSystem
             muzzle += hull * (mount.Pose * MountedRocket.Muzzle);
             projectile = mount.Projectile;
             shotDamage = mount.Damage;
+            damageType = mount.DamageType;
         }
         else if (type.Outline.IsChevron)
         {
@@ -187,7 +190,7 @@ public sealed class ProjectileSystem
         int slot = Count;
         bool launched = LaunchFrom(muzzle, aim, units.Faction[shooter], projectile,
             (againstStructure ? type.AgainstStructures(shotDamage) : type.AgainstUnits(shotDamage)) * units.DamageMultiplier(shooter),
-            againstStructure ? type.StructureDamageType : type.UnitDamageType, attacker: shooter,
+            damageType, attacker: shooter,
             groundUnits: units, intendedUnit: intendedUnit, intendedStructure: intendedStructure);
         if (launched)
         {

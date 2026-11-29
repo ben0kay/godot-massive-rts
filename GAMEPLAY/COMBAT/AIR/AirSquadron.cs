@@ -105,7 +105,7 @@ public partial class AirSquadron : Node3D
                 Unit = unit, Faction = faction, BombType = bombType, BombOrder = bombOrder, Health = maximumHealth, Target = -1,
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
-                Damage = unit.Damage, DamageType = damageRules.DamageType(unit.DamageType),
+                Damage = unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Explosive : WeaponDamageType.Energy),
                 Armour = damageRules.ArmourClass(unit.ArmourClass), DamageTaken = 1f - Mathf.Clamp(unit.Armour, 0f, 1f),
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
                 Heading = heading, Forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)),
@@ -264,7 +264,7 @@ public partial class AirSquadron : Node3D
                 if (groundGrid != null)
                     AreaDamage.Radial(ground, groundGrid, fighter.Faction, impact, radius,
                         heavy ? 38f : 22f, 0.35f, ground.MaximumTravelSpeed * delta,
-                        damageType: damageRules.DamageType("Standard"));
+                        damageType: (int)WeaponDamageType.Explosive);
                 impacts?.Emit(impact, radius, impact + Vector3.Up * 0.25f, fighter.Faction, structureChips: true);
                 impacts?.EmitScorch(impact, radius, terrain);
                 crashSmoke.Emit(impact);
@@ -363,7 +363,7 @@ public partial class AirSquadron : Node3D
         ref var enemy = ref fighters[target];
         if (enemy.Health <= 0f) return;
         float previous = enemy.Health;
-        enemy.Health -= damageRules.Resolve(damage, damageType, enemy.Armour, enemy.DamageTaken);
+        enemy.Health -= DamageRules.Resolve(damage, enemy.DamageTaken);
         armyStatistics[enemy.Faction].Health += (double)Mathf.Max(0f, enemy.Health) - previous;
         if (enemy.Health <= 0f) BeginCrash(ref enemy, target);
     }

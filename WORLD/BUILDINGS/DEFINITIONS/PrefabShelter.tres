@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "prefab_shelter"
+DamageType = "None"
 DisplayName = "Prefab Shelter"
 Width = 2
 Depth = 2

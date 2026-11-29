@@ -76,7 +76,7 @@ internal sealed class RoofWeaponState
             {
                 Vector3 muzzle = pivot + TurretAiming.Rotation(state.Yaw) * roof.Muzzle;
                 if (Clear(muzzle, aim) && projectiles.LaunchFrom(muzzle, aim, faction, roof.Weapon.Projectile,
-                    roof.Weapon.Damage * units.DamageMultiplier(id), DamageRules.NeutralType, attacker: id, groundUnits: units, intendedUnit: state.Target))
+                    roof.Weapon.Damage * units.DamageMultiplier(id), roof.Weapon.DamageType, attacker: id, groundUnits: units, intendedUnit: state.Target))
                 {
                     state.Reload = roof.Weapon.Interval / Mathf.Max(.01f, fireRate);
                     units.RevealFromTrench(id);

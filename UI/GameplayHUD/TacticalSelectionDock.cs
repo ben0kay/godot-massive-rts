@@ -13,7 +13,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     internal event Action<byte> FilterRequested;
     private long previousStrength = -1;
     private int previousHealth = -1, previousVeterans = -1;
-    private VBoxContainer groupDetail;
+    private VBoxContainer groupDetail, weaponDetail;
     private GridContainer composition;
     private readonly int[] typeCounts = new int[256], previousCounts = new int[256];
     private readonly Control[] typeRows = new Control[256];
@@ -50,6 +50,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         detail.AddChild(picture);
         stats = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
         detail.AddChild(stats);
+        weaponDetail = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        panel.AddChild(weaponDetail);
         groupDetail = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         groupDetail.AddThemeConstantOverride("separation", 4);
         panel.AddChild(groupDetail);
@@ -85,6 +87,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         {
             picture.Hide();
             stats.Hide();
+            weaponDetail.Hide();
             groupDetail.Show();
             RefreshGroup(units, selected);
             return;
@@ -101,7 +104,16 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         TacticalHudStyle.Set(stats, $"HP {Mathf.CeilToInt(units.Health[id]):N0} / {Mathf.CeilToInt(unit.Health):N0}\nKills {units.KillCount(id):N0}");
         picture.Show();
         stats.Show();
+        weaponDetail.Show();
         if (portraitType == type) return;
+        foreach (Node child in weaponDetail.GetChildren())
+        {
+            weaponDetail.RemoveChild(child);
+            child.QueueFree();
+        }
+        AddWeapon(unit.Damage, unit.DamageType, units.Catalog.IndependentPrimary(type).HasValue ? "Cannon" : "");
+        if (units.Catalog.RoofWeaponFor(type) is { } roof)
+            AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun");
         if (!portraits.TryGetValue(type, out var mesh))
         {
             mesh = FacetedSoldierMeshes.CreatePlacementPreview(units.Catalog.Definition(type),
@@ -122,6 +134,19 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     // =========================================================
     // Reuse type tiles and counters. Called on selection changes or the existing
     // throttled live-command refresh, never once per soldier per frame.
+    private void AddWeapon(float amount, int type, string weapon)
+    {
+        var damageType = (WeaponDamageType)type;
+        if (damageType == WeaponDamageType.None) return;
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        weaponDetail.AddChild(row);
+        var icon = DamageTypePresentation.Icon(damageType);
+        if (icon != null) row.AddChild(new TextureRect { Texture = icon, MouseFilter = MouseFilterEnum.Ignore });
+        string prefix = weapon.Length > 0 ? $"{weapon} · " : "";
+        row.AddChild(TacticalHudStyle.Label($"{prefix}{amount:0.##} {damageType}", 12,
+            DamageTypePresentation.Colour(damageType)));
+    }
+
     private void RefreshGroup(UnitState units, HashSet<int> selected)
     {
         if (previousSelectionCount != selected.Count)

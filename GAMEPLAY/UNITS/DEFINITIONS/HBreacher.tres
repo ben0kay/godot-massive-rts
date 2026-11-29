@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "h_breacher"
+DamageType = "Melee"
 BattleRating = 230
 DisplayName = "H Breacher"
 Role = "Twin-ram melee siege"
@@ -22,7 +23,6 @@ ChargeResistance = 0.55
 Damage = 20.0
 UnitDamagePercent = 50.0
 StructureDamagePercent = 100.0
-DamageType = "Impact"
 Interval = 1.5
 Reach = 0.82
 MeleeFacingAngleDegrees = 55.0

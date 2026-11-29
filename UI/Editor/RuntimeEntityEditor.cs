@@ -21,6 +21,7 @@ public partial class RuntimeEntityEditor : Control
 
     private static readonly PropertyInfo[] EditableFields = typeof(UnitDefinition).GetProperties()
         .Where(field => field.GetCustomAttribute<ExportAttribute>() != null && field.Name != nameof(UnitDefinition.Id)
+            && field.Name != nameof(UnitDefinition.ArmourClass)
             && field.Name != nameof(UnitDefinition.RocketMounts)
             && !field.Name.StartsWith("TurretRocket", StringComparison.Ordinal)
             && field.Name != nameof(UnitDefinition.Projectile)).ToArray();
@@ -299,6 +300,30 @@ public partial class RuntimeEntityEditor : Control
             var check = new CheckBox { ButtonPressed = flag };
             row.AddChild(check);
             check.Toggled += value => Apply(value);
+        }
+        else if (field.Name == nameof(UnitDefinition.DamageType))
+        {
+            var picker = new OptionButton();
+            bool unarmed = mount == null && draft.Unit.AllowedTargets == TargetCategory.None;
+            if (mount != null || unarmed) picker.AddItem(mount == null ? "None" : "Inherit", 0);
+            foreach (var type in Enum.GetValues<WeaponDamageType>())
+            {
+                if (type == WeaponDamageType.None) continue;
+                var icon = DamageTypePresentation.Icon(type);
+                if (icon == null) picker.AddItem(type.ToString(), (int)type);
+                else picker.AddIconItem(icon, type.ToString(), (int)type);
+            }
+            var projectile = mount?.Projectile ?? draft.Unit.Projectile;
+            var fallback = mount != null || unarmed ? WeaponDamageType.None :
+                draft.Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee :
+                projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy;
+            picker.Select(picker.GetItemIndex(new DamageRules().DamageType(currentValue as string, fallback)));
+            row.AddChild(picker);
+            picker.ItemSelected += index =>
+            {
+                int id = picker.GetItemId((int)index);
+                Apply(id == 0 && mount != null ? "" : ((WeaponDamageType)id).ToString());
+            };
         }
         else if (currentValue is string text)
         {

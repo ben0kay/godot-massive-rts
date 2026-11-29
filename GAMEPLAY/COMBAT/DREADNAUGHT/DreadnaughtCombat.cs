@@ -245,7 +245,7 @@ internal partial class DreadnaughtCombat : Node3D
         Vector3 muzzle = mount + Vector3.Forward.Rotated(Vector3.Up, gun.Yaw) * barrelLength;
         if (!indirect && obstacles?.BlocksSight(muzzle, aim) == true) return;
         if (projectiles.LaunchFrom(muzzle, aim, units.Faction[id], projectile,
-            (rocket ? cannon.Damage : settings.Damage) * units.DamageMultiplier(id), DamageRules.NeutralType, attacker: id, groundUnits: units, intendedUnit: target))
+            (rocket ? cannon.Damage : settings.Damage) * units.DamageMultiplier(id), rocket ? cannon.DamageType : (int)WeaponDamageType.Kinetic, attacker: id, groundUnits: units, intendedUnit: target))
         {
             units.HitFeedback?.OnAttack(units, id);
             var definition = units.Catalog.Definition(units.Type[id]);

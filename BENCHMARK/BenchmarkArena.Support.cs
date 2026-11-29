@@ -61,7 +61,7 @@ public partial class BenchmarkArena
         {
             battleSupport = new BattleSupport();
             AddChild(battleSupport);
-            supportDamageType = catalog.DamageRules.DamageType("Impact");
+            supportDamageType = (int)WeaponDamageType.Explosive;
         }
         if (!battleSupport.Call(ability, units.OnTerrain(point), BattleBoundary))
         {

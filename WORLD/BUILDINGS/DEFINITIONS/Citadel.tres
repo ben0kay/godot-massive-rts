@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "citadel"
+DamageType = "None"
 DisplayName = "Citadel"
 ArmourClass = "Fortified"
 AttacksSoldiers = false

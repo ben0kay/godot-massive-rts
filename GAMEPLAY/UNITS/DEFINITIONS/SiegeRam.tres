@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "siege_ram"
+DamageType = "Melee"
 DisplayName = "Siege Ram"
 Role = "Heavy anti-structure siege"
 BattleRating = 1400
@@ -21,7 +22,6 @@ Health = 900.0
 ArmourClass = "Heavy"
 ChargeResistance = 0.95
 Damage = 120.0
-DamageType = "Impact"
 UnitDamagePercent = 0.0
 StructureDamagePercent = 100.0
 Interval = 3.0

@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "long_triangle_marksman"
+DamageType = "Energy"
 BattleRating = 180
 DisplayName = "Marksman"
 Role = "Slow, durable long-range laser infantry"

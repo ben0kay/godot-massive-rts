@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "v_wing"
+DamageType = "Energy"
 DisplayName = "V-wing"
 Role = "Air interceptor"
 SizeTier = 1.0

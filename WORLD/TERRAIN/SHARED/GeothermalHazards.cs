@@ -114,7 +114,7 @@ internal sealed class GeothermalHazards
 
             if (vent.Damage > 0f)
             {
-                units.Damage(id, vent.Damage, DamageRules.NeutralType);
+                units.Damage(id, vent.Damage, (int)WeaponDamageType.Thermal);
                 changed = true;
                 if (units.Health[id] <= 0f) continue;
             }

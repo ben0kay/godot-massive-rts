@@ -38,10 +38,11 @@ public partial class SelectionHud : VBoxContainer
             for (int i = 0; i < combatInfo.Length; i++)
             {
                 ref readonly var stats = ref infoCatalog[i];
-                combatInfo[i] = stats.AllowedTargets == TargetCategory.None ? "Noncombat · " + infoCatalog.DamageRules.ArmourName(stats.ArmourClass) + " armour" :
-                    stats.UnitDamagePercent >= 0f && stats.StructureDamagePercent >= 0f
-                    ? $"{infoCatalog.DamageRules.ArmourName(stats.ArmourClass)} armour · {stats.AgainstUnits(stats.Damage):0.##} damage vs units · {stats.AgainstStructures(stats.Damage):0.##} vs structures"
-                    : infoCatalog.DamageRules.Describe(stats.DamageType, stats.ArmourClass);
+                var damageType = (WeaponDamageType)stats.DamageType;
+                combatInfo[i] = damageType == WeaponDamageType.None ? "Noncombat" :
+                    stats.UnitDamagePercent >= 0f || stats.StructureDamagePercent >= 0f
+                    ? $"{damageType} · {stats.AgainstUnits(stats.Damage):0.##} damage vs units · {stats.AgainstStructures(stats.Damage):0.##} vs structures"
+                    : $"{stats.Damage:0.##} {damageType} damage";
             }
         }
         Array.Clear(typeCounts);

@@ -952,3 +952,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Battlefield events and mission results. Added a bounded promotion feed, doubled veterancy kill thresholds, and added Mission reports with battle totals and top Blue performers. Source implemented, awaiting owner validation.
 
 - 2026-11-29 — Battlefield promotion follow-up. Limited feed entries to Blue promotions and increased veterancy kill thresholds progressively above Tier 1. Source implemented, awaiting owner validation.
+
+- 2026-11-29 — DMG2 work in progress. Migrated primary weapon classifications and removed armour-class effectiveness, added Railgun Burning and first-pass editor and HUD labels. Generic secondary damage, burn visuals and in-game validation remain open.

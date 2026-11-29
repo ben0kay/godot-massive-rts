@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 Id = "long_range_aa_tower"
+DamageType = "Explosive"
 DisplayName = "Long-Range AA Tower"
 Width = 3
 Depth = 3
