@@ -1,5 +1,7 @@
 # AutoBattler — Persistent Campaign Progression Implementation Plan
 
+> **Current direction (2026-11-28):** [MISSIONS.md](../../MISSIONS.md) is the authoritative design and implementation roadmap for the unified Missions campaign. This older document retains useful historical decisions and implementation details; follow MISSIONS.md where scope, stage order or rules differ. Existing implemented work and save compatibility remain relevant.
+
 > **Status:** CAMPAIGN1-A and CAMPAIGN1-B source implemented and awaiting owner validation. Later stages are planned.
 > **Date:** 2026-11-22
 > **Repository:** ben0kay/godot-massive-rts

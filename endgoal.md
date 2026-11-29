@@ -11,13 +11,13 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 | Menu path | Core loop | Army and progression |
 | --- | --- | --- |
 | **Profile → Campaign → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
-| **Profile → Campaign → Missions** | Progress through authored Clash, Offense, and Defense battles. | Each mission supplies a starting army and a credit allowance for extra units or upgrades. |
+| **Profile → Campaign → Missions** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence. |
 | **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored Credits, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
 | **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
 
 ## Long-term mode identity
 
-- **Missions — structured progression:** A curated sequence of increasingly difficult authored battles, with its own currency/budgets, unit availability and upgrade choices. Introduce new unit classes and more demanding opponents gradually. Give infantry, tanks, siege and aircraft their own moments to shine, rather than making each mission simply replace the previous tier.
+- **Missions — structured progression:** A curated sequence of increasingly difficult authored battles, with a permanent owned army, bankable Credits, and a persistent research tree for unit unlocks, stat improvements and abilities. Introduce new unit classes and more demanding opponents gradually. Give infantry, tanks, siege and aircraft their own moments to shine, rather than making each mission simply replace the previous tier.
 - **Skirmishes / Instant Action — standalone warfare:** Preset scenarios or level-authored budgets, base unit stats and no persistent research/upgrades. Players can immediately choose the style and scale of battle they enjoy, without needing to unlock it through Missions.
 - **Conquest — the full-scale RTS experience:** The complete strategic sandbox where the shared roster, territory control, recruitment, resource management, production, fortresses, research, logistics and real-time tactical warfare come together. The long-term ambition is the broadest and deepest experience, with strategic constraints making even unlocked high-tier units valuable rather than universally available. Strategic-map time model and exact scope remain open; do not assume a new continuous simulation of every territory is already approved.
 - **Fortress Defense:** Retain the existing dedicated progressive-wave base-defense experience and in-match economy, distinct from short Defense encounters.
@@ -51,20 +51,19 @@ Unlocking an advanced unit should not automatically make it cheap or easy to mas
 
 ## Campaign → Missions
 
-Missions have their own authored maps and enemy setups. A single progression can mix Clash, Offense, and Defense and show the battle type on each mission. Keep Mission ownership and progression separate from the temporary Skirmish budget.
+See [MISSIONS.md](MISSIONS.md) for the authoritative persistent army campaign design and staged implementation roadmap. A single story-driven progression mixes authored Clash, Offense and Defense battles.
 
-1. Preview the terrain and enemy army.
-2. Receive the mission's authored starting army and credit allowance. The starting army is guaranteed and has no resale value.
-3. Spend the same allowance on extra units, upgrades for the army, or a mix of both. Purchases can be refunded before the fight starts.
-4. Deploy and fight. On retry, restore the starting army and full allowance. Credits and purchased upgrades reset each mission.
+1. Start at Headquarters with the profile's permanent roster, banked Credits and purchased research. The existing 500-Credit/no-soldier start remains the baseline pending a tutorial decision.
+2. Spend the same Credits on permanently owned recruits, research that unlocks new units, upgrades to existing units, or ability unlocks/improvements. Save unused Credits for later.
+3. Preview the authored terrain, enemy forces and objective, then deploy any or all owned troops in legal Blue areas. Mission-provided scenario assets are distinct from the permanent army.
+4. Fight through the shared tactical simulation. Restore all purchased troops after any result; no permanent casualties or replenishment tax.
+5. Earn first-clear victory Credits (with optional incremental best-survival rewards), unlock the next mission and return to Headquarters. Keep Credits, recruitment and research across all missions.
 
-Progression can unlock new purchase options while each mission sets its own budget and eligible units and upgrades. Later missions can feature more elites and allow higher-tier purchases, including dedicated armored and mixed-arms challenges. Share upgrade definitions with Conquest, where research persists between battles.
-
-The current design uses mission-local Credits and purchased upgrades that reset each mission, with progression unlocks across the sequence. The owner also wants Missions to have its own managed currency and upgrades as distinct from Skirmishes; whether any additional currency balance or purchased research should persist across missions is an open decision, not an automatic change to the current reset rules.
+Escalate through larger and more challenging battles, using terrain, objectives, counters and new technologies as well as army size. Keep authored Red formations and story under owner control. Research definitions may be shared with Conquest later; balances, ownership and purchased IDs remain independent. Skirmishes never inherit this persistent progression.
 
 ## Standalone Skirmishes
 
-Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a credit budget, terrain, defenses, legal deployment area and objective. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use Fabricator prices and expire when leaving the battle. Preserve a fixed-roster authoring mode for special challenges. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
+Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a credit budget, terrain, defenses, legal deployment area and objective. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use Fabricator prices and expire when leaving the battle. Fixed-roster authoring currently exists; the owner is considering moving fixed-roster scenarios to a separate Daily Challenge mode. This is an open future choice, not authorization to remove existing functionality. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
 
 ### Warfare categories and map selection
 
