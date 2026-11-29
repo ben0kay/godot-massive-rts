@@ -71,12 +71,25 @@ public partial class LevelEditor
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
         form.AddChild(trees);
-        var forest = Number(form, "Forest coverage target (% of map)", 0, 0, 100);
-        var denseLabel = Heading(form, "Dense forest · 0% of forest", 15);
-        var denseForest = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
-            TooltipText = "Share of the generated forest converted to dense forest, not extra map coverage." };
-        form.AddChild(denseForest);
-        var rock = Number(form, "Rock outcrop density (%)", 0, 0, 100);
+        HSlider Percentage(string title, string suffix, string tooltip)
+        {
+            var label = Heading(form, $"{title} · 0%{suffix}", 15);
+            var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = tooltip };
+            form.AddChild(slider);
+            slider.ValueChanged += value =>
+            {
+                label.Text = $"{title} · {(int)value}%{suffix}";
+                Invalidate();
+            };
+            return slider;
+        }
+        var forest = Percentage("Forest coverage", " of map",
+            "Target total woodland coverage, including any dense forest.");
+        var denseForest = Percentage("Dense forest", " of forest",
+            "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
+        var rock = Percentage("Rock outcrop density", "",
+            "Controls the frequency of generated rock outcrops, not an exact map coverage target.");
         var flat = Number(form, "Flat deployment ends (%) per side", 20, 12, 26);
         var riverOptions = new VBoxContainer();
         form.AddChild(riverOptions);
@@ -122,13 +135,8 @@ public partial class LevelEditor
             cliffLabel.Text = $"Cliff density · {(int)value}";
             Invalidate();
         };
-        denseForest.ValueChanged += value =>
-        {
-            denseLabel.Text = $"Dense forest · {(int)value}% of forest";
-            Invalidate();
-        };
         trees.ItemSelected += _ => Invalidate();
-        foreach (var field in new[] { seed, size, relief, forest, rock, flat, riverWidth, meander })
+        foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered();

@@ -914,3 +914,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — CONQUEST2 — Added Conquest Credits, territory income, Fabricator queues, commander recruitment and garrison transfers, bounded Red turns, atomic auto-resolve and version 1 save migration. Source reviewed. Godot .NET validation pending.
 
 - 2026-11-28 — CONQUEST — Fixed starter rosters and production recipes to reference the stable IDs on RuntimeUnitCatalog. Source references checked. Godot .NET build pending.
+
+- 2026-11-28 — PROC-FOREST2 — Dense forest now grows compact connected pockets from the interior of the largest woodland components rather than selecting scattered canopy noise peaks; total forest coverage and obstacle budgets retained. Forest coverage and rock density now use percentage sliders. Source reviewed; owner preview and map validation pending.

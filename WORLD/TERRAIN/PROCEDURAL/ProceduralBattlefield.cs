@@ -321,14 +321,104 @@ internal static class ProceduralBattlefield
     }
 
     // =========================================================
-    // Convert the strongest canopy cells first; never expand the original forest footprint.
-    // Dense forest has a separate obstacle-rectangle budget, so retain a valid prefix if needed.
+    // Convert coherent woodland pockets, not individual canopy noise peaks.
+    // Four-neighbour components cannot cross gaps, water or rocks. Prefer the largest
+    // woodland and grow a compact region from its interior before starting another.
+    private static readonly Vector2I[] ForestNeighbours =
+    {
+        new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
+    };
+
     private static HashSet<Vector2I> SelectDenseForest(List<Vector2I> ranked, float proportion)
     {
         int requested = Mathf.RoundToInt(ranked.Count * Mathf.Clamp(proportion, 0f, 1f));
         if (requested == 0) return new HashSet<Vector2I>();
 
-        HashSet<Vector2I> Prefix(int count) => new(ranked.GetRange(0, count));
+        var remaining = new HashSet<Vector2I>(ranked);
+        var components = new List<List<Vector2I>>();
+        var queue = new Queue<Vector2I>();
+        foreach (var first in ranked)
+        {
+            if (!remaining.Remove(first)) continue;
+            var component = new List<Vector2I>();
+            queue.Enqueue(first);
+            while (queue.TryDequeue(out var cell))
+            {
+                component.Add(cell);
+                foreach (var offset in ForestNeighbours)
+                {
+                    var next = cell + offset;
+                    if (remaining.Remove(next)) queue.Enqueue(next);
+                }
+            }
+            components.Add(component);
+        }
+        components.Sort((a, b) =>
+        {
+            int size = b.Count.CompareTo(a.Count);
+            if (size != 0) return size;
+            int row = a[0].Y.CompareTo(b[0].Y);
+            return row != 0 ? row : a[0].X.CompareTo(b[0].X);
+        });
+
+        var ordered = new List<Vector2I>(requested);
+        foreach (var component in components)
+        {
+            if (ordered.Count == requested) break;
+            var cells = new HashSet<Vector2I>(component);
+
+            // Distance from the forest edge gives a stable interior seed, rather
+            // than a noisy canopy peak. Multi-source BFS visits each cell once.
+            var depth = new Dictionary<Vector2I, int>(component.Count);
+            foreach (var cell in component)
+            {
+                bool edge = false;
+                foreach (var offset in ForestNeighbours)
+                    if (!cells.Contains(cell + offset)) { edge = true; break; }
+                if (!edge) continue;
+                depth.Add(cell, 0);
+                queue.Enqueue(cell);
+            }
+            var seed = component[0];
+            int deepest = -1;
+            while (queue.TryDequeue(out var cell))
+            {
+                int distance = depth[cell];
+                if (distance > deepest)
+                {
+                    deepest = distance;
+                    seed = cell;
+                }
+                foreach (var offset in ForestNeighbours)
+                {
+                    var next = cell + offset;
+                    if (cells.Contains(next) && depth.TryAdd(next, distance + 1))
+                        queue.Enqueue(next);
+                }
+            }
+
+            // Expand only from already selected neighbours, prioritizing proximity
+            // to the seed. This yields one connected, filled pocket at low settings;
+            // the original forest boundary supplies its natural irregular outline.
+            var frontier = new PriorityQueue<Vector2I, (long Distance, int Row, int Column)>();
+            void Enqueue(Vector2I cell)
+            {
+                if (!cells.Remove(cell)) return;
+                long dx = cell.X - seed.X, dy = cell.Y - seed.Y;
+                frontier.Enqueue(cell, (dx * dx + dy * dy, cell.Y, cell.X));
+            }
+            Enqueue(seed);
+            while (ordered.Count < requested && frontier.TryDequeue(out var cell, out _))
+            {
+                ordered.Add(cell);
+                foreach (var offset in ForestNeighbours) Enqueue(cell + offset);
+            }
+        }
+
+        // Keep a valid prefix of the same connected growth order if the existing
+        // dense-forest obstacle rectangle budget prevents the requested coverage.
+        HashSet<Vector2I> Prefix(int count) => new(ordered.GetRange(0, count));
+        requested = ordered.Count;
         var dense = Prefix(requested);
         if (WorldPaint.ValidDenseForest(dense)) return dense;
 
