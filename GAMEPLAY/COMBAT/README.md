@@ -14,7 +14,7 @@ UNIT2 exposes the ordinary melee facing angle, cleave secondary target cap (0–
 
 ## DMG2 weapon classification
 
-Weapon definitions compile to Melee, Kinetic, Explosive, Energy, Electrical, Thermal, or Corrosive. Unarmed entities use None. The archived DMG1 matrix is no longer loaded by the combat catalogue. Armour-class labels remain in older resources for compatibility. Shields, elevation, category damage, named matchup bonuses and hit effects use the existing paths. A target-category override of −1 uses full base damage. Tank cannon remains 180 base Explosive damage and loses the former Fortified multiplier.
+Weapon definitions compile to Melee, Kinetic, Energy, Electrical, Thermal, or Corrosive. Unarmed entities use None. The archived DMG1 matrix is no longer loaded by the combat catalogue. Armour-class labels remain in older resources for compatibility. Shields, elevation, category damage, named matchup bonuses and hit effects use the existing paths. A target-category override of −1 uses full base damage. Tank cannon remains 180 base Kinetic damage and loses the former Fortified multiplier.
 
 Railgun Tower's Energy beam applies one Thermal burn when it damages health. Burning defaults to 2 DPS, a 0.5-second tick and a 3-second duration. Eligible beam contact refreshes the duration without restarting the tick interval. The defense system tracks active affected soldiers and uses the regular damage path and tower kill count. The editor exposes the burn values and application chance.
 
@@ -74,3 +74,14 @@ Burning and Corrosion use the same active-target simulation scheduler and deal T
 In Entity Editor, select or create the secondary damage and effects resource and edit its typed fields in Inspector. Mounts use their own resource; the airstrike uses `AirstrikeDamageExtras` on BenchmarkConfig. The tactical ground-unit detail displays secondary damage and effects alongside the existing damage display.
 
 Validation still needed in Godot .NET includes compile, neutral parity (including Railgun timing), mixed-hit shields, save/reload, concurrent Burning and Corrosion, and a 20k simulation comparison. Barricades retain their old durability path, airborne burns are simulated without living flame visuals, and detailed kill credit is limited to the existing receiver/source counters. Some specialized moves share their base weapon payload (stomp, trample and hull contact), and crashes remain legacy environmental damage.
+
+
+### DMG4 weapon classification and delivery
+
+Damage types describe incoming effectiveness. Delivery controls who a hit reaches. Conventional bullets, shells, rockets, aircraft ordnance and damaging crashes now use Kinetic. Railgun damage remains Energy with Thermal Burning. Legacy damage type ID 3 and the name Explosive still load as Kinetic. Resistance arrays retain seven positions for serialization, with the retired third entry ignored during combat and preserved when other entries are edited.
+
+**Options → Combat settings → Damage classification system** saves the preference. Benchmark **Display and controls** and tactical playtest **DEBUG** set the same live switch without writing preferences. When off, damage still uses existing base values, bonuses, delivery falloff, shields and effect timing. Incoming typed effectiveness is neutral, including on already-launched shots and later Burning or Corrosion ticks.
+
+The projectile editor shows **Radial delivery on impact**. Legacy projectile property names are retained on disk. The compiled geometry still uses a single radius and edge fraction. Disable **Show explosion visuals** for a projectile without the conventional burst and scorch. Impact fire and crater options are independent.
+
+Use primary **None** and an optional secondary damage entry or an explicitly contact-triggered effect. Radial damage shares a single candidate query and applies falloff to both damage components. Contact effects keep their authored duration and chance and respect active personal shields. Dome interception keeps its existing projectile rules. Existing health-damage effects still require health loss on a surviving target. Soldier knockback retains its current scope.

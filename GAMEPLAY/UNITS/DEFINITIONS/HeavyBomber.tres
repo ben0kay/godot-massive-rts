@@ -8,7 +8,7 @@
 script = ExtResource("1")
 Id = "heavy_bomber"
 CreditPrice = 500
-DamageType = "Explosive"
+DamageType = "Kinetic"
 DisplayName = "Heavy Bomber"
 Role = "Ground-attack aircraft"
 SizeTier = 2.0

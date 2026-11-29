@@ -66,6 +66,10 @@ public partial class BenchmarkArena
             box.ResetSize();
         }, UIButtonStyle.Compact));
         column.AddChild(sliders);
+        var classification = new CheckButton { Text = "Damage classification",
+            ButtonPressed = DamageRules.DamageClassificationEnabled };
+        sliders.AddChild(classification);
+        classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
 
         void Slider(string label, float value, float maximum, string suffix, System.Action<float> update)
         {

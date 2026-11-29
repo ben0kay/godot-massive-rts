@@ -8,9 +8,12 @@ public enum WeaponEffectKind { Burning, Corrosion, Knockback }
 public enum WeaponEffectTargets { None = 0, Soldiers = 1, Aircraft = 2, Structures = 4, All = 7 }
 public enum WeaponEffectRefresh { RefreshDuration, KeepExisting }
 
+public enum WeaponEffectApplication { HealthDamage, Contact }
+
 [GlobalClass]
 public partial class WeaponEffectDefinition : Resource
 {
+    [Export] public WeaponEffectApplication Application { get; set; }
     [Export] public WeaponEffectKind Kind { get; set; }
     [Export] public WeaponEffectTargets Targets { get; set; } = WeaponEffectTargets.All;
     [Export] public WeaponEffectRefresh Refresh { get; set; }

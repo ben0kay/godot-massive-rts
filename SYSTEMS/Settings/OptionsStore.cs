@@ -15,7 +15,8 @@ internal sealed record GameOptions(
     float UiVolume = 1f,
     float VoiceVolume = 1f,
     bool NarrationText = true,
-    bool InstantNarration = false)
+    bool InstantNarration = false,
+    bool DamageClassificationEnabled = true)
 {
     public float Volume(int bus) => bus switch
     {
@@ -48,6 +49,7 @@ internal static class OptionsStore
         DisplayServer.WindowSetMode(options.Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
         DisplayServer.WindowSetVsyncMode(options.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         AudioManager.Instance?.ApplyOptions(options);
+        DamageRules.DamageClassificationEnabled = options.DamageClassificationEnabled;
     }
 
     private static bool Valid(GameOptions options)

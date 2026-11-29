@@ -400,7 +400,7 @@ public sealed class RuntimeUnitCatalog
                 shockwaveDamage, d.EffectiveShockwaveOuterDamage(shockwaveDamage) / shockwaveDamage, d.ShockwaveRespectsCover);
             stats[i] = new UnitStats(id, string.IsNullOrWhiteSpace(d.DisplayName) ? id : d.DisplayName, d.Shape,
                 outline, Positive(d.Height, 1.1f) * size, footprint, Positive(d.Health, 100f), Positive(d.Speed, 5f) * movementScale,
-                combat ? turret?.Weapon.Damage ?? Positive(d.Damage, 20f) : 0f,
+                combat ? turret?.Weapon.Damage ?? (MassiveRts.DamageRules.ExplicitlyUnarmed(d.DamageType) ? 0f : Positive(d.Damage, 20f)) : 0f,
                 turret?.Weapon.Interval ?? (!beam && ranged && primary.Count > 0 ? primary[0].Interval : Positive(d.Interval, 0.9f)), reach,
                 new DamageResistances(d.DamageResistancePercent), ranged,
                 ranged && !beam ? turret?.Weapon.Projectile ?? (primary.Count == 0 ? Projectiles.Register(d.Projectile) : primary[0].Projectile) : -1,
@@ -409,7 +409,7 @@ public sealed class RuntimeUnitCatalog
                 facingCosine * facingCosine, trample,
                 accelerationSeconds > 0f ? 1f / accelerationSeconds : 0f, shockwave, recoil,
                 combat ? turret?.Weapon.DamageType ?? DamageRules.DamageType(d.DamageType, !ranged ? WeaponDamageType.Melee :
-                    d.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy)
+                    WeaponDamageType.Energy)
                     : (int)WeaponDamageType.None, beam ? d.AllowedTargets & TargetCategory.Units : turret?.Targets ?? d.AllowedTargets, d.PreferredTarget,
                 ClampStat(d.StructureDetectionRange, 0f, 100f, 12f), ClampStat(d.TurnDegreesPerSecond, 0f, 720f, 0f),
                 ranged ? 0f : ClampStat(d.MeleeLungeDistance, 0f, 1f, 0f),
@@ -441,13 +441,12 @@ public sealed class RuntimeUnitCatalog
             mount.IndependentAim && !mount.ReplacePrimaryWeapon ? 3f : Positive(unit.Interval, 0.9f));
         float damage = mount.Damage >= 0f ? mount.Damage :
             mount.TwinMinigunModel ? ClampStat(unit.TurretDamage, 0f, 200f, 3f) : Positive(unit.Damage, 20f);
-        var fallback = (mount.Projectile ?? unit.Projectile)?.ExplodesOnImpact == true
-            ? WeaponDamageType.Explosive : WeaponDamageType.Kinetic;
+        const WeaponDamageType fallback = WeaponDamageType.Kinetic;
         int damageType = DamageRules.DamageType(mount.DamageType,
             mount.Projectile == null && !mount.TwinMinigunModel && unit.Style == AttackStyle.Ranged
                 ? (WeaponDamageType)DamageRules.DamageType(unit.DamageType, fallback) : fallback);
         return new MountedRocket(MountedRocket.LocalPose(mount, size), projectile,
-            damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel, damageType, mount.DamageExtras?.Compile() ?? default);
+            damageType == (int)WeaponDamageType.None ? 0f : damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel, damageType, mount.DamageExtras?.Compile() ?? default);
     }
 
     // A full two-tier gap anchors the heavier unit against contact from the lighter one.

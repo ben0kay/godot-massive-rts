@@ -171,7 +171,7 @@ internal sealed class InterceptorLauncher
 
             readyAt ??= new float[ground.Health.Length];
             readyAt[id] = clock + Reload;
-            if (damageType < 0) damageType = (int)WeaponDamageType.Explosive;
+            if (damageType < 0) damageType = (int)WeaponDamageType.Kinetic;
             float height = ground.Catalog[RuntimeUnitCatalog.Interceptor].Height;
             Vector2 facing = ground.Facing[id];
             var basis = facing == Vector2.Zero ? Basis.Identity :

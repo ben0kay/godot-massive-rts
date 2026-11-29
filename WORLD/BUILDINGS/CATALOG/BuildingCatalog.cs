@@ -47,12 +47,12 @@ public sealed class RuntimeBuildingCatalog
             types.Add(new BuildingStats(definition.Id, definition.DisplayName,
                 Mathf.Clamp(definition.Width, 1, 16), Mathf.Clamp(definition.Depth, 1, 16),
                 Clamp(definition.MinimumRange, 0f, range, Mathf.Min(4f, range)), range,
-                Clamp(definition.Damage, 0f, 100000f, 12f),
+                DamageRules.ExplicitlyUnarmed(definition.DamageType) ? 0f : Clamp(definition.Damage, 0f, 100000f, 12f),
                 1f / Clamp(definition.ShotsPerSecond, 0.05f, 60f, 2f),
                 Mathf.DegToRad(Clamp(definition.TurretDegreesPerSecond, 1f, 3600f, 360f)),
                 Clamp(definition.BeamSeconds, 0.01f, 10f, 3f), definition.RequiresLineOfSight, definition.AttacksSoldiers, (definition.AttacksSoldiers || definition.AirMissileMagazine > 0) && definition.Damage > 0f
-                    ? rules.DamageType(definition.DamageType, definition.AirMissileMagazine > 0 || definition.Projectile?.ExplodesOnImpact == true
-                        ? WeaponDamageType.Explosive : definition.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic)
+                    ? rules.DamageType(definition.DamageType, definition.AirMissileMagazine > 0
+                        ? WeaponDamageType.Kinetic : definition.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic)
                     : (int)WeaponDamageType.None,
                 Clamp(definition.Health, 1f, 1000000f, 1000f), new DamageResistances(definition.DamageResistancePercent), projectileType,
                 ShieldEmitterStats.Compile(definition.ShieldEmitterEnabled, definition.ShieldRadius, definition.ShieldCapacity,

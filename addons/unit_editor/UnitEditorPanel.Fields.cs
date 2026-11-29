@@ -139,8 +139,7 @@ public partial class UnitEditorPanel
 
         Section("Primary attack");
         DamageTypeField(nameof(Unit.DamageType), Unit.DamageType, value => Unit.DamageType = value,
-            Unit.AllowedTargets == TargetCategory.None, Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee :
-                Unit.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy);
+            true, Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee : WeaponDamageType.Energy);
         DamageExtrasPicker(nameof(Unit.DamageExtras), Unit.DamageExtras, value => Unit.DamageExtras = value);
         if (Unit.Id == RuntimeUnitCatalog.DreadnaughtId)
             DamageExtrasPicker(nameof(Unit.TurretDamageExtras), Unit.TurretDamageExtras, value => Unit.TurretDamageExtras = value,
@@ -350,8 +349,8 @@ public partial class UnitEditorPanel
         Number(nameof(defense.MaximumRange), "Maximum range", () => defense.MaximumRange, value => defense.MaximumRange = value, 0.1, 100, 0.1, " u");
         checks.Add(() => defense.MinimumRange <= defense.MaximumRange ? null : "Minimum range cannot exceed maximum range.");
         DamageTypeField(nameof(defense.DamageType), defense.DamageType, value => defense.DamageType = value,
-            !aa && !defense.AttacksSoldiers, aa || defense.Projectile?.ExplodesOnImpact == true
-                ? WeaponDamageType.Explosive : defense.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic);
+            true, aa
+                ? WeaponDamageType.Kinetic : defense.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic);
         DamageExtrasPicker(nameof(defense.DamageExtras), defense.DamageExtras, value => defense.DamageExtras = value);
         bool beam = !aa && defense.Projectile == null;
         Number(nameof(defense.Damage), beam ? "Beam damage per second" : "Damage",
@@ -423,15 +422,17 @@ public partial class UnitEditorPanel
         Flag(nameof(projectile.TintByFaction), "Tint by faction", projectile.TintByFaction,
             v => projectile.TintByFaction = v, () => true);
 
-        AbilitySection("Explosion", nameof(projectile.ExplodesOnImpact), projectile.ExplodesOnImpact,
+        AbilitySection("Radial delivery on impact", nameof(projectile.ExplodesOnImpact), projectile.ExplodesOnImpact,
             v => projectile.ExplodesOnImpact = v, () => true, () => projectile.ExplodesOnImpact);
-        Number(nameof(projectile.ExplosionRadius), "Blast radius", () => projectile.ExplosionRadius,
+        Number(nameof(projectile.ExplosionRadius), "Area effect radius", () => projectile.ExplosionRadius,
             v => projectile.ExplosionRadius = v, 0.1, 64, 0.1, " u");
         // Keep the authored fraction as-is, including values such as 31.25%.
         Number(nameof(projectile.ExplosionEdgeFraction), "Damage at edge", () => projectile.ExplosionEdgeFraction * 100f,
             v => projectile.ExplosionEdgeFraction = v / 100f, 0, 100, 0.01, "%", tooltip: "Percentage of the firing unit's center damage.");
         card.AddChild(new Label { Text = "Base damage is set on the unit." });
         Section("Impact visuals");
+        Flag(nameof(projectile.ShowExplosionVisuals), "Show explosion visuals", projectile.ShowExplosionVisuals,
+            v => projectile.ShowExplosionVisuals = v, () => true);
         Flag(nameof(projectile.CreatesImpactFire), "Impact fire", projectile.CreatesImpactFire,
             v => projectile.CreatesImpactFire = v, () => true);
         Number(nameof(projectile.ImpactFireDuration), "Fire duration", () => projectile.ImpactFireDuration,
@@ -497,6 +498,7 @@ public partial class UnitEditorPanel
     private void ResistanceFields(Func<float[]> get, Action<float[]> set)
     {
         Section("Damage resistances & vulnerabilities");
+        Row("Classification", new Label { Text = DamageRules.DamageClassificationEnabled ? "Enabled" : "Disabled" });
         var fields = new List<SpinBox>();
         foreach (var type in Enum.GetValues<WeaponDamageType>())
         {

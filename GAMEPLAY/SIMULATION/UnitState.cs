@@ -126,10 +126,11 @@ public sealed class UnitState
     {
         float before = target.Health;
         target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType);
-        if (target.Destroyed || target.Health >= before || extras.Effects == null) return;
+        if (target.Destroyed || extras.Effects == null) return;
         weaponEffects ??= new DamageOverTimeTargets();
         foreach (var effect in extras.Effects)
-            if ((effect.Targets & WeaponEffectTargets.Structures) != 0 && effect.Kind != WeaponEffectKind.Knockback && weaponEffects.Roll(effect.Chance))
+            if ((effect.Targets & WeaponEffectTargets.Structures) != 0 && effect.Kind != WeaponEffectKind.Knockback &&
+                effect.Eligible(target.Health < before, false) && weaponEffects.Roll(effect.Chance))
                 weaponEffects.Apply(-1, effect, source, structure: target);
     }
 
@@ -147,12 +148,13 @@ public sealed class UnitState
         bool shielded = Shields?.IsProtecting(target) == true;
         Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse,
             extras.Secondary * scale, extras.SecondaryType);
-        if (!IsCombatant(target) || Health[target] >= before || extras.Effects == null) return;
+        if (!IsCombatant(target) || extras.Effects == null) return;
         weaponEffects ??= new DamageOverTimeTargets();
         bool reacted = heavyStrength > 0f || shielded;
         foreach (var effect in extras.Effects)
         {
-            if ((effect.Targets & WeaponEffectTargets.Soldiers) == 0 || !weaponEffects.Roll(effect.Chance)) continue;
+            if ((effect.Targets & WeaponEffectTargets.Soldiers) == 0 || !effect.Eligible(Health[target] < before, shielded) ||
+                !weaponEffects.Roll(effect.Chance)) continue;
             if (effect.Kind == WeaponEffectKind.Knockback)
             {
                 if (reacted) continue;
@@ -471,12 +473,17 @@ public sealed class UnitState
         var impact = heavyStrength > 0f ? HitFeedback?.HeavyImpact : null;
         bool react = impact != null && impact.IncludesTier(defender.SizeTier) &&
             Shields?.IsProtecting(id) != true;
-        if (secondaryDamage > 0f && secondaryType is >= 1 and <= 7)
+        if (secondaryDamage > 0f && DamageRules.IsActive(DamageRules.Migrate(secondaryType)))
         {
             float total = resolved + secondaryDamage;
-            float fraction = (Shields?.Absorb(id, total) ?? total) / total;
-            resolved = defender.Resistances.Resolve(resolved * fraction, damageType) +
-                defender.Resistances.Resolve(secondaryDamage * fraction, secondaryType);
+            float remaining = Shields?.Absorb(id, total) ?? total;
+            if (!DamageRules.DamageClassificationEnabled) resolved = remaining;
+            else
+            {
+                float fraction = remaining / total;
+                resolved = defender.Resistances.Resolve(resolved * fraction, damageType) +
+                    defender.Resistances.Resolve(secondaryDamage * fraction, secondaryType);
+            }
         }
         else
         {

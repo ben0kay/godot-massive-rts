@@ -26,7 +26,7 @@ public partial class ProjectileDefinition : Resource
     [Export(PropertyHint.Range, "0,5,0.05,or_greater")] public float ArcHeight { get; set; } = 0.65f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float ArcHeightPerDistance { get; set; } = 0.08f;
 
-    [ExportGroup("Explosion")]
+    [ExportGroup("Radial area delivery")]
     private bool explodesOnImpact;
     [Export] public bool ExplodesOnImpact
     {
@@ -43,6 +43,7 @@ public partial class ProjectileDefinition : Resource
     [Export(PropertyHint.Range, "0,1,0.0125")] public float ExplosionEdgeFraction { get; set; } = 0.3125f;
 
     [ExportGroup("Impact visuals")]
+    [Export] public bool ShowExplosionVisuals { get; set; } = true;
     [Export] public bool CreatesImpactFire { get; set; }
     [Export(PropertyHint.Range, "0.25,30,0.25")] public float ImpactFireDuration { get; set; } = 5f;
     [Export(PropertyHint.Range, "0.15,4,0.05")] public float ImpactFireScale { get; set; } = 0.8f;
@@ -63,4 +64,4 @@ public readonly record struct ProjectileFlight(float Speed, float ArcHeight, flo
     ObstacleFireMode ObstacleFire, bool BlocksOnObstacles, float ExplosionRadius, float ExplosionEdgeFraction);
 
 // The runtime stores zero duration for each disabled impact effect.
-internal readonly record struct ProjectileImpactVisuals(float FireDuration, float FireScale, float CraterRadius, float CraterDuration);
+internal readonly record struct ProjectileImpactVisuals(float FireDuration, float FireScale, float CraterRadius, float CraterDuration, bool ShowExplosion = true);

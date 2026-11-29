@@ -27,7 +27,7 @@ internal class StructureHealth
     {
         if (Destroyed || !float.IsFinite(amount)) return;
         float resolved = resistances.Resolve(amount, damageType);
-        if (secondary > 0f && float.IsFinite(secondary) && secondaryType is >= 1 and <= 7)
+        if (secondary > 0f && float.IsFinite(secondary) && DamageRules.IsActive(DamageRules.Migrate(secondaryType)))
             resolved += resistances.Resolve(secondary, secondaryType);
         Health = Mathf.Max(0f, Health - resolved);
         if (Destroyed) OnDestroyed();

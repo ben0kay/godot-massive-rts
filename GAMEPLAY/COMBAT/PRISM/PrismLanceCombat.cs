@@ -124,7 +124,7 @@ internal static class PrismLanceCombat
             float elevation = ElevationCombat.AgainstUnit(units, shooter, victim);
             var extras = units.Catalog.WeaponExtras(units.Type[shooter]);
             units.WeaponHit(victim, damage * elevation, type.UnitDamageType, extras,
-                extras.Secondary > 0 && type.Damage > 0 ? damage / type.Damage * elevation : 1f, attacker: shooter);
+                extras.Secondary > 0 ? type.AgainstUnits(1f) * units.DamageMultiplier(shooter) * elevation : 1f, attacker: shooter);
         }
     }
 }

@@ -108,7 +108,7 @@ public partial class AirSquadron : Node3D
                 Unit = unit, Faction = faction, BombType = bombType, BombOrder = bombOrder, Health = maximumHealth, Target = -1,
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
-                Damage = unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Explosive : WeaponDamageType.Energy),
+                Damage = DamageRules.ExplicitlyUnarmed(unit.DamageType) ? 0f : unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Kinetic : WeaponDamageType.Energy),
                 Resistances = new DamageResistances(unit.DamageResistancePercent),
                 WeaponExtras = unit.DamageExtras?.Compile() ?? default,
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
@@ -272,7 +272,7 @@ public partial class AirSquadron : Node3D
                 if (groundGrid != null)
                     AreaDamage.Radial(ground, groundGrid, fighter.Faction, impact, radius,
                         heavy ? 38f : 22f, 0.35f, ground.MaximumTravelSpeed * delta,
-                        damageType: (int)WeaponDamageType.Explosive);
+                        damageType: (int)WeaponDamageType.Kinetic);
                 impacts?.Emit(impact, radius, impact + Vector3.Up * 0.25f, fighter.Faction, structureChips: true);
                 impacts?.EmitScorch(impact, radius, terrain);
                 crashSmoke.Emit(impact);
@@ -378,11 +378,12 @@ public partial class AirSquadron : Node3D
         if (extras.Secondary > 0f) enemy.Health -= enemy.Resistances.Resolve(extras.Secondary, extras.SecondaryType);
         armyStatistics[enemy.Faction].Health += (double)Mathf.Max(0f, enemy.Health) - previous;
         if (enemy.Health <= 0f) BeginCrash(ref enemy, target);
-        else if (enemy.Health < previous && extras.Effects != null)
+        else if (extras.Effects != null)
         {
             weaponEffects ??= new DamageOverTimeTargets();
             foreach (var effect in extras.Effects)
-                if ((effect.Targets & WeaponEffectTargets.Aircraft) != 0 && effect.Kind != WeaponEffectKind.Knockback && weaponEffects.Roll(effect.Chance))
+                if ((effect.Targets & WeaponEffectTargets.Aircraft) != 0 && effect.Kind != WeaponEffectKind.Knockback &&
+                    effect.Eligible(enemy.Health < previous, false) && weaponEffects.Roll(effect.Chance))
                     weaponEffects.Apply(target, effect, source);
         }
     }

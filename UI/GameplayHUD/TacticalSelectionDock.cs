@@ -27,6 +27,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private MeshInstance3D model;
     private Camera3D portraitCamera;
     private int portraitType = -1;
+    private bool detailClassificationEnabled;
 
     public override void _Ready()
     {
@@ -133,7 +134,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         picture.Show();
         stats.Show();
         weaponDetail.Show();
-        if (portraitType == type) return;
+        if (portraitType == type && detailClassificationEnabled == DamageRules.DamageClassificationEnabled) return;
+        detailClassificationEnabled = DamageRules.DamageClassificationEnabled;
         foreach (Node child in weaponDetail.GetChildren())
         {
             weaponDetail.RemoveChild(child);
@@ -151,10 +153,14 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         }
         if (units.Catalog.RoofWeaponFor(type) is { } roof)
             AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun", roof.Weapon.Extras);
+        if (unit.ProjectileType >= 0 && units.Catalog.Projectiles.Flight(unit.ProjectileType).ExplosionRadius > 0f)
+            weaponDetail.AddChild(TacticalHudStyle.Label("Radial area delivery", 12, DamageTypePresentation.AreaDeliveryColour));
+        if (!detailClassificationEnabled)
+            weaponDetail.AddChild(TacticalHudStyle.Label("Damage classification disabled", 12, TacticalHudStyle.Silver));
         foreach (var damageType in Enum.GetValues<WeaponDamageType>())
         {
             float modifier = unit.Resistances.Modifier((int)damageType);
-            if (modifier == 0f) continue;
+            if (!detailClassificationEnabled || modifier == 0f) continue;
             weaponDetail.AddChild(TacticalHudStyle.Label($"{damageType} {modifier:+0.#;-0.#}%", 12,
                 DamageTypePresentation.Colour(damageType)));
         }
@@ -181,7 +187,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private void AddWeapon(float amount, int type, string weapon, WeaponHitExtras extras = default)
     {
         var damageType = (WeaponDamageType)type;
-        if (damageType == WeaponDamageType.None) return;
+        if (damageType == WeaponDamageType.None && !extras.Enabled) return;
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         weaponDetail.AddChild(row);
         var icon = DamageTypePresentation.Icon(damageType);

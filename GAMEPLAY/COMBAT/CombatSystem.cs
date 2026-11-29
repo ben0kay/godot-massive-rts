@@ -306,7 +306,8 @@ public static class CombatSystem
                 stomped = true;
                 ShockwaveStats stomp = type.Shockwave;
                 Vector3 impact = units.Position[i];
-                AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.AgainstUnits(stomp.Damage) * units.DamageMultiplier(i), stomp.EdgeDamageFraction,
+                AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.UnitDamageType == (int)WeaponDamageType.None ? 0f :
+                    type.AgainstUnits(stomp.Damage) * units.DamageMultiplier(i), stomp.EdgeDamageFraction,
                     units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true, attacker: i,
                     extras: units.Catalog.WeaponExtras(units.Type[i]));
                 shockwaves?.Emit(impact, stomp.Radius);
@@ -318,11 +319,12 @@ public static class CombatSystem
             }
             else
             {
-                float damage = type.Conditional.SingleMelee(units, i, target, type.Damage * units.DamageMultiplier(i));
-                float elevation = ElevationCombat.AgainstUnit(units, i, target);
                 var extras = units.Catalog.WeaponExtras(units.Type[i]);
-                units.WeaponHit(target, damage * elevation, type.UnitDamageType, extras,
-                    scale: extras.Secondary > 0f && type.Damage > 0f ? damage / type.Damage * elevation : 1f, melee: true, attacker: i);
+                float basis = type.Damage > 0f ? type.Damage : extras.Secondary;
+                float damage = type.Conditional.SingleMelee(units, i, target, basis * units.DamageMultiplier(i));
+                float elevation = ElevationCombat.AgainstUnit(units, i, target);
+                units.WeaponHit(target, type.Damage > 0f ? damage * elevation : 0f, type.UnitDamageType, extras,
+                    scale: extras.Secondary > 0f ? damage / basis * elevation : 1f, melee: true, attacker: i);
             }
             if (!type.Ranged)
             {

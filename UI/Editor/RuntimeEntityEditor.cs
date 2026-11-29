@@ -319,7 +319,8 @@ public partial class RuntimeEntityEditor : Control
         {
             var picker = new OptionButton();
             bool unarmed = mount == null && draft.Unit.AllowedTargets == TargetCategory.None;
-            if (mount != null || unarmed) picker.AddItem(mount == null ? "None" : "Inherit", 0);
+            picker.AddItem("None", 0);
+            if (mount != null) picker.AddItem("Inherit", 8);
             foreach (var type in Enum.GetValues<WeaponDamageType>())
             {
                 if (type == WeaponDamageType.None) continue;
@@ -330,13 +331,15 @@ public partial class RuntimeEntityEditor : Control
             var projectile = mount?.Projectile ?? draft.Unit.Projectile;
             var fallback = mount != null || unarmed ? WeaponDamageType.None :
                 draft.Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee :
-                projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy;
-            picker.Select(picker.GetItemIndex(new DamageRules().DamageType(currentValue as string, fallback)));
+                projectile?.ExplodesOnImpact == true ? WeaponDamageType.Kinetic : WeaponDamageType.Energy;
+            int selected = mount != null && string.IsNullOrWhiteSpace(currentValue as string)
+                ? 8 : new DamageRules().DamageType(currentValue as string, fallback);
+            picker.Select(picker.GetItemIndex(selected));
             row.AddChild(picker);
             picker.ItemSelected += index =>
             {
                 int id = picker.GetItemId((int)index);
-                Apply(id == 0 && mount != null ? "" : ((WeaponDamageType)id).ToString());
+                Apply(id == 8 && mount != null ? "" : ((WeaponDamageType)id).ToString());
             };
         }
         else if (currentValue is string text)

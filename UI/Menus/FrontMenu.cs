@@ -353,6 +353,15 @@ public partial class FrontMenu : Control
             var instant = new CheckButton { Text = "Instant text reveal", ButtonPressed = options.InstantNarration };
             content.AddChild(instant);
             instant.Toggled += enabled => Run(() => Change(options with { InstantNarration = enabled }));
+            content.AddChild(MenuLayout.Label("Combat settings"));
+            var classification = new CheckButton
+            {
+                Text = "Damage classification system",
+                ButtonPressed = options.DamageClassificationEnabled,
+                TooltipText = "Enables damage-type resistances and vulnerabilities. Off uses neutral effectiveness."
+            };
+            content.AddChild(classification);
+            classification.Toggled += enabled => Run(() => Change(options with { DamageClassificationEnabled = enabled }));
             content.MoveChild(back, -1);
             UpdateLabels();
             window.GrabFocus();

@@ -69,7 +69,7 @@ public static class AreaDamage
         Vector3? protectedDomeCenter = null, float protectedDomeRadius = 0f,
         bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null)
     {
-        if (!float.IsFinite(radius) || radius <= 0f || damage <= 0f) return 0;
+        if (!float.IsFinite(radius) || radius <= 0f || (damage <= 0f && !extras.HasContactPayload)) return 0;
         int kills = 0;
         var feedback = heavyProjectile ? units.HitFeedback?.HeavyImpact : null;
         Vector2 flatImpact = heavyProjectile ? ProjectileSystem.FlatDeathImpulse(trajectory) : Vector2.Zero;

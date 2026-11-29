@@ -6,7 +6,7 @@
 script = ExtResource("1")
 Id = "missile_barrage_tower"
 CreditValue = 950
-DamageType = "Explosive"
+DamageType = "Kinetic"
 DisplayName = "Missile Barrage Tower"
 Width = 2
 Depth = 2

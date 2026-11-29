@@ -25,7 +25,7 @@ Interval = 0.18
 
 [sub_resource type="Resource" id="PrimaryCannon"]
 script = ExtResource("3")
-DamageType = "Explosive"
+DamageType = "Kinetic"
 IndependentAim = true
 ReplacePrimaryWeapon = true
 Position = Vector3(0, 0.448, 0.305)
@@ -38,7 +38,7 @@ RecoilDistance = 0.336
 script = ExtResource("1")
 Id = "tank"
 CreditPrice = 1000
-DamageType = "Explosive"
+DamageType = "Kinetic"
 DisplayName = "Tank"
 Role = "Heavy direct-fire armor"
 BattleRating = 5600

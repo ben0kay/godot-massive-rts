@@ -233,7 +233,7 @@ internal sealed class DefenseSystem
                 renderer.SetRailCharge(i, tower.BeamRemaining > 0f ? 1f : 1f - tower.Cooldown / Mathf.Max(0.01f, tower.Stats.Interval));
             if (tower.BeamRemaining <= 0f) continue;
             float firingSeconds = Mathf.Min(dt, tower.BeamRemaining);
-            TraceBeam(i, in tower, units, grid, obstacles, tower.Stats.Damage * firingSeconds);
+            TraceBeam(i, in tower, units, grid, obstacles, firingSeconds);
             tower.BeamRemaining -= firingSeconds;
             if (tower.BeamRemaining <= 0f) renderer.HideBeam(i);
         }
@@ -301,8 +301,9 @@ internal sealed class DefenseSystem
     // =========================================================
     // Check every hostile footprint intersected by the current beam segment.
     // Soldiers do not occlude one another, but cover and terrain stop the segment.
-    private void TraceBeam(int index, in Tower tower, UnitState units, SpatialGrid grid, ObstacleField obstacles, float damage)
+    private void TraceBeam(int index, in Tower tower, UnitState units, SpatialGrid grid, ObstacleField obstacles, float firingSeconds)
     {
+        float damage = tower.Stats.Damage * firingSeconds;
         Vector3 from = DefenseRenderer.Muzzle(tower.Pivot, tower.Yaw, tower.LeftRecoil, tower.BeamSlope);
         Vector3 forward = Vector3.Forward.Rotated(Vector3.Up, tower.Yaw);
         float length = Mathf.Max(0f, tower.Stats.MaximumRange - (from - tower.Pivot).Dot(forward));
@@ -335,7 +336,7 @@ internal sealed class DefenseSystem
             nearest = Mathf.Min(nearest, entry);
             float previous = units.Health[id];
             units.WeaponHit(id, damage, tower.Stats.DamageType, tower.Stats.Extras,
-                tower.Stats.Damage > 0f ? damage / tower.Stats.Damage : 1f, direction: ObstacleField.Xz(segment),
+                firingSeconds, direction: ObstacleField.Xz(segment),
                 source: structures[index]);
             if (units.Health[id] <= 0f) structures[index].Kills++;
             else if (units.Health[id] < previous && tower.Stats.Burning.DamagePerSecond > 0f)

@@ -87,7 +87,12 @@ public partial class AudioManager : Node3D
         AddChild(player);
         Voice = new VoiceAssistant(this, player);
         GetTree().SceneChanged += OnSceneChanged;
-        try { ApplyOptions(OptionsStore.Load(out _)); }
+        try
+        {
+            var options = OptionsStore.Load(out _);
+            DamageRules.DamageClassificationEnabled = options.DamageClassificationEnabled;
+            ApplyOptions(options);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { GD.PushWarning(error.Message); }
         SetProcess(false);

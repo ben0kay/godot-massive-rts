@@ -62,7 +62,7 @@ public partial class BenchmarkArena
         {
             battleSupport = new BattleSupport();
             AddChild(battleSupport);
-            supportDamageType = (int)WeaponDamageType.Explosive;
+            supportDamageType = (int)WeaponDamageType.Kinetic;
             supportDamageExtras = Config.AirstrikeDamageExtras?.Compile() ?? default;
         }
         if (!battleSupport.Call(ability, units.OnTerrain(point), BattleBoundary, units.Grounding?.Field))

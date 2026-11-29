@@ -5,11 +5,12 @@ namespace MassiveRts;
 
 internal static class DamageTypePresentation
 {
+    internal static readonly Color AreaDeliveryColour = new("E18B42");
+
     internal static Color Colour(WeaponDamageType type) => new(type switch
     {
         WeaponDamageType.Melee => "9CA3AF",
         WeaponDamageType.Kinetic => "CBA46C",
-        WeaponDamageType.Explosive => "E18B42",
         WeaponDamageType.Energy => "4FBDE8",
         WeaponDamageType.Electrical => "AC8DE8",
         WeaponDamageType.Thermal => "E56248",

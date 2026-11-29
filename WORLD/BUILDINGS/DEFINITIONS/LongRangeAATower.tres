@@ -6,7 +6,7 @@
 script = ExtResource("1")
 Id = "long_range_aa_tower"
 CreditValue = 1800
-DamageType = "Explosive"
+DamageType = "Kinetic"
 DisplayName = "Long-Range AA Tower"
 Width = 3
 Depth = 3

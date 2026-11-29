@@ -1000,3 +1000,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Added partial DMG2-FINAL groundwork for compiled optional weapon damage, typed soldier effects, and several ground delivery paths. Full receiver coverage, HUD/editor work and runtime validation remain pending.
 
 - 2026-11-29 — Expanded DMG2-FINAL weapon payloads across ground, aerial, tower and support delivery, with shared typed timed effects, bounded living burn visuals and editor/HUD wiring. Shipped roster resources remain untouched. Build, roundtrip and SIM60 benchmark validation pending.
+
+- 2026-11-29 — DMG4 source integration. Retired Explosive classification with legacy ID compatibility, added live incoming effectiveness toggle, and separated projectile radial delivery, visuals, and explicit contact effects. Authored migration checks passed. Godot .NET validation pending.

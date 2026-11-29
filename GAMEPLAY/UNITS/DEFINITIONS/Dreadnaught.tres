@@ -9,7 +9,7 @@
 
 [sub_resource type="Resource" id="Deck"]
 script = ExtResource("4")
-DamageType = "Explosive"
+DamageType = "Kinetic"
 Position = Vector3(0, 1.98, 0)
 ModelScale = Vector3(0.52, 0.48, 2.05)
 IndependentAim = true

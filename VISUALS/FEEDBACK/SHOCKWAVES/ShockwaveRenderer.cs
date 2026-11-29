@@ -160,7 +160,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         if (blastRadius <= 0f) return;
         if (effect.FireDuration <= 0f && effect.CraterDuration <= 0f)
         {
-            EmitScorch(ground, blastRadius, terrain);
+            if (effect.ShowExplosion) EmitScorch(ground, blastRadius, terrain);
             return;
         }
         if (waterCells?.Contains(new Vector2I(Mathf.FloorToInt(ground.X / WorldPaint.CellSize),
@@ -170,7 +170,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
             scorchMarks ??= new ScorchMarks(this);
             scorchMarks.EmitCrater(ground, effect.CraterRadius, effect.CraterDuration, terrain);
         }
-        else EmitScorch(ground, blastRadius, terrain);
+        else if (effect.ShowExplosion) EmitScorch(ground, blastRadius, terrain);
         if (effect.FireDuration <= 0f) return;
         fires ??= new BattlefieldFireEffects(this, fireWind);
         fires.IgniteImpact(ground, effect, terrain);
