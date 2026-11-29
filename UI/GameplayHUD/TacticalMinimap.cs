@@ -19,6 +19,7 @@ internal sealed partial class TacticalMinimap : Control
     private readonly Vector2[] frame = new Vector2[6];
     private readonly Vector2[] frameOutline = new Vector2[7];
     private ImageTexture terrainTexture, densityTexture;
+    internal Texture2D StaticTerrain => terrainTexture;
     private Image densityImage;
     private Rect2 world;
     private Rect2 MapRect => new(new Vector2(7, 7), Size - new Vector2(14, 14));

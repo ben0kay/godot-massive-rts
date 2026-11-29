@@ -19,3 +19,8 @@ During **Edit painted deployment**, a **Show placement grid** checkbox (on by de
 **Paint type → Filled rectangle** uses the same cell-snapped drag preview as obstacles. Left-drag and release to fill the selected area with the current soldier and faction at the chosen density. Right-drag to erase soldiers in the rectangle. A single fill can attempt up to 100,000 positions. **Brush** shows the stamp size control.
 
 Soldier and obstacle rectangle drags show live width and length in world units alongside the snapped preview.
+
+
+### Target priority
+
+Select placed Blue soldiers and choose Nearest or a target SizeTier. The optional Reposition tool moves the selection as a group and carries its assignments and opening orders. The deployment layout erases preferences when their placements are removed or replaced. Deployment JSON stores the optional `TargetPriority` byte per placement. Zero or an absent field means Nearest. Tier values are stored in half-tier steps (Tier 1.5 is 3). The battle copies these values to unit IDs independently of opening orders. Retrying restores the deployment values.

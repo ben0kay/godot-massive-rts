@@ -708,6 +708,11 @@ public partial class BenchmarkArena : Node3D
         }
         if (autoBattlerPlaytestMap != null && (openingOverlay != null || redOrders?.Count > 0))
             units.OpeningOrders = OpeningOrders.Create(snapshot, attackerCount, OrderFor, autoBattlerPlaytestMap.MapSize * 0.5f, catalog);
+        if (campaignHud != null && (CampaignCatalog.IsSkirmish(battleCampaignId)
+                ? Config.SkirmishDeploymentTargetPriority : Config.MissionDeploymentTargetPriority))
+            for (int id = 0; id < snapshot.Length; id++)
+                if (snapshot[id].Faction == Factions.Blue)
+                    units.SetTargetPriority(id, layout.TargetPriority(snapshot[id]));
         defenseSystem?.RegisterStructureDomes(units);
         units.Forest = autoBattlerForest;
         units.MarshCells = autoBattlerPaint?.MarshCells;

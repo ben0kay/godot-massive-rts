@@ -14,7 +14,8 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     internal GroundPicker EditorGround { get; init; }
     internal bool OffenseEditor { get; init; }
     internal enum AfterCombat { StayStill, ReturnToSpawn, AutoFight }
-    private OptionButton afterCombat;
+    private OptionButton afterCombat, priorityPicker;
+    private bool refreshPriority = true;
     internal enum Behavior { OpeningOrder, Guard, HardGuard, AutoAttack }
     internal System.Action OrdersChanged { get; init; }
     private IReadOnlyList<SoldierPlacement> Soldiers => Painter?.Layout.Placements ?? AuthoredSoldiers;
@@ -41,11 +42,11 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
 
     private PanelContainer orderPopup;
     private Button move;
-    private bool placingRoute;
+    private bool placingRoute, repositioning;
     private bool patrolDestination;
-    private Button patrol;
+    private Button patrol, reposition;
 
-    internal void AddControls(VBoxContainer parent)
+    internal void AddControls(VBoxContainer parent, RuntimeUnitCatalog priorityCatalog = null)
     {
         var row = new HBoxContainer();
         parent.AddChild(row);
@@ -59,7 +60,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
             var button = UIButtonFactory.Create(label, () =>
             {
                 Selecting = mode == 2;
-                placingRoute = false;
+                placingRoute = repositioning = false;
                 anchor = null;
                 editing = null;
                 if (Selecting) Painter.CancelDrag();
@@ -73,6 +74,26 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
         }
 
         BuildPopup();
+        if (priorityCatalog == null) return;
+        var rowPriority = new HBoxContainer();
+        reposition = UIButtonFactory.Create("Reposition", () =>
+        {
+            repositioning = !repositioning;
+            placingRoute = false;
+        }, UIButtonStyle.Compact);
+        rowPriority.AddChild(reposition);
+        orderPopup.GetChild<VBoxContainer>(0).AddChild(rowPriority);
+        rowPriority.AddChild(new Label { Text = "Target priority" });
+        priorityPicker = TargetPriorityPicker.Create(priorityCatalog);
+        rowPriority.AddChild(priorityPicker);
+        priorityPicker.ItemSelected += index =>
+        {
+            int choice = priorityPicker.GetItemId((int)index);
+            if (choice == TargetPriorityPicker.Mixed) return;
+            byte priority = (byte)choice;
+            foreach (var soldier in selected) Painter.Layout.SetTargetPriority(soldier, priority);
+            refreshPriority = true;
+        };
     }
 
     internal void BuildPopup()
@@ -156,8 +177,53 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
 
     private void ChooseDestination(bool patrolMode)
     {
+        repositioning = false;
         placingRoute = !placingRoute || patrolDestination != patrolMode;
         patrolDestination = patrolMode;
+    }
+
+    private void Reposition(Vector3 destination)
+    {
+        var original = new SoldierPlacement[selected.Count];
+        selected.CopyTo(original);
+        Vector2 center = Vector2.Zero;
+        foreach (var soldier in original) center += new Vector2(soldier.X, soldier.Z);
+        center /= original.Length;
+        float spacing = Painter.Layout.GridSize / DeploymentLayout.SoldierSubdivisions;
+        Vector2 delta = (ObstacleField.Xz(destination) - Vector2.One * (Painter.Layout.GridSize * .5f)) / spacing - center;
+        int dx = Mathf.RoundToInt(delta.X), dz = Mathf.RoundToInt(delta.Y);
+        if (dx == 0 && dz == 0) { repositioning = false; return; }
+        var moved = new SoldierPlacement[original.Length];
+        var previousOrders = new Order[original.Length];
+        var shiftedOrders = new Dictionary<Order, Order>();
+        var translation = new Vector3(dx * spacing, 0f, dz * spacing);
+        for (int i = 0; i < moved.Length; i++)
+        {
+            var soldier = original[i];
+            moved[i] = soldier with { X = soldier.X + dx, Z = soldier.Z + dz,
+                AuthoredPosition = soldier.AuthoredPosition is Vector3 world ? world + translation : null };
+            var order = For(soldier);
+            if (order == null) continue;
+            if (!shiftedOrders.TryGetValue(order, out var shifted))
+            {
+                shifted = new Order { Start = order.Start + translation, End = order.End,
+                    Bend = order.Bend + translation * .5f, Hold = order.Hold, Mode = order.Mode,
+                    After = order.After, Bent = order.Bent, Patrol = order.Patrol };
+                shiftedOrders.Add(order, shifted);
+            }
+            previousOrders[i] = shifted;
+        }
+        if (!Painter.TryReposition(original, moved)) return;
+        foreach (var soldier in original) orders.Remove(soldier);
+        selected.Clear();
+        for (int i = 0; i < moved.Length; i++)
+        {
+            if (previousOrders[i] != null) orders[moved[i]] = previousOrders[i];
+            selected.Add(moved[i]);
+        }
+        repositioning = false;
+        Painter.NotifyRepositioned();
+        QueueRedraw();
     }
 
     private void PlaceRoute(Vector3 end)
@@ -176,6 +242,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
 
     private void Prune()
     {
+        refreshPriority = true;
         selected.RemoveWhere(soldier => !StillPlaced(soldier));
         removed.Clear();
         foreach (var soldier in orders.Keys)
@@ -187,7 +254,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     private bool StillPlaced(SoldierPlacement soldier) =>
         Painter.Layout.TryGet(new Vector2I(soldier.X, soldier.Z), out var current) && current == soldier;
 
-    internal void Reset() { placingRoute = false; selected.Clear(); orders.Clear(); anchor = null; editing = null; }
+    internal void Reset() { placingRoute = repositioning = false; selected.Clear(); orders.Clear(); anchor = null; editing = null; }
     internal void LoadAuthoredOrders(AutoBattlerRules rules)
     {
         orders.Clear();
@@ -219,11 +286,21 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
         if (input is not InputEventMouseButton mouse) return false;
         if (mouse.ButtonIndex == MouseButton.Right)
         {
+            if (mouse.Pressed && repositioning)
+            {
+                repositioning = false;
+                return true;
+            }
             if (mouse.Pressed && placingRoute && selected.Count > 0 && TryGround(mouse.Position, out Vector3 end))
                 PlaceRoute(end);
             return true;
         }
         if (mouse.ButtonIndex != MouseButton.Left) return false;
+        if (mouse.Pressed && repositioning && selected.Count > 0)
+        {
+            if (TryGround(mouse.Position, out Vector3 destination)) Reposition(destination);
+            return true;
+        }
         if (mouse.Pressed && placingRoute && selected.Count > 0)
         {
             if (TryGround(mouse.Position, out Vector3 end)) PlaceRoute(end);
@@ -251,6 +328,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
             if (anchor is Vector2I start && TryGround(mouse.Position, out Vector3 point))
             {
                 var area = SelectionArea(start, SelectionCell(point));
+                refreshPriority = true;
                 selected.Clear();
                 foreach (var soldier in Soldiers)
                     if (soldier.Faction == Faction && area.HasPoint(SelectionCell(soldier.Position()))) selected.Add(soldier);
@@ -295,6 +373,18 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
         if (orderPopup == null) return;
         orderPopup.Visible = Visible && Selecting && selected.Count > 0 && anchor == null && editing == null;
         if (!orderPopup.Visible) return;
+        if (priorityPicker != null && refreshPriority)
+        {
+            int value = -1;
+            foreach (var soldier in selected)
+            {
+                int current = Painter.Layout.TargetPriority(soldier);
+                if (value >= 0 && value != current) { value = TargetPriorityPicker.Mixed; break; }
+                value = current;
+            }
+            TargetPriorityPicker.ShowValue(priorityPicker, value);
+            refreshPriority = false;
+        }
         if (afterCombat != null)
         {
             AfterCombat? value = null;
@@ -311,6 +401,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
             int index = mixed ? -1 : (int)(value ?? AfterCombat.StayStill);
             if (afterCombat.Selected != index) afterCombat.Select(index);
         }
+        if (reposition != null) reposition.Text = repositioning ? "Click new position" : "Reposition";
         move.Text = placingRoute && !patrolDestination ? "Click destination" : "Order move";
         patrol.Text = placingRoute && patrolDestination ? "Click patrol point" : "Patrol";
         Vector2 bounds = GetViewportRect().Size;

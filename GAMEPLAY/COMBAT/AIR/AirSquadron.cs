@@ -224,8 +224,11 @@ public partial class AirSquadron : Node3D
         visuals.RecordTrails(fighters, delta);
     }
 
+    internal BattleCasualties CasualtyRecorder { get; set; }
+
     private void BeginCrash(ref Fighter fighter, int id)
     {
+        CasualtyRecorder?.Record(fighter.Faction, fighter.Position);
         ref var total = ref armyStatistics[fighter.Faction];
         total.Casualties++;
         total.Strength -= Mathf.Clamp(fighter.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating);

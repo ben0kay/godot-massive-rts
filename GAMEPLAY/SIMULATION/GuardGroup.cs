@@ -41,12 +41,16 @@ public sealed class GuardGroup
             if (!type.TargetsUnits) { units.Target[id] = -1; continue; }
             float engagementRadius = type.Ranged ? units.RangedReach(id, type) : radius;
             int target = units.Target[id];
-            if (type.PrismBeam.Enabled || !IsEngaging(units, id, target, ObstacleField.Xz(post), engagementRadius * engagementRadius))
+            bool priority = units.TargetPriority(id) != 0;
+            bool engaged = IsEngaging(units, id, target, ObstacleField.Xz(post), engagementRadius * engagementRadius);
+            if (type.PrismBeam.Enabled || priority || !engaged)
             {
-                units.Target[id] = grid.FindEnemy(units, id, float.PositiveInfinity,
+                int found = grid.FindEnemy(units, id, float.PositiveInfinity,
                     counterattack && !offense && !type.PrismBeam.Enabled ? int.MaxValue : config.QueryCandidateLimit, tick,
-                    type.PrismBeam.Enabled ? obstacles : null, minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f,
+                    type.PrismBeam.Enabled || (priority && type.DirectFire(units.Catalog.Projectiles)) ? obstacles : null,
+                    minimumRange: type.PrismBeam.Enabled || priority ? type.MinimumFireRange : 0f,
                     guardPost: post, guardRadius: type.Ranged && !hardGuard ? engagementRadius * 0.5f : engagementRadius);
+                if (found >= 0 || !priority || !engaged) units.Target[id] = found;
             }
             if (units.Target[id] >= 0) lastContact = tick;
         }

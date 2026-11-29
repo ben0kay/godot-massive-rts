@@ -48,6 +48,12 @@ public partial class BenchmarkConfig : Resource
     [ExportGroup("Live tactical commands")]
     [Export(PropertyHint.Range, "0.1,1,0.01")] public float LiveRadialHoldSeconds { get; set; } = .35f;
     [Export(PropertyHint.Range, "2,30,1")] public float LiveFormationDragPixels { get; set; } = 8;
+    [Export] public bool MissionDeploymentTargetPriority { get; set; } = true;
+    [Export] public bool SkirmishDeploymentTargetPriority { get; set; } = true;
+    [Export] public bool MissionLiveTargetPriority { get; set; } = true;
+    [Export] public bool SkirmishLiveTargetPriority { get; set; } = true;
+    [Export] public bool MissionCasualtyReport { get; set; } = true;
+    [Export] public bool SkirmishCasualtyReport { get; set; }
     [Export] public bool MissionLiveCommands { get; set; } = true;
     [Export] public bool SkirmishLiveCommands { get; set; } = true;
     [Export(PropertyHint.Range, "16,4096,16")] public int LiveCommandAssignments { get; set; } = 256;

@@ -190,6 +190,16 @@ public sealed class DeploymentLayout
         return false;
     }
 
+    private readonly Dictionary<Vector2I, byte> targetPriorities = new();
+    internal byte TargetPriority(SoldierPlacement soldier) => targetPriorities.GetValueOrDefault(new Vector2I(soldier.X, soldier.Z));
+    internal void SetTargetPriority(SoldierPlacement soldier, byte priority)
+    {
+        var cell = new Vector2I(soldier.X, soldier.Z);
+        if (!slots.TryGetValue(cell, out int slot) || placements[slot] != soldier) return;
+        if (priority == 0) targetPriorities.Remove(cell);
+        else targetPriorities[cell] = priority;
+    }
+
     public IReadOnlyList<SoldierPlacement> Placements => placements;
 
     internal bool CanPaint(SoldierPlacement placement)
@@ -232,6 +242,7 @@ public sealed class DeploymentLayout
         Vector2I center = Bucket(cell);
         if (slots.TryGetValue(cell, out slot))
         {
+            if (placements[slot] != placement) targetPriorities.Remove(cell);
             Tally(placements[slot], -1);
             Tally(placement, 1);
             placements[slot] = placement;
@@ -251,6 +262,7 @@ public sealed class DeploymentLayout
     public bool TryErase(Vector2I cell, out int slot)
     {
         if (!slots.Remove(cell, out slot)) return false;
+        targetPriorities.Remove(cell);
         var bucketKey = Bucket(cell);
         var bucket = soldierBuckets[bucketKey];
         bucket.Remove(cell);
@@ -313,5 +325,6 @@ public sealed class DeploymentLayout
         System.Array.Clear(typeCounts);
         slots.Clear();
         soldierBuckets.Clear();
+        targetPriorities.Clear();
     }
 }

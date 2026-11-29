@@ -65,9 +65,12 @@ public static class CombatSystem
                     (units.Health[current] <= 0f || !units.CanDetectGroundTarget(units.Position[i], current) || units.Position[i].DistanceSquaredTo(units.Position[current]) > reach * reach ||
                      cover?.BlocksSight(units.Position[i], units.Position[current]) == true))
                     current = -1;
-                if (current < 0 && i % localInterval == localPhase)
-                    current = grid.FindEnemy(units, i, reach, config.QueryCandidateLimit, tick, cover,
+                if ((current < 0 || units.TargetPriority(i) != 0) && i % localInterval == localPhase)
+                {
+                    int found = grid.FindEnemy(units, i, reach, config.QueryCandidateLimit, tick, cover,
                         minimumRange: attacker.MinimumFireRange);
+                    if (found >= 0) current = found;
+                }
                 units.Target[i] = current;
                 continue;
             }
@@ -87,7 +90,7 @@ public static class CombatSystem
                 if (refreshLocal)
                 {
                     int rank = rangedVariety && type.Ranged && type.MinimumFireRange == 0f ? RangedRank(i, battleSeed) : 1;
-                    if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled)
+                    if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled || units.TargetPriority(i) != 0)
                     {
                         ObstacleField cover = obstacles != null &&
                             type.DirectFire(units.Catalog.Projectiles)

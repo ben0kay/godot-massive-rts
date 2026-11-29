@@ -56,7 +56,13 @@ public partial class BenchmarkArena
         expected[Factions.Blue] = expected[Factions.Red] = true;
         foreach (var defense in autoBattlerDefenses) expected[defense.Faction] = true;
         float half = BattleBoundary;
-        tacticalHud.Minimap.Configure(new Rect2(-half, -half, 2 * half, 2 * half), terrain,
+        var bounds = new Rect2(-half, -half, 2 * half, 2 * half);
+        if (CollectCasualties)
+        {
+            units.CasualtyRecorder = new BattleCasualties(bounds);
+            if (airSquadron != null) airSquadron.CasualtyRecorder = units.CasualtyRecorder;
+        }
+        tacticalHud.Minimap.Configure(bounds, terrain,
             autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest);
         tacticalHud.Begin(units, airSquadron, HasCitadelObjective ? offenseCitadel : null, IsDefense, expected);
         units.UnitPromoted = (id, rank) =>

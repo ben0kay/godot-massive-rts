@@ -146,6 +146,7 @@ public sealed class SpatialGrid
         return found;
     }
 
+    // Priority and fallback share the same spatial traversal and candidate budget.
     private int SearchLocal(UnitState units, int id, float radius, int budget, int tick, ObstacleField clearSight, int rank, int incumbent, float minimumRange, float meleeReachPadding, Vector3? guardPost, float guardRadius)
     {
         Vector3 position = units.Position[id];
@@ -167,7 +168,10 @@ public sealed class SpatialGrid
         float bestDistance = radius * radius;
         float minimumSquared = minimumRange * minimumRange;
         ref readonly var seeker = ref units.Catalog[units.Type[id]];
-        bool varied = rank > 1 && !seeker.PrismBeam.Enabled;
+        byte priority = units.TargetPriority(id);
+        int preferred = -1;
+        float preferredDistance = bestDistance;
+        bool varied = priority == 0 && rank > 1 && !seeker.PrismBeam.Enabled;
         Span<(int Id, float Distance)> ranked = varied ? stackalloc (int, float)[3] : Span<(int, float)>.Empty;
         int rankedCount = 0;
         if (varied && incumbent >= 0 && units.CanDetectGroundTarget(position, incumbent))
@@ -182,13 +186,13 @@ public sealed class SpatialGrid
             }
         }
         // Search center outwards so dense distant cells cannot consume the entire query first.
-        int firstRing = minimumRange > 0f ? Mathf.FloorToInt(minimumRange / (cellSize * 1.414214f)) : 0;
+        int firstRing = minimumRange > 0f && !guardPost.HasValue ? Mathf.FloorToInt(minimumRange / (cellSize * 1.414214f)) : 0;
         for (int ring = firstRing; ring <= cells; ring++)
         {
-            if (minimumRange > 0f && !varied && best >= 0)
+            if (minimumRange > 0f && !varied && (priority == 0 ? best >= 0 : preferred >= 0) && (priority == 0 || !guardPost.HasValue))
             {
                 float nextDistance = Mathf.Max(0, ring - 1) * cellSize;
-                if (nextDistance * nextDistance >= bestDistance) break;
+                if (nextDistance * nextDistance >= (priority == 0 ? bestDistance : preferredDistance)) break;
             }
             int width = ring * 2 + 1, perimeter = ring == 0 ? 1 : ring * 8;
             int start = (id + tick) % perimeter;
@@ -206,7 +210,7 @@ public sealed class SpatialGrid
                     int faction = BitOperations.TrailingZeroCount(mask);
                     for (int other = Head(center.X + dx, center.Y + dz, faction); other >= 0; other = next[other])
                     {
-                        if (++examined > budget) { LimitedQueries++; return varied ? ChooseRank(ranked, rankedCount, rank) : best; }
+                        if (++examined > budget) { LimitedQueries++; return varied ? ChooseRank(ranked, rankedCount, rank) : preferred >= 0 ? preferred : best; }
                         if (units.Health[other] <= 0f || !units.CanDetectGroundTarget(position, other) || (varied && other == incumbent)) continue;
                         if (minimumSquared > 0f && ObstacleField.Xz(position).DistanceSquaredTo(ObstacleField.Xz(units.Position[other])) < minimumSquared)
                             continue;
@@ -222,10 +226,13 @@ public sealed class SpatialGrid
                         }
                         if (!varied)
                         {
-                            if (distance < bestDistance && (seeker.PrismBeam.Enabled
-                                ? PrismLanceCombat.HasClearAim(units, id, other, seeker, clearSight)
-                                : clearSight?.BlocksSight(position, units.Position[other]) != true))
-                            { bestDistance = distance; best = other; }
+                            bool improvesFallback = distance < bestDistance;
+                            bool improvesPreferred = priority != 0 && distance < preferredDistance && units.MatchesPriority(other, priority);
+                            if ((!improvesFallback && !improvesPreferred) || (seeker.PrismBeam.Enabled
+                                ? !PrismLanceCombat.HasClearAim(units, id, other, seeker, clearSight)
+                                : clearSight?.BlocksSight(position, units.Position[other]) == true)) continue;
+                            if (improvesFallback) { bestDistance = distance; best = other; }
+                            if (improvesPreferred) { preferredDistance = distance; preferred = other; }
                             continue;
                         }
                         if (distance > bestDistance) continue;
@@ -241,7 +248,7 @@ public sealed class SpatialGrid
                 }
             }
         }
-        return varied ? ChooseRank(ranked, rankedCount, rank) : best;
+        return varied ? ChooseRank(ranked, rankedCount, rank) : preferred >= 0 ? preferred : best;
     }
 
     private static int ChooseRank(ReadOnlySpan<(int Id, float Distance)> ranked, int count, int rank)

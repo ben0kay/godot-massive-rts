@@ -56,6 +56,8 @@ public partial class BenchmarkArena
     private string campaignMapError;
 
     private string battleCampaignId;
+    private bool CollectCasualties => CampaignCatalog.IsSkirmish(battleCampaignId)
+        ? Config.SkirmishCasualtyReport : Config.MissionCasualtyReport;
     private bool IsBudgetSkirmish => CampaignCatalog.IsSkirmish(battleCampaignId) &&
         autoBattlerPlaytestMap?.AutoBattlerRules?.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
 
@@ -95,7 +97,7 @@ public partial class BenchmarkArena
             type => painter.BrushType = type, size => painter.SoldierBrushSize = size,
             painter.Clear, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
-            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId));
+            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
         AddChild(campaignHud);
         campaignHud.AddDisruptorControls(campaignRoster.OwnedDisruptorTiles, enabled =>
         {
@@ -103,7 +105,10 @@ public partial class BenchmarkArena
             CancelBlueDisruptorLine();
             painter.TrapInput = enabled ? HandleBlueDisruptors : null;
         });
-        if (campaignHud.DeploymentOrderControls != null) painter.Orders.AddControls(campaignHud.DeploymentOrderControls);
+        bool priorities = CampaignCatalog.IsSkirmish(battleCampaignId)
+            ? Config.SkirmishDeploymentTargetPriority : Config.MissionDeploymentTargetPriority;
+        if (campaignHud.DeploymentOrderControls != null)
+            painter.Orders.AddControls(campaignHud.DeploymentOrderControls, priorities ? catalog : null);
     }
 
     private static Vector2I DeploymentCell(Vector3 position) => new(
@@ -266,7 +271,9 @@ public partial class BenchmarkArena
         string airResult = airSquadron == null ? "" :
             $"\nAircraft remaining: Blue {airSquadron.Alive(Factions.Blue)} / {BlueAircraftCount} · Red {airSquadron.Alive(Factions.Red)} / {RedAircraftCount}";
         string detail = $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}";
-        if (CampaignCatalog.IsSkirmish(battleCampaignId))
+        bool skirmish = CampaignCatalog.IsSkirmish(battleCampaignId);
+        var battlefield = units.CasualtyRecorder?.Capture(AutoBattlerElapsedSeconds, tacticalHud?.Minimap.StaticTerrain);
+        if (skirmish && battlefield == null)
         {
             campaignHud.ShowResult(result, detail);
             return;
@@ -287,8 +294,8 @@ public partial class BenchmarkArena
         int seconds = (int)AutoBattlerElapsedSeconds;
         int Casualties(byte faction) => units.ArmyStatistics[faction].Casualties +
             (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
-        campaignHud.ShowMissionReport(victory, reason, seconds, Casualties(Factions.Blue), Casualties(Factions.Red),
-            detail, MissionTopPerformers());
+        campaignHud.ShowMissionReport(skirmish ? result : victory ? "Victory" : "Defeat", reason, seconds,
+            Casualties(Factions.Blue), Casualties(Factions.Red), detail, MissionTopPerformers(), battlefield);
     }
 
     // =========================================================

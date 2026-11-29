@@ -54,6 +54,17 @@ public sealed class UnitState
         }
         return retargetAfter ??= new int[Target.Length];
     }
+    private byte[] targetPriorities;
+    internal byte TargetPriority(int id) => targetPriorities?[id] ?? 0;
+    internal static byte TierPriority(float tier) => (byte)Mathf.Clamp(Mathf.RoundToInt(tier * 2f), 2, 254);
+    internal bool MatchesPriority(int id, byte priority) => priority != 0 && TierPriority(Catalog[Type[id]].SizeTier) == priority;
+
+    internal void SetTargetPriority(int id, byte priority)
+    {
+        if (priority != 0) targetPriorities ??= new byte[Health.Length];
+        if (targetPriorities != null) targetPriorities[id] = priority;
+    }
+
     public int Count;
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();
@@ -420,8 +431,11 @@ public sealed class UnitState
         RecordDeath(id);
     }
 
+    internal BattleCasualties CasualtyRecorder { get; set; }
+
     private void RecordDeath(int id, Vector2 deathImpulse = default)
     {
+        CasualtyRecorder?.Record(Faction[id], Position[id]);
         BattleBadgeIds.Remove(id);
         if (Type[id] == RuntimeUnitCatalog.RallyCommander) Morale?.CommanderDied(id);
         PrimaryTurrets?.Remove(id);

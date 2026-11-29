@@ -14,6 +14,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private long previousStrength = -1;
     private int previousHealth = -1, previousVeterans = -1;
     private VBoxContainer groupDetail, weaponDetail;
+    private OptionButton targetPriority;
+    private VBoxContainer priorityParent;
     private GridContainer composition;
     private readonly int[] typeCounts = new int[256], previousCounts = new int[256];
     private readonly Control[] typeRows = new Control[256];
@@ -31,6 +33,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         MouseFilter = MouseFilterEnum.Ignore;
         var panel = TacticalHudStyle.Panel(this, TacticalHudStyle.Silver);
         panel.CustomMinimumSize = new Vector2(136, 0);
+        priorityParent = panel;
         title = TacticalHudStyle.Label("", 13, TacticalHudStyle.Text);
         panel.AddChild(title);
         var detail = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -79,10 +82,35 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         Hide();
     }
 
+    internal void AddTargetPriority(RuntimeUnitCatalog catalog, Action<byte> apply)
+    {
+        var row = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        priorityParent.AddChild(row);
+        row.AddChild(TacticalHudStyle.Label("TARGET PRIORITY", 11, TacticalHudStyle.Silver));
+        targetPriority = TargetPriorityPicker.Create(catalog);
+        row.AddChild(targetPriority);
+        targetPriority.ItemSelected += index =>
+        {
+            int choice = targetPriority.GetItemId((int)index);
+            if (choice != TargetPriorityPicker.Mixed) apply((byte)choice);
+        };
+    }
+
     internal void Refresh(UnitState units, HashSet<int> selected)
     {
         if (selected.Count == 0) { Hide(); return; }
         Show();
+        if (targetPriority != null)
+        {
+            int value = -1;
+            foreach (int id in selected)
+            {
+                int current = units.TargetPriority(id);
+                if (value >= 0 && value != current) { value = TargetPriorityPicker.Mixed; break; }
+                value = current;
+            }
+            TargetPriorityPicker.ShowValue(targetPriority, value);
+        }
         if (selected.Count > 1)
         {
             picture.Hide();

@@ -24,6 +24,9 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private readonly Control missionReport;
     private readonly Label missionOutcome, missionSummary, missionDetail, missionError;
     private readonly VBoxContainer missionPerformers;
+    private readonly VBoxContainer missionOverview;
+    private readonly MissionBattlefieldView missionBattlefield;
+    private readonly Button battlefieldTab, overviewTab;
     private readonly Action refreshReserve;
     private readonly Dictionary<byte, (Button Button, Label Count)> roster = new();
 
@@ -31,7 +34,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Action<byte> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
         Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
-        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false)
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false)
     {
         Layer = 3;
         var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
@@ -48,7 +51,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         string leaveText = skirmish ? "Back to Skirmishes" : "Headquarters";
         body.AddChild(UIButtonFactory.Create(leaveText, leave));
 
-        if (!skirmish)
+        if (!skirmish || battlefieldReport)
         {
             missionReport = new ColorRect { Color = new Color(0.02f, 0.04f, 0.07f, .78f), Visible = false };
             AddChild(missionReport);
@@ -62,11 +65,28 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             reportBody.AddChild(TacticalHudStyle.Label(title, 15, TacticalHudStyle.Silver));
             missionOutcome = TacticalHudStyle.Label("", 36, TacticalHudStyle.Text);
             reportBody.AddChild(missionOutcome);
+            if (battlefieldReport)
+            {
+                var tabs = new HBoxContainer();
+                reportBody.AddChild(tabs);
+                overviewTab = TacticalHudStyle.Button("Overview", "Battle summary and top performers", () => SelectReportTab(false));
+                battlefieldTab = TacticalHudStyle.Button("Battlefield", "Casualty distribution", () => SelectReportTab(true));
+                tabs.AddChild(overviewTab);
+                tabs.AddChild(battlefieldTab);
+            }
+            missionOverview = new VBoxContainer();
+            reportBody.AddChild(missionOverview);
             missionSummary = TacticalHudStyle.Label("", 15, TacticalHudStyle.Text);
-            reportBody.AddChild(missionSummary);
+            missionOverview.AddChild(missionSummary);
             missionDetail = TacticalHudStyle.Label("", 13, TacticalHudStyle.Silver);
-            reportBody.AddChild(missionDetail);
-            missionPerformers = TacticalHudStyle.Panel(reportBody, Factions.Color(Factions.Blue));
+            missionOverview.AddChild(missionDetail);
+            missionPerformers = TacticalHudStyle.Panel(missionOverview, Factions.Color(Factions.Blue));
+            if (battlefieldReport)
+            {
+                missionBattlefield = new MissionBattlefieldView();
+                reportBody.AddChild(missionBattlefield);
+                missionBattlefield.Hide();
+            }
             missionError = TacticalHudStyle.Label("", 13, Factions.Color(Factions.Red).Lightened(.4f));
             reportBody.AddChild(missionError);
             var reportActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
@@ -285,6 +305,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         long reserveCount, string detail, string blocked)
     {
         missionReport?.Hide();
+        if (missionBattlefield?.HasReport == true) missionBattlefield.LoadReport(null);
         body.GetParent<Control>().Hide();
         deployment.Show();
         refreshReserve?.Invoke();
@@ -329,10 +350,11 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     }
 
     // =========================================================
-    internal void ShowMissionReport(bool victory, string reason, int seconds, int blueLosses, int redLosses,
-        string detail, IReadOnlyList<(string Name, int Kills)> performers)
+    internal void ShowMissionReport(string outcome, string reason, int seconds, int blueLosses, int redLosses,
+        string detail, IReadOnlyList<(string Name, int Kills)> performers, BattleCasualties.Report battlefield)
     {
-        missionOutcome.Text = victory ? "Victory" : "Defeat";
+        bool victory = outcome == "Victory";
+        missionOutcome.Text = outcome;
         missionOutcome.AddThemeColorOverride("font_color", Factions.Color(victory ? Factions.Blue : Factions.Red).Lightened(.35f));
         missionSummary.Text = reason;
         missionDetail.Text = $"Battle time {seconds / 60:00}:{seconds % 60:00}   ·   Casualties  Blue {blueLosses:N0} / Red {redLosses:N0}\n{detail}";
@@ -365,8 +387,20 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         }
         deployment.Hide();
         body.GetParent<Control>().Hide();
+        missionBattlefield?.LoadReport(battlefield);
+        SelectReportTab(false);
         missionReport.Show();
         Report(null);
+    }
+
+    private void SelectReportTab(bool battlefield)
+    {
+        missionOverview.Visible = !battlefield;
+        if (missionBattlefield == null) return;
+        missionBattlefield.Visible = battlefield;
+        if (battlefield) missionBattlefield.RefreshMap();
+        overviewTab.Disabled = !battlefield;
+        battlefieldTab.Disabled = battlefield || !missionBattlefield.HasReport;
     }
 
     internal void Report(string message)

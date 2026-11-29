@@ -498,9 +498,55 @@ public partial class DeploymentPainter : Node3D
         Changed?.Invoke();
     }
 
+    // Translate the entire selection or restore the original placements if any destination is invalid.
+    internal bool TryReposition(SoldierPlacement[] original, SoldierPlacement[] moved)
+    {
+        if (original.Length != moved.Length) return false;
+        foreach (var soldier in original)
+            if (!Layout.TryGet(new Vector2I(soldier.X, soldier.Z), out var existing) || existing != soldier) return false;
+        var priorities = new byte[original.Length];
+        for (int i = 0; i < original.Length; i++)
+        {
+            var soldier = original[i];
+            priorities[i] = Layout.TargetPriority(soldier);
+            Layout.TryErase(new Vector2I(soldier.X, soldier.Z), out _);
+        }
+        int placed = 0;
+        string error = null;
+        for (; placed < moved.Length; placed++)
+        {
+            var soldier = moved[placed];
+            error = PreviewPlacementError?.Invoke(soldier);
+            if (error != null || PaintRestriction?.Invoke(soldier) == false ||
+                Layout.TryGet(new Vector2I(soldier.X, soldier.Z), out _) || !Layout.TryPaint(soldier, out _)) break;
+        }
+        if (placed != moved.Length)
+        {
+            for (int i = 0; i < placed; i++) Layout.TryErase(new Vector2I(moved[i].X, moved[i].Z), out _);
+            for (int i = 0; i < original.Length; i++)
+            {
+                Layout.TryPaint(original[i], out _);
+                Layout.SetTargetPriority(original[i], priorities[i]);
+            }
+            EditRejected?.Invoke(error ?? "The selection does not fit at that destination.");
+            return false;
+        }
+
+        for (int i = 0; i < original.Length; i++)
+            previews[original[i].Type].Remove(new Vector2I(original[i].X, original[i].Z));
+        for (int i = 0; i < moved.Length; i++)
+        {
+            Layout.SetTargetPriority(moved[i], priorities[i]);
+            previews[moved[i].Type].Add(moved[i]);
+        }
+        return true;
+    }
+
+    internal void NotifyRepositioned() => Changed?.Invoke();
+
     private const string SavePath = "user://deployment.json";
 
-    private sealed record SavedPlacement(int X, int Z, byte Faction, string UnitId);
+    private sealed record SavedPlacement(int X, int Z, byte Faction, string UnitId, byte TargetPriority = 0);
     private sealed record SavedDefense(int X, int Z, byte Faction, string BuildingId);
     public sealed record BattleSettings(int Seed, GuardOrder[] Orders, float GuardRadius);
     private sealed record SavedDeployment(int Version, SavedPlacement[] Placements, ObstacleRectangle[] Obstacles,
@@ -515,7 +561,7 @@ public partial class DeploymentPainter : Node3D
         for (int i = 0; i < saved.Length; i++)
         {
             SoldierPlacement placement = Layout.Placements[i];
-            saved[i] = new SavedPlacement(placement.X, placement.Z, placement.Faction, catalog[placement.Type].Id);
+            saved[i] = new SavedPlacement(placement.X, placement.Z, placement.Faction, catalog[placement.Type].Id, Layout.TargetPriority(placement));
         }
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         if (file == null) return $"Save failed ({FileAccess.GetOpenError()}).";
@@ -619,7 +665,7 @@ public partial class DeploymentPainter : Node3D
                 foreach (SavedPlacement placement in saved.Placements)
                 {
                     if (placement == null || !catalog.TryResolve(placement.UnitId, out byte type) ||
-                        !TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4))
+                        !TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4, placement.TargetPriority))
                         return "Saved deployment contains invalid placements.";
                 }
             }
@@ -633,7 +679,7 @@ public partial class DeploymentPainter : Node3D
         return "Deployment loaded.";
     }
 
-    private bool TryLoadPlacement(DeploymentLayout draft, int x, int z, byte faction, byte type, bool fine = false)
+    private bool TryLoadPlacement(DeploymentLayout draft, int x, int z, byte faction, byte type, bool fine = false, byte priority = 0)
     {
         if (!fine)
         {
@@ -642,7 +688,9 @@ public partial class DeploymentPainter : Node3D
             x *= DeploymentLayout.SoldierSubdivisions;
             z *= DeploymentLayout.SoldierSubdivisions;
         }
-        return !draft.TryGet(new Vector2I(x, z), out _) &&
-            draft.TryPaint(new SoldierPlacement(x, z, faction, type, draft.GridSize), out _);
+        var soldier = new SoldierPlacement(x, z, faction, type, draft.GridSize);
+        if (draft.TryGet(new Vector2I(x, z), out _) || !draft.TryPaint(soldier, out _)) return false;
+        if (priority >= 2 && priority <= 254) draft.SetTargetPriority(soldier, priority);
+        return true;
     }
 }

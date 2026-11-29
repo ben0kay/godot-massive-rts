@@ -15,6 +15,7 @@ public partial class BenchmarkArena
     private Label liveStatus, liveCount;
     private readonly Dictionary<LiveOrder, Button> liveButtons = new();
     private LiveOrder? liveTool;
+    private bool movementCommandsEnabled;
     private Vector2? liveDrag;
     private bool liveAdd;
     private Vector3? liveDestination;
@@ -23,8 +24,10 @@ public partial class BenchmarkArena
 
     private void StartLiveCommands()
     {
-        if (tacticalHud == null || !(CampaignCatalog.IsSkirmish(battleCampaignId)
-                ? Config.SkirmishLiveCommands : Config.MissionLiveCommands)) return;
+        bool skirmish = CampaignCatalog.IsSkirmish(battleCampaignId);
+        movementCommandsEnabled = skirmish ? Config.SkirmishLiveCommands : Config.MissionLiveCommands;
+        bool priority = skirmish ? Config.SkirmishLiveTargetPriority : Config.MissionLiveTargetPriority;
+        if (tacticalHud == null || (!movementCommandsEnabled && !priority)) return;
         units.LiveOrders = new LiveTacticalOrders(units);
         var dock = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         tacticalHud.AddChild(dock);
@@ -34,6 +37,12 @@ public partial class BenchmarkArena
         dock.Position -= new Vector2(0, 12);
         liveBar = dock;
         liveSelectionDock = tacticalHud.AddSelectionDock(dock);
+        if (priority) liveSelectionDock.AddTargetPriority(catalog, value =>
+        {
+            foreach (int id in liveSelection)
+                if (units.LiveOrders.Controls(id)) units.SetTargetPriority(id, value);
+            RefreshLiveSelection();
+        });
         liveSelectionDock.FilterRequested += type =>
         {
             liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id) || units.Type[id] != type);
@@ -124,7 +133,7 @@ public partial class BenchmarkArena
     private void RefreshLiveSelection(string message = null)
     {
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
-        liveBar.Visible = liveSelection.Count > 0 && campaignBattleRunning;
+        liveBar.Visible = movementCommandsEnabled && liveSelection.Count > 0 && campaignBattleRunning;
         liveSelectionDock?.Refresh(units, liveSelection);
         tacticalHud?.ArrangeSelectionDock();
         if (!liveBar.Visible) return;
@@ -159,7 +168,7 @@ public partial class BenchmarkArena
         {
             if (mouse.ButtonIndex == MouseButton.Right)
             {
-                if (!HandleRightGesture(mouse)) return false;
+                if (!movementCommandsEnabled || !HandleRightGesture(mouse)) return false;
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
             {
@@ -170,7 +179,7 @@ public partial class BenchmarkArena
                     { if (PreviewLive(tool, destination)) IssueLive(tool, livePreview); }
                     else if (painter.TryGround(mouse.Position, out var target)) IssueGround(tool, target);
                 }
-                else if (mouse.Pressed && Input.IsPhysicalKeyPressed(Key.K) && liveSelection.Count > 0)
+                else if (movementCommandsEnabled && mouse.Pressed && Input.IsPhysicalKeyPressed(Key.K) && liveSelection.Count > 0)
                 {
                     if (painter.TryGround(mouse.Position, out var destination)) IssueCluster(LiveOrder.AttackMove, destination);
                 }
