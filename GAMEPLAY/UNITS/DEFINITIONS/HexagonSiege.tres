@@ -16,6 +16,7 @@ SizeTier = 3.0
 LeavesNavigationWreck = true
 Speed = 2.2
 TurnDegreesPerSecond = 120.0
+ArmourClass = "Medium"
 Health = 600.0
 ChargeResistance = 2.4
 Damage = 36.0
