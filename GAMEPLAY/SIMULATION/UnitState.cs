@@ -380,7 +380,7 @@ public sealed class UnitState
         Dirty[id] = true;
     }
 
-    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1)
+    public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1, Vector2 deathImpulse = default)
     {
         if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
@@ -395,7 +395,7 @@ public sealed class UnitState
         if (Health[id] == 0)
         {
             CreditKill(attacker, id);
-            RecordDeath(id);
+            RecordDeath(id, deathImpulse);
         }
         else if (Health[id] < previous)
         {
@@ -413,7 +413,7 @@ public sealed class UnitState
         RecordDeath(id);
     }
 
-    private void RecordDeath(int id)
+    private void RecordDeath(int id, Vector2 deathImpulse = default)
     {
         BattleBadgeIds.Remove(id);
         if (Type[id] == RuntimeUnitCatalog.RallyCommander) Morale?.CommanderDied(id);
@@ -434,8 +434,10 @@ public sealed class UnitState
             prismAlive--;
             SetPrismCharge(id, 0f);
         }
-        if (Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) != true)
-            DeathFeedback?.Emit(Position[id], Type[id], Faction[id], Facing[id], Catalog[Type[id]], Grounding?.Field);
+        bool wreck = Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) == true;
+        if (!wreck || deathImpulse != Vector2.Zero)
+            DeathFeedback?.Emit(Position[id], Type[id], Faction[id], Facing[id], Catalog[Type[id]], Grounding?.Field,
+                deathImpulse, allowFragments: !wreck);
         Dirty[id] = true;
     }
 }

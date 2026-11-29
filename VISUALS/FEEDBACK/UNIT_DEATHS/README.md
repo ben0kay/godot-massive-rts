@@ -6,4 +6,6 @@ Tune **Crumble** and **Crumble Budget** in [UnitVisualConfig.tres](../../../GAME
 
 Each splat is a small, irregular faction-coloured mark. It lasts 3 seconds and fades over the final 1.2 seconds. The Benchmark's **Display and controls → Death effects** toggle clears and disables both crumbling and splats. The shared **Use Unit Fracture** setting disables crumbling and living-unit cracks on scene reload while retaining splats. Benchmark pause freezes both lifetimes. Restarting the battle clears the pools.
 
+Heavy-projectile kills bias existing fragments and offset and stretch the splat. Shallow direct impacts follow the shot, steep impacts retain a rounder mark, and splash sends debris away from the blast. Wreck-producing units retain the wreck and can leave a directional splat. Existing fragment and splat budgets govern the effect.
+
 For a visual check, watch hurt units turn, then compare Circle Infantry and Dreadnaught deaths on flat ground and a hill. For a stress check, use the same dense battle and camera zoom with **Use Unit Fracture** on and off, and compare frame spikes during mass casualties.

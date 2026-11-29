@@ -391,8 +391,8 @@ public sealed class ProjectileSystem
                             float before = units.Health[victim];
                             Vector3 ricochetSize = rings != null ? catalog.RicochetSize(Type[i]) : Vector3.Zero;
                             float shieldBefore = ricochetSize != Vector3.Zero ? units.Shields?.Amount(victim) ?? 0f : 0f;
-                            if (units.HitFeedback?.HeavyImpact != null && catalog.DomeWeight(Type[i]) == ProjectileWeight.Heavy)
-                                units.Damage(victim, damage[i], damageTypes[i], heavyDirection: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1);
+                            if (catalog.DomeWeight(Type[i]) == ProjectileWeight.Heavy)
+                                units.Damage(victim, damage[i], damageTypes[i], heavyDirection: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment));
                             else units.Damage(victim, damage[i], damageTypes[i], attacker: (attackers?[i] ?? 0) - 1);
                             if (rings != null)
                             {
@@ -459,7 +459,7 @@ public sealed class ProjectileSystem
         int kills = AreaDamage.Radial(units, grid, sourceFaction[index], impact, flight.ExplosionRadius,
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
-            trajectory: ObstacleField.Xz(segment), directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1);
+            trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         Vector3 burstOrigin = impact;
         impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
@@ -501,6 +501,10 @@ public sealed class ProjectileSystem
         displacement[index] = Direction[index] = (reflected + normal * 0.35f).Normalized() * 1.7f;
     }
 
+    // The horizontal component of the normalized impact vector encodes incidence angle.
+    internal static Vector2 FlatDeathImpulse(Vector3 trajectory) =>
+        ObstacleField.Xz(trajectory.Normalized());
+
     private void DomeBurst(int index, UnitState units, SpatialGrid grid, float movementPadding,
         ShockwaveRenderer rings, ProjectileFlight flight, Vector3 point, StructureShieldDomes.Dome dome)
     {
@@ -509,7 +513,7 @@ public sealed class ProjectileSystem
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             protectedDomeCenter: dome.Center, protectedDomeRadius: dome.Radius,
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
-            trajectory: ObstacleField.Xz(Direction[index]), attacker: (attackers?[index] ?? 0) - 1);
+            trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         rings?.Emit(point, flight.ExplosionRadius, point, sourceFaction[index]);
     }

@@ -1,4 +1,4 @@
-// Handles mutually exclusive contextual click, radial hold, and formation drag orders.
+// Handles clicks, formation drags, and radial orders for points or drawn formations.
 using System;
 using System.Linq;
 using Godot;
@@ -7,7 +7,7 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private enum RightGesture { None, Pending, Radial, Formation, Consumed }
+    private enum RightGesture { None, Pending, Radial, Formation, FormationRadial, Consumed }
     private RightGesture rightGesture;
     private static readonly LiveOrder[] RadialOrders =
     {
@@ -17,7 +17,13 @@ public partial class BenchmarkArena
     {
         "Attack Move", "Bombard", "Stand Ground", "Guard Area", "Flank", "Pincer"
     };
-    private Vector2 rightPress, rightPointer;
+    private static readonly LiveOrder[] FormationOrders =
+    {
+        LiveOrder.Move, LiveOrder.AttackMove, LiveOrder.StandGround, LiveOrder.GuardArea
+    };
+    private static readonly string[] FormationLabels = { "Move", "Attack Move", "Stand Ground", "Guard Area" };
+    private Vector2 rightPress, rightPointer, radialCenter, formationRestPoint;
+    private ulong formationRestAt;
     private Vector3 rightGround, formationEnd;
     private ulong rightPressedAt;
     private int[] gestureUnits;
@@ -59,11 +65,16 @@ public partial class BenchmarkArena
         {
             case RightGesture.Pending: ContextClick(rightPress); break;
             case RightGesture.Radial:
-                int sector = RadialSector();
+                int sector = RadialSector(RadialOrders.Length);
                 if (sector >= 0) IssueRadial(RadialOrders[sector]);
                 break;
             case RightGesture.Formation:
-                if (formationValid) IssueFormation();
+                if (formationValid)
+                    IssueFormation(Input.IsPhysicalKeyPressed(Key.K) ? LiveOrder.AttackMove : LiveOrder.Move);
+                break;
+            case RightGesture.FormationRadial:
+                int formationSector = RadialSector(FormationOrders.Length);
+                if (formationSector >= 0) IssueFormation(FormationOrders[formationSector]);
                 break;
         }
         CancelRightGesture();
@@ -80,6 +91,12 @@ public partial class BenchmarkArena
             return;
         }
         if (rightGesture == RightGesture.Pending && HeldLongEnough()) OpenRadial();
+        if (rightGesture == RightGesture.Formation && formationValid &&
+            Time.GetTicksMsec() - formationRestAt >= Config.LiveRadialHoldSeconds * 1000)
+        {
+            rightGesture = RightGesture.FormationRadial;
+            radialCenter = rightPointer;
+        }
     }
 
     private bool HeldLongEnough() => Time.GetTicksMsec() - rightPressedAt >= Config.LiveRadialHoldSeconds * 1000;
@@ -92,26 +109,34 @@ public partial class BenchmarkArena
         {
             rightGesture = RightGesture.Formation;
             CaptureFormation();
+            formationRestAt = Time.GetTicksMsec();
+            formationRestPoint = pointer;
             if (gestureFreeform) gestureStroke.Begin(rightGround);
         }
         if (rightGesture != RightGesture.Formation) return;
         formationValid = gestureUnits.Length > 0 && painter.TryGround(pointer, out formationEnd) && InsideLiveMap(formationEnd) &&
             ObstacleField.Xz(formationEnd - rightGround).LengthSquared() > .0001f;
+        if (!formationValid || pointer.DistanceSquaredTo(formationRestPoint) > 9f)
+        {
+            formationRestAt = Time.GetTicksMsec();
+            formationRestPoint = pointer;
+        }
         if (formationValid && gestureFreeform) gestureStroke.Add(formationEnd);
     }
 
     private void OpenRadial()
     {
         rightGesture = RightGesture.Radial;
+        radialCenter = rightPress;
         bombardAvailable = liveSelection.Any(id => units.LiveOrders.Controls(id) && ProjectileSystem.CanBombard(units, id));
     }
 
-    private int RadialSector()
+    private int RadialSector(int sectors)
     {
-        Vector2 delta = rightPointer - rightPress;
+        Vector2 delta = rightPointer - radialCenter;
         if (delta.LengthSquared() < 29 * 29) return -1;
-        int sector = Mathf.RoundToInt((delta.Angle() + Mathf.Pi / 2) / (Mathf.Tau / 6));
-        return (sector + 6) % 6;
+        int sector = Mathf.RoundToInt((delta.Angle() + Mathf.Pi / 2) / (Mathf.Tau / sectors));
+        return (sector + sectors) % sectors;
     }
 
     private string RadialBlocked(LiveOrder kind) => kind switch
@@ -166,13 +191,12 @@ public partial class BenchmarkArena
     private (Vector3 Front, Vector3 Right, int Columns) CurrentFormation() =>
         CommandMovement.DragFormation(rightGround, formationEnd, gestureUnits.Length, formationSpacing);
 
-    private void IssueFormation()
+    private void IssueFormation(LiveOrder kind)
     {
         var (front, right, columns) = CurrentFormation();
         bool useStroke = gestureFreeform && gestureStroke.Length >= formationSpacing * .5f;
         if (useStroke) { gestureStroke.Add(formationEnd, final: true); gestureStroke.BuildSlots(gestureUnits.Length, formationSpacing); }
         var route = new LiveTacticalOrders.Route(new[] { front }, LiveCenter(gestureUnits));
-        LiveOrder kind = Input.IsPhysicalKeyPressed(Key.K) ? LiveOrder.AttackMove : LiveOrder.Move;
         int issued = 0;
         // Sort by the frontage axis to reduce crossings while filling the new ranks.
         Array.Sort(gestureUnits, (a, b) => CompareFormationUnits(a, b, right, columns));
@@ -285,13 +309,7 @@ public partial class BenchmarkArena
 
     private void DrawLiveGesture(LiveCommandOverlay overlay)
     {
-        if (rightGesture == RightGesture.Radial)
-        {
-            int selected = RadialSector();
-            overlay.DrawRadial(rightPress, RadialLabels, selected, i => RadialBlocked(RadialOrders[i]),
-                selected < 0 ? "Release in center to cancel" : RadialBlocked(RadialOrders[selected]) ?? "Release to order");
-        }
-        else if (rightGesture == RightGesture.Formation && formationValid)
+        if ((rightGesture is RightGesture.Formation or RightGesture.FormationRadial) && formationValid)
         {
             var (front, right, columns) = CurrentFormation();
             bool useStroke = gestureFreeform && gestureStroke.Length >= formationSpacing * .5f;
@@ -304,6 +322,18 @@ public partial class BenchmarkArena
                 overlay.DrawGroundRing(units.OnTerrain(point), stats.Footprint, ValidGroundPoint(point, stats)
                     ? LegalSlot : BlockedSlot);
             }
+        }
+        if (rightGesture == RightGesture.Radial)
+        {
+            int selected = RadialSector(RadialOrders.Length);
+            overlay.DrawRadial(radialCenter, RadialLabels, selected, i => RadialBlocked(RadialOrders[i]),
+                selected < 0 ? "Release in center to cancel" : RadialBlocked(RadialOrders[selected]) ?? "Release to order");
+        }
+        else if (rightGesture == RightGesture.FormationRadial)
+        {
+            int selected = RadialSector(FormationOrders.Length);
+            overlay.DrawRadial(radialCenter, FormationLabels, selected, _ => null,
+                selected < 0 ? "Release in center to cancel" : "Release to order this formation");
         }
     }
 }

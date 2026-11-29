@@ -16,7 +16,9 @@ Quick right-click on a visible enemy issues Focus Target. Quick right-click on t
 
 With a selection, right-drag lays out ranked formation slots and previews footprint clearance. Shift held at press uses the freeform stroke. Holding K while releasing the formation issues Attack Move. K + left-click terrain also issues Attack Move. The Fortress Defense and tactical paths share the straight frontage and freeform slot calculations.
 
-Hold right-click without dragging to open the radial menu. Release over a sector to order at the original press location, or release in the center to cancel. Stand Ground and Guard Area move units into assigned slots, then switch to Halt and Guard & Return respectively. Flank and Pincer retain their confirmation previews. The defaults are 0.35 seconds and 8 screen pixels, tunable as `LiveRadialHoldSeconds` and `LiveFormationDragPixels` in BenchmarkConfig.
+During a right-drag, pause with the button still held to freeze the preview and open formation orders. Select Move, Attack Move, Stand Ground or Guard Area and release to use those exact slots. Releasing in the center cancels. Releasing before the menu opens uses the usual Move or K + Attack Move.
+
+Hold right-click without dragging to open the point radial menu. Release over a sector to order at the original press location, or release in the center to cancel. Stand Ground and Guard Area move units into assigned slots, then switch to Halt and Guard & Return respectively. Flank and Pincer retain their confirmation previews. The defaults are 0.35 seconds and 8 screen pixels, tunable as `LiveRadialHoldSeconds` and `LiveFormationDragPixels` in BenchmarkConfig.
 
 Bombard accepts indirect explosive primary projectiles, including Light Artillery and Twin Rocket Launcher. It uses the existing weapon ranges, cooldown, shot spread, projectile interception and impact damage. It approaches when outside weapon range and continues until replaced. Aircraft, direct-fire guns and beam weapons are ineligible. An ineligible enemy click reports the exclusion instead of moving the army.
 

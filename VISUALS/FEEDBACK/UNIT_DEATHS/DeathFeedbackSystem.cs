@@ -14,7 +14,7 @@ public sealed class DeathFeedbackSystem
         float MiddleGround, float EndGround, float Lift, float Flight, float Bounce,
         float Yaw, float Spin, Color Tint);
 
-    public readonly record struct Splat(Vector3 Ground, byte Type, byte Faction, uint Seed, float Age);
+    public readonly record struct Splat(Vector3 Ground, byte Type, byte Faction, uint Seed, float Age, float Angle, float Stretch);
     private readonly Fragment[] fragments;
     private readonly float[] ages;
     private readonly Splat[] splats = new Splat[SplatCapacity];
@@ -61,28 +61,39 @@ public sealed class DeathFeedbackSystem
     // =========================================================
     // Excess details disappear immediately. Splats have their own independent cap.
     public void Emit(Vector3 ground, byte type, byte faction, Vector2 facing,
-        in UnitStats defender, TerrainHeightField terrain)
+        in UnitStats defender, TerrainHeightField terrain, Vector2 impulse = default, bool allowFragments = true)
     {
         if (!Enabled) return;
-        bool detailed = Count < Capacity && emittedThisTick < deathsPerTick;
+        bool detailed = allowFragments && Count < Capacity && emittedThisTick < deathsPerTick;
         if (!detailed && SplatCount == SplatCapacity) return;
 
         uint seed = unchecked(++sequence * 2654435761u);
         if (detailed)
         {
-            CaptureFragments(Count, ground, faction, facing, defender, terrain, seed);
+            CaptureFragments(Count, ground, faction, facing, defender, terrain, seed, impulse);
             ages[Count++] = 0f;
             emittedThisTick++;
         }
         if (SplatCount < SplatCapacity)
-            splats[SplatCount++] = new Splat(ground, type, faction, seed, 0f);
+        {
+            float stretch = Mathf.Min(1f, impulse.Length());
+            float angle = (seed & 255u) * (Mathf.Tau / 256f);
+            if (stretch > .001f)
+            {
+                angle = -Mathf.Atan2(impulse.Y, impulse.X);
+                float offset = Mathf.Clamp(defender.Footprint * .65f, .22f, .9f);
+                ground += new Vector3(impulse.X, 0, impulse.Y) * offset;
+                ground.Y = terrain?.At(ground.X, ground.Z) ?? ground.Y;
+            }
+            splats[SplatCount++] = new Splat(ground, type, faction, seed, 0f, angle, stretch);
+        }
         Revision++;
     }
 
     // =========================================================
     // Approximate the original body with angular chunks and sample terrain along each short path once.
     private void CaptureFragments(int slot, Vector3 ground, byte faction, Vector2 facing,
-        in UnitStats stats, TerrainHeightField terrain, uint seed)
+        in UnitStats stats, TerrainHeightField terrain, uint seed, Vector2 impulse)
     {
         float heading = facing == Vector2.Zero || stats.Shape == UnitShape.Circle ? 0f
             : stats.Shape == UnitShape.Diamond ? Mathf.Atan2(-facing.Y, facing.X)
@@ -110,6 +121,8 @@ public sealed class DeathFeedbackSystem
             flight = Mathf.Min(flight, Lifetime * 0.53f);
             Vector2 travel = new Vector2(radial.X, radial.Z) * spread * movementScale *
                 Mathf.Lerp(0.50f, 1.15f, Next(ref seed));
+            // Keep the original scatter, with a stronger low horizontal throw on shallow impacts.
+            travel += impulse * movementScale * (2.1f + .65f * (piece / (float)FragmentsPerDeath));
             float middleGround = terrain?.At(origin.X + travel.X * 0.5f,
                 origin.Z + travel.Y * 0.5f) ?? ground.Y;
             float endGround = terrain?.At(origin.X + travel.X, origin.Z + travel.Y) ?? ground.Y;

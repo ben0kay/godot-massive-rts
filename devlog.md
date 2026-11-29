@@ -934,3 +934,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — TACTICAL-COMMANDS2 — Added contextual right-click, radial hold, shared formation drag, natural group arrival, terrain bombardment, and grouped command feedback. Source checked. Godot .NET gameplay validation pending.
 
 - 2026-11-29 — Added Ctrl-drag for evenly spaced unit rectangles in the Level Editor and battle deployment. Shared slot generation uses grid and footprint spacing. Source checked. Godot .NET validation pending.
+
+- 2026-11-29 — Added directional Heavy projectile death splats and crumble using existing effect pools, and a stationary right-drag menu for issuing orders to the drawn formation. Source checked. Godot .NET validation pending.

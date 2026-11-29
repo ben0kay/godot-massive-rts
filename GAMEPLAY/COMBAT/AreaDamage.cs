@@ -61,11 +61,12 @@ public static class AreaDamage
     public static int Radial(UnitState units, SpatialGrid grid, int sourceFaction, Vector3 impact,
         float radius, float damage, float edgeDamageFraction, float movementPadding, ObstacleField cover = null, int damageType = 0, bool melee = false,
         Vector3? protectedDomeCenter = null, float protectedDomeRadius = 0f,
-        bool heavyProjectile = false, Vector2 trajectory = default, int directVictim = -1, int attacker = -1)
+        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1)
     {
         if (!float.IsFinite(radius) || radius <= 0f || damage <= 0f) return 0;
         int kills = 0;
         var feedback = heavyProjectile ? units.HitFeedback?.HeavyImpact : null;
+        Vector2 flatImpact = heavyProjectile ? ProjectileSystem.FlatDeathImpulse(trajectory) : Vector2.Zero;
         float edge = Mathf.Clamp(edgeDamageFraction, 0f, 1f);
         float radiusSquared = radius * radius;
         // An explosive shell can hit a large unit's footprint with its center outside the blast.
@@ -88,15 +89,18 @@ public static class AreaDamage
             bool direct = id == directVictim;
             if ((!direct && distanceSquared > radiusSquared) || cover?.BlocksSight(impact, units.Position[id]) == true) continue;
             float fraction = Mathf.Min(1f, Mathf.Sqrt(distanceSquared) / radius);
-            if (feedback == null)
-                units.Damage(id, damage * Mathf.Lerp(1f, edge, fraction), damageType, melee, attacker: attacker);
+            float amount = damage * Mathf.Lerp(1f, edge, fraction);
+            if (!heavyProjectile)
+                units.Damage(id, amount, damageType, melee, attacker: attacker);
             else
             {
                 Vector2 away = ObstacleField.Xz(offset);
-                Vector2 direction = direct ? trajectory : away;
-                if (direction.LengthSquared() < .000001f) direction = direct ? away : trajectory;
-                units.Damage(id, damage * Mathf.Lerp(1f, edge, fraction), damageType, melee,
-                    direction, direct ? 1f : feedback.SplashStrength * (1f - fraction), attacker);
+                Vector2 direction = direct ? flatImpact : away;
+                if (direction.LengthSquared() < .000001f) direction = direct ? away : flatImpact;
+                Vector2 impulse = direct ? flatImpact : direction.Normalized() *
+                    Mathf.Lerp(.18f, .60f, flatImpact.Length()) * Mathf.Lerp(1f, .35f, fraction);
+                units.Damage(id, amount, damageType, melee, direction,
+                    direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse);
             }
             if (units.Health[id] <= 0f) kills++;
         }
