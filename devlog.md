@@ -984,3 +984,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Night glints and tactical Clash test.** Added a neutral moonlight glint to lit unit armor. Skirmish Test Clash now enters tactical deployment with the full test roster and a live DEBUG lighting panel.
 
 - **2026-11-29 | Softer shared moonlight.** Replaced the strong unit glint and fixed-direction rim with a restrained cool tint on light-facing facets. Trees, rocks, cliffs, walls, bridges and tower armor use the same directional tint.
+
+- 2026-11-29 — Support pass: confirmed ground reticles with animated course arrows, airstrike radius 14→21 and damage 180→450, larger detailed nose-down bomb and secondary blast visual, armored repair pod, 50% slower drones and shared faction-tinted cones on actual healing. Existing repair rate/duration and plane speed unchanged. Source review only; owner validation pending.

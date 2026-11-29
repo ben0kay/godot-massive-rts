@@ -63,7 +63,7 @@ public partial class BenchmarkArena
             AddChild(battleSupport);
             supportDamageType = (int)WeaponDamageType.Explosive;
         }
-        if (!battleSupport.Call(ability, units.OnTerrain(point), BattleBoundary))
+        if (!battleSupport.Call(ability, units.OnTerrain(point), BattleBoundary, units.Grounding?.Field))
         {
             supportStatus.Text = "WAIT FOR AN ACTIVE SUPPORT CALL TO FINISH";
             return true;

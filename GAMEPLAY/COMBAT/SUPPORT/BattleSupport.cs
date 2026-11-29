@@ -7,7 +7,8 @@ namespace MassiveRts;
 internal sealed partial class BattleSupport : Node3D
 {
     internal enum Ability { Airstrike, Repair }
-    internal const float BlastRadius = 14f, RepairRadius = 18f;
+    internal const float BlastRadius = 21f, RepairRadius = 18f;
+    private const float BlastDamage = 450f, DroneSpeed = 7.5f;
     private const float FlightSpeed = 92.4f, FlightHeight = 49f, DropSeconds = .75f;
     private const float RepairSeconds = 12f, RepairTick = .3f;
     private const int MaxActive = 12;
@@ -16,6 +17,9 @@ internal sealed partial class BattleSupport : Node3D
     private readonly ShaderMaterial supportArmor;
     private readonly StandardMaterial3D shadowMaterial;
     private readonly ImmediateMesh trails = new();
+    private readonly ShaderMaterial targetMaterial;
+    private readonly MultiMesh repairBeams;
+    private int beamCount;
     private const int TrailSegments = 14;
     private const float TrailLength = 18f;
     internal bool Active => missions.Count > 0;
@@ -24,7 +28,7 @@ internal sealed partial class BattleSupport : Node3D
     {
         internal Ability Ability;
         internal Vector3 Target, Approach;
-        internal MeshInstance3D Plane, Payload, Shadow;
+        internal MeshInstance3D Plane, Payload, Shadow, Marker;
         internal MeshInstance3D[] Drones;
         internal int[] Patients;
         internal float Age, DropAt, ExitAt, RepairIn;
@@ -50,8 +54,29 @@ internal sealed partial class BattleSupport : Node3D
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         };
-        bombMesh = Box(new Vector3(.8f, 1.5f, .8f), "#d8894a");
-        podMesh = Box(new Vector3(2.1f, 1.45f, 2.1f), "#537985");
+        bombMesh = BomberPayloadMesh.Get();
+        podMesh = AirframeMeshes.RepairPod;
+        targetMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://GAMEPLAY/COMBAT/SUPPORT/SupportTarget.gdshader")
+        };
+        repairBeams = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new CylinderMesh { TopRadius = .035f, BottomRadius = .24f, Height = 1f,
+                RadialSegments = 10, Rings = 0 },
+            InstanceCount = MaxActive * 3, VisibleInstanceCount = 0
+        };
+        var beamMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://GAMEPLAY/COMBAT/SUPPORT/RepairCone.gdshader")
+        };
+        beamMaterial.SetShaderParameter("beam_tint", Colors.White.Lerp(Factions.Color(Factions.Blue), .35f));
+        AddChild(new MultiMeshInstance3D
+        {
+            Name = "RepairBeams", Multimesh = repairBeams, MaterialOverride = beamMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         AddChild(new MeshInstance3D
         {
             Mesh = trails,
@@ -65,14 +90,6 @@ internal sealed partial class BattleSupport : Node3D
         });
     }
 
-    private static StandardMaterial3D Paint(Color color) => new()
-    {
-        AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-    };
-
-    private static Mesh Box(Vector3 size, string color) =>
-        new BoxMesh { Size = size, Material = Paint(new Color(color)) };
-
     private MeshInstance3D Model(Mesh mesh, Vector3 position)
     {
         var node = new MeshInstance3D { Mesh = mesh, Position = position,
@@ -81,7 +98,7 @@ internal sealed partial class BattleSupport : Node3D
         return node;
     }
 
-    internal bool Call(Ability ability, Vector3 target, float boundary)
+    internal bool Call(Ability ability, Vector3 target, float boundary, TerrainHeightField terrain)
     {
         if (missions.Count >= MaxActive) return false;
         Vector3 approach = new(-boundary - 16f, target.Y + FlightHeight, target.Z);
@@ -92,9 +109,12 @@ internal sealed partial class BattleSupport : Node3D
         shadow.MaterialOverride = shadowMaterial;
         shadow.RotationDegrees = plane.RotationDegrees;
         shadow.Visible = false;
+        var marker = Model(SupportTargetMesh.Build(target, boundary, ability == Ability.Airstrike ? BlastRadius : RepairRadius,
+            terrain, ability == Ability.Airstrike), Vector3.Zero);
+        marker.MaterialOverride = targetMaterial;
         missions.Add(new Mission
         {
-            Ability = ability, Target = target, Approach = approach, Plane = plane, Shadow = shadow,
+            Ability = ability, Target = target, Approach = approach, Plane = plane, Shadow = shadow, Marker = marker,
             DropAt = (target.X - approach.X) / FlightSpeed,
             ExitAt = 2f * (boundary + 16f) / FlightSpeed
         });
@@ -103,6 +123,7 @@ internal sealed partial class BattleSupport : Node3D
 
     internal void Step(UnitState units, SpatialGrid grid, ShockwaveRenderer effects, float dt, float padding, int damageType)
     {
+        beamCount = 0;
         for (int i = missions.Count - 1; i >= 0; i--)
         {
             Mission mission = missions[i];
@@ -121,16 +142,29 @@ internal sealed partial class BattleSupport : Node3D
             if (sinceDrop < 0f) continue;
             if (!mission.Landed)
             {
-                mission.Payload ??= Model(mission.Ability == Ability.Airstrike ? bombMesh : podMesh, mission.Target);
+                if (mission.Payload == null)
+                {
+                    mission.Payload = Model(mission.Ability == Ability.Airstrike ? bombMesh : podMesh, mission.Target);
+                    if (mission.Ability == Ability.Airstrike)
+                    {
+                        // Cached bomber payload points local -Z; rotate nose down.
+                        mission.Payload.RotationDegrees = new Vector3(-90f, 0f, 0f);
+                        mission.Payload.Scale = Vector3.One * 3.2f;
+                    }
+                    else mission.Payload.MaterialOverride = supportArmor;
+                }
                 float progress = Mathf.Clamp(sinceDrop / DropSeconds, 0f, 1f);
-                mission.Payload.Position = mission.Target + Vector3.Up * (.72f + FlightHeight * (1f - progress * progress));
+                float baseHeight = mission.Ability == Ability.Airstrike ? 1.664f : .78f;
+                mission.Payload.Position = mission.Target + Vector3.Up * (baseHeight + FlightHeight * (1f - progress * progress));
                 if (progress < 1f) continue;
                 mission.Landed = true;
+                Remove(ref mission.Marker);
                 if (mission.Ability == Ability.Airstrike)
                 {
                     Remove(ref mission.Payload);
-                    AreaDamage.Radial(units, grid, Factions.Blue, mission.Target, BlastRadius, 180f, .3f, padding, damageType: damageType);
-                    effects.Emit(mission.Target, BlastRadius, mission.Target + Vector3.Up, Factions.Blue);
+                    AreaDamage.Radial(units, grid, Factions.Blue, mission.Target, BlastRadius, BlastDamage, .3f, padding, damageType: damageType);
+                    effects.Emit(mission.Target, BlastRadius, mission.Target + Vector3.Up * 2f, Factions.Blue);
+                    effects.Emit(mission.Target, BlastRadius * .55f, mission.Target + Vector3.Up * 4f, Factions.Blue);
                     effects.EmitScorch(mission.Target, BlastRadius, units.Grounding?.Field);
                 }
                 else
@@ -150,7 +184,7 @@ internal sealed partial class BattleSupport : Node3D
                 else if (sinceDrop < DropSeconds + RepairSeconds + .55f)
                 {
                     foreach (var drone in mission.Drones)
-                        drone.Position = drone.Position.MoveToward(units.OnTerrain(new Vector3(drone.Position.X, mission.Target.Y, drone.Position.Z)), 4f * dt);
+                        drone.Position = drone.Position.MoveToward(units.OnTerrain(new Vector3(drone.Position.X, mission.Target.Y, drone.Position.Z)), 2f * dt);
                 }
                 else
                 {
@@ -164,6 +198,7 @@ internal sealed partial class BattleSupport : Node3D
             }
             if (mission.Plane == null && mission.Payload == null) missions.RemoveAt(i);
         }
+        repairBeams.VisibleInstanceCount = beamCount;
         SyncTrails();
     }
 
@@ -238,7 +273,7 @@ internal sealed partial class BattleSupport : Node3D
         return surface.Commit();
     }
 
-    private static void Repair(Mission mission, UnitState units, SpatialGrid grid, float dt, float padding)
+    private void Repair(Mission mission, UnitState units, SpatialGrid grid, float dt, float padding)
     {
         mission.RepairIn -= dt;
         if (mission.RepairIn <= 0f)
@@ -277,10 +312,34 @@ internal sealed partial class BattleSupport : Node3D
                 units.OnTerrain(mission.Target + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 2.8f);
             Vector3 hover = destination + Vector3.Up * 1.2f;
             var model = mission.Drones[drone];
-            model.Position = model.Position.MoveToward(hover, 15f * dt);
+            model.Position = model.Position.MoveToward(hover, DroneSpeed * dt);
             if (valid && model.Position.DistanceSquaredTo(hover) < 2.25f)
+            {
+                float before = units.Health[id];
                 units.RestoreHealth(id, 28f * dt);
+                if (units.Health[id] > before)
+                {
+                    Vector3 receiver = units.Position[id] + Vector3.Up *
+                        Mathf.Min(.8f, units.Catalog[units.Type[id]].Height * .65f);
+                    AddRepairBeam(model.Position - Vector3.Up * .14f, receiver);
+                }
+            }
         }
+    }
+
+    // =========================================================
+    // Pack only successful repair contacts into the bounded shared cone batch.
+    private void AddRepairBeam(Vector3 emitter, Vector3 receiver)
+    {
+        if (beamCount >= MaxActive * 3) return;
+        Vector3 direction = emitter - receiver;
+        float length = direction.Length();
+        if (length < .04f) return;
+        Vector3 y = direction / length;
+        Vector3 x = (Mathf.Abs(y.Y) > .99f ? Vector3.Forward : Vector3.Up).Cross(y).Normalized();
+        Vector3 z = x.Cross(y);
+        repairBeams.SetInstanceTransform(beamCount++, new Transform3D(
+            new Basis(x, y * length, z), (emitter + receiver) * .5f));
     }
 
     private static void Remove(ref MeshInstance3D model)

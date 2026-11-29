@@ -5,8 +5,8 @@ namespace MassiveRts;
 
 internal static class AirframeMeshes
 {
-    private static Mesh interceptor, bomber, support, repairDrone;
-    private enum Model { Interceptor, Bomber, Support, RepairDrone }
+    private static Mesh interceptor, bomber, support, repairDrone, repairPod;
+    private enum Model { Interceptor, Bomber, Support, RepairDrone, RepairPod }
     private static ShaderMaterial armor;
     internal static ShaderMaterial Armor => armor ??= new ShaderMaterial
     {
@@ -18,6 +18,7 @@ internal static class AirframeMeshes
 
     internal static Mesh Support => support ??= Build(Model.Support);
     internal static Mesh RepairDrone => repairDrone ??= Build(Model.RepairDrone);
+    internal static Mesh RepairPod => repairPod ??= Build(Model.RepairPod);
     internal static readonly Vector3 SupportWingtip = new(6f, 0f, -0.80f);
 
     private static Mesh Build(Model model)
@@ -122,6 +123,31 @@ internal static class AirframeMeshes
                 Block(side * 0.58f, -3.85f, 0.22f, 0.56f, 1.38f, 1.53f, Paint, 0.95f);
             }
             Block(0f, -0.20f, 1.02f, 2.65f, -0.93f, -0.72f, Steel, 0.52f);
+        }
+        else if (model == Model.RepairPod)
+        {
+            // Reinforced octagonal delivery capsule, landing skids and luminous lid.
+            Plate(new[] { new Vector2(-.75f,-1.02f), new Vector2(.75f,-1.02f),
+                new Vector2(1.02f,-.75f), new Vector2(1.02f,.75f),
+                new Vector2(.75f,1.02f), new Vector2(-.75f,1.02f),
+                new Vector2(-1.02f,.75f), new Vector2(-1.02f,-.75f) },
+                -.58f, .48f, Steel, .94f);
+            Block(0f, 0f, 1.55f, 1.55f, .40f, .71f, Paint, .94f);
+            Block(0f, 0f, .92f, .92f, .67f, .83f, Steel, 1f);
+            Block(0f, 0f, .69f, .19f, .80f, .86f, Trim, .85f);
+            Block(0f, 0f, .19f, .69f, .80f, .86f, Trim, .85f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Block(side * .78f, 0f, .42f, 1.90f, -.78f, -.48f, Steel, .65f);
+                Block(side * .95f, 0f, .23f, 1.18f, -.39f, .33f, Paint, .92f);
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    Block(side * .78f, end * .78f, .34f, .34f, -.55f, .58f, Steel, .93f);
+                    Block(side * .78f, end * .78f, .22f, .22f, .53f, .64f, Trim, .90f);
+                }
+            }
+            Block(0f, .98f, .66f, .13f, -.22f, .12f, Steel, .65f);
+            Block(0f, .99f, .44f, .10f, -.10f, .02f, Trim, .95f);
         }
         else if (model == Model.RepairDrone)
         {
