@@ -73,7 +73,7 @@ internal partial class UnitPlacementBar : PanelContainer
                 Stats(aircraft[i - catalog.Count].Health, aircraft[i - catalog.Count].Damage),
             (icon, i) =>
             {
-                if (i < catalog.Count) icon.SetOutline(catalog[i].Outline);
+                if (i < catalog.Count) icon.SetUnit(catalog.Definition(i));
                 else
                 {
                     var unit = aircraft[i - catalog.Count];
@@ -258,6 +258,75 @@ internal partial class UnitPlacementBar : PanelContainer
         private Texture2D texture;
         private bool textureUsesFactionColor;
         private bool wall;
+        private UnitDefinition previewUnit;
+        private bool previewAircraft;
+        private SubViewport previewViewport;
+        private Node3D previewModel;
+        private Color renderedTint;
+
+        internal void SetUnit(UnitDefinition unit)
+        {
+            SetOutline(UnitOutline.FromDefinition(unit, UnitOutline.EffectiveSize(unit)));
+            previewUnit = unit;
+            previewAircraft = false;
+            CustomMinimumSize = new Vector2(44, 0);
+            if (IsInsideTree()) RefreshMeshThumbnail();
+        }
+
+        public override void _Ready() => RefreshMeshThumbnail();
+
+        // Isolated, single-frame render. The viewport texture retains its last frame;
+        // no continuous rendering or battlefield camera/light dependencies.
+        private void RefreshMeshThumbnail()
+        {
+            if (previewUnit == null || !IsInsideTree()) return;
+            if (previewViewport != null && renderedTint == tint) return;
+            var visuals = UnitVisualConfig.Load();
+            Mesh mesh = previewAircraft ? AirSquadronVisuals.AircraftMesh(previewUnit, visuals)
+                : FacetedSoldierMeshes.CreatePlacementPreview(previewUnit, tint);
+            if (mesh == null) return;
+            if (previewViewport == null)
+            {
+                previewViewport = new SubViewport
+                {
+                    Size = new Vector2I(96, 96), OwnWorld3D = true, TransparentBg = true,
+                    RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+                    GuiDisableInput = true
+                };
+                AddChild(previewViewport);
+            }
+            if (previewModel != null)
+            {
+                previewViewport.RemoveChild(previewModel);
+                previewModel.QueueFree();
+            }
+            previewModel = new Node3D();
+            previewViewport.AddChild(previewModel);
+            if (previewAircraft)
+            {
+                var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                    UseColors = true, Mesh = mesh, InstanceCount = 1 };
+                batch.SetInstanceTransform(0, Transform3D.Identity);
+                batch.SetInstanceColor(0, tint);
+                previewModel.AddChild(new MultiMeshInstance3D { Multimesh = batch,
+                    MaterialOverride = AirSquadronVisuals.AircraftMaterial(previewUnit, visuals) });
+            }
+            else previewModel.AddChild(new MeshInstance3D { Mesh = mesh });
+            Aabb bounds = mesh.GetAabb();
+            Vector3 center = bounds.Position + bounds.Size * 0.5f;
+            float extent = Mathf.Max(0.1f, bounds.Size.Length());
+            var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
+                Size = extent * 1.12f, Near = 0.01f, Far = extent * 8f + 10f };
+            previewModel.AddChild(camera);
+            camera.Position = center + new Vector3(1f, 0.85f, previewAircraft ? 1f : -1f).Normalized() * (extent * 2f + 1f);
+            camera.LookAt(center, Vector3.Up);
+            camera.MakeCurrent();
+            var light = new DirectionalLight3D { RotationDegrees = new Vector3(-55f, -35f, 0f), LightEnergy = 1.2f };
+            previewModel.AddChild(light);
+            renderedTint = tint;
+            previewViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            QueueRedraw();
+        }
 
         internal void SetTexture(Texture2D value, bool useFactionColor = false)
         {
@@ -271,6 +340,10 @@ internal partial class UnitPlacementBar : PanelContainer
         {
             if (unit.AircraftIcon != null) SetTexture(unit.AircraftIcon, useFactionColor: true);
             else SetOutline(UnitOutline.FromDefinition(unit, UnitOutline.EffectiveSize(unit)));
+            previewUnit = unit;
+            previewAircraft = true;
+            CustomMinimumSize = new Vector2(44, 0);
+            if (IsInsideTree()) RefreshMeshThumbnail();
         }
 
         internal void SetWall()
@@ -284,6 +357,7 @@ internal partial class UnitPlacementBar : PanelContainer
         internal void SetColor(Color color)
         {
             tint = color;
+            if (IsInsideTree()) RefreshMeshThumbnail();
             QueueRedraw();
         }
 
@@ -315,6 +389,12 @@ internal partial class UnitPlacementBar : PanelContainer
 
         public override void _Draw()
         {
+            if (previewViewport != null)
+            {
+                float side = Mathf.Min(Size.X, Size.Y);
+                DrawTextureRect(previewViewport.GetTexture(), new Rect2((Size - Vector2.One * side) * 0.5f, Vector2.One * side), false);
+                return;
+            }
             Color edge = tint.Lerp(Colors.White, 0.58f);
             if (texture != null)
             {
