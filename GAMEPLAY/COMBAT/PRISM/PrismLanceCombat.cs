@@ -121,7 +121,10 @@ internal static class PrismLanceCombat
         for (int i = 0; i < count; i++)
         {
             int victim = closest[i].Id;
-            units.Damage(victim, damage * ElevationCombat.AgainstUnit(units, shooter, victim), type.UnitDamageType, attacker: shooter);
+            float elevation = ElevationCombat.AgainstUnit(units, shooter, victim);
+            var extras = units.Catalog.WeaponExtras(units.Type[shooter]);
+            units.WeaponHit(victim, damage * elevation, type.UnitDamageType, extras,
+                extras.Secondary > 0 && type.Damage > 0 ? damage / type.Damage * elevation : 1f, attacker: shooter);
         }
     }
 }

@@ -7,6 +7,8 @@ public partial class BenchmarkConfig : Resource
 {
     public const float TargetingStepSeconds = 1f / 30f;
 
+    [Export] public WeaponDamageExtras AirstrikeDamageExtras { get; set; }
+
     [ExportGroup("Scheduling")]
     [Export] public int MaxSoldiers { get; set; } = 100000;
     [Export] public int SpawnPerFrame { get; set; } = 4000;

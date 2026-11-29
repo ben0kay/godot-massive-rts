@@ -105,6 +105,9 @@ public partial class UnitDefinition : Resource
     // -1 uses the damage-type matchup, 0–1000 replaces it for this target category.
     [Export(PropertyHint.Range, "-1,1000,1")] public float UnitDamagePercent { get; set; } = -1f;
     [Export(PropertyHint.Range, "-1,1000,1")] public float StructureDamagePercent { get; set; } = -1f;
+    [Export] public WeaponDamageExtras DamageExtras { get; set; }
+    [Export] public WeaponDamageExtras TurretDamageExtras { get; set; }
+    [Export] public WeaponDamageExtras InterceptorDamageExtras { get; set; }
     [Export] public string DamageType { get; set; } = "Standard";
     [Export] public TargetCategory AllowedTargets { get; set; } = TargetCategory.Units;
     [Export] public TargetPreference PreferredTarget { get; set; }

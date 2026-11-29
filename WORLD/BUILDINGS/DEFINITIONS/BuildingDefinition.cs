@@ -19,6 +19,7 @@ public partial class BuildingDefinition : Resource
     // Deprecated serialized fields retained for loading older definitions.
     [Export] public string ArmourClass { get; set; } = "Fortified";
     [Export(PropertyHint.Range, "0,1,0.01")] public float Armour { get; set; }
+    [Export] public WeaponDamageExtras DamageExtras { get; set; }
     [Export] public string DamageType { get; set; } = "Standard";
     // Beam weapons deal Damage per second, with recovery equal to 1 / ShotsPerSecond.
     [Export] public float Damage { get; set; } = 12f;

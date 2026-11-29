@@ -10,7 +10,11 @@ public static class AreaDamage
         in UnitStats type, Vector2 direction, float separationGap, float tolerance, float movementPadding, ObstacleField obstacles = null)
     {
         Vector3 origin = units.Position[attacker];
-        units.Damage(primary, type.AgainstUnits(type.Damage) * units.DamageMultiplier(attacker) * ElevationCombat.AgainstUnit(units, attacker, primary), type.UnitDamageType, melee: true, attacker: attacker);
+        var extras = units.Catalog.WeaponExtras(units.Type[attacker]);
+        float multiplier = units.DamageMultiplier(attacker);
+        float primaryElevation = ElevationCombat.AgainstUnit(units, attacker, primary);
+        units.WeaponHit(primary, type.AgainstUnits(type.Damage) * multiplier * primaryElevation,
+            type.UnitDamageType, extras, extras.Secondary > 0f ? type.AgainstUnits(1f) * multiplier * primaryElevation : 1f, melee: true, attacker: attacker);
         int limit = type.CleaveMaxAdditionalTargets;
         if (direction == Vector2.Zero || type.CleaveSecondaryFraction <= 0f || limit == 0) return;
 
@@ -52,16 +56,18 @@ public static class AreaDamage
         for (int index = 0; index < count; index++)
         {
             int victim = victims[index];
-            float damage = type.AgainstUnits(secondaryDamage) * ElevationCombat.AgainstUnit(units, attacker, victim);
-            units.Damage(victim, damage, type.UnitDamageType, melee: true, attacker: attacker);
+            float elevation = ElevationCombat.AgainstUnit(units, attacker, victim);
+            float damage = type.AgainstUnits(secondaryDamage) * elevation;
+            units.WeaponHit(victim, damage, type.UnitDamageType, extras,
+                extras.Secondary > 0f ? type.AgainstUnits(type.CleaveSecondaryFraction) * units.DamageMultiplier(attacker) * elevation : 1f, melee: true, attacker: attacker);
         }
     }
 
     // Reusable impact circle. Caller supplies maximum displacement since the grid rebuild.
-    public static int Radial(UnitState units, SpatialGrid grid, int sourceFaction, Vector3 impact,
+    internal static int Radial(UnitState units, SpatialGrid grid, int sourceFaction, Vector3 impact,
         float radius, float damage, float edgeDamageFraction, float movementPadding, ObstacleField cover = null, int damageType = 0, bool melee = false,
         Vector3? protectedDomeCenter = null, float protectedDomeRadius = 0f,
-        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1)
+        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null)
     {
         if (!float.IsFinite(radius) || radius <= 0f || damage <= 0f) return 0;
         int kills = 0;
@@ -89,9 +95,10 @@ public static class AreaDamage
             bool direct = id == directVictim;
             if ((!direct && distanceSquared > radiusSquared) || cover?.BlocksSight(impact, units.Position[id]) == true) continue;
             float fraction = Mathf.Min(1f, Mathf.Sqrt(distanceSquared) / radius);
-            float amount = damage * Mathf.Lerp(1f, edge, fraction);
+            float scale = Mathf.Lerp(1f, edge, fraction);
+            float amount = damage * scale;
             if (!heavyProjectile)
-                units.Damage(id, amount, damageType, melee, attacker: attacker);
+                units.WeaponHit(id, amount, damageType, extras, scale, melee, direction: ObstacleField.Xz(offset), attacker: attacker, source: source);
             else
             {
                 Vector2 away = ObstacleField.Xz(offset);
@@ -99,8 +106,8 @@ public static class AreaDamage
                 if (direction.LengthSquared() < .000001f) direction = direct ? away : flatImpact;
                 Vector2 impulse = direct ? flatImpact : direction.Normalized() *
                     Mathf.Lerp(.18f, .60f, flatImpact.Length()) * Mathf.Lerp(1f, .35f, fraction);
-                units.Damage(id, amount, damageType, melee, direction,
-                    direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse);
+                units.WeaponHit(id, amount, damageType, extras, scale, melee, direction,
+                    direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse, source);
             }
             if (units.Health[id] <= 0f) kills++;
         }

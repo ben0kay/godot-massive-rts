@@ -139,9 +139,18 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             weaponDetail.RemoveChild(child);
             child.QueueFree();
         }
-        AddWeapon(unit.Damage, unit.DamageType, units.Catalog.IndependentPrimary(type).HasValue ? "Cannon" : "");
+        if (units.Catalog.IndependentPrimary(type) is { } primary)
+            AddWeapon(primary.Weapon.Damage, primary.Weapon.DamageType, "Cannon", primary.Weapon.Extras);
+        else
+        {
+            var mounts = units.Catalog.PrimaryRockets(type);
+            if (mounts.Length == 0) AddWeapon(unit.Damage, unit.DamageType, "", units.Catalog.WeaponExtras(type));
+            else
+                for (int i = 0; i < mounts.Length; i++)
+                    AddWeapon(mounts[i].Damage, mounts[i].DamageType, $"Mount {i + 1}", mounts[i].Extras);
+        }
         if (units.Catalog.RoofWeaponFor(type) is { } roof)
-            AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun");
+            AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun", roof.Weapon.Extras);
         foreach (var damageType in Enum.GetValues<WeaponDamageType>())
         {
             float modifier = unit.Resistances.Modifier((int)damageType);
@@ -169,7 +178,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     // =========================================================
     // Reuse type tiles and counters. Called on selection changes or the existing
     // throttled live-command refresh, never once per soldier per frame.
-    private void AddWeapon(float amount, int type, string weapon)
+    private void AddWeapon(float amount, int type, string weapon, WeaponHitExtras extras = default)
     {
         var damageType = (WeaponDamageType)type;
         if (damageType == WeaponDamageType.None) return;
@@ -180,6 +189,10 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         string prefix = weapon.Length > 0 ? $"{weapon} · " : "";
         row.AddChild(TacticalHudStyle.Label($"{prefix}{amount:0.##} {damageType}", 12,
             DamageTypePresentation.Colour(damageType)));
+        if (extras.Secondary > 0f) AddWeapon(extras.Secondary, extras.SecondaryType, "Secondary");
+        if (extras.Effects == null) return;
+        foreach (var effect in extras.Effects)
+            weaponDetail.AddChild(TacticalHudStyle.Label($"{effect.Kind} · {effect.Chance:P0}", 12, TacticalHudStyle.Silver));
     }
 
     private void RefreshGroup(UnitState units, HashSet<int> selected)

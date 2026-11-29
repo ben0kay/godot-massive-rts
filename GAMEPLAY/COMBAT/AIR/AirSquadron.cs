@@ -19,6 +19,7 @@ public partial class AirSquadron : Node3D
         internal UnitDefinition Unit;
         internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage;
         internal DamageResistances Resistances;
+        internal WeaponHitExtras WeaponExtras;
         internal int DamageType;
         internal int BombType, BombsRemaining;
         internal Vector2? BombOrder, LockedBombPoint;
@@ -44,6 +45,7 @@ public partial class AirSquadron : Node3D
     private float boundary, clearance;
     private float elapsed;
     private DamageRules damageRules;
+    private DamageOverTimeTargets weaponEffects;
     private int blueAlive, redAlive, crashingCount;
     private MuzzleSmoke crashSmoke;
     private float crashAftermath;
@@ -108,6 +110,7 @@ public partial class AirSquadron : Node3D
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
                 Damage = unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Explosive : WeaponDamageType.Energy),
                 Resistances = new DamageResistances(unit.DamageResistancePercent),
+                WeaponExtras = unit.DamageExtras?.Compile() ?? default,
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
                 Heading = heading, Forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)),
                 AltitudeOffset = offset, Reacquire = (id % 12) * 0.015f
@@ -119,6 +122,7 @@ public partial class AirSquadron : Node3D
     {
         elapsed += delta;
         if (HasCrashes) AdvanceCrashes(delta, ground, groundGrid, impacts);
+        weaponEffects?.Step(this, delta);
         grid.Rebuild(fighters);
         if (HasInterceptorEffects || (ground?.InterceptorIds != null && blueAlive + redAlive > 0))
         {
@@ -209,7 +213,7 @@ public partial class AirSquadron : Node3D
 
             fighter.TracerEnd = enemy.Position;
             fighter.TracerLife = 0.075f;
-            ApplyDamage(target, fighter.Damage, fighter.DamageType);
+            ApplyDamage(target, fighter.Damage, fighter.DamageType, fighter.WeaponExtras);
             if (enemy.Health > 0f && enemy.EvadeCooldown <= 0f)
             {
                 enemy.Evade = 0.22f;
@@ -335,7 +339,7 @@ public partial class AirSquadron : Node3D
         point = point.Clamp(Vector2.One * -boundary, Vector2.One * boundary);
         float groundY = terrain?.At(point.X, point.Y) ?? 0f;
         if (!projectiles.LaunchFrom(fighter.Position - Vector3.Up * 0.35f, new Vector3(point.X, groundY, point.Y),
-            fighter.Faction, fighter.BombType, fighter.Damage, fighter.DamageType)) return;
+            fighter.Faction, fighter.BombType, fighter.Damage, fighter.DamageType, extras: fighter.WeaponExtras)) return;
         fighter.ShotDelay = fighter.ShotInterval;
         if (--fighter.BombsRemaining == 0)
         {
@@ -359,17 +363,28 @@ public partial class AirSquadron : Node3D
         if (target < 0) return false;
         interceptors ??= new InterceptorLauncher(this);
         return interceptors.TryLaunch(muzzle, Vector3.Up, target, source.Faction,
-            stats.Damage, stats.DamageType, stats.AirDefense.VisualScale, source);
+            stats.Damage, stats.DamageType, stats.AirDefense.VisualScale, source, stats.Extras);
     }
 
-    internal void ApplyDamage(int target, float damage, int damageType)
+    internal bool IsAlive(int target) => (uint)target < (uint)fighters.Length && fighters[target].Health > 0f;
+
+    internal void ApplyDamage(int target, float damage, int damageType, WeaponHitExtras extras = default,
+        StructureHealth source = null)
     {
         ref var enemy = ref fighters[target];
         if (enemy.Health <= 0f) return;
         float previous = enemy.Health;
         enemy.Health -= enemy.Resistances.Resolve(damage, damageType);
+        if (extras.Secondary > 0f) enemy.Health -= enemy.Resistances.Resolve(extras.Secondary, extras.SecondaryType);
         armyStatistics[enemy.Faction].Health += (double)Mathf.Max(0f, enemy.Health) - previous;
         if (enemy.Health <= 0f) BeginCrash(ref enemy, target);
+        else if (enemy.Health < previous && extras.Effects != null)
+        {
+            weaponEffects ??= new DamageOverTimeTargets();
+            foreach (var effect in extras.Effects)
+                if ((effect.Targets & WeaponEffectTargets.Aircraft) != 0 && effect.Kind != WeaponEffectKind.Knockback && weaponEffects.Roll(effect.Chance))
+                    weaponEffects.Apply(target, effect, source);
+        }
     }
 
     internal void SyncVisuals()

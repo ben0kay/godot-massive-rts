@@ -11,6 +11,7 @@ public sealed class ProjectileSystem
     private readonly float[] elapsed, duration, arc, damage;
     private readonly byte[] sourceFaction;
     private int[] attackers;
+    private WeaponHitExtras[] weaponExtras;
     private readonly int[] damageTypes;
     private readonly float[] forestDeflection;
     private uint shotRandom = 0x9E3779B9u;
@@ -156,6 +157,7 @@ public sealed class ProjectileSystem
         int projectile = type.ProjectileType;
         float shotDamage = type.Damage;
         int damageType = type.DamageType;
+        var extras = units.Catalog.WeaponExtras(units.Type[shooter]);
         Vector3 muzzle = units.Position[shooter] + Vector3.Up * (type.Height * 0.5f);
         var primary = units.Catalog.IndependentPrimary(units.Type[shooter]);
         Transform3D turretPose = default;
@@ -166,6 +168,7 @@ public sealed class ProjectileSystem
             projectile = turret.Weapon.Projectile;
             shotDamage = turret.Weapon.Damage;
             damageType = turret.Weapon.DamageType;
+            extras = turret.Weapon.Extras;
         }
         else if (mounts.Length > 0)
         {
@@ -175,6 +178,7 @@ public sealed class ProjectileSystem
             projectile = mount.Projectile;
             shotDamage = mount.Damage;
             damageType = mount.DamageType;
+            extras = mount.Extras;
         }
         else if (type.Outline.IsChevron)
         {
@@ -191,7 +195,10 @@ public sealed class ProjectileSystem
         bool launched = LaunchFrom(muzzle, aim, units.Faction[shooter], projectile,
             (againstStructure ? type.AgainstStructures(shotDamage) : type.AgainstUnits(shotDamage)) * units.DamageMultiplier(shooter),
             damageType, attacker: shooter,
-            groundUnits: units, intendedUnit: intendedUnit, intendedStructure: intendedStructure);
+            groundUnits: units, intendedUnit: intendedUnit, intendedStructure: intendedStructure,
+            extras: extras,
+            extraScale: extras.Secondary > 0f
+                ? (againstStructure ? type.AgainstStructures(1f) : type.AgainstUnits(1f)) * units.DamageMultiplier(shooter) : 1f);
         if (launched)
         {
             units.RevealFromTrench(shooter);
@@ -233,7 +240,8 @@ public sealed class ProjectileSystem
     }
 
     internal bool LaunchFrom(Vector3 muzzle, Vector3 aim, byte faction, int projectileType, float amount, int damageType, ObstacleRectangle? firingFootprint = null, StructureHealth firingTower = null, int attacker = -1,
-        UnitState groundUnits = null, int intendedUnit = -1, StructureHealth intendedStructure = null)
+        UnitState groundUnits = null, int intendedUnit = -1, StructureHealth intendedStructure = null,
+        WeaponHitExtras extras = default, float extraScale = 1f)
     {
         if (Count == Position.Length) { Dropped++; return false; }
         ProjectileFlight flight = catalog.Flight(projectileType);
@@ -262,9 +270,13 @@ public sealed class ProjectileSystem
         // Snapshot direct-fire damage before flight, including any subsequent splash.
         if (directGroundFire && attacker >= 0)
         {
-            if (intendedStructure != null) amount *= ElevationCombat.AgainstStructure(groundUnits, attacker, intendedStructure);
-            else if (intendedUnit >= 0) amount *= ElevationCombat.AgainstUnit(groundUnits, attacker, intendedUnit);
+            float elevation = intendedStructure != null ? ElevationCombat.AgainstStructure(groundUnits, attacker, intendedStructure)
+                : intendedUnit >= 0 ? ElevationCombat.AgainstUnit(groundUnits, attacker, intendedUnit) : 1f;
+            amount *= elevation;
+            extraScale *= elevation;
         }
+        if (extras.Enabled) weaponExtras ??= new WeaponHitExtras[Position.Length];
+        if (weaponExtras != null) weaponExtras[i] = extras with { Secondary = extras.Secondary * extraScale };
         damage[i] = amount;
         forestDeflection[i] = 0f;
         damageTypes[i] = damageType;
@@ -331,7 +343,8 @@ public sealed class ProjectileSystem
                 if (elapsed[i] >= duration[i])
                 {
                     float before = structure.Health;
-                    structure.Damage(damage[i], damageTypes[i]);
+                    var extras = weaponExtras?[i] ?? default;
+                    units.WeaponHit(structure, damage[i], damageTypes[i], extras, source: firingTowers?[i]);
                     Vector3 ground = next;
                     ground.Y = units.Grounding?.Field?.At(next.X, next.Z) ?? 0f;
                     rings?.Emit(ground, flight.ExplosionRadius, next, sourceFaction[i],
@@ -395,8 +408,8 @@ public sealed class ProjectileSystem
                             Vector3 ricochetSize = rings != null ? catalog.RicochetSize(Type[i]) : Vector3.Zero;
                             float shieldBefore = ricochetSize != Vector3.Zero ? units.Shields?.Amount(victim) ?? 0f : 0f;
                             if (catalog.DomeWeight(Type[i]) == ProjectileWeight.Heavy)
-                                units.Damage(victim, damage[i], damageTypes[i], heavyDirection: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment));
-                            else units.Damage(victim, damage[i], damageTypes[i], attacker: (attackers?[i] ?? 0) - 1);
+                                units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment), source: firingTowers?[i]);
+                            else units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), attacker: (attackers?[i] ?? 0) - 1, source: firingTowers?[i]);
                             if (rings != null)
                             {
                                 Vector3 contact = Position[i] + segment * Mathf.Clamp(contactFraction, 0f, 1f);
@@ -462,7 +475,7 @@ public sealed class ProjectileSystem
         int kills = AreaDamage.Radial(units, grid, sourceFaction[index], impact, flight.ExplosionRadius,
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
-            trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1);
+            trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         Vector3 burstOrigin = impact;
         impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
@@ -516,7 +529,7 @@ public sealed class ProjectileSystem
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             protectedDomeCenter: dome.Center, protectedDomeRadius: dome.Radius,
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
-            trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1);
+            trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         rings?.Emit(point, flight.ExplosionRadius, point, sourceFaction[index]);
     }
@@ -551,6 +564,11 @@ public sealed class ProjectileSystem
         {
             firingTowers[index] = firingTowers[last];
             firingTowers[last] = null;
+        }
+        if (weaponExtras != null)
+        {
+            weaponExtras[index] = weaponExtras[last];
+            weaponExtras[last] = default;
         }
         if (index == last) return;
         Position[index] = Position[last]; Direction[index] = Direction[last];

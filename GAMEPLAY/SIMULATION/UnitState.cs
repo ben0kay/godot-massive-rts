@@ -105,10 +105,73 @@ public sealed class UnitState
 
     internal bool IsCombatant(int id) => Health[id] > 0f && !IsRetreating(id);
 
-    private void CreditKill(int attacker, int victim)
+    private DamageOverTimeTargets weaponEffects;
+    internal void StepWeaponEffects(float delta, ShockwaveRenderer visuals)
+    {
+        if (weaponEffects == null) return;
+        weaponEffects.Step(this, delta);
+        visuals?.SampleLivingBurns(weaponEffects, this, delta);
+    }
+
+    internal void ApplyLegacyBurn(int target, in BurningStats burn, StructureHealth source)
+    {
+        weaponEffects ??= new DamageOverTimeTargets();
+        if (weaponEffects.Roll(burn.Chance, legacy: true))
+            weaponEffects.Apply(target, new CompiledWeaponEffect(WeaponEffectKind.Burning, burn.Chance,
+                burn.DamagePerSecond, burn.Duration, burn.Interval, 0f), source);
+    }
+
+    internal void WeaponHit(StructureHealth target, float primary, int type, in WeaponHitExtras extras,
+        float scale = 1f, StructureHealth source = null)
+    {
+        float before = target.Health;
+        target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType);
+        if (target.Destroyed || target.Health >= before || extras.Effects == null) return;
+        weaponEffects ??= new DamageOverTimeTargets();
+        foreach (var effect in extras.Effects)
+            if ((effect.Targets & WeaponEffectTargets.Structures) != 0 && effect.Kind != WeaponEffectKind.Knockback && weaponEffects.Roll(effect.Chance))
+                weaponEffects.Apply(-1, effect, source, structure: target);
+    }
+
+    internal void WeaponHit(int target, float primary, int type, in WeaponHitExtras extras, float scale = 1f,
+        bool melee = false, Vector2 direction = default, float heavyStrength = 0f, int attacker = -1,
+        Vector2 deathImpulse = default, StructureHealth source = null)
+    {
+        if (!extras.Enabled)
+        {
+            Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse);
+            return;
+        }
+        if ((uint)target >= (uint)Count || !IsCombatant(target)) return;
+        float before = Health[target];
+        bool shielded = Shields?.IsProtecting(target) == true;
+        Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse,
+            extras.Secondary * scale, extras.SecondaryType);
+        if (!IsCombatant(target) || Health[target] >= before || extras.Effects == null) return;
+        weaponEffects ??= new DamageOverTimeTargets();
+        bool reacted = heavyStrength > 0f || shielded;
+        foreach (var effect in extras.Effects)
+        {
+            if ((effect.Targets & WeaponEffectTargets.Soldiers) == 0 || !weaponEffects.Roll(effect.Chance)) continue;
+            if (effect.Kind == WeaponEffectKind.Knockback)
+            {
+                if (reacted) continue;
+                float tier = Catalog[Type[target]].SizeTier;
+                var impact = HitFeedback?.HeavyImpact;
+                Vector2 away = direction != Vector2.Zero ? direction : (uint)attacker < (uint)Count
+                    ? ObstacleField.Xz(Position[target] - Position[attacker]) : Vector2.Zero;
+                if (impact?.IncludesTier(tier) == true && away != Vector2.Zero)
+                    impact.Register(this, target, tier, away, effect.Strength);
+                reacted = true;
+            }
+            else weaponEffects.Apply(target, effect, source, attacker);
+        }
+    }
+
+    private void CreditKill(int attacker, int victim, bool creditInactiveAttacker = false)
     {
         if ((!VeterancyEnabled && LiveOrders == null) || (uint)attacker >= (uint)Count ||
-            !IsCombatant(attacker) || Faction[attacker] == Faction[victim]) return;
+            (!creditInactiveAttacker && !IsCombatant(attacker)) || Faction[attacker] == Faction[victim]) return;
         kills ??= new int[Health.Length];
         int total = ++kills[attacker];
         if (!VeterancyEnabled) return;
@@ -399,7 +462,7 @@ public sealed class UnitState
     }
 
     public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1, Vector2 deathImpulse = default,
-        float secondaryDamage = 0f, int secondaryType = 0)
+        float secondaryDamage = 0f, int secondaryType = 0, bool creditInactiveAttacker = false)
     {
         if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
@@ -424,7 +487,7 @@ public sealed class UnitState
         if (ArmyStatistics != null) ArmyStatistics[Faction[id]].Health -= previous - Health[id];
         if (Health[id] == 0)
         {
-            CreditKill(attacker, id);
+            CreditKill(attacker, id, creditInactiveAttacker);
             RecordDeath(id, deathImpulse);
         }
         else if (Health[id] < previous)

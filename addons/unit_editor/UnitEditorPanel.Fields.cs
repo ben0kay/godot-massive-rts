@@ -141,6 +141,13 @@ public partial class UnitEditorPanel
         DamageTypeField(nameof(Unit.DamageType), Unit.DamageType, value => Unit.DamageType = value,
             Unit.AllowedTargets == TargetCategory.None, Unit.Style == AttackStyle.Melee ? WeaponDamageType.Melee :
                 Unit.Projectile?.ExplodesOnImpact == true ? WeaponDamageType.Explosive : WeaponDamageType.Energy);
+        DamageExtrasPicker(nameof(Unit.DamageExtras), Unit.DamageExtras, value => Unit.DamageExtras = value);
+        if (Unit.Id == RuntimeUnitCatalog.DreadnaughtId)
+            DamageExtrasPicker(nameof(Unit.TurretDamageExtras), Unit.TurretDamageExtras, value => Unit.TurretDamageExtras = value,
+                "Minigun damage and effects");
+        if (Unit.Id == RuntimeUnitCatalog.InterceptorId)
+            DamageExtrasPicker(nameof(Unit.InterceptorDamageExtras), Unit.InterceptorDamageExtras,
+                value => Unit.InterceptorDamageExtras = value, "Interceptor missile damage and effects");
         Number(nameof(Unit.UnitDamagePercent), "Damage vs units", () => Unit.UnitDamagePercent,
             v => Unit.UnitDamagePercent = v, -1, 1000, 1, "%", tooltip: "−1 uses full base damage. Otherwise this is a percentage of base damage.");
         Number(nameof(Unit.StructureDamagePercent), "Damage vs structures", () => Unit.StructureDamagePercent,
@@ -345,6 +352,7 @@ public partial class UnitEditorPanel
         DamageTypeField(nameof(defense.DamageType), defense.DamageType, value => defense.DamageType = value,
             !aa && !defense.AttacksSoldiers, aa || defense.Projectile?.ExplodesOnImpact == true
                 ? WeaponDamageType.Explosive : defense.Projectile == null ? WeaponDamageType.Energy : WeaponDamageType.Kinetic);
+        DamageExtrasPicker(nameof(defense.DamageExtras), defense.DamageExtras, value => defense.DamageExtras = value);
         bool beam = !aa && defense.Projectile == null;
         Number(nameof(defense.Damage), beam ? "Beam damage per second" : "Damage",
             () => defense.Damage, value => defense.Damage = value, 0, 100000, 0.1, "");
@@ -526,6 +534,25 @@ public partial class UnitEditorPanel
         var input = new LineEdit { Text = value };
         input.TextChanged += text => { set(text); MarkEdited(); };
         Row(label, input);
+    }
+
+    private void DamageExtrasPicker(string key, WeaponDamageExtras extras, Action<WeaponDamageExtras> set, string label = "Secondary damage and effects")
+    {
+        represented.Add(key);
+        var picker = new EditorResourcePicker { BaseType = nameof(WeaponDamageExtras), EditedResource = extras };
+        Row(label, picker, "Create or select a resource, then edit its fields in Inspector.");
+        picker.ResourceChanged += value => { set(value as WeaponDamageExtras); MarkEdited(); };
+        picker.ResourceSelected += (value, _) =>
+        {
+            if (value is not WeaponDamageExtras selected) return;
+            // Edit a local draft so changing an embedded resource can be saved with the entity.
+            var editable = (WeaponDamageExtras)selected.Duplicate(true);
+            editable.ResourcePath = "";
+            set(editable);
+            picker.EditedResource = editable;
+            MarkEdited();
+            EditorInterface.Singleton.EditResource(editable);
+        };
     }
 
     private void DamageTypeField(string key, string value, Action<string> set, bool allowNone, WeaponDamageType fallback)

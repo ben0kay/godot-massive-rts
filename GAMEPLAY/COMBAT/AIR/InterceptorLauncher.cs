@@ -23,6 +23,7 @@ internal sealed class InterceptorLauncher
         internal float Age, BurstAge, TrailAge, Damage, Scale;
         internal int DamageType;
         internal StructureHealth Source;
+        internal WeaponHitExtras Extras;
         internal bool Bursting;
         internal float DeflectTime;
     }
@@ -39,11 +40,11 @@ internal sealed class InterceptorLauncher
     internal bool HasCapacity => count < Capacity;
 
     internal bool TryLaunch(Vector3 muzzle, Vector3 direction, int target, byte faction,
-        float damage, int type, float scale = 1f, StructureHealth source = null)
+        float damage, int type, float scale = 1f, StructureHealth source = null, WeaponHitExtras extras = default)
     {
         if (!HasCapacity || target < 0) return false;
         missiles[count++] = new Missile { Position = muzzle, Direction = direction, Target = target,
-            Faction = faction, Damage = damage, DamageType = type, Scale = scale, Source = source,
+            Faction = faction, Damage = damage, DamageType = type, Scale = scale, Source = source, Extras = extras,
             TrailNear = muzzle, TrailFar = muzzle };
         return true;
     }
@@ -126,7 +127,7 @@ internal sealed class InterceptorLauncher
             if (hit <= 1f && hit <= surface)
             {
                 missile.Position += travel * hit;
-                owner.ApplyDamage(contact, missile.Damage, missile.DamageType);
+                owner.ApplyDamage(contact, missile.Damage, missile.DamageType, missile.Extras, missile.Source);
                 if (fighters[contact].Health <= 0f && missile.Source != null) missile.Source.Kills++;
                 missile.Bursting = true;
             }
@@ -178,7 +179,9 @@ internal sealed class InterceptorLauncher
             var pose = LocalPose(height);
             Vector3 muzzle = ground.Position[id] + Vector3.Up * (height * 0.5f) +
                 basis * (pose * new Vector3(0f, 0f, -height));
-            TryLaunch(muzzle, -(basis * pose.Basis.Z), target, faction, 26f * boost, damageType);
+            var extras = ground.Catalog.InterceptorExtras;
+            TryLaunch(muzzle, -(basis * pose.Basis.Z), target, faction, 26f * boost, damageType,
+                extras: extras with { Secondary = extras.Secondary * boost });
         }
     }
 

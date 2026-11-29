@@ -893,7 +893,7 @@ public partial class BenchmarkArena : Node3D
                 }
                 if (battleSupport?.Active == true)
                     battleSupport.Step(units, grid, shockwaves, Config.TickSeconds,
-                        2f * (units.MaximumTravelSpeed * Config.TickSeconds + separationPushPerStep), supportDamageType);
+                        2f * (units.MaximumTravelSpeed * Config.TickSeconds + separationPushPerStep), supportDamageType, supportDamageExtras);
                 accumulator -= Config.TickSeconds;
                 steps++;
                 if (offenseBattleEnded) { accumulator = 0; break; }
@@ -1106,6 +1106,7 @@ public partial class BenchmarkArena : Node3D
             defenseSystem?.StepAir(airSquadron, projectiles, dt);
             units.HitFeedback?.Advance(units, dt);
             units.RangedRecoil?.Advance(units, dt);
+            units.StepWeaponEffects(dt, shockwaves);
             defenseSystem?.Step(units, grid, BattleSight, projectiles, dt, acquisitionStep, targetingStepSeconds);
             combatMs += Elapsed(start);
         }

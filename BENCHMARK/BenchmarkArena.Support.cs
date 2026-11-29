@@ -11,6 +11,7 @@ public partial class BenchmarkArena
     private VBoxContainer supportControls;
     private Label supportStatus;
     private int supportDamageType;
+    private WeaponHitExtras supportDamageExtras;
 
     private void AddSupportControls(CanvasLayer layer)
     {
@@ -62,6 +63,7 @@ public partial class BenchmarkArena
             battleSupport = new BattleSupport();
             AddChild(battleSupport);
             supportDamageType = (int)WeaponDamageType.Explosive;
+            supportDamageExtras = Config.AirstrikeDamageExtras?.Compile() ?? default;
         }
         if (!battleSupport.Call(ability, units.OnTerrain(point), BattleBoundary, units.Grounding?.Field))
         {

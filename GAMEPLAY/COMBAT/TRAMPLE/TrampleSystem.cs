@@ -225,7 +225,9 @@ public sealed class TrampleSystem
             Vector2 contactPosition = origin + charge.Heading * contact;
             damage = type.AgainstUnits(damage) * units.DamageMultiplier(id)
                 * ElevationCombat.AtTrampleContact(units, contactPosition, defender);
-            units.Damage(defender, damage, type.UnitDamageType, melee: true, attacker: id);
+            var extras = units.Catalog.WeaponExtras(units.Type[id]);
+            units.WeaponHit(defender, damage, type.UnitDamageType, extras, extras.Secondary > 0 && type.Damage > 0
+                ? damage / type.Damage : 1f, melee: true, direction: charge.Heading, attacker: id);
             if (units.Health[defender] < previousHealth)
             {
                 units.HitFeedback?.OnAttack(units, id);

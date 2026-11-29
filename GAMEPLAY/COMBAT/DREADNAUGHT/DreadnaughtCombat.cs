@@ -245,7 +245,8 @@ internal partial class DreadnaughtCombat : Node3D
         Vector3 muzzle = mount + Vector3.Forward.Rotated(Vector3.Up, gun.Yaw) * barrelLength;
         if (!indirect && obstacles?.BlocksSight(muzzle, aim) == true) return;
         if (projectiles.LaunchFrom(muzzle, aim, units.Faction[id], projectile,
-            (rocket ? cannon.Damage : settings.Damage) * units.DamageMultiplier(id), rocket ? cannon.DamageType : (int)WeaponDamageType.Kinetic, attacker: id, groundUnits: units, intendedUnit: target))
+            (rocket ? cannon.Damage : settings.Damage) * units.DamageMultiplier(id), rocket ? cannon.DamageType : (int)WeaponDamageType.Kinetic, attacker: id, groundUnits: units, intendedUnit: target,
+            extras: rocket ? cannon.Extras : units.Catalog.DreadnaughtGunExtras, extraScale: units.DamageMultiplier(id)))
         {
             units.HitFeedback?.OnAttack(units, id);
             var definition = units.Catalog.Definition(units.Type[id]);
@@ -288,7 +289,9 @@ internal partial class DreadnaughtCombat : Node3D
                 hull.NextContact[victim] = time + stats.Interval;
                 float damage = stats.AgainstUnits(stats.Damage) * units.DamageMultiplier(id)
                     * ElevationCombat.AgainstUnit(units, id, victim);
-                units.Damage(victim, damage, stats.UnitDamageType, melee: true, attacker: id);
+                var extras = units.Catalog.WeaponExtras(units.Type[id]);
+                units.WeaponHit(victim, damage, stats.UnitDamageType, extras, extras.Secondary > 0 && stats.Damage > 0
+                    ? damage / stats.Damage : 1f, melee: true, attacker: id);
                 units.HitFeedback?.OnAttack(units, id);
             }
 

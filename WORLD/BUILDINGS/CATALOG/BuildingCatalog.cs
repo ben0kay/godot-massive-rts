@@ -64,7 +64,7 @@ public sealed class RuntimeBuildingCatalog
                 definition.BurningEnabled && projectileType < 0 && definition.AirMissileMagazine == 0
                     ? new BurningStats(Clamp(definition.BurnDamagePerSecond, 0f, 100000f, 2f),
                         Clamp(definition.BurnDuration, .05f, 60f, 3f), Clamp(definition.BurnTickInterval, .05f, 10f, .5f),
-                        Clamp(definition.BurnChance, 0f, 1f, 1f)) : default));
+                        Clamp(definition.BurnChance, 0f, 1f, 1f)) : default, definition.DamageExtras?.Compile() ?? default));
         }
     }
 
@@ -83,7 +83,7 @@ public readonly record struct BurningStats(float DamagePerSecond, float Duration
 
 public readonly record struct BuildingStats(string Id, string Name, int Width, int Depth, float MinimumRange,
     float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, DamageResistances Resistances, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
-    bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default)
+    bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default, WeaponHitExtras Extras = default)
 {
     internal TowerWeapon Weapon => AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
         : ProjectileType >= 0 ? TowerWeapon.Projectile : TowerWeapon.DirectBeam;

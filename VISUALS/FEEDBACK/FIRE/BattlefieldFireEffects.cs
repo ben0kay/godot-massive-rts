@@ -7,12 +7,12 @@ internal sealed class BattlefieldFireEffects
 {
     private const int PerSourceCapacity = 32;
     private const float RefreshSeconds = 0.1f;
-    private readonly Fire[] fires = new Fire[2 * PerSourceCapacity];
+    private readonly Fire[] fires = new Fire[3 * PerSourceCapacity];
     private readonly MultiMesh flames, glows;
     private readonly Node3D parent;
     private Vector2 wind;
     private MuzzleSmoke smoke;
-    private int wreckCount, impactCount;
+    private int wreckCount, impactCount, livingCount;
     private uint sequence;
     private float pending;
     private bool removedWreck;
@@ -69,6 +69,21 @@ internal sealed class BattlefieldFireEffects
         if (impactCount == PerSourceCapacity) return;
         fires[PerSourceCapacity + impactCount++] = CreateFire(ground, 0.04f, scale, effect.FireDuration,
             Mathf.Min(2f, effect.FireDuration), false, true, true, terrain);
+    }
+
+    internal void SetLivingBurns(System.ReadOnlySpan<Vector3> positions, bool emitSmoke)
+    {
+        int start = 2 * PerSourceCapacity;
+        livingCount = Mathf.Min(positions.Length, PerSourceCapacity);
+        for (int i = 0; i < livingCount; i++)
+        {
+            Vector3 point = positions[i];
+            fires[start + i] = new Fire(0, point, point, default, .32f, 1f, 1f, (i * .618f) % 1f, false, false);
+            if (!emitSmoke) continue;
+            smoke ??= new MuzzleSmoke(parent, wind, rising: true);
+            smoke.Emit(point + Vector3.Up * .35f, .32f, dark: true);
+        }
+        Upload();
     }
 
     private Fire CreateFire(Vector3 ground, float flameOffset, float scale, float lifetime, float fade,
@@ -144,10 +159,10 @@ internal sealed class BattlefieldFireEffects
     private void Upload()
     {
         int flame = 0, glow = 0;
-        for (int range = 0; range < 2; range++)
+        for (int range = 0; range < 3; range++)
         {
             int start = range * PerSourceCapacity;
-            int end = start + (range == 0 ? wreckCount : impactCount);
+            int end = start + (range == 0 ? wreckCount : range == 1 ? impactCount : livingCount);
             for (int i = start; i < end; i++)
             {
                 ref readonly var fire = ref fires[i];
@@ -171,7 +186,7 @@ internal sealed class BattlefieldFireEffects
 
     internal void Clear()
     {
-        wreckCount = impactCount = 0;
+        wreckCount = impactCount = livingCount = 0;
         removedWreck = false;
         pending = 0;
         flames.VisibleInstanceCount = glows.VisibleInstanceCount = 0;

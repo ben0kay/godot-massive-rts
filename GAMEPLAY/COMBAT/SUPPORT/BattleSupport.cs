@@ -121,7 +121,7 @@ internal sealed partial class BattleSupport : Node3D
         return true;
     }
 
-    internal void Step(UnitState units, SpatialGrid grid, ShockwaveRenderer effects, float dt, float padding, int damageType)
+    internal void Step(UnitState units, SpatialGrid grid, ShockwaveRenderer effects, float dt, float padding, int damageType, WeaponHitExtras extras)
     {
         beamCount = 0;
         for (int i = missions.Count - 1; i >= 0; i--)
@@ -162,7 +162,7 @@ internal sealed partial class BattleSupport : Node3D
                 if (mission.Ability == Ability.Airstrike)
                 {
                     Remove(ref mission.Payload);
-                    AreaDamage.Radial(units, grid, Factions.Blue, mission.Target, BlastRadius, BlastDamage, .3f, padding, damageType: damageType);
+                    AreaDamage.Radial(units, grid, Factions.Blue, mission.Target, BlastRadius, BlastDamage, .3f, padding, damageType: damageType, extras: extras);
                     effects.Emit(mission.Target, BlastRadius, mission.Target + Vector3.Up * 2f, Factions.Blue);
                     effects.Emit(mission.Target, BlastRadius * .55f, mission.Target + Vector3.Up * 4f, Factions.Blue);
                     effects.EmitScorch(mission.Target, BlastRadius, units.Grounding?.Field);

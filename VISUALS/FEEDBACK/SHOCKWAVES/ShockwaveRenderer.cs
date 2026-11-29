@@ -131,6 +131,23 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
 
     internal void ExtinguishWreck(uint handle) => fires?.Extinguish(handle);
 
+    private float livingBurnSampleClock, livingBurnSmokeClock;
+
+    internal void SampleLivingBurns(DamageOverTimeTargets effects, UnitState units, float delta)
+    {
+        livingBurnSmokeClock -= delta;
+        livingBurnSampleClock -= delta;
+        if (livingBurnSampleClock > 0) return;
+        livingBurnSampleClock = .1f;
+        System.Span<Vector3> positions = stackalloc Vector3[32];
+        int count = effects.CopyBurnPositions(units, positions);
+        if (fires == null && count == 0) return;
+        fires ??= new BattlefieldFireEffects(this, fireWind);
+        bool emitSmoke = livingBurnSmokeClock <= 0;
+        if (emitSmoke) livingBurnSmokeClock = .8f;
+        fires.SetLivingBurns(positions[..count], emitSmoke);
+    }
+
     internal void AdvanceBattleGroundEffects(float dt)
     {
         fires?.Advance(dt);
@@ -371,6 +388,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         shieldRicochets?.Clear();
         scorchMarks?.Clear();
         fires?.Clear();
+        livingBurnSampleClock = livingBurnSmokeClock = 0;
         treads?.Clear();
         buildingSmoke?.Clear();
         smokeCooldown = 0f;

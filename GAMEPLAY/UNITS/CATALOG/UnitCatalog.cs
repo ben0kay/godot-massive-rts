@@ -184,6 +184,10 @@ public sealed class RuntimeUnitCatalog
     public ProjectileCatalog Projectiles { get; }
     private readonly MountedRocket[][] primaryRockets = new MountedRocket[OrderedIds.Length][];
     private readonly MountedRocket[][] independentRockets = new MountedRocket[OrderedIds.Length][];
+    private readonly WeaponHitExtras[] weaponExtras = new WeaponHitExtras[OrderedIds.Length];
+    internal WeaponHitExtras WeaponExtras(int type) => weaponExtras[type];
+    internal WeaponHitExtras DreadnaughtGunExtras { get; private set; }
+    internal WeaponHitExtras InterceptorExtras { get; private set; }
     private readonly UnitDefinition[] definitionsByType = new UnitDefinition[OrderedIds.Length];
     internal MountedRocket[] PrimaryRockets(int type) => primaryRockets[type];
     private readonly PrimaryTurret?[] primaryTurrets = new PrimaryTurret?[OrderedIds.Length];
@@ -311,6 +315,9 @@ public sealed class RuntimeUnitCatalog
                 DreadnaughtGuns = (Projectiles.Register(d.Projectile), d.TurretMinimumRanges, d.TurretMaximumRanges,
                     ClampStat(d.TurretShotInterval, 0.05f, 5f, 0.15f), ClampStat(d.TurretDamage, 0f, 200f, 3f));
             definitionsByType[i] = d;
+            weaponExtras[i] = d.DamageExtras?.Compile() ?? default;
+            if (i == Dreadnaught) DreadnaughtGunExtras = d.TurretDamageExtras?.Compile() ?? default;
+            if (i == Interceptor) InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
             var primary = new List<MountedRocket>();
             var independent = new List<MountedRocket>();
             foreach (var mount in d.RocketMounts ?? new())
@@ -440,7 +447,7 @@ public sealed class RuntimeUnitCatalog
             mount.Projectile == null && !mount.TwinMinigunModel && unit.Style == AttackStyle.Ranged
                 ? (WeaponDamageType)DamageRules.DamageType(unit.DamageType, fallback) : fallback);
         return new MountedRocket(MountedRocket.LocalPose(mount, size), projectile,
-            damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel, damageType);
+            damage, ClampStat(minimum, 0f, maximum, 0f), maximum, interval, mount.TwinMinigunModel, damageType, mount.DamageExtras?.Compile() ?? default);
     }
 
     // A full two-tier gap anchors the heavier unit against contact from the lighter one.

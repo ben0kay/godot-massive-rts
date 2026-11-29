@@ -23,10 +23,13 @@ internal class StructureHealth
         Health = MaxHealth = float.IsFinite(health) && health > 0f ? health : 1000f;
     }
 
-    public void Damage(float amount, int damageType)
+    public void Damage(float amount, int damageType, float secondary = 0f, int secondaryType = 0)
     {
-        if (Destroyed || !float.IsFinite(amount) || amount <= 0f) return;
-        Health = Mathf.Max(0f, Health - resistances.Resolve(amount, damageType));
+        if (Destroyed || !float.IsFinite(amount)) return;
+        float resolved = resistances.Resolve(amount, damageType);
+        if (secondary > 0f && float.IsFinite(secondary) && secondaryType is >= 1 and <= 7)
+            resolved += resistances.Resolve(secondary, secondaryType);
+        Health = Mathf.Max(0f, Health - resolved);
         if (Destroyed) OnDestroyed();
     }
 

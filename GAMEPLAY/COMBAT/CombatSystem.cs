@@ -307,7 +307,8 @@ public static class CombatSystem
                 ShockwaveStats stomp = type.Shockwave;
                 Vector3 impact = units.Position[i];
                 AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.AgainstUnits(stomp.Damage) * units.DamageMultiplier(i), stomp.EdgeDamageFraction,
-                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true, attacker: i);
+                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true, attacker: i,
+                    extras: units.Catalog.WeaponExtras(units.Type[i]));
                 shockwaves?.Emit(impact, stomp.Radius);
             }
             else if (type.CleaveEnabled)
@@ -318,7 +319,10 @@ public static class CombatSystem
             else
             {
                 float damage = type.Conditional.SingleMelee(units, i, target, type.Damage * units.DamageMultiplier(i));
-                units.Damage(target, damage * ElevationCombat.AgainstUnit(units, i, target), type.UnitDamageType, melee: true, attacker: i);
+                float elevation = ElevationCombat.AgainstUnit(units, i, target);
+                var extras = units.Catalog.WeaponExtras(units.Type[i]);
+                units.WeaponHit(target, damage * elevation, type.UnitDamageType, extras,
+                    scale: extras.Secondary > 0f && type.Damage > 0f ? damage / type.Damage * elevation : 1f, melee: true, attacker: i);
             }
             if (!type.Ranged)
             {

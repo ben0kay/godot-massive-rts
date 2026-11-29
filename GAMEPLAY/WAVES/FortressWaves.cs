@@ -179,6 +179,7 @@ internal sealed class FortressWaves
             }
             bool towerTargets = buildings.HasDefenses && units.FactionAlive[Factions.Red] > 0;
             if (Projectiles.Count > 0 || towerTargets) RebuildGrid();
+            units.StepWeaponEffects(delta, impactRings);
             if (towerTargets) buildings.StepDefenses(grid, Projectiles, delta, tick);
             else buildings.FinishDefenseEffects(delta);
             if (Projectiles.Count > 0) Projectiles.Step(units, grid, combat, delta, SeparationPadding, idleField, impactRings);
@@ -196,6 +197,7 @@ internal sealed class FortressWaves
         bool activeShieldChanged = shields?.Step(units, grid, delta, ShieldSystem.DefaultInterval, 0f, true) == true;
         TryRelease(delta);
         var field = buildings.CoverField;
+        units.StepWeaponEffects(delta, impactRings);
         if (buildings.HasDefenses) buildings.StepDefenses(grid, Projectiles, delta, tick);
         AcquireDefenderTargets(field);
         for (int i = 0; i < enemyCount; i++)
@@ -549,8 +551,11 @@ internal sealed class FortressWaves
         {
             if (distance > type.Footprint + ContactTolerance ||
                 !SoldierFacing.Aim(units, id, edge - from, dt, 0.97f)) return;
-            buildings.Citadel.Damage(type.AgainstStructures(type.Damage) * units.AttackMultiplier(id)
-                * ElevationCombat.AgainstStructure(units, id, buildings.Citadel), type.StructureDamageType);
+            float boost = units.AttackMultiplier(id);
+            float elevation = ElevationCombat.AgainstStructure(units, id, buildings.Citadel);
+            var extras = units.Catalog.WeaponExtras(units.Type[id]);
+            units.WeaponHit(buildings.Citadel, type.AgainstStructures(type.Damage) * boost * elevation,
+                type.StructureDamageType, extras, extras.Secondary > 0 ? type.AgainstStructures(1f) * boost * elevation : 1f);
             units.Kill(id);
             return;
         }

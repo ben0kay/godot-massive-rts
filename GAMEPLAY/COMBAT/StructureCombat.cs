@@ -239,11 +239,19 @@ internal sealed class StructureCombat
         {
             if (!projectiles.FireAtStructure(id, units, aim, target)) return false;
         }
-        else target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id)
-            * ElevationCombat.AgainstStructure(units, id, target), type.StructureDamageType);
+        else HitStructure(id, target, type);
         units.HitFeedback?.OnAttack(units, id);
         units.Cooldown[id] = type.Interval;
         return units.Dirty[id] = true;
+    }
+
+    private void HitStructure(int id, StructureHealth target, in UnitStats type)
+    {
+        float boost = units.DamageMultiplier(id);
+        float elevation = ElevationCombat.AgainstStructure(units, id, target);
+        var extras = units.Catalog.WeaponExtras(units.Type[id]);
+        units.WeaponHit(target, type.AgainstStructures(type.Damage) * boost * elevation, type.StructureDamageType,
+            extras, extras.Secondary > 0 ? type.AgainstStructures(1f) * boost * elevation : 1f);
     }
 
     private bool AttackWithRam(int id, StructureHealth target, float dt, ObstacleField sight, ShockwaveRenderer effects)
@@ -268,8 +276,7 @@ internal sealed class StructureCombat
             ramStrikes.Remove(id);
             if (!SoldierFacing.Aim(units, id, contact - from, dt, 0.97f)) return false;
             float before = target.Health;
-            target.Damage(type.AgainstStructures(type.Damage) * units.DamageMultiplier(id)
-                * ElevationCombat.AgainstStructure(units, id, target), type.StructureDamageType);
+            HitStructure(id, target, type);
             if (target.Health < before)
             {
                 var ground = units.OnTerrain(Ground(contact));

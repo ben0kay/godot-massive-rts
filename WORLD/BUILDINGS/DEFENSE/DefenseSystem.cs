@@ -6,7 +6,6 @@ namespace MassiveRts;
 
 internal sealed class DefenseSystem
 {
-    private readonly BurningTargets burning = new();
 
     private struct Tower
     {
@@ -141,7 +140,6 @@ internal sealed class DefenseSystem
     // Run before soldiers move so range queries use the positions indexed this tick.
     public void Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, ProjectileSystem projectiles, float dt, int acquisitionStep, float acquisitionSeconds)
     {
-        if (grid != null) burning.Step(units, dt);
         int refreshInterval = Mathf.Max(1, Mathf.RoundToInt(0.2f / acquisitionSeconds));
         for (int i = 0; i < towers.Length; i++)
         {
@@ -194,7 +192,7 @@ internal sealed class DefenseSystem
                     // The short barrels sit inside the tower footprint. Ignore only
                     // that rectangle; direct rounds still stop at cover and terrain.
                     if (projectiles?.LaunchFrom(muzzle, aim, tower.Faction, tower.Stats.ProjectileType,
-                        tower.Stats.Damage, tower.Stats.DamageType, tower.Footprint, structure) == true)
+                        tower.Stats.Damage, tower.Stats.DamageType, tower.Footprint, structure, extras: tower.Stats.Extras) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 1.0f);
                         EjectCasing(in tower, projectiles, tower.NextRocketMuzzle, heavy: false);
@@ -209,7 +207,7 @@ internal sealed class DefenseSystem
                         tower.NextRocketMuzzle, useLeft ? tower.LeftRecoil : tower.RightRecoil);
                     if (projectiles?.LaunchFrom(muzzle,
                         units.Position[tower.Target], tower.Faction, tower.Stats.ProjectileType,
-                        tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure) == true)
+                        tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure, extras: tower.Stats.Extras) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 2.6f);
                         EjectCasing(in tower, projectiles, tower.NextRocketMuzzle, heavy: true);
@@ -336,10 +334,12 @@ internal sealed class DefenseSystem
                 type.Footprint, type.Height, beamRadius, out float entry)) continue;
             nearest = Mathf.Min(nearest, entry);
             float previous = units.Health[id];
-            units.Damage(id, damage, tower.Stats.DamageType);
+            units.WeaponHit(id, damage, tower.Stats.DamageType, tower.Stats.Extras,
+                tower.Stats.Damage > 0f ? damage / tower.Stats.Damage : 1f, direction: ObstacleField.Xz(segment),
+                source: structures[index]);
             if (units.Health[id] <= 0f) structures[index].Kills++;
             else if (units.Health[id] < previous && tower.Stats.Burning.DamagePerSecond > 0f)
-                burning.Apply(id, tower.Stats.Burning, structures[index]);
+                units.ApplyLegacyBurn(id, tower.Stats.Burning, structures[index]);
         }
         if (!impact.HasValue && float.IsFinite(nearest)) impact = from + segment * (nearest / reach);
         renderer.ShowBeam(index, from, to, tower.Faction, impact, units.Grounding?.Field);

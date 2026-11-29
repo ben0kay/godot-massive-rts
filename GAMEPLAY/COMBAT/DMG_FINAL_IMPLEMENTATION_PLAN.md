@@ -1,5 +1,5 @@
 # DMG2-FINAL / DMG3-FINAL
-Status: Planned. Complete existing foundations, not a rewrite. Implement in order on main. Read repository guidance, combat README, devlog, existing resource/editor and simulation code first.
+Status: DMG2-FINAL core and delivery integration source-implemented, with limitations and pending runtime acceptance listed in the combat README. DMG3-FINAL planned. Complete existing foundations, not a rewrite. Implement in order on main. Read repository guidance, combat README, devlog, existing resource/editor and simulation code first.
 
 ## DMG2-FINAL — Weapon Damage & Effects
 - Audit every damaging path: melee, cleave, stomp, trample, projectiles, splash, beams, independent turrets, aircraft, towers and support attacks. Preserve delivery, targeting, cadence, falloff and attribution.
