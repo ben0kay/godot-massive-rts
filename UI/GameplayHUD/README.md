@@ -85,4 +85,9 @@ on hover. The bottom-right Reserves control opens the per-unit reserve and arriv
 settings. Fight remains disabled until the existing deployment checks pass.
 The map's placement ghost continues to show valid brush positions.
 
-The tactical multi-selection dock also shows summed live BattleRating, HP-weighted health of currently selected survivors, and the number with veteran rank above zero. Click a type tile to filter the current selection to that type. The upper-right Battlefield Events dock is a static placeholder for future event publishing; no scanning or event processing is added.
+The tactical multi-selection dock also shows summed live BattleRating, HP-weighted health of currently selected survivors, and the number with veteran rank above zero. Click a type tile to filter the current selection to that type. The upper-right Battlefield Events dock shows the four most recent veterancy promotions for either side. Entries show battle time and fade after eight seconds of simulation time. The feed updates from existing promotion events and does not scan soldiers. Veterancy requires twice the previous kills at each tier-adjusted threshold.
+
+
+## Mission results
+
+Campaign Missions end with a Victory or Defeat report, showing the objective outcome, battle time, Blue and Red casualties, survivors and up to five Blue units ranked by existing individual kill credit. Fallen units remain eligible. Aircraft and structures have separate combat tracking and do not appear in this ranking. Retry returns to deployment and Headquarters returns to the campaign menu.

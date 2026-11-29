@@ -72,6 +72,7 @@ public sealed class UnitState
 
     internal BattleMorale Morale { get; init; }
     internal bool VeterancyEnabled { get; init; }
+    internal System.Action<int, int> UnitPromoted { get; set; }
     private int[] kills;
     private byte[] ranks;
     private bool[] retreating;
@@ -104,12 +105,13 @@ public sealed class UnitState
         int rank = ranks[attacker];
         if (rank == PromotionKills.Length) return;
         float tier = Catalog[Type[attacker]].SizeTier;
-        int required = Mathf.CeilToInt(PromotionKills[rank] * (1f + .5f * Mathf.Max(0f, tier - 1f)));
+        int required = 2 * Mathf.CeilToInt(PromotionKills[rank] * (1f + .5f * Mathf.Max(0f, tier - 1f)));
         if (total < required) return;
         ranks[attacker]++;
         promotedAt ??= new ulong[Health.Length];
         promotedAt[attacker] = Time.GetTicksMsec();
         BattleBadgeIds.Add(attacker);
+        UnitPromoted?.Invoke(attacker, rank + 1);
     }
 
     internal void BeginRetreat(int id)

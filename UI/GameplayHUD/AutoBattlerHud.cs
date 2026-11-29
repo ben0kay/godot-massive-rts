@@ -21,6 +21,9 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private readonly Button reserveToggle;
     private readonly Label result = MenuLayout.Label("");
     private readonly Button fight, retry;
+    private readonly Control missionReport;
+    private readonly Label missionOutcome, missionSummary, missionDetail, missionError;
+    private readonly VBoxContainer missionPerformers;
     private readonly Action refreshReserve;
     private readonly Dictionary<byte, (Button Button, Label Count)> roster = new();
 
@@ -44,6 +47,33 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         body.AddChild(retry);
         string leaveText = skirmish ? "Back to Skirmishes" : "Headquarters";
         body.AddChild(UIButtonFactory.Create(leaveText, leave));
+
+        if (!skirmish)
+        {
+            missionReport = new ColorRect { Color = new Color(0.02f, 0.04f, 0.07f, .78f), Visible = false };
+            AddChild(missionReport);
+            missionReport.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var reportCenter = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            missionReport.AddChild(reportCenter);
+            reportCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var reportBody = TacticalHudStyle.Panel(reportCenter, TacticalHudStyle.Silver);
+            reportBody.CustomMinimumSize = new Vector2(440, 0);
+            reportBody.AddThemeConstantOverride("separation", 9);
+            reportBody.AddChild(TacticalHudStyle.Label(title, 15, TacticalHudStyle.Silver));
+            missionOutcome = TacticalHudStyle.Label("", 36, TacticalHudStyle.Text);
+            reportBody.AddChild(missionOutcome);
+            missionSummary = TacticalHudStyle.Label("", 15, TacticalHudStyle.Text);
+            reportBody.AddChild(missionSummary);
+            missionDetail = TacticalHudStyle.Label("", 13, TacticalHudStyle.Silver);
+            reportBody.AddChild(missionDetail);
+            missionPerformers = TacticalHudStyle.Panel(reportBody, Factions.Color(Factions.Blue));
+            missionError = TacticalHudStyle.Label("", 13, Factions.Color(Factions.Red).Lightened(.4f));
+            reportBody.AddChild(missionError);
+            var reportActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+            reportBody.AddChild(reportActions);
+            reportActions.AddChild(UIButtonFactory.Create("Retry Deployment", reset, UIButtonStyle.Compact));
+            reportActions.AddChild(UIButtonFactory.Create(leaveText, leave, UIButtonStyle.Primary));
+        }
 
         AddChild(deployment);
         deployment.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -254,6 +284,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     internal void ShowDeployment(Func<byte, (int Available, string Detail)> counts, long blue, long red,
         long reserveCount, string detail, string blocked)
     {
+        missionReport?.Hide();
         body.GetParent<Control>().Hide();
         deployment.Show();
         refreshReserve?.Invoke();
@@ -297,11 +328,57 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Report(null);
     }
 
+    // =========================================================
+    internal void ShowMissionReport(bool victory, string reason, int seconds, int blueLosses, int redLosses,
+        string detail, IReadOnlyList<(string Name, int Kills)> performers)
+    {
+        missionOutcome.Text = victory ? "Victory" : "Defeat";
+        missionOutcome.AddThemeColorOverride("font_color", Factions.Color(victory ? Factions.Blue : Factions.Red).Lightened(.35f));
+        missionSummary.Text = reason;
+        missionDetail.Text = $"Battle time {seconds / 60:00}:{seconds % 60:00}   ·   Casualties  Blue {blueLosses:N0} / Red {redLosses:N0}\n{detail}";
+        foreach (Node child in missionPerformers.GetChildren())
+        {
+            missionPerformers.RemoveChild(child);
+            child.QueueFree();
+        }
+        missionPerformers.AddChild(TacticalHudStyle.Label("TOP BLUE PERFORMERS", 12, TacticalHudStyle.Silver));
+        if (performers.Count == 0)
+            missionPerformers.AddChild(TacticalHudStyle.Label("No individual kills recorded.", 14, TacticalHudStyle.Text));
+        for (int i = 0; i < performers.Count; i++)
+        {
+            var (name, kills) = performers[i];
+            var row = new HBoxContainer();
+            missionPerformers.AddChild(row);
+            var nameLabel = TacticalHudStyle.Label($"{i + 1}.  {name}", 15, TacticalHudStyle.Text);
+            nameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            row.AddChild(nameLabel);
+            row.AddChild(TacticalHudStyle.Label($"{kills:N0} {(kills == 1 ? "kill" : "kills")}", 15,
+                Factions.Color(Factions.Blue).Lightened(.35f), HorizontalAlignment.Right));
+            var bar = new ProgressBar
+            {
+                ShowPercentage = false, MaxValue = performers[0].Kills, Value = kills,
+                CustomMinimumSize = new Vector2(0, 4), MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Factions.Color(Factions.Blue) });
+            bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color("203444") });
+            missionPerformers.AddChild(bar);
+        }
+        deployment.Hide();
+        body.GetParent<Control>().Hide();
+        missionReport.Show();
+        Report(null);
+    }
+
     internal void Report(string message)
     {
         deploymentStatus.Text = message ?? "";
         deploymentStatus.Visible = message != null;
         status.Text = message ?? "";
         status.Visible = message != null;
+        if (missionError != null)
+        {
+            missionError.Text = message ?? "";
+            missionError.Visible = message != null;
+        }
     }
 }

@@ -20,7 +20,12 @@ internal sealed partial class TacticalBattleHud : Control
     private VBoxContainer command, scenario, controls, overview, mapDock, eventsDock;
     private HBoxContainer commandRow, objectiveDock;
     private GridContainer overviewGrid;
-    private Label clock, objectiveText, arrivals;
+    private Label clock, objectiveText, arrivals, eventEmpty;
+    private const double EventLifetime = 8;
+    private readonly Label[] eventRows = new Label[4];
+    private readonly (double Time, byte Faction, string Unit, int Rank)[] promotions = new (double, byte, string, int)[4];
+    private int eventCount, nextEvent;
+    private bool eventsChanged;
     private Button pauseButton, speedButton, overviewToggle, withdrawButton;
     private ProgressBar objectiveBar;
     private UnitState units;
@@ -94,9 +99,18 @@ internal sealed partial class TacticalBattleHud : Control
 
         eventsDock = Dock();
         var eventsPanel = TacticalHudStyle.Panel(eventsDock, TacticalHudStyle.Silver);
-        eventsPanel.CustomMinimumSize = new Vector2(188, 0);
+        eventsPanel.CustomMinimumSize = new Vector2(292, 0);
         eventsPanel.AddChild(TacticalHudStyle.Label("BATTLEFIELD EVENTS", 11, TacticalHudStyle.Silver));
-        eventsPanel.AddChild(TacticalHudStyle.Label("No events recorded", 12, TacticalHudStyle.Text));
+        eventEmpty = TacticalHudStyle.Label("No recent events", 12, TacticalHudStyle.Silver);
+        eventsPanel.AddChild(eventEmpty);
+        for (int i = 0; i < eventRows.Length; i++)
+        {
+            var row = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
+            row.ClipText = true;
+            row.Hide();
+            eventsPanel.AddChild(row);
+            eventRows[i] = row;
+        }
 
         overview = Dock();
         var sheet = TacticalHudStyle.Panel(overview, TacticalHudStyle.Silver);
@@ -344,11 +358,51 @@ internal sealed partial class TacticalBattleHud : Control
         SetClock(elapsed);
     }
 
+    // =========================================================
+    internal void RecordPromotion(double time, byte faction, string unit, int rank)
+    {
+        promotions[nextEvent] = (time, faction, unit, rank);
+        nextEvent = (nextEvent + 1) % promotions.Length;
+        eventCount = Math.Min(eventCount + 1, promotions.Length);
+        eventsChanged = true;
+    }
+
+    private void RefreshBattleEvents(double seconds)
+    {
+        if (eventCount == 0) return;
+        int visibleCount = eventCount;
+        for (int i = 0; i < eventCount; i++)
+        {
+            var entry = promotions[(nextEvent + promotions.Length - 1 - i) % promotions.Length];
+            double remaining = EventLifetime - (seconds - entry.Time);
+            if (remaining <= 0)
+            {
+                visibleCount = i;
+                break;
+            }
+            var row = eventRows[i];
+            if (eventsChanged)
+            {
+                int time = (int)entry.Time;
+                row.Text = $"{time / 60:00}:{time % 60:00}   ☆  {Factions.Name(entry.Faction)} {entry.Unit} → Rank {entry.Rank}";
+                row.AddThemeColorOverride("font_color", Factions.Color(entry.Faction).Lightened(.35f));
+                row.Show();
+            }
+            row.Modulate = new Color(1f, 1f, 1f, (float)Math.Min(1d, remaining / 2));
+        }
+        if (visibleCount != eventCount)
+            for (int i = visibleCount; i < eventCount; i++) eventRows[i].Hide();
+        eventCount = visibleCount;
+        eventEmpty.Visible = eventCount == 0;
+        eventsChanged = false;
+    }
+
     private double elapsed;
 
     internal void SetClock(double seconds)
     {
         elapsed = seconds;
+        RefreshBattleEvents(seconds);
         int whole = (int)seconds;
         if (clock == null || whole == previousSecond) return;
         previousSecond = whole;
@@ -512,6 +566,10 @@ internal sealed partial class TacticalBattleHud : Control
         air = null;
         objective = null;
         previousObjective = -1f;
+        eventCount = nextEvent = 0;
+        eventsChanged = false;
+        foreach (var row in eventRows) row.Hide();
+        eventEmpty.Show();
         SetClock(0);
         SetArrivals("");
         strengthStrip.Reset();

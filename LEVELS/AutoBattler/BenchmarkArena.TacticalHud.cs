@@ -59,6 +59,8 @@ public partial class BenchmarkArena
         tacticalHud.Minimap.Configure(new Rect2(-half, -half, 2 * half, 2 * half), terrain,
             autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest);
         tacticalHud.Begin(units, airSquadron, HasCitadelObjective ? offenseCitadel : null, IsDefense, expected);
+        units.UnitPromoted = (id, rank) =>
+            tacticalHud.RecordPromotion(AutoBattlerElapsedSeconds, units.Faction[id], catalog[units.Type[id]].Name, rank);
         tacticalHud.SetArrivals(ReserveCountdown());
         UpdateTacticalControls();
         minimapRefreshClock = 0;

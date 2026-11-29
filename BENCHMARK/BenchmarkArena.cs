@@ -853,6 +853,7 @@ public partial class BenchmarkArena : Node3D
             int steps = 0;
             while (!offenseBattleEnded && accumulator >= Config.TickSeconds && steps < Config.MaxStepsPerFrame * Mathf.CeilToInt(BattleSpeed))
             {
+                if (autoBattlerPlaytestMap != null) autoBattlerElapsedTicks++;
                 if (ReservesPending) ReleaseReserves(Config.TickSeconds);
                 if (smooth)
                 {

@@ -47,12 +47,10 @@ public partial class BenchmarkArena
     private void AdvanceAutoBattlerClock(int steps)
     {
         if (steps == 0 || autoBattlerPlaytestMap == null) return;
-        int previousSecond = (int)AutoBattlerElapsedSeconds;
-        autoBattlerElapsedTicks += steps;
-        int seconds = (int)AutoBattlerElapsedSeconds;
-        if (seconds == previousSecond) return;
-        if (autoBattlerClock != null) autoBattlerClock.Text = $"{seconds / 60:00}:{seconds % 60:00}";
         tacticalHud?.SetClock(AutoBattlerElapsedSeconds);
+        int seconds = (int)AutoBattlerElapsedSeconds;
+        if (autoBattlerClock != null && seconds != (int)((autoBattlerElapsedTicks - steps) * (double)Config.TickSeconds))
+            TacticalHudStyle.Set(autoBattlerClock, $"{seconds / 60:00}:{seconds % 60:00}");
     }
     private bool campaignBattleRunning;
     private string campaignMapError;
@@ -243,6 +241,7 @@ public partial class BenchmarkArena
     {
         if (!campaignBattleRunning) return;
         campaignBattleRunning = false;
+        units.UnitPromoted = null;
         ClearLiveCommands();
         paused = true;
         if (HasCitadelObjective) offenseBattleEnded = true;
@@ -266,8 +265,48 @@ public partial class BenchmarkArena
         RefreshTacticalMinimap();
         string airResult = airSquadron == null ? "" :
             $"\nAircraft remaining: Blue {airSquadron.Alive(Factions.Blue)} / {BlueAircraftCount} · Red {airSquadron.Alive(Factions.Red)} / {RedAircraftCount}";
-        campaignHud.ShowResult(result,
-            $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}");
+        string detail = $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}";
+        if (CampaignCatalog.IsSkirmish(battleCampaignId))
+        {
+            campaignHud.ShowResult(result, detail);
+            return;
+        }
+
+        string reason = result switch
+        {
+            "Withdrawn" => "Blue withdrew from the battlefield.",
+            "Stalemate" when IsDefense => "Blue held the Citadel until time expired.",
+            "Stalemate" => "Time expired before Blue completed the objective.",
+            "Victory" when IsDefense => "Blue held the Citadel.",
+            "Victory" when IsOffense => "Blue destroyed the Red Citadel.",
+            "Victory" => "Blue eliminated the Red forces.",
+            _ when IsDefense => "Red destroyed the Blue Citadel.",
+            _ => "Blue's fighting force was eliminated."
+        };
+        bool victory = result == "Victory" || (result == "Stalemate" && IsDefense);
+        int seconds = (int)AutoBattlerElapsedSeconds;
+        int Casualties(byte faction) => units.ArmyStatistics[faction].Casualties +
+            (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
+        campaignHud.ShowMissionReport(victory, reason, seconds, Casualties(Factions.Blue), Casualties(Factions.Red),
+            detail, MissionTopPerformers());
+    }
+
+    // =========================================================
+    private List<(string Name, int Kills)> MissionTopPerformers()
+    {
+        const int limit = 5;
+        var top = new List<(string Name, int Kills)>(limit);
+        for (int id = 0; id < units.Count; id++)
+        {
+            if (units.Faction[id] != Factions.Blue) continue;
+            int kills = units.KillCount(id);
+            if (kills == 0 || (top.Count == limit && kills <= top[^1].Kills)) continue;
+            int rank = 0;
+            while (rank < top.Count && kills <= top[rank].Kills) rank++;
+            if (top.Count == limit) top.RemoveAt(limit - 1);
+            top.Insert(rank, (catalog[units.Type[id]].Name, kills));
+        }
+        return top;
     }
 
     private void ReturnFromCampaignBattle()

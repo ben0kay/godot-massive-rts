@@ -12,7 +12,7 @@ Army strength estimates sum owned quantities multiplied by Battle Rating. Resear
 
 Open a AutoBattler briefing from Headquarters and select **Deploy**. The painter reads owned quantities for the active profile and shows how many of each eligible type are deployed and available. It uses the authored Blue region and any authored unit whitelist. Left-click paints and right-click erases. Use Rectangle Fill to place or erase larger formations. Enemy placements come from the authored Red forces. The placement capacity applies to both armies and reflects the arena's configured simulation size.
 
-**Fight** runs the shared simulation. A Blue wipe is a defeat, and eliminating the Red army and defenses is a victory. Withdraw ends the attempt immediately. An unresolved battle ends in stalemate after five minutes of simulation time. **Retry Deployment** restores the painted starting positions and resets both armies. Finishing or exiting a battle leaves the saved roster and Credits intact.
+**Fight** runs the shared simulation. A Blue wipe is a defeat, and eliminating the Red army and defenses is a victory. Withdraw ends the attempt immediately. After five minutes of simulation time, a Mission Defense wins if the Blue Citadel holds. Unresolved Clash and Offense missions end in defeat, as does withdrawing from any mission. Unresolved Skirmishes retain their stalemate outcome. **Retry Deployment** restores the painted starting positions and resets both armies. Finishing or exiting a battle leaves the saved roster and Credits intact.
 
 Level 001 currently has no authored Red forces. The existing development profile named `debug` can open Level 002, which has authored enemies, for a full campaign smoke test.
 
