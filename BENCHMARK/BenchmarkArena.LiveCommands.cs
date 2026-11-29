@@ -11,7 +11,8 @@ public partial class BenchmarkArena
     private readonly HashSet<int> liveSelection = new();
     private LiveCommandOverlay liveOverlay;
     private Control liveBar;
-    private Label liveStatus;
+    private Label liveStatus, liveCount;
+    private readonly Dictionary<LiveOrder, Button> liveButtons = new();
     private LiveOrder? liveTool;
     private Vector2? liveDrag;
     private bool liveAdd;
@@ -33,9 +34,11 @@ public partial class BenchmarkArena
         dock.Position -= new Vector2(0, 12);
         liveBar = dock;
         var panel = TacticalHudStyle.Panel(dock, TacticalHudStyle.Silver);
+        liveCount = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
+        panel.AddChild(liveCount);
         var row = new GridContainer { Columns = 5, MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.AddChild(row);
-        Add(LiveOrder.Move, "↑ Move", "Click a position to move. Right-click ground for the same order.");
+        Add(LiveOrder.Move, "↑ Move", "Click a destination. Quick right-click ground also moves, and right-drag lays out a formation.");
         Add(LiveOrder.AttackMove, "↗ Attack Move", "Engage nearby enemies along the route, then resume movement.");
         Add(LiveOrder.Halt, "■ Halt", "Stop and fight only within weapon reach.");
         Add(LiveOrder.Guard, "◇ Guard", "Engage enemies near the current post.");
@@ -52,11 +55,13 @@ public partial class BenchmarkArena
         liveOverlay = new LiveCommandOverlay(units, camera, Config, liveSelection,
             () => (liveDrag, livePreviewRoutes, campaignBattleRunning));
         tacticalHud.AddChild(liveOverlay);
+        liveOverlay.Gesture = DrawLiveGesture;
 
         void Add(LiveOrder order, string label, string hint)
         {
-            row.AddChild(TacticalHudStyle.Button(label, hint, () =>
+            var button = TacticalHudStyle.Button(label, hint, () =>
             {
+                CancelRightGesture();
                 CancelLivePreview();
                 if (order is LiveOrder.Halt or LiveOrder.Guard or LiveOrder.Return or LiveOrder.Counterattack or LiveOrder.Auto)
                     IssueLive(order);
@@ -64,16 +69,21 @@ public partial class BenchmarkArena
                 {
                     liveTool = order;
                     liveStatus.Text = hint;
+                    HighlightLiveTool();
                 }
-            }));
+            });
+            row.AddChild(button);
+            liveButtons.Add(order, button);
         }
     }
 
     private void ClearLiveCommands()
     {
+        CancelRightGesture();
         liveBar?.QueueFree();
         liveOverlay?.QueueFree();
         liveBar = null;
+        liveButtons.Clear();
         liveOverlay = null;
         liveSelection.Clear();
         liveDrag = null;
@@ -84,6 +94,7 @@ public partial class BenchmarkArena
     private void AdvanceLiveCommandUi()
     {
         if (liveBar == null) return;
+        AdvanceRightGesture();
         if (liveDrag.HasValue && !Input.IsMouseButtonPressed(MouseButton.Left)) liveDrag = null;
         if (liveSelection.Count == 0 || Engine.GetProcessFrames() % 24 != 0) return;
         int before = liveSelection.Count;
@@ -97,6 +108,7 @@ public partial class BenchmarkArena
         livePreview = null;
         livePreviewRoutes = null;
         liveDestination = null;
+        HighlightLiveTool();
     }
 
     private void RefreshLiveSelection(string message = null)
@@ -104,36 +116,39 @@ public partial class BenchmarkArena
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
         liveBar.Visible = liveSelection.Count > 0 && campaignBattleRunning;
         if (!liveBar.Visible) return;
-        liveStatus.Text = message ?? $"{liveSelection.Count:N0} selected · " + string.Join(", ",
+        liveCount.Text = $"{liveSelection.Count:N0} selected";
+        liveStatus.Text = message ?? string.Join(", ",
             liveSelection.GroupBy(id => units.Type[id]).Select(group => $"{catalog[group.Key].Name} ×{group.Count():N0}"));
+    }
+
+    private void HighlightLiveTool()
+    {
+        foreach (var (order, button) in liveButtons)
+            button.Modulate = liveTool == order ? new Color("83e8ff") : Colors.White;
     }
 
     private bool HandleLiveCommandInput(InputEvent input)
     {
         if (!campaignBattleRunning || units?.LiveOrders == null || tacticalHud?.Visible != true || camera.FreeRoam) return false;
-        if (input.IsActionPressed("ui_cancel") && (liveSelection.Count > 0 || liveTool != null))
+        if (input is InputEventMouseMotion motion && rightGesture != RightGesture.None)
         {
-            if (liveTool == null) liveSelection.Clear();
+            UpdateRightGesture(motion.Position);
+            GetViewport().SetInputAsHandled();
+            return true;
+        }
+        if (input.IsActionPressed("ui_cancel") && (liveSelection.Count > 0 || liveTool != null || rightGesture != RightGesture.None))
+        {
+            if (liveTool == null && rightGesture == RightGesture.None) liveSelection.Clear();
+            CancelRightGesture();
             liveDrag = null;
             CancelLivePreview();
             RefreshLiveSelection();
         }
         else if (input is InputEventMouseButton mouse)
         {
-            if (mouse.ButtonIndex == MouseButton.Right && mouse.Pressed && liveSelection.Count > 0)
+            if (mouse.ButtonIndex == MouseButton.Right)
             {
-                if (liveTool == LiveOrder.Flank && liveDestination is { } end)
-                {
-                    flankSide *= -1;
-                    PreviewLive(LiveOrder.Flank, end);
-                }
-                else if (liveTool != null)
-                {
-                    CancelLivePreview();
-                    RefreshLiveSelection();
-                }
-                else if (painter.TryGround(mouse.Position, out var point))
-                    IssueGround(LiveOrder.Move, point);
+                if (!HandleRightGesture(mouse)) return false;
             }
             else if (mouse.ButtonIndex == MouseButton.Left)
             {
@@ -144,8 +159,13 @@ public partial class BenchmarkArena
                     { if (PreviewLive(tool, destination)) IssueLive(tool, livePreview); }
                     else if (painter.TryGround(mouse.Position, out var target)) IssueGround(tool, target);
                 }
+                else if (mouse.Pressed && Input.IsPhysicalKeyPressed(Key.K) && liveSelection.Count > 0)
+                {
+                    if (painter.TryGround(mouse.Position, out var destination)) IssueCluster(LiveOrder.AttackMove, destination);
+                }
                 else if (mouse.Pressed)
                 {
+                    CancelRightGesture();
                     // Preserve a plain click on a tower for the existing inspection handler.
                     if (PickStructure(mouse.Position) != null && PickSoldier(mouse.Position, friendly: true) < 0) return false;
                     liveDrag = mouse.Position;
@@ -352,7 +372,11 @@ public partial class BenchmarkArena
                 units.LiveOrders.Queue(id, kind, null, target, structure);
                 issued++;
             }
+        if (issued > 0 && routes != null)
+            liveOverlay.Ping(routes[0].Route.Points[^1]);
         CancelLivePreview();
-        RefreshLiveSelection($"{kind} · {issued:N0} ordered" + (excluded == 0 ? "" : $" · {excluded:N0} excluded"));
+        RefreshLiveSelection(issued == 0 && kind == LiveOrder.Focus
+            ? "The selected units cannot focus this target with their primary weapons."
+            : $"{kind} · {issued:N0} ordered" + (excluded == 0 ? "" : $" · {excluded:N0} excluded"));
     }
 }

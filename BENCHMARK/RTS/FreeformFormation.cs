@@ -58,14 +58,14 @@ internal sealed class FreeformFormation
 
     // =========================================================
     // The first rank traces the stroke. Further rows follow its local perpendicular.
-    public void BuildSlots(int count, float spacing)
+    public void BuildSlots(int count, float spacing, int previewLimit = int.MaxValue)
     {
         slots.Clear();
         if (count <= 0 || points.Count < 2 || spacing <= 0f) return;
         float radius = Mathf.Max(0f, (spacing - 0.3f) * 0.5f);
         int columns = Mathf.Clamp(1 + Mathf.FloorToInt((Length - 2f * radius) / spacing), 1, count);
         float step = columns > 1 ? Length / (columns - 1) : 0f;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < Mathf.Min(count, previewLimit); i++)
         {
             int row = i / columns;
             int rankSize = Mathf.Min(columns, count - row * columns);

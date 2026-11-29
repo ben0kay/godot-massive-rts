@@ -54,6 +54,17 @@ internal sealed class CommandMovement
             navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs);
     }
 
+    internal static (Vector3 Front, Vector3 Right, int Columns) DragFormation(
+        Vector3 start, Vector3 end, int count, float spacing)
+    {
+        Vector3 line = end - start;
+        line.Y = 0;
+        Vector3 right = line.Normalized();
+        float radius = (spacing - .3f) * .5f;
+        int columns = Mathf.Clamp(1 + Mathf.FloorToInt((line.Length() - radius * 2) / spacing), 1, count);
+        return ((start + end) * .5f + right.Cross(Vector3.Up) * radius, right, columns);
+    }
+
     public static Vector3 Slot(Vector3 front, Vector3 right, int columns, int index, int count, float spacing)
     {
         int row = index / columns;

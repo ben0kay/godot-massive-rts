@@ -65,6 +65,20 @@ public sealed class ProjectileSystem
         Launch(shooter, units, aim, type, intendedUnit: victim);
     }
 
+    // Only already-authored indirect explosive primary weapons accept terrain targets.
+    internal static bool CanBombard(UnitState units, int id)
+    {
+        ref readonly var type = ref units.Catalog[units.Type[id]];
+        if (!type.Ranged || type.PrismBeam.Enabled || type.Outline.IsDreadnaught) return false;
+        int projectile = PrimaryProjectile(units, id, type);
+        if (projectile < 0) return false;
+        var flight = units.Catalog.Projectiles.Flight(projectile);
+        return flight.ObstacleFire == ObstacleFireMode.IndirectFire && flight.ExplosionRadius > 0;
+    }
+
+    internal bool FireAtGround(int shooter, UnitState units, Vector3 aim) =>
+        CanBombard(units, shooter) && Launch(shooter, units, aim, units.Catalog[units.Type[shooter]]);
+
     private static int PrimaryProjectile(UnitState units, int shooter, in UnitStats type)
     {
         byte unitType = units.Type[shooter];

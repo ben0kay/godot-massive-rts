@@ -196,6 +196,22 @@ public static class CombatSystem
                 visualsChanged |= units.SetPrismCharge(i, 0f);
                 continue;
             }
+            if (units.LiveOrders?.TryBombard(i, out Vector3 aimPoint) == true)
+            {
+                Vector2 shot = ObstacleField.Xz(aimPoint - units.Position[i]);
+                float distance = shot.Length();
+                if (distance < type.MinimumFireRange || distance > units.RangedReach(i, type)) continue;
+                var mount = units.Catalog.IndependentPrimary(units.Type[i]);
+                bool aligned = mount is PrimaryTurret gun
+                    ? units.EnsurePrimaryTurrets().Aim(units, i, aimPoint, gun, dt)
+                    : SoldierFacing.Aim(units, i, shot, dt, type.Outline.IsChevron ? .995f : .97f);
+                if (aligned && units.Cooldown[i] <= 0 && projectiles.FireAtGround(i, units, aimPoint))
+                {
+                    units.Cooldown[i] = type.Interval / fireRateMultiplier;
+                    visualsChanged |= units.HitFeedback?.OnAttack(units, i) == true;
+                }
+                continue;
+            }
             if (units.LiveOrders?.SuppressWeapons(i) == true) continue;
             if (type.PrismBeam.Enabled)
             {

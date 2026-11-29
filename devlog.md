@@ -930,3 +930,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-28 — MISSIONS1 — Unified registered Clash, Offense and Defense missions under one ordered Headquarters and shared permanent roster. Retained legacy profile identities and debug access. Source checked. Godot .NET gameplay validation pending.
 
 - 2026-11-29 — TACTICAL-COMMANDS1 — Added live Blue ground selection, movement and guard orders, Flank, Pincer, Focus Target, and capped route and order feedback in short tactical campaigns and Skirmishes. Source reviewed. Godot .NET gameplay validation pending.
+
+- 2026-11-29 — TACTICAL-COMMANDS2 — Added contextual right-click, radial hold, shared formation drag, natural group arrival, terrain bombardment, and grouped command feedback. Source checked. Godot .NET gameplay validation pending.

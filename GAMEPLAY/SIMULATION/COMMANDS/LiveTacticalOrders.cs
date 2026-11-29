@@ -4,11 +4,11 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum LiveOrder { Move, AttackMove, Halt, Guard, Return, Counterattack, Flank, Pincer, Focus, Auto }
+internal enum LiveOrder { Move, AttackMove, Halt, Guard, Return, Counterattack, Flank, Pincer, Focus, Auto, StandGround, GuardArea, Bombard }
 
 internal sealed class LiveTacticalOrders
 {
-    internal sealed record Route(Vector3[] Points, Vector3 Center);
+    internal sealed record Route(Vector3[] Points, Vector3 Center, float ArrivalRadius = 0);
     private sealed class Entry
     {
         public LiveOrder Kind;
@@ -18,14 +18,13 @@ internal sealed class LiveTacticalOrders
         public StructureHealth Structure;
         public float Stalled;
         public bool Contact;
+        public float StopRadius;
     }
 
     private readonly UnitState units;
     private readonly Dictionary<int, Entry> active = new();
     private readonly Queue<int> waiting = new();
-    private readonly Dictionary<int, (LiveOrder Kind, Route Route, int Target, StructureHealth Structure, Vector3 Offset)> pending = new();
-    private int lastFocus = -1;
-    private StructureHealth lastStructure;
+    private readonly Dictionary<int, (LiveOrder Kind, Route Route, int Target, StructureHealth Structure, Vector3 Offset, float StopRadius)> pending = new();
     private readonly List<int> expired = new();
     public IEnumerable<int> Members => active.Keys;
     public LiveOrder? Kind(int id) => active.TryGetValue(id, out var entry) ? entry.Kind : null;
@@ -36,27 +35,50 @@ internal sealed class LiveTacticalOrders
 
     public int Count => active.Count;
 
-    public void Queue(int id, LiveOrder kind, Route route, int target, StructureHealth structure)
+    public void Queue(int id, LiveOrder kind, Route route, int target, StructureHealth structure,
+        Vector3? assignedOffset = null, float stopRadius = 0)
     {
         if (!pending.ContainsKey(id)) waiting.Enqueue(id);
-        Vector3 offset = route == null ? Vector3.Zero : (units.Position[id] - route.Center) * .72f;
+        Vector3 offset = assignedOffset ?? (route == null ? Vector3.Zero : (units.Position[id] - route.Center) * .72f);
         offset.Y = 0;
-        pending[id] = (kind, route, target, structure, offset);
-        if (kind != LiveOrder.Focus) return;
-        lastFocus = target;
-        lastStructure = structure;
+        pending[id] = (kind, route, target, structure, offset, stopRadius);
     }
 
-    public Vector3? FocusPoint()
+    public bool Feedback(int id, out (Route Route, StructureHealth Structure, int Target) group, out Vector3 point, out LiveOrder kind)
     {
-        if (lastStructure?.Destroyed == false)
+        group = default;
+        point = default;
+        kind = default;
+        if (!active.TryGetValue(id, out var entry) || pending.ContainsKey(id)) return false;
+        kind = entry.Kind;
+        if (kind == LiveOrder.Focus && FocusValid(entry))
         {
-            Vector2 point = (lastStructure.Area.Min + lastStructure.Area.Max) / 2;
-            return units.OnTerrain(new Vector3(point.X, 0, point.Y)) + Vector3.Up * 2;
+            group = (null, entry.Structure, entry.Target);
+            if (entry.Structure == null)
+                point = units.Position[entry.Target] + Vector3.Up * units.Catalog[units.Type[entry.Target]].Height * .55f;
+            else
+            {
+                Vector2 center = (entry.Structure.Area.Min + entry.Structure.Area.Max) * .5f;
+                point = units.OnTerrain(new Vector3(center.X, 0, center.Y)) + Vector3.Up;
+            }
+            return true;
         }
-        return lastFocus >= 0 && units.IsCombatant(lastFocus)
-            ? units.Position[lastFocus] + Vector3.Up * units.Catalog[units.Type[lastFocus]].Height : null;
+        if (entry.Route == null) return false;
+        group = (entry.Route, null, -1);
+        point = units.OnTerrain(entry.Route.Points[^1] + entry.Offset);
+        return true;
     }
+
+    public bool TryBombard(int id, out Vector3 point)
+    {
+        point = default;
+        if (!active.TryGetValue(id, out var entry) || entry.Kind != LiveOrder.Bombard) return false;
+        point = entry.Route.Points[0];
+        return true;
+    }
+
+    public float ArrivalStop(int id, float fallback) =>
+        active.TryGetValue(id, out var entry) ? Mathf.Max(fallback, entry.StopRadius) : fallback;
 
     // =========================================================
     // Apply orders on simulation ticks. Old orders remain valid until their replacements arrive.
@@ -75,7 +97,7 @@ internal sealed class LiveTacticalOrders
             active[id] = new Entry
             {
                 Kind = command.Kind, Anchor = anchor, LastPosition = anchor, Route = command.Route,
-                Offset = command.Offset,
+                Offset = command.Offset, StopRadius = command.StopRadius,
                 Target = command.Target, Structure = command.Structure
             };
         }
@@ -88,7 +110,7 @@ internal sealed class LiveTacticalOrders
                 expired.Add(id);
                 continue;
             }
-            if (entry.Kind != LiveOrder.Focus && entry.Route == null) continue;
+            if (entry.Kind == LiveOrder.Bombard || (entry.Kind != LiveOrder.Focus && entry.Route == null)) continue;
             var position = units.Position[id];
             if (ObstacleField.Xz(position).DistanceSquaredTo(ObstacleField.Xz(entry.LastPosition)) > .25f)
             {
@@ -100,17 +122,12 @@ internal sealed class LiveTacticalOrders
                 entry.Stalled += dt;
             // Allow sustained legal fire. Progress or a shot resets the unreachable timeout.
             if (entry.Kind == LiveOrder.Focus && units.Cooldown[id] > 0f) entry.Stalled = 0;
-            if (entry.Stalled >= 12f) expired.Add(id);
+            if (entry.Route?.ArrivalRadius > 0 && entry.Stalled >= 1.25f &&
+                HorizontalDistance(position, entry.Route.Points[^1]) <= entry.Route.ArrivalRadius + 1f)
+                expired.Add(id);
+            else if (entry.Stalled >= 12f) expired.Add(id);
         }
         foreach (int id in expired) Clear(id, structures);
-        if (lastFocus >= 0 || lastStructure != null)
-        {
-            bool focusing = false;
-            foreach (var entry in active.Values)
-                if (entry.Kind == LiveOrder.Focus && entry.Target == lastFocus && entry.Structure == lastStructure)
-                { focusing = true; break; }
-            if (!focusing && waiting.Count == 0) { lastFocus = -1; lastStructure = null; }
-        }
     }
 
     private bool FocusValid(Entry entry) => entry.Structure != null ? !entry.Structure.Destroyed :
@@ -147,7 +164,7 @@ internal sealed class LiveTacticalOrders
             units.Target[id] = entry.Target;
             return true;
         }
-        if (entry.Kind is LiveOrder.Move or LiveOrder.Flank or LiveOrder.Pincer) return true;
+        if (TravellingSilently(entry.Kind) || entry.Kind == LiveOrder.Bombard) return true;
         ref readonly var stats = ref units.Catalog[units.Type[id]];
         float reach = stats.Ranged ? units.RangedReach(id, stats) :
             stats.MeleeAttackRadius + units.MaxFootprint;
@@ -165,7 +182,9 @@ internal sealed class LiveTacticalOrders
         return true;
     }
 
-    public bool SuppressWeapons(int id) => Kind(id) is LiveOrder.Move or LiveOrder.Flank or LiveOrder.Pincer;
+    private static bool TravellingSilently(LiveOrder? kind) =>
+        kind is LiveOrder.Move or LiveOrder.Flank or LiveOrder.Pincer or LiveOrder.StandGround or LiveOrder.GuardArea;
+    public bool SuppressWeapons(int id) => TravellingSilently(Kind(id));
     public bool IsFocus(int id) => Kind(id) == LiveOrder.Focus;
     public bool Holding(int id) => Kind(id) == LiveOrder.Halt;
 
@@ -176,6 +195,20 @@ internal sealed class LiveTacticalOrders
         goal = default;
         final = true;
         if (!active.TryGetValue(id, out var entry)) return false;
+        if (entry.Kind == LiveOrder.Bombard)
+        {
+            ref readonly var stats = ref units.Catalog[units.Type[id]];
+            goal = entry.Route.Points[0];
+            Vector2 delta = ObstacleField.Xz(goal - position);
+            float distance = delta.Length();
+            float min = stats.MinimumFireRange;
+            float max = units.RangedReach(id, stats);
+            if (distance >= min && distance <= max) { goal = position; return true; }
+            Vector2 dir = distance > .001f ? delta / distance : Vector2.Right;
+            float advance = distance > max ? distance - max * .96f : distance - min - .5f;
+            goal = position + new Vector3(dir.X, 0, dir.Y) * advance;
+            return true;
+        }
         if (entry.Kind == LiveOrder.Return)
         {
             goal = entry.Anchor;
@@ -192,7 +225,15 @@ internal sealed class LiveTacticalOrders
 
     public void Arrive(int id)
     {
-        if (active.TryGetValue(id, out var entry) && entry.Route != null) active.Remove(id);
+        if (!active.TryGetValue(id, out var entry) || entry.Route == null || entry.Kind == LiveOrder.Bombard) return;
+        if (entry.Kind is LiveOrder.StandGround or LiveOrder.GuardArea)
+        {
+            entry.Anchor = units.OnTerrain(entry.Route.Points[^1] + entry.Offset);
+            entry.Kind = entry.Kind == LiveOrder.StandGround ? LiveOrder.Halt : LiveOrder.Return;
+            entry.Route = null;
+            return;
+        }
+        active.Remove(id);
     }
 
     private void Clear(int id, StructureCombat structures)

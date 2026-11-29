@@ -14,6 +14,18 @@ internal sealed partial class LiveCommandOverlay : Node2D
     private readonly Func<(Vector2? Drag, LiveTacticalOrders.Route[] Routes, bool Running)> state;
     private static readonly Color Ink = new("96e2ff");
     private bool hadContent;
+    private Vector3 pingPoint;
+    private ulong pingTime;
+    private bool hasPing;
+    private readonly Dictionary<(LiveTacticalOrders.Route Route, StructureHealth Structure, int Target), (Vector3 From, Vector3 To, int Count, LiveOrder Kind)> lines = new();
+    internal Action<LiveCommandOverlay> Gesture { get; set; }
+
+    internal void Ping(Vector3 point)
+    {
+        pingPoint = point;
+        pingTime = Time.GetTicksMsec();
+        hasPing = true;
+    }
 
     public LiveCommandOverlay(UnitState units, Camera3D camera, BenchmarkConfig config, HashSet<int> selection,
         Func<(Vector2?, LiveTacticalOrders.Route[], bool)> state)
@@ -30,7 +42,7 @@ internal sealed partial class LiveCommandOverlay : Node2D
     {
         var (_, _, running) = state();
         bool active = IsVisibleInTree() && running &&
-            (selection.Count > 0 || config.LiveCommandIcons && units.LiveOrders?.Count > 0 || state().Drag.HasValue);
+            (hasPing || selection.Count > 0 || config.LiveCommandIcons && units.LiveOrders?.Count > 0 || state().Drag.HasValue);
         if (active || hadContent) QueueRedraw();
         hadContent = active;
     }
@@ -59,6 +71,14 @@ internal sealed partial class LiveCommandOverlay : Node2D
                     from = end;
                 }
             }
+        DrawOrderLines();
+        if (hasPing)
+        {
+            float age = (Time.GetTicksMsec() - pingTime) / 1000f;
+            if (age >= 1f) hasPing = false;
+            else DrawGroundRing(pingPoint, .65f + age * 3, new Color(Colors.White, 1 - age));
+        }
+        Gesture?.Invoke(this);
         int limit = config.LiveCommandIconLimit;
         int selected = 0, checkedCount = 0;
         foreach (int id in selection)
@@ -82,7 +102,8 @@ internal sealed partial class LiveCommandOverlay : Node2D
             {
                 LiveOrder.Move => "↑", LiveOrder.AttackMove => "↗", LiveOrder.Halt => "■", LiveOrder.Guard => "◇",
                 LiveOrder.Return => "↶", LiveOrder.Counterattack => "⇥", LiveOrder.Flank => "↪", LiveOrder.Pincer => "⇉",
-                LiveOrder.Focus => "⊕", _ => ""
+                LiveOrder.Focus => "⊕", LiveOrder.Bombard => "◎", LiveOrder.StandGround => "▣",
+                LiveOrder.GuardArea => "◈", _ => ""
             };
             int size = Mathf.RoundToInt(12 * config.LiveCommandIconScale);
             DrawCircle(center, size * .52f, new Color("081929dd"));
@@ -90,12 +111,85 @@ internal sealed partial class LiveCommandOverlay : Node2D
                 fontSize: size, modulate: Ink);
             drawn++;
         }
-        if (units.LiveOrders.FocusPoint() is { } focus && TryProject(focus, out var mark))
+    }
+
+    // =========================================================
+    // Average sampled soldiers by their shared route or authoritative target.
+    private void DrawOrderLines()
+    {
+        lines.Clear();
+        int inspected = 0;
+        foreach (int id in selection)
         {
-            DrawArc(mark, 12, 0, Mathf.Tau, 24, Ink, 2, true);
-            DrawLine(mark - Vector2.Right * 17, mark + Vector2.Right * 17, Ink, 1, true);
-            DrawLine(mark - Vector2.Up * 17, mark + Vector2.Up * 17, Ink, 1, true);
+            if (++inspected > 1024) break;
+            if (!units.LiveOrders.Controls(id) || !units.LiveOrders.Feedback(id, out var group, out var target, out var kind))
+                continue;
+            if (!lines.TryGetValue(group, out var line) && lines.Count >= 16) continue;
+            lines[group] = (line.From + units.Position[id] + Vector3.Up * .4f, line.To + target, line.Count + 1, kind);
         }
+        float pulse = .55f + .27f * Mathf.Sin(Time.GetTicksMsec() * .008f);
+        foreach (var line in lines.Values)
+        {
+            Vector3 origin = line.From / line.Count;
+            Vector3 destination = line.To / line.Count;
+            if (camera.IsPositionBehind(origin) || camera.IsPositionBehind(destination)) continue;
+            Vector2 from = camera.UnprojectPosition(origin), to = camera.UnprojectPosition(destination);
+            bool focus = line.Kind == LiveOrder.Focus;
+            Color color = focus ? new Color(1f, .28f, .3f, pulse) : new Color(1f, 1f, 1f, .38f);
+            DrawLine(from, to, color, line.Count > 1 ? 2 : 1, true);
+            if (focus)
+            {
+                DrawArc(to, 9, 0, Mathf.Tau, 20, color, 1.4f, true);
+                DrawLine(to - Vector2.Right * 12, to + Vector2.Right * 12, color, 1, true);
+                DrawLine(to - Vector2.Up * 12, to + Vector2.Up * 12, color, 1, true);
+            }
+            else if (line.Kind == LiveOrder.Bombard)
+                DrawGroundRing(destination, 2.7f, new Color("ffc57b"));
+        }
+    }
+
+    internal void DrawGroundRing(Vector3 center, float radius, Color color)
+    {
+        if (camera.IsPositionBehind(center)) return;
+        Vector2 previous = GroundPoint(0);
+        for (int i = 1; i <= 16; i++)
+        {
+            Vector2 next = GroundPoint(i * Mathf.Tau / 16);
+            DrawLine(previous, next, color, 1.2f, true);
+            previous = next;
+        }
+
+        Vector2 GroundPoint(float angle)
+        {
+            Vector3 point = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+            return camera.UnprojectPosition(units.OnTerrain(point) + Vector3.Up * .09f);
+        }
+    }
+
+    internal void DrawRadial(Vector2 center, string[] labels, int selected, Func<int, string> disabled, string hint)
+    {
+        DrawCircle(center, 118, new Color("091928ee"), antialiased: true);
+        DrawArc(center, 118, 0, Mathf.Tau, 60, Ink, 1.5f, true);
+        DrawCircle(center, 27, new Color("172e44"));
+        var font = ThemeDB.FallbackFont;
+        const int size = 12;
+        for (int i = 0; i < labels.Length; i++)
+        {
+            float angle = -Mathf.Pi / 2 + i * Mathf.Tau / labels.Length;
+            float half = Mathf.Pi / labels.Length;
+            Vector2 divider = new(Mathf.Cos(angle + half), Mathf.Sin(angle + half));
+            DrawLine(center + divider * 27, center + divider * 118, new Color(Ink, .24f), 1, true);
+            Color tint = disabled(i) != null ? new Color("7990a2") : i == selected ? Colors.White : Ink;
+            if (i == selected)
+                DrawArc(center, 112, angle - half + .04f, angle + half - .04f, 18, tint, 4, true);
+            Vector2 place = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 75;
+            float width = font.GetStringSize(labels[i], fontSize: size).X;
+            DrawString(font, place + new Vector2(-width / 2, 4), labels[i], fontSize: size, modulate: tint);
+        }
+        float textWidth = font.GetStringSize(hint, fontSize: size).X;
+        Vector2 tip = center + new Vector2(-textWidth / 2, 128);
+        DrawRect(new Rect2(tip - new Vector2(7, 0), new Vector2(textWidth + 14, 22)), new Color("091928ee"));
+        DrawString(font, tip + Vector2.Down * 15, hint, fontSize: size, modulate: Colors.White);
     }
 
     private bool TryProject(Vector3 point, out Vector2 screen)

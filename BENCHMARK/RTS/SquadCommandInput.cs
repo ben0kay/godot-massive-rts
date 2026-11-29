@@ -323,19 +323,15 @@ public partial class SquadCommandInput : Node
             else CenterFormation(end);
             return true;
         }
-        float radius = (overlay.Spacing - 0.3f) * 0.5f;
         Vector3 line = end - dragStart;
         line.Y = 0f;
         overlay.Preview = pointer.DistanceTo(overlay.Press) >= DragThreshold && line.LengthSquared() > 0.0001f;
         if (overlay.Preview)
         {
-            overlay.Right = line.Normalized();
-            overlay.Columns = Mathf.Clamp(1 + Mathf.FloorToInt((line.Length() - radius * 2f) /
-                overlay.Spacing), 1, overlay.Selection.Count);
+            (overlay.Front, overlay.Right, overlay.Columns) =
+                CommandMovement.DragFormation(dragStart, end, overlay.Selection.Count, overlay.Spacing);
             overlay.LineStart = dragStart;
             overlay.LineEnd = end;
-            overlay.Front = (dragStart + end) * 0.5f +
-                overlay.Right.Cross(Vector3.Up) * radius;
         }
         else CenterFormation(end);
         return true;

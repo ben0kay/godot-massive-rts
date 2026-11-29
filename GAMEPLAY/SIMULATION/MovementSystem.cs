@@ -83,6 +83,8 @@ public static class MovementSystem
             Vector3 offset = destination - units.Position[i];
             bool passingWaypoint = followRoute && !finalWaypoint;
             float stop = exitingForest || hasStructure || passingWaypoint ? 0f : followRoute ? Mathf.Max(0.2f, type.Footprint * 0.7f) : 0.2f;
+            if (liveRoute && finalWaypoint && followRoute)
+                stop = units.LiveOrders.ArrivalStop(i, stop);
             bool hasClearShot = false;
             if (hasTarget)
             {
@@ -132,6 +134,12 @@ public static class MovementSystem
                 // A small inward margin maintains contact through separation corrections.
                 stop = !hasTarget || inside || terrainBlocked ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
             }
+            if (liveRoute && followRoute && finalWaypoint && ObstacleField.Xz(offset).LengthSquared() <= stop * stop)
+            {
+                units.LiveOrders.Arrive(i);
+                units.MoveSpeed[i] = 0;
+                continue;
+            }
             bool detouring = false, routeCorner = false;
             if (navigation != null)
             {
@@ -142,7 +150,7 @@ public static class MovementSystem
                     continue;
                 }
                 Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
-                    ObstacleField.Xz(destination), hasTarget ? stop : 0f, out detouring, out routeCorner);
+                    ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner);
                 if (detouring)
                 {
                     if (steerMelee) melee.ResetSidestep(i);

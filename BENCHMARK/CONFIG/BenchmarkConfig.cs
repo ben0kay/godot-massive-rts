@@ -46,6 +46,8 @@ public partial class BenchmarkConfig : Resource
     [Export(PropertyHint.Range, "0,1,0.05")] public float AlliedRangedYieldMeleeShare { get; set; } = 0.7f;
     [Export(PropertyHint.Range, "0,0.25,0.01")] public float AlliedRangedExitPairCap { get; set; } = 0.06f;
     [ExportGroup("Live tactical commands")]
+    [Export(PropertyHint.Range, "0.1,1,0.01")] public float LiveRadialHoldSeconds { get; set; } = .35f;
+    [Export(PropertyHint.Range, "2,30,1")] public float LiveFormationDragPixels { get; set; } = 8;
     [Export] public bool MissionLiveCommands { get; set; } = true;
     [Export] public bool SkirmishLiveCommands { get; set; } = true;
     [Export(PropertyHint.Range, "16,4096,16")] public int LiveCommandAssignments { get; set; } = 256;
