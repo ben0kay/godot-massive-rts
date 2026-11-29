@@ -46,12 +46,16 @@ internal static class LevelLauncher
         if (instance is not CommandSandbox { AutoBattlerRules: not null } map)
         {
             instance.Free();
-            throw new InvalidOperationException("This level needs an authored Clash map.");
+            throw new InvalidOperationException("This level needs an authored tactical map.");
         }
 
         var arena = arenaScene.Instantiate<BenchmarkArena>();
         arena.Config = (BenchmarkConfig)arena.Config.Duplicate();
         map.LevelSettings = level;
+        if (CampaignCatalog.IsMission(campaignId))
+            map.AutoBattlerRules = (AutoBattlerRules)map.AutoBattlerRules.Duplicate();
+        if (campaignId == AutoBattlerCampaignStore.CampaignId)
+            map.AutoBattlerRules.Objective = AutoBattlerRules.ObjectiveType.EliminateEnemy;
         if (CampaignCatalog.IsOffense(campaignId)) map.AutoBattlerRules.Objective = AutoBattlerRules.ObjectiveType.DestroyCitadel;
         if (CampaignCatalog.IsDefense(campaignId)) map.AutoBattlerRules.Objective = AutoBattlerRules.ObjectiveType.ProtectCitadel;
         if (CampaignCatalog.IsSkirmish(campaignId))
@@ -94,7 +98,12 @@ internal static class LevelLauncher
         var campaign = catalog.Campaigns.FirstOrDefault(entry => entry.Id == campaignId)
             ?? throw new InvalidOperationException("Campaign unavailable.");
         var level = campaign.Levels.FirstOrDefault(entry => entry.Id == levelId);
-        if (level == null || !level.Enabled || (!CampaignCatalog.IsSkirmish(campaignId) && !CampaignCatalog.IsUnlocked(level, profile)))
+        if (level == null || !level.Enabled)
+            throw new InvalidOperationException("This level is unavailable or locked.");
+        bool available = CampaignCatalog.IsMission(campaignId)
+            ? CampaignCatalog.IsMissionAvailable(campaign, level, profile, catalog.OrderedMissions().FirstOrDefault(entry => entry.Level.Enabled))
+            : CampaignCatalog.IsSkirmish(campaignId) || CampaignCatalog.IsUnlocked(level, profile);
+        if (!available)
             throw new InvalidOperationException("This level is unavailable or locked.");
         return (catalog, campaign, level, profile);
     }

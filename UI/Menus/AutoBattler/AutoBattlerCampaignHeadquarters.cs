@@ -8,7 +8,6 @@ namespace MassiveRts;
 
 internal sealed partial class AutoBattlerCampaignHeadquarters : Control
 {
-    internal CampaignDefinition Campaign { get; init; }
     internal bool OpenRecruitment { get; init; }
     private PlayerProfile profile;
     private AutoBattlerCampaignState state;
@@ -34,7 +33,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         body.AddThemeConstantOverride("separation", config.Spacing);
         margin.AddChild(body);
 
-        var title = MenuLayout.Label("Clash Headquarters");
+        var title = MenuLayout.Label("Missions Headquarters");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
         body.AddChild(title);
         summary = MenuLayout.Label("", muted: true);
@@ -43,7 +42,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         var tabs = new HBoxContainer();
         tabs.AddThemeConstantOverride("separation", config.Spacing);
         body.AddChild(tabs);
-        levelsTab = UIButtonFactory.Create("Campaign Levels", () => SelectPage(false));
+        levelsTab = UIButtonFactory.Create("Missions", () => SelectPage(false));
         recruitmentTab = UIButtonFactory.Create("Recruitment", () => SelectPage(true));
         var tabGroup = new ButtonGroup();
         foreach (var tab in new[] { levelsTab, recruitmentTab })
@@ -77,9 +76,10 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             recruitment = new AutoBattlerRecruitment();
             state = AutoBattlerCampaignStore.Open(profile.Id, out bool recovered);
             var legacy = CampaignProgressStore.Load(profile.Id, out bool legacyRecovered);
-            levelsPage = new AutoBattlerCampaignLevelPicker(Campaign, profile,
-                id => state.CompletedLevelIds.Contains(id) || legacy.IsComplete(Campaign.Id, id),
-                id => Run(() => LevelLauncher.Brief(this, Campaign.Id, id)));
+            levelsPage = new AutoBattlerCampaignLevelPicker(CampaignCatalog.Load(), profile,
+                (campaignId, levelId) => legacy.IsComplete(campaignId, levelId) ||
+                    (campaignId == AutoBattlerCampaignStore.CampaignId && state.CompletedLevelIds.Contains(levelId)),
+                (campaignId, levelId) => Run(() => LevelLauncher.Brief(this, campaignId, levelId)));
             recruitmentPage = new AutoBattlerRecruitmentPage(recruitment, Recruit);
             pages.AddChild(levelsPage);
             pages.AddChild(recruitmentPage);
@@ -121,7 +121,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         Back();
     }
 
-    private void Back() => Run(() => MenuNavigation.OpenMode(this, FrontMenu.MenuScreen.Missions));
+    private void Back() => Run(() => MenuNavigation.Open(this, MenuNavigation.Campaign));
 
     private void Run(Action action)
     {

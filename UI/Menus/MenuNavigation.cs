@@ -1,6 +1,5 @@
 // Centralizes scene changes, including pause restoration on a failed transition.
 using System;
-using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -26,11 +25,9 @@ internal static class MenuNavigation
     public static void ReturnToCampaign(Node source, string campaignId)
     {
         if (!source.IsInsideTree()) return;
-        if (campaignId == AutoBattlerCampaignStore.CampaignId)
+        if (CampaignCatalog.IsMission(campaignId))
         {
-            var campaign = CampaignCatalog.Load().Campaigns.FirstOrDefault(entry => entry.Id == campaignId)
-                ?? throw new InvalidOperationException("Clash is unavailable.");
-            OpenHeadquarters(source, campaign);
+            OpenHeadquarters(source);
             return;
         }
 
@@ -44,11 +41,11 @@ internal static class MenuNavigation
             OpenMode(source, FrontMenu.MenuScreen.FortressDefense, campaignId);
             return;
         }
-        OpenMode(source, FrontMenu.MenuScreen.Missions, campaignId);
+        Open(source, Campaign);
     }
 
-    public static void OpenHeadquarters(Node source, CampaignDefinition campaign, bool recruitment = false) =>
-        Change(source, new AutoBattlerCampaignHeadquarters { Campaign = campaign, OpenRecruitment = recruitment });
+    public static void OpenHeadquarters(Node source, bool recruitment = false) =>
+        Change(source, new AutoBattlerCampaignHeadquarters { OpenRecruitment = recruitment });
 
     // =========================================================
     // Surface missing or invalid references before touching the active scene.

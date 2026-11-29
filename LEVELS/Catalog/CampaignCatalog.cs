@@ -12,6 +12,7 @@ public partial class CampaignCatalog : Resource
 {
     private const string CatalogPath = "res://LEVELS/Catalog/DefaultCampaignCatalog.tres";
     [Export] public Godot.Collections.Array<CampaignDefinition> Campaigns { get; set; } = new();
+    [Export] public Godot.Collections.Array<string> MissionSequence { get; set; } = new();
     [Export] public bool AllowDevelopmentCompletion { get; set; }
 
     // =========================================================
@@ -72,7 +73,32 @@ public partial class CampaignCatalog : Resource
     internal static bool IsSkirmish(string id) => Array.IndexOf(SkirmishIds, id) >= 0;
     internal static bool IsOffense(string id) => id is "Offense" or "CampaignOffense";
     internal static bool IsDefense(string id) => id is "SkirmishDefense" or "CampaignDefense";
-    internal static bool IsTactical(string id) => id == AutoBattlerCampaignStore.CampaignId || IsSkirmish(id) || IsOffense(id) || IsDefense(id);
+    internal static bool IsMission(string id) => id == AutoBattlerCampaignStore.CampaignId ||
+        id is "CampaignOffense" or "CampaignDefense";
+
+    internal (CampaignDefinition Campaign, LevelDefinition Level)[] OrderedMissions()
+    {
+        var entries = Campaigns.Where(campaign => IsMission(campaign.Id))
+            .SelectMany(campaign => campaign.Levels.Select(level => (Campaign: campaign, Level: level)))
+            .OrderBy(entry => entry.Level.Order).ToArray();
+        var remaining = entries.ToDictionary(entry => $"{entry.Campaign.Id}/{entry.Level.Id}", StringComparer.Ordinal);
+        var ordered = new List<(CampaignDefinition Campaign, LevelDefinition Level)>();
+        foreach (string key in MissionSequence)
+        {
+            if (key == null || !remaining.Remove(key, out var entry))
+                throw new InvalidOperationException($"Unknown or duplicate Missions sequence entry ({key}).");
+            ordered.Add(entry);
+        }
+        ordered.AddRange(entries.Where(entry => remaining.ContainsKey($"{entry.Campaign.Id}/{entry.Level.Id}")));
+        return ordered.ToArray();
+    }
+
+    // Preserve legacy access during MISSIONS1 and always allow the first authored mission.
+    internal static bool IsMissionAvailable(CampaignDefinition campaign, LevelDefinition level,
+        PlayerProfile profile, (CampaignDefinition Campaign, LevelDefinition Level) first) =>
+        IsUnlocked(level, profile) || (profile != null && campaign == first.Campaign && level == first.Level);
+
+    internal static bool IsTactical(string id) => IsMission(id) || IsSkirmish(id);
     internal static string BattleType(string id) => IsOffense(id) ? "Offense" : IsDefense(id) ? "Defense" : "Clash";
 
     internal static bool IsUnlocked(LevelDefinition level, PlayerProfile profile) =>

@@ -8,12 +8,11 @@ namespace MassiveRts;
 
 public partial class FrontMenu : Control
 {
-    public enum MenuScreen { Boot, Main, Campaign, Options, Skirmishes, FortressDefense, About, Missions = 8 }
+    public enum MenuScreen { Boot, Main, Campaign, Options, Skirmishes, FortressDefense, About }
     [Export] public MenuScreen Screen { get; set; }
     internal string ReturnCampaignId { get; set; }
     private VBoxContainer campaignModes;
     private VBoxContainer campaignLevels;
-    private Button lastModeButton;
     private static bool startupOptionsApplied;
     private VBoxContainer content;
     private Label status;
@@ -38,7 +37,6 @@ public partial class FrontMenu : Control
             MenuScreen.Boot => "Select Profile",
             MenuScreen.Main => "Godot Massive RTS",
             MenuScreen.Campaign => "Campaign",
-            MenuScreen.Missions => "Missions",
             MenuScreen.Skirmishes => "Skirmishes",
             MenuScreen.FortressDefense => "Fortress Defense",
             MenuScreen.About => "About",
@@ -59,10 +57,9 @@ public partial class FrontMenu : Control
             case MenuScreen.Main: BuildMain(); break;
             case MenuScreen.Campaign:
                 AddButton("Conquest", () => MenuNavigation.Open(this, MenuNavigation.Conquest), UIButtonStyle.Primary).GrabFocus();
-                AddButton("Missions", () => MenuNavigation.OpenMode(this, MenuScreen.Missions), UIButtonStyle.Primary);
+                AddButton("Missions", () => MenuNavigation.OpenHeadquarters(this), UIButtonStyle.Primary);
                 AddButton("Back", Back);
                 break;
-            case MenuScreen.Missions: BuildCampaign(); break;
             case MenuScreen.FortressDefense: BuildCampaign(); break;
             case MenuScreen.Skirmishes: BuildSkirmishes(); break;
             case MenuScreen.About:
@@ -219,15 +216,12 @@ public partial class FrontMenu : Control
             Button first = null;
             CampaignDefinition returning = null;
             foreach (var campaign in CampaignCatalog.Load().Campaigns.Where(entry =>
-                Screen == MenuScreen.FortressDefense ? entry.Id == "OpenRTS" :
-                entry.Id != "OpenRTS" && !CampaignCatalog.IsSkirmish(entry.Id)))
+                entry.Id == "OpenRTS"))
             {
-                var button = new Button { Text = campaign.Id == AutoBattlerCampaignStore.CampaignId
-                    ? "Clash · Headquarters" : campaign.DisplayName };
+                var button = new Button { Text = campaign.DisplayName };
                 UIButtonFactory.Apply(button, UIButtonStyle.Primary);
                 button.Pressed += () => Run(() =>
                 {
-                    lastModeButton = button;
                     ShowCampaignLevels(campaign, back);
                 });
                 button.TooltipText = campaign.Description ?? "";
@@ -236,7 +230,6 @@ public partial class FrontMenu : Control
                 if (campaign.Id == ReturnCampaignId)
                 {
                     returning = campaign;
-                    lastModeButton = button;
                 }
             }
 
@@ -251,12 +244,6 @@ public partial class FrontMenu : Control
     // Reload progress for the active profile when showing a mode, including after a level.
     private void ShowCampaignLevels(CampaignDefinition campaign, Button back)
     {
-        if (campaign.Id == AutoBattlerCampaignStore.CampaignId)
-        {
-            MenuNavigation.OpenHeadquarters(this, campaign);
-            return;
-        }
-
         foreach (Node child in campaignLevels.GetChildren())
         {
             campaignLevels.RemoveChild(child);
@@ -341,15 +328,6 @@ public partial class FrontMenu : Control
             MenuNavigation.Open(this, MenuNavigation.Boot);
             ProfileStore.ClearSelection();
         }
-        else if (Screen == MenuScreen.Missions && campaignLevels?.Visible == true)
-        {
-            campaignLevels.Hide();
-            campaignModes.Show();
-            Report("");
-            lastModeButton?.GrabFocus();
-        }
-        else if (Screen == MenuScreen.Missions)
-            MenuNavigation.Open(this, MenuNavigation.Campaign);
         else MenuNavigation.Open(this, MenuNavigation.Main);
     }
 

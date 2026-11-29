@@ -41,7 +41,7 @@ The current player-facing menu separates Campaign, Skirmishes and Fortress Defen
 | Mode | Intended experience | Current development state |
 | --- | --- | --- |
 | **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST2.5 source implemented with a full-screen 3D map of 12 territories, profile saves, a Credit economy, Fabricators, garrisons, Red turns and auto-resolve. Live battles are planned. |
-| **Campaign → Missions** | One authored Clash, Offense and Defense storyline with permanently owned units, bankable Credits and persistent research. | Existing AutoBattler recruitment, Headquarters and roster deployment foundation; unified progression, rewards and research are planned in [MISSIONS.md](MISSIONS.md). |
+| **Campaign → Missions** | One authored Clash, Offense and Defense storyline with permanently owned units, bankable Credits and persistent research. | MISSIONS1 provides a shared Headquarters, ordered mixed-type catalog and persistent roster deployment. Sequential unlocks, rewards and research are planned in [MISSIONS.md](MISSIONS.md). |
 | **Skirmishes — Instant Action** | Build a temporary Blue army on the briefing screen with level-authored Credits, then deploy against authored opponents. Fixed-roster challenges currently remain available; moving them into a separate Daily Challenge is a possible future change. | Budget sliders reuse Fabricator prices. Skirmish purchases are local to the attempt. Scenario content and gameplay validation ongoing. |
 | **Fortress Defense** | Build and defend a Citadel through escalating waves, using Carbon, workers, production and defenses. | Existing playable command mode and authoring tools; continued gameplay and performance development. |
 | **Level Editor / battle sandbox** | Create custom maps, paint large armies and test hypothetical battles with unrestricted editor deployment. | Available through the Game Editor, with temporary playtests. Not a separate player-facing main-menu mode. |
@@ -175,7 +175,7 @@ The current foundation is the shared simulation and authoring tools. The next st
 
 - Continue tuning mass-battle performance, navigation, separation, targeting, unit balance and visual readability.
 - Expand authored Skirmishes and validate the short Clash, Offense and Defense encounter loops.
-- Unify the existing Missions campaign around permanent army growth, banked Credits, mixed battle types and persistent research; see [MISSIONS.md](MISSIONS.md).
+- Validate the shared Missions Headquarters and add first-clear progression, rewards and persistent research; see [MISSIONS.md](MISSIONS.md).
 - Validate the [Conquest strategic foundation](GAMEPLAY/CONQUEST/README.md). Later phases cover live battles and persistent settlement layouts.
 - Continue Fortress Defense production, commands, wave content and mode-specific integration as requested.
 

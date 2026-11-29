@@ -105,10 +105,9 @@ public partial class LevelBriefing : Control
             else AddLabel(details, Level.Description, 16);
         }
 
-        if (CampaignCatalog.IsTactical(Campaign.Id) && !CampaignCatalog.IsSkirmish(Campaign.Id))
+        if (CampaignCatalog.IsMission(Campaign.Id))
             details.AddChild(UIButtonFactory.Create("Headquarters Recruitment",
-                () => Navigate(() => MenuNavigation.OpenHeadquarters(this, CampaignCatalog.Load().Campaigns.First(
-                    entry => entry.Id == AutoBattlerCampaignStore.CampaignId), recruitment: true))));
+                () => Navigate(() => MenuNavigation.OpenHeadquarters(this, recruitment: true))));
         else if (!CampaignCatalog.IsSkirmish(Campaign.Id))
         {
             var upgrades = UIButtonFactory.Create("Upgrades / Recruit", () => { }, UIButtonStyle.Secondary);

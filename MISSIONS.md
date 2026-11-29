@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Design date:** 2026-11-28  
-**Status:** Design approved in principle; persistent roster, recruitment, Headquarters and Clash deployment are source implemented in the older AutoBattler foundation. Unified Missions progression, rewards and research are planned. This document does not authorize implementation of any milestone.
+**Status:** Design approved in principle; persistent roster, recruitment, Headquarters and Clash deployment are source implemented in the older AutoBattler foundation. MISSIONS1 is source implemented and awaiting owner validation. Sequential unlocks, rewards and research are planned. This document does not authorize implementation of any milestone.
 
 ## 1. Identity and boundaries
 
@@ -145,7 +145,7 @@ These are independently authorized stages. They supersede the scope/order of the
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| MISSIONS1 — Unified campaign foundation | One ordered mixed-type mission sequence and shared Headquarters, persistent roster deployment across Clash/Offense/Defense, stable IDs and compatibility. | Planned |
+| MISSIONS1 — Unified campaign foundation | One ordered mixed-type mission sequence and shared Headquarters, persistent roster deployment across Clash/Offense/Defense, stable IDs and compatibility. | Source Implemented / Awaiting Owner Validation |
 | MISSIONS2 — Credits, rewards and progression | First-clear and optional incremental survival rewards, results, banked Credits, true sequential unlocks and safe replays. Reuses unfinished CAMPAIGN2. | Planned |
 | MISSIONS3 — Research tree | Persistent Credit-funded unit unlocks, stat modifiers and supported ability unlocks/upgrades; efficient player-only runtime application. Reuses and expands CAMPAIGN3-A. | Planned |
 | MISSIONS4 — Mission authoring and balance | Editor metadata, chapter/order, story/rewards, cumulative economy estimator and authoring workflows. Reuses CAMPAIGN3-B as applicable. | Planned |
@@ -155,6 +155,8 @@ These are independently authorized stages. They supersede the scope/order of the
 ### Stage boundaries and owner acceptance
 
 **MISSIONS1:** inspect existing catalogues and old completion identity; make all battle types reachable through one Headquarters and permanent roster with correct objective routing. Existing authored maps and profile assets remain intact. Verify switching battle types retains Credits/roster and does not accidentally use a Skirmish budget or decrement casualties. Until MISSIONS2, do not pretend rewards/unlocks are finished or award placeholder Credits; retain a safe debug/validation path.
+
+The Headquarters lists registered missions from the three existing Missions catalogs. To set a cross-type storyline order, edit `MissionSequence` in `LEVELS/Catalog/DefaultCampaignCatalog.tres` with entries such as `Campaign001/Level001` and `CampaignDefense/Level001` once those levels exist. Entries omitted from the list follow by authored level Order, using catalog order for ties. The current catalog contains six Clash maps. Defense and Offense appear once missions of those types are registered through the existing editor workflow. The first enabled mission and existing Level001 entries are available to ordinary profiles. The debug profile can open any enabled mission. Completion display uses the original campaign/level pair and only reads legacy permanent-roster completions for Clash.
 
 **MISSIONS2:** use genuine objective victory to atomically pay once and unlock the next mixed-type mission. Retry, replay, defeat and reload cannot duplicate Credits or consume ownership. Expose minimum editable reward values needed for this stage even if full editor UX waits for MISSIONS4. Verify a profile can finish Clash, progress to Defense/Offense, bank Credits and spend them after returning.
 
