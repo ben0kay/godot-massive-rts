@@ -11,6 +11,7 @@ public partial class BenchmarkArena
     private readonly HashSet<int> liveSelection = new();
     private LiveCommandOverlay liveOverlay;
     private Control liveBar;
+    private TacticalSelectionDock liveSelectionDock;
     private Label liveStatus, liveCount;
     private readonly Dictionary<LiveOrder, Button> liveButtons = new();
     private LiveOrder? liveTool;
@@ -33,6 +34,7 @@ public partial class BenchmarkArena
         dock.GrowVertical = Control.GrowDirection.Begin;
         dock.Position -= new Vector2(0, 12);
         liveBar = dock;
+        liveSelectionDock = tacticalHud.AddSelectionDock(dock);
         var panel = TacticalHudStyle.Panel(dock, TacticalHudStyle.Silver);
         liveCount = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
         panel.AddChild(liveCount);
@@ -81,6 +83,8 @@ public partial class BenchmarkArena
     {
         CancelRightGesture();
         liveBar?.QueueFree();
+        tacticalHud?.RemoveSelectionDock();
+        liveSelectionDock = null;
         liveOverlay?.QueueFree();
         liveBar = null;
         liveButtons.Clear();
@@ -100,6 +104,7 @@ public partial class BenchmarkArena
         int before = liveSelection.Count;
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
         if (before != liveSelection.Count) RefreshLiveSelection();
+        else if (liveSelection.Count == 1) liveSelectionDock?.Refresh(units, liveSelection);
     }
 
     private void CancelLivePreview()
@@ -115,6 +120,8 @@ public partial class BenchmarkArena
     {
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
         liveBar.Visible = liveSelection.Count > 0 && campaignBattleRunning;
+        liveSelectionDock?.Refresh(units, liveSelection);
+        tacticalHud?.ArrangeSelectionDock();
         if (!liveBar.Visible) return;
         liveCount.Text = $"{liveSelection.Count:N0} selected";
         liveStatus.Text = message ?? string.Join(", ",
@@ -168,6 +175,13 @@ public partial class BenchmarkArena
                     CancelRightGesture();
                     // Preserve a plain click on a tower for the existing inspection handler.
                     if (PickStructure(mouse.Position) != null && PickSoldier(mouse.Position, friendly: true) < 0) return false;
+                    int picked = mouse.DoubleClick ? PickSoldier(mouse.Position, friendly: true) : -1;
+                    if (picked >= 0)
+                    {
+                        SelectVisibleType(units.Type[picked], mouse.ShiftPressed);
+                        GetViewport().SetInputAsHandled();
+                        return true;
+                    }
                     liveDrag = mouse.Position;
                     liveAdd = mouse.ShiftPressed;
                 }
@@ -195,6 +209,23 @@ public partial class BenchmarkArena
         else return false;
         GetViewport().SetInputAsHandled();
         return true;
+    }
+
+    // =========================================================
+    // Use the camera projection, so rotation and viewport size define the selection.
+    private void SelectVisibleType(byte type, bool additive)
+    {
+        liveDrag = null;
+        if (!additive) liveSelection.Clear();
+        Rect2 viewport = GetViewport().GetVisibleRect();
+        for (int id = 0; id < units.Count; id++)
+        {
+            if (units.Type[id] != type || !units.LiveOrders.Controls(id)) continue;
+            Vector3 position = units.Position[id] + Vector3.Up * (catalog[type].Height * .52f);
+            if (!camera.IsPositionBehind(position) && viewport.HasPoint(camera.UnprojectPosition(position)))
+                liveSelection.Add(id);
+        }
+        RefreshLiveSelection();
     }
 
     private Vector2 ProjectSoldier(int id) => camera.UnprojectPosition(

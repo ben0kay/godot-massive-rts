@@ -27,6 +27,24 @@ internal sealed partial class TacticalBattleHud : Control
     private AirSquadron air;
     private StructureHealth objective;
     private TacticalMinimap minimap;
+    private TacticalSelectionDock selectionDock;
+    private Control selectionCommandBar;
+
+    internal TacticalSelectionDock AddSelectionDock(Control commandBar)
+    {
+        selectionCommandBar = commandBar;
+        selectionDock = new TacticalSelectionDock();
+        selectionDock.MinimumSizeChanged += () => Callable.From(Arrange).CallDeferred();
+        AddChild(selectionDock);
+        return selectionDock;
+    }
+
+    internal void RemoveSelectionDock()
+    {
+        selectionDock?.QueueFree();
+        selectionDock = null;
+        selectionCommandBar = null;
+    }
     private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
     private HSlider cameraYaw, cameraTilt;
@@ -192,6 +210,18 @@ internal sealed partial class TacticalBattleHud : Control
         command.Position = new Vector2((Size.X - command.Size.X) * .5f, top);
         overview.Position = new Vector2(margin, Size.Y - overview.Size.Y - margin);
         mapDock.Position = Size - mapDock.Size - Vector2.One * margin;
+        ArrangeSelectionDock();
+    }
+
+    internal void ArrangeSelectionDock()
+    {
+        if (selectionDock?.Visible != true || mapDock == null) return;
+        selectionDock.ResetSize();
+        float left = mapDock.Position.X - selectionDock.Size.X - 8;
+        float bottom = Size.Y - 12;
+        if (selectionCommandBar.Visible && left < selectionCommandBar.Position.X + selectionCommandBar.Size.X + 8)
+            bottom = selectionCommandBar.Position.Y - 8;
+        selectionDock.Position = new Vector2(Mathf.Max(8, left), bottom - selectionDock.Size.Y);
     }
 
     private void RefreshOverview()

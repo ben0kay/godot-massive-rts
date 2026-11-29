@@ -80,6 +80,7 @@ public sealed class UnitState
     internal readonly int[] Escaped = new int[Factions.Count];
     private static readonly byte[] PromotionKills = { 5, 25, 35, 45, 55, 65, 75, 85, 95, 100 };
 
+    internal int KillCount(int id) => kills?[id] ?? 0;
     internal int VeteranRank(int id) => ranks?[id] ?? 0;
     internal float PromotionGlow(int id)
     {
@@ -94,15 +95,17 @@ public sealed class UnitState
 
     private void CreditKill(int attacker, int victim)
     {
-        if (!VeterancyEnabled || (uint)attacker >= (uint)Count ||
+        if ((!VeterancyEnabled && LiveOrders == null) || (uint)attacker >= (uint)Count ||
             !IsCombatant(attacker) || Faction[attacker] == Faction[victim]) return;
         kills ??= new int[Health.Length];
+        int total = ++kills[attacker];
+        if (!VeterancyEnabled) return;
         ranks ??= new byte[Health.Length];
         int rank = ranks[attacker];
         if (rank == PromotionKills.Length) return;
         float tier = Catalog[Type[attacker]].SizeTier;
         int required = Mathf.CeilToInt(PromotionKills[rank] * (1f + .5f * Mathf.Max(0f, tier - 1f)));
-        if (++kills[attacker] < required) return;
+        if (total < required) return;
         ranks[attacker]++;
         promotedAt ??= new ulong[Health.Length];
         promotedAt[attacker] = Time.GetTicksMsec();
