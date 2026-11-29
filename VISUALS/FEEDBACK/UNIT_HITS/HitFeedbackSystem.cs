@@ -37,6 +37,7 @@ public sealed class HitFeedbackSystem
     private readonly int[] attackingIds;
     private int attackingCount;
     private readonly float duration, flashDuration, pulseDuration, riseDuration, fallDuration, peakExpansion;
+    private readonly float flashStrength, rangedAttackPulseMultiplier;
     private int activeCount;
     private bool hitRegistered;
     internal HeavyImpactFeedback HeavyImpact { get; }
@@ -45,6 +46,8 @@ public sealed class HitFeedbackSystem
     {
         if (settings.UseHeavyImpactReaction) HeavyImpact = new HeavyImpactFeedback(settings);
         flashDuration = Clamp(settings.WhiteFlashDuration, 0f, 2f, 0.12f);
+        flashStrength = Clamp(settings.WhiteFlashStrength, 0f, 1f, 0.30f);
+        rangedAttackPulseMultiplier = Clamp(settings.RangedAttackPulseMultiplier, 0f, 1f, 0.50f);
         pulseDuration = settings.PulseEnabled ? Clamp(settings.PulseDuration, 0.01f, 2f, 0.18f) : 0f;
         peakExpansion = Clamp(settings.PulseMaxScale, 1f, 1.25f, 1.03f) - 1f;
         riseDuration = pulseDuration * Clamp(settings.PulseRiseFraction, 0.01f, 0.99f, 0.20f);
@@ -131,14 +134,16 @@ public sealed class HitFeedbackSystem
     internal float AttackPhase(int id, byte type, float recoilSeconds = 0f) => attackRemaining[id] > 0f
         ? Mathf.Clamp(1f - attackRemaining[id] / AttackDurationFor(type, recoilSeconds), 0f, 1f) : -1f;
 
-    public (float Flash, float Scale) Evaluate(int id, byte type = byte.MaxValue, bool pulseOnAttack = true, float recoilSeconds = 0f, float sizeTier = 1f)
+    public (float Flash, float Scale) Evaluate(int id, byte type = byte.MaxValue, bool pulseOnAttack = true, float recoilSeconds = 0f, float sizeTier = 1f,
+        bool ranged = false)
     {
         float attackAge = (AttackDurationFor(type, recoilSeconds) - attackRemaining[id]) / AttackDuration;
-        float attackScale = pulseOnAttack && attackRemaining[id] > 0f && attackAge >= 0f && attackAge < 1f ? 0.15f * (attackAge < 0.28f
+        float attackPeak = 0.15f * (ranged ? rangedAttackPulseMultiplier : 1f);
+        float attackScale = pulseOnAttack && attackRemaining[id] > 0f && attackAge >= 0f && attackAge < 1f ? attackPeak * (attackAge < 0.28f
             ? Smooth(attackAge / 0.28f) : Smooth((1f - attackAge) / 0.72f)) : 0f;
         if (remaining[id] <= 0f) return (0f, 1f + attackScale);
         float age = duration - remaining[id];
-        float flash = age < flashDuration ? (meleeFlash[id] ? 0.35f : 1f) : 0f;
+        float flash = age < flashDuration ? Mathf.Min(flashStrength, meleeFlash[id] ? 0.35f : 1f) : 0f;
         float tierWeight = Mathf.Clamp((4f - sizeTier) / 3f, 0f, 1f);
         return (flash, 1f + Mathf.Max(attackScale, Expansion(id, age) * tierWeight));
     }

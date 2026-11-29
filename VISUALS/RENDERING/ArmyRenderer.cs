@@ -429,7 +429,9 @@ public partial class ArmyRenderer : Node3D
         byte type = units.Type[id];
         var primary = units.HasIndependentPrimary ? units.Catalog.IndependentPrimary(type) : null;
         float recoilSeconds = primary?.RecoilSeconds ?? 0f;
-        var (flash, scale) = units.HitFeedback?.Evaluate(id, type, units.Catalog.Definition(type).PulseOnAttack, recoilSeconds, units.Catalog[type].SizeTier) ?? (0f, 1f);
+        ref readonly var stats = ref units.Catalog[type];
+        var (flash, scale) = units.HitFeedback?.Evaluate(id, type, units.Catalog.Definition(type).PulseOnAttack,
+            recoilSeconds, stats.SizeTier, stats.Ranged) ?? (0f, 1f);
         bool white = flash > 0f;
         if (stride == InfantryWalkStride)
         {
@@ -451,7 +453,6 @@ public partial class ArmyRenderer : Node3D
             position.X += kick.X;
             position.Z += kick.Y;
         }
-        ref readonly var stats = ref units.Catalog[type];
         float cooldown = units.Cooldown[id];
         if (stats.MeleeLungeDistance > 0f && cooldown > 0f)
         {
@@ -535,7 +536,8 @@ public partial class ArmyRenderer : Node3D
         if (white) color = color.Lerp(Colors.White, flash);
         if (!white && stats.PrismBeam.Enabled)
             color = color.Lerp(new Color(0.70f, 0.94f, 1f), units.PrismCharge(id) / stats.PrismBeam.ChargeSeconds * 0.25f);
-        if (cracksEnabled && !white)
+        // Fracture alpha is independent of the RGB hit tint, even during a flash.
+        if (cracksEnabled)
         {
             float health = units.Health[id] / units.AttackMultiplier(id);
             int stage = health >= stats.Health * firstCrackHealth ? 0

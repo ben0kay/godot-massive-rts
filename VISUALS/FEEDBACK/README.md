@@ -25,7 +25,7 @@ Combat and simulation keep authoritative health, damage, world position and unit
 
 Positive nonlethal damage registers a hit with the battle's feedback system. A packed list tracks active IDs so each tick advances only soldiers with active feedback. A new hit refreshes white and starts its pulse from the current visual size. Death removes the instance through the normal renderer path. Pause freezes the effect in simulation time, and respawn creates fresh state.
 
-The shared `UNIT_HITS/HitFeedbackSettings.tres` is used by Fortress Defense and assigned in the default benchmark resource. Defaults are a 0.12-second white flash and a hit size pulse over 0.18 seconds, peaking at 3% for Tier 1, 2% for Tier 2, 1% for Tier 3 and zero for Tier 4+, with a fast rise over the first 20%. Disable Pulse Enabled for a white-only comparison. Settings are read when the next battle starts. The grounded scale is applied to the packed renderer transform only. Visual changes are sampled on the 60 Hz core simulation ticks.
+The shared `UNIT_HITS/HitFeedbackSettings.tres` is used by Fortress Defense and assigned in the default benchmark resource. Defaults are a 0.12-second white flash capped at a 30% blend towards white (White Flash Strength) and a hit size pulse over 0.18 seconds, peaking at 3% for Tier 1, 2% for Tier 2, 1% for Tier 3 and zero for Tier 4+, with a fast rise over the first 20%. Disable Pulse Enabled for a white-only comparison. Settings are read when the next battle starts. The grounded scale is applied to the packed renderer transform only. Visual changes are sampled on the 60 Hz core simulation ticks. The separate firing size pulse for ranged ground units that opt into Pulse on Attack peaks at +7.5% instead of +15% (Ranged Attack Pulse Multiplier 0.50). Melee attack pulses, received-hit pulses, recoil, timing and disabled attack pulses are unchanged.
 
 ## Ranged recoil (visual-only)
 
@@ -35,7 +35,7 @@ The shared `UNIT_HITS/HitFeedbackSettings.tres` is used by Fortress Defense and 
 
 Open [UnitVisualConfig.tres](../../GAMEPLAY/UNITS/UnitVisualConfig.tres) in the Godot Inspector. **Use Unit Fracture** ships enabled and applies to cracks and crumbling on scene reload. Turning it off gives units their original surface material and preserves hit flash, pulse and ground splats.
 
-First Crack Health and Heavy Crack Health default to 75% and 25%. The intermediate threshold is halfway between them. The shared crack mask adds progressive dark fractures to upper facets in mesh-local space, with a stable orientation derived from each unit ID. Crack Darkness sets the maximum shading and defaults to 0.84. The existing opaque MultiMesh alpha channel carries stage and orientation, retaining the 16-float instance stride. The white hit flash temporarily hides the cracks.
+First Crack Health and Heavy Crack Health default to 75% and 25%. The intermediate threshold is halfway between them. The shared crack mask adds progressive dark fractures to upper facets in mesh-local space, with a stable orientation derived from each unit ID. Crack Darkness sets the maximum shading and defaults to 0.84. The existing opaque MultiMesh alpha channel carries stage and orientation, retaining the 16-float instance stride. Cracks remain visible throughout the white hit flash, using the same packed alpha channel.
 
 [UNIT_DEATHS](UNIT_DEATHS/README.md) owns fragments and splats. Benchmark, Fortress Defense and the Level Editor's combat tests use these shared visuals. The AutoBattler campaign layout view is static.
 
