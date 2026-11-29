@@ -201,7 +201,7 @@ void fragment() { ALBEDO = tint.rgb; ALPHA = tint.a; }"
             Basis basis = splat.Stretch <= .001f
                 ? rotation.Scaled(new Vector3(radius, 1f, radius * (0.84f + 0.24f * variation)))
                 : rotation * Basis.Identity.Scaled(new Vector3(
-                    radius * (1f + 1.7f * splat.Stretch), 1f,
+                    radius * (1f + 4.4f * splat.Stretch), 1f,
                     radius * (0.84f + 0.24f * variation) * (1f - .22f * splat.Stretch)));
             groundSplats.SetInstanceTransform(i, new Transform3D(basis,
                 splat.Ground + Vector3.Up * 0.028f));

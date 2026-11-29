@@ -122,7 +122,7 @@ public sealed class DeathFeedbackSystem
             Vector2 travel = new Vector2(radial.X, radial.Z) * spread * movementScale *
                 Mathf.Lerp(0.50f, 1.15f, Next(ref seed));
             // Keep the original scatter, with a stronger low horizontal throw on shallow impacts.
-            travel += impulse * movementScale * (2.1f + .65f * (piece / (float)FragmentsPerDeath));
+            travel += impulse * movementScale * (4.2f + 1.3f * (piece / (float)FragmentsPerDeath));
             float middleGround = terrain?.At(origin.X + travel.X * 0.5f,
                 origin.Z + travel.Y * 0.5f) ?? ground.Y;
             float endGround = terrain?.At(origin.X + travel.X, origin.Z + travel.Y) ?? ground.Y;

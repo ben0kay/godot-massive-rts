@@ -940,3 +940,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Kept unit fracture masks during hit flashes, capped white tint at 30%, and halved opted-in ranged ground attack size pulses (+15% to +7.5%). Existing melee attack/received-hit pulses, recoil and combat unchanged; shared settings expose both visual adjustments. Source reviewed; owner visual/build checks pending.
 
 - 2026-11-29 — Ctrl-drag battle deployment now distributes the remaining roster across the rectangle before preview and placement. Verified slot math. Godot .NET validation pending.
+
+- 2026-11-29 — Doubled the full-strength Heavy projectile death splat length and directional fragment throw. Source checked. Godot visual validation pending.
