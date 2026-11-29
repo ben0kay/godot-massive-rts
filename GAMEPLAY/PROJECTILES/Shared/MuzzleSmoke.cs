@@ -6,21 +6,25 @@ namespace MassiveRts;
 internal sealed class MuzzleSmoke
 {
     internal static readonly Vector2 DefaultWind = new(1.0f, 0f);
-    private const int Capacity = 512;
+    private readonly bool rising;
+    private readonly int capacity;
     private const float Delay = 0.065f;
     private const float Lifetime = 2.4f;
     private readonly record struct Puff(Vector3 Origin, float Born, float Seed, float Scale, bool Dark);
-    private readonly Puff[] puffs = new Puff[Capacity];
+    private readonly Puff[] puffs;
+    internal bool Active => count > 0;
     private readonly MultiMesh batch;
-    private readonly Vector3 wind;
+    private Vector3 wind;
     private int count;
     private uint sequence;
     private float clock;
 
-    internal MuzzleSmoke(Node3D parent, Vector2 wind)
+    internal MuzzleSmoke(Node3D parent, Vector2 wind, bool rising = false)
     {
-        if (!float.IsFinite(wind.X) || !float.IsFinite(wind.Y)) wind = DefaultWind;
-        this.wind = new Vector3(wind.X, 0f, wind.Y);
+        this.rising = rising;
+        capacity = rising ? 256 : 512;
+        puffs = new Puff[capacity];
+        SetWind(wind);
         var material = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://GAMEPLAY/PROJECTILES/Shared/MuzzleSmoke.gdshader")
@@ -29,20 +33,26 @@ internal sealed class MuzzleSmoke
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseCustomData = true, Mesh = new QuadMesh { Material = material },
-            InstanceCount = Capacity, VisibleInstanceCount = 0
+            InstanceCount = capacity, VisibleInstanceCount = 0
         };
         parent.AddChild(new MultiMeshInstance3D
         {
             Multimesh = batch, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            ExtraCullMargin = 3f
+            ExtraCullMargin = rising ? 13f : 3f
         });
+    }
+
+    internal void SetWind(Vector2 value)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y)) value = DefaultWind;
+        wind = new Vector3(value.X, 0f, value.Y);
     }
 
     internal void Emit(Vector3 muzzle, float scale = 1f, bool dark = false)
     {
-        if (count == Capacity) return;
+        if (count == capacity) return;
         float seed = (unchecked(++sequence * 2654435761u) >> 16) / 65535f;
-        puffs[count++] = new Puff(muzzle, clock + Delay, seed, scale, dark);
+        puffs[count++] = new Puff(muzzle, clock + (rising ? 0f : Delay), seed, scale, dark);
     }
 
     internal void Clear()
@@ -56,21 +66,22 @@ internal sealed class MuzzleSmoke
     {
         if (count == 0) return;
         clock += delta;
+        float lifetime = rising ? 4f : Lifetime;
         int visible = 0;
         for (int i = count - 1; i >= 0; i--)
         {
             var puff = puffs[i];
             float age = clock - puff.Born;
-            if (age >= Lifetime)
+            if (age >= lifetime)
             {
                 puffs[i] = puffs[--count];
                 continue;
             }
             if (age < 0f) continue;
 
-            float progress = age / Lifetime;
+            float progress = age / lifetime;
             Vector3 center = puff.Origin + wind * (age * (0.52f + puff.Seed * 0.35f))
-                + Vector3.Up * (age * 0.38f);
+                + Vector3.Up * (age * (rising ? 1.15f : 0.38f));
             batch.SetInstanceTransform(visible, new Transform3D(Basis.Identity, center));
             batch.SetInstanceCustomData(visible++, new Color(progress, puff.Seed, puff.Scale, puff.Dark ? 1f : 0f));
         }

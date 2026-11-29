@@ -58,3 +58,7 @@ rock for surviving Tier 2–5.5 units by default. The active list updates only d
 reaction. ArmyRenderer applies it to the existing instance basis, including
 the final neutral pose. The Tank's integrated turret moves with the rendered
 hull, and separate Dreadnaught weapon models share its tilt and ground pivot.
+
+## Battlefield fire and ground impacts
+
+[Battlefield fires](FIRE/README.md) covers burning wrecks, projectile impact fire, smoke, warm halos and the crater variant of the scorch batch.

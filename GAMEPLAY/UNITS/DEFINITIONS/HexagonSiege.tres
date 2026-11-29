@@ -16,6 +16,7 @@ Height = 0.825
 SizeMultiplier = 1.82
 SizeTier = 3.0
 LeavesNavigationWreck = true
+BurningWreckEnabled = true
 Speed = 2.2
 TurnDegreesPerSecond = 120.0
 Health = 600.0

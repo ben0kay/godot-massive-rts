@@ -988,3 +988,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Support pass: confirmed ground reticles with animated course arrows, airstrike radius 14→21 and damage 180→450, larger detailed nose-down bomb and secondary blast visual, armored repair pod, 50% slower drones and shared faction-tinted cones on actual healing. Existing repair rate/duration and plane speed unchanged. Source review only; owner validation pending.
 
 - 2026-11-29 — AUDIO1 source implemented. Added shared audio buses, bounded playback and voice scheduling, mission transmission triggers, narration settings and asset-free diagnostics. Godot .NET playback and HUD validation pending.
+
+- 2026-11-29 — FIRE1 / FIRE2 source implemented. Hexagon wreck fires and Broadside impact fires share bounded flame, glow and smoke batches. Broadside fires at 0.60 shots/s and its ground impacts add cosmetic craters. Source checks passed. In-engine presentation validation pending.

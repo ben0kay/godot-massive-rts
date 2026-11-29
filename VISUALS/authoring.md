@@ -203,3 +203,7 @@ Support abilities use AirframeMeshes.Support and RepairDrone (shared faceted arm
 The Tank cannon uses the same faceted Broadside warhead mesh as Light Artillery at a smaller 0.50× visual scale (artillery 0.65×). Keep projectile mesh and visual scale separate from authored flight/collision and damage settings.
 
 Support drops: use the cached BomberPayloadMesh for the large nose-down airstrike and AirframeMeshes.RepairPod for the gunmetal/faction delivery capsule. SupportTargetMesh bakes a terrain-following radial reticle and actual +X route ribbon once per call; SupportTarget shader scrolls arrowheads. RepairCone shader is shared by a bounded 36-instance batch, packed only for real health restoration. Keep marker and beam cosmetic and reuse the existing support mission lifecycle.
+
+### Battlefield fires and impact craters
+
+Use the [shared fire renderer](FEEDBACK/FIRE/README.md) for sustained wreck and impact flames. Configure a unit's burning wreck or a projectile's fire and crater through Entity Editor. The shared shader batches render the flames, terrain-relative orange halos and charcoal smoke. The halo responds to battlefield darkness. Configure crater radius and lifetime on the projectile resource.

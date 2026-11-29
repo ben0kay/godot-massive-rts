@@ -74,3 +74,7 @@ Direct-fire ground-unit launches on elevated maps also check the muzzle-to-aim s
 ### Tank cannon shell visual
 
 TankShell.tres reuses the existing BroadsideWarhead.obj faceted steel, bronze-nose and dark-band mesh at 0.50× visual scale (Light Artillery uses 0.65×). Nominal dimensions are 0.24 × 0.24 × 0.465 world units, before any mount-specific scaling. Local -Z remains forward. The original orange box is replaced; direct flight, speed 82, splash radius 3.45, edge fraction, dome weight, launch effects and ground glow are unchanged. The separate roof minigun projectile is unaffected. Existing cosmetic dome tracer dimensions follow the selected mesh.
+
+## Ground impact visuals
+
+Explosive definitions can opt into an impact fire and cosmetic crater through Entity Editor. The Broadside Artillery Tower uses `BroadsideWarhead.tres` for both effects. Tower and unit projectiles can share a mesh while each definition carries its own impact options. A successful ground or structure explosion uses the resolved contact. Dome interceptions and projectile expiry use their existing paths. See the [battlefield fire guide](../../VISUALS/FEEDBACK/FIRE/README.md).

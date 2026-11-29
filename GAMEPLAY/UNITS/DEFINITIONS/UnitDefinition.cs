@@ -30,6 +30,11 @@ public partial class UnitDefinition : Resource
     [Export(PropertyHint.Range, "0.5,3.0,0.05")] public float SizeMultiplier { get; set; } = 1f;
     [Export(PropertyHint.Range, "1,5,0.5,or_greater")] public float SizeTier { get; set; } = 1f;
     [Export] public bool LeavesNavigationWreck { get; set; }
+    [Export] public bool BurningWreckEnabled { get; set; }
+    [Export(PropertyHint.Range, "1,120,0.5")] public float WreckFireDuration { get; set; } = 20f;
+    [Export(PropertyHint.Range, "0.15,4,0.05")] public float WreckFireScale { get; set; } = 1f;
+    [Export] public bool WreckFireSmokeEnabled { get; set; } = true;
+    [Export] public bool WreckFireGlowEnabled { get; set; } = true;
     [Export] public bool LeavesTreadMarks { get; set; }
     // Optional fake ground illumination; radius is relative to compiled footprint.
     [Export] public bool UseGroundAura { get; set; }

@@ -189,7 +189,7 @@ public partial class CommandSandbox : Node3D
         {
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             DeathFeedback = deathFeedback,
-            Wrecks = WreckField.Create(this, catalog)
+            Wrecks = WreckField.Create(this, catalog, terrain)
         };
         movement = new CommandMovement(units, halfWidth);
         var paint = GetNodeOrNull<WorldPaint>("WorldPaint");
@@ -241,6 +241,8 @@ public partial class CommandSandbox : Node3D
 
         impactRings = new ShockwaveRenderer();
         AddChild(impactRings);
+        impactRings.ConfigureGroundEffects(LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, paint);
+        units.Wrecks.FireEffects = impactRings;
         waves = new FortressWaves(units, buildings, movement, EnemySpawnEdge,
             WaveDefinitions, Mathf.Max(1f, BetweenWavesSeconds), EnemySpawnPattern, EnemySpawnWidth,
             EnemiesPerRow, EnemyRowDelay, EnemySpawnRate, impactRings);
@@ -610,6 +612,7 @@ public partial class CommandSandbox : Node3D
         if (units == null) return;
         projectileRenderer.AdvanceEffects((float)delta);
         impactRings.Advance((float)delta);
+        impactRings.AdvanceBattleGroundEffects((float)delta);
         bool feedbackChanged = units.HitFeedback.Advance(units, (float)delta);
         if (units.RangedRecoil?.Active == true)
         {

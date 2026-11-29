@@ -19,15 +19,17 @@ internal sealed partial class WreckField : Node3D
     private float lowestTier = float.PositiveInfinity;
     private Rect2 bounds;
     private RuntimeUnitCatalog catalog;
+    internal ShockwaveRenderer FireEffects { private get; set; }
+    private TerrainHeightField terrain;
     private bool[] enabledTypes;
     private MultiMesh[] meshes;
     private int[] meshCounts;
     private bool changed;
     private float refreshDelay;
 
-    private record struct Wreck(ObstacleRectangle Area, byte Type, int Slot, Vector3 Ground, float Height, float Yaw, float Tilt, float Age);
+    private record struct Wreck(ObstacleRectangle Area, byte Type, int Slot, Vector3 Ground, float Height, float Yaw, float Tilt, float Age, uint FireHandle = 0);
 
-    internal static WreckField Create(Node3D parent, RuntimeUnitCatalog catalog)
+    internal static WreckField Create(Node3D parent, RuntimeUnitCatalog catalog, TerrainHeightField terrain)
     {
         var enabled = new bool[catalog.Count];
         for (int type = 0; type < enabled.Length; type++)
@@ -36,7 +38,7 @@ internal sealed partial class WreckField : Node3D
         }
         var wrecks = new WreckField
         {
-            catalog = catalog, enabledTypes = enabled,
+            catalog = catalog, enabledTypes = enabled, terrain = terrain,
             meshes = new MultiMesh[catalog.Count], meshCounts = new int[catalog.Count]
         };
         parent.AddChild(wrecks);
@@ -67,9 +69,13 @@ internal sealed partial class WreckField : Node3D
         var footprint = area.WorldBounds.Value;
         bounds = wrecks.Count + husks.Count == 0 ? footprint : bounds.Merge(footprint);
         lowestTier = Mathf.Min(lowestTier, stats.SizeTier);
-        wrecks.Add(wreck);
         WritePose(wreck);
         mesh.VisibleInstanceCount = meshCounts[type];
+        var definition = catalog.Definition(type);
+        if (definition.BurningWreckEnabled)
+            wreck.FireHandle = FireEffects?.IgniteWreck(ground, stats.Height, definition.WreckFireDuration,
+                definition.WreckFireScale, definition.WreckFireSmokeEnabled, definition.WreckFireGlowEnabled, terrain) ?? 0;
+        wrecks.Add(wreck);
         SetProcess(true);
         return true;
     }
@@ -260,6 +266,7 @@ internal sealed partial class WreckField : Node3D
                 }
             }
             meshes[wreck.Type].VisibleInstanceCount = lastSlot;
+            FireEffects?.ExtinguishWreck(wreck.FireHandle);
             wrecks.RemoveAt(i);
             crushed = true;
         }

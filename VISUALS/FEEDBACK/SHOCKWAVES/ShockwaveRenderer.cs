@@ -1,4 +1,5 @@
 // Batches expanding impact rings and warm explosive flashes.
+using System.Collections.Generic;
 using Godot;
 
 namespace MassiveRts;
@@ -15,6 +16,9 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
     private MeleeEffects meleeEffects;
     private ShieldRicochetEffects shieldRicochets;
     private ScorchMarks scorchMarks;
+    private BattlefieldFireEffects fires;
+    private Vector2 fireWind = MuzzleSmoke.DefaultWind;
+    private HashSet<Vector2I> waterCells;
     private readonly CavalryDust cavalryDust = new();
     private TreadMarks treads;
     private MuzzleSmoke buildingSmoke;
@@ -108,6 +112,51 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         if (blastRadius <= 0f) return;
         scorchMarks ??= new ScorchMarks(this);
         scorchMarks.Emit(ground, blastRadius, terrain);
+    }
+
+    internal void ConfigureGroundEffects(Vector2 wind, WorldPaint paint)
+    {
+        fireWind = wind;
+        fires?.SetWind(wind);
+        var cells = paint?.Data?.WaterCells;
+        waterCells = cells == null || cells.Count == 0 ? null : new HashSet<Vector2I>(cells);
+    }
+
+    internal uint IgniteWreck(Vector3 ground, float height, float duration, float scale, bool smokeEnabled,
+        bool glowEnabled, TerrainHeightField terrain)
+    {
+        fires ??= new BattlefieldFireEffects(this, fireWind);
+        return fires.IgniteWreck(ground, height, duration, scale, smokeEnabled, glowEnabled, terrain);
+    }
+
+    internal void ExtinguishWreck(uint handle) => fires?.Extinguish(handle);
+
+    internal void AdvanceBattleGroundEffects(float dt)
+    {
+        fires?.Advance(dt);
+        scorchMarks?.AdvanceCraters(dt);
+    }
+
+    internal void EmitProjectileGroundImpact(Vector3 ground, float blastRadius, TerrainHeightField terrain,
+        in ProjectileImpactVisuals effect)
+    {
+        if (blastRadius <= 0f) return;
+        if (effect.FireDuration <= 0f && effect.CraterDuration <= 0f)
+        {
+            EmitScorch(ground, blastRadius, terrain);
+            return;
+        }
+        if (waterCells?.Contains(new Vector2I(Mathf.FloorToInt(ground.X / WorldPaint.CellSize),
+            Mathf.FloorToInt(ground.Z / WorldPaint.CellSize))) == true) return;
+        if (effect.CraterDuration > 0f)
+        {
+            scorchMarks ??= new ScorchMarks(this);
+            scorchMarks.EmitCrater(ground, effect.CraterRadius, effect.CraterDuration, terrain);
+        }
+        else EmitScorch(ground, blastRadius, terrain);
+        if (effect.FireDuration <= 0f) return;
+        fires ??= new BattlefieldFireEffects(this, fireWind);
+        fires.IgniteImpact(ground, effect, terrain);
     }
 
     // Ranged contact glints share the existing bounded spark batch.
@@ -321,6 +370,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         meleeEffects?.Clear();
         shieldRicochets?.Clear();
         scorchMarks?.Clear();
+        fires?.Clear();
         treads?.Clear();
         buildingSmoke?.Clear();
         smokeCooldown = 0f;

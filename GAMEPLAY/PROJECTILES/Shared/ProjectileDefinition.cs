@@ -42,6 +42,14 @@ public partial class ProjectileDefinition : Resource
     // Fraction of the firing unit's authored centre damage.
     [Export(PropertyHint.Range, "0,1,0.0125")] public float ExplosionEdgeFraction { get; set; } = 0.3125f;
 
+    [ExportGroup("Impact visuals")]
+    [Export] public bool CreatesImpactFire { get; set; }
+    [Export(PropertyHint.Range, "0.25,30,0.25")] public float ImpactFireDuration { get; set; } = 5f;
+    [Export(PropertyHint.Range, "0.15,4,0.05")] public float ImpactFireScale { get; set; } = 0.8f;
+    [Export] public bool CreatesImpactCrater { get; set; }
+    [Export(PropertyHint.Range, "0.25,8,0.05")] public float ImpactCraterRadius { get; set; } = 2f;
+    [Export(PropertyHint.Range, "1,120,1")] public float ImpactCraterDuration { get; set; } = 25f;
+
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         if (ExplodesOnImpact) return;
@@ -53,3 +61,6 @@ public partial class ProjectileDefinition : Resource
 
 public readonly record struct ProjectileFlight(float Speed, float ArcHeight, float ArcHeightPerDistance,
     ObstacleFireMode ObstacleFire, bool BlocksOnObstacles, float ExplosionRadius, float ExplosionEdgeFraction);
+
+// The runtime stores zero duration for each disabled impact effect.
+internal readonly record struct ProjectileImpactVisuals(float FireDuration, float FireScale, float CraterRadius, float CraterDuration);

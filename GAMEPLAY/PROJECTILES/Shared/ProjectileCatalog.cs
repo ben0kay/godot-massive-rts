@@ -21,6 +21,7 @@ public sealed class ProjectileCatalog
 
     private readonly List<bool> launchEffects = new();
     private readonly List<bool> flightSmoke = new();
+    private readonly List<ProjectileImpactVisuals> impactVisuals = new();
 
     private Mesh sharedArrowMesh;
     private readonly float movementScale;
@@ -45,6 +46,11 @@ public sealed class ProjectileCatalog
 
     internal bool HasFlightSmoke => flightSmoke.Contains(true);
     internal bool UsesFlightSmoke(int index) => flightSmoke[index];
+
+    internal ProjectileImpactVisuals ImpactVisuals(int index) => impactVisuals[index];
+
+    private static float VisualValue(float value, float fallback, float min, float max) =>
+        float.IsFinite(value) ? Mathf.Clamp(value, min, max) : fallback;
 
     public int Register(ProjectileDefinition definition, float scale = 1f, float splash = -1f, float edge = -1f,
         float arcScale = 1f)
@@ -86,6 +92,11 @@ public sealed class ProjectileCatalog
             ? domeTracerSizes[index] : Vector3.Zero);
         launchEffects.Add(definition.UseLaunchEffects);
         flightSmoke.Add(definition.UseLaunchEffects && definition.UseFlightSmoke);
+        impactVisuals.Add(new ProjectileImpactVisuals(
+            definition.CreatesImpactFire ? VisualValue(definition.ImpactFireDuration, 5f, .25f, 30f) : 0f,
+            VisualValue(definition.ImpactFireScale, .8f, .15f, 4f),
+            VisualValue(definition.ImpactCraterRadius, 2f, .25f, 8f),
+            definition.CreatesImpactCrater ? VisualValue(definition.ImpactCraterDuration, 25f, 1f, 120f) : 0f));
         return index;
     }
 }

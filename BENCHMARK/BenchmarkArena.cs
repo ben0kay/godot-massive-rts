@@ -405,7 +405,9 @@ public partial class BenchmarkArena : Node3D
             : null;
         var recoil = (mode is BenchmarkMode.Ranged or BenchmarkMode.Melee) && catalog.HasRangedRecoil
             ? new RangedRecoilSystem(capacity) : null;
-        WreckField wrecks = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? WreckField.Create(this, catalog) : null;
+        WreckField wrecks = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? WreckField.Create(this, catalog, terrain) : null;
+        shockwaves.ConfigureGroundEffects(autoBattlerPlaytestMap?.LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, autoBattlerPaint);
+        if (wrecks != null) wrecks.FireEffects = shockwaves;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
             ArmyStatistics = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new UnitState.ArmyTotals[Factions.Count] : null,
@@ -920,6 +922,7 @@ public partial class BenchmarkArena : Node3D
                 changedWrites += armyRenderer.ChangedWrites;
             }
             smoothingWasEnabled = smooth;
+            shockwaves.AdvanceBattleGroundEffects(steps * Config.TickSeconds);
             AdvanceAutoBattlerClock(steps);
             if (campaignHud != null)
             {
@@ -932,6 +935,11 @@ public partial class BenchmarkArena : Node3D
                 string countdown = ReserveCountdown();
                 if (panel.Status.Text != countdown) panel.Status.Text = countdown;
             }
+        }
+        else if (!paused && !spawning && !offenseBattleEnded)
+        {
+            // Standalone benchmarks can run out of simulated targets before their aftermath fades.
+            shockwaves.AdvanceBattleGroundEffects((float)delta * BattleSpeed);
         }
         if (!paused)
         {

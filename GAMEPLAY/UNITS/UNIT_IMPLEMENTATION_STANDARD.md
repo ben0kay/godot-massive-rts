@@ -173,6 +173,7 @@ Select only the features appropriate to the role. The following are reusable whe
 | Recoil | RangedRecoilEnabled/Distance/ReturnSeconds; mount BarrelRecoilEnabled/RecoilDistance/RecoilRecoverySeconds | Use accepted-shot feedback; Tank barrel independent of hull |
 | Casings | EjectShellCasings, ShellCasingScale; mount override/port; ShellCasingEffects | Tank/Broadside; capped cosmetic pool, not new physics or ammo |
 | Tread marks | LeavesTreadMarks; TreadMarks | Siege Ram/Tank; distance sampled, temporary, nonblocking |
+| Burning wreck | BurningWreckEnabled and WreckFire settings | Requires successful creation of an opted-in visible wreck. See [battlefield fires](../../VISUALS/FEEDBACK/FIRE/README.md). |
 | Blocking death wreck | LeavesNavigationWreck and SizeTier >= 3; WreckField | Hexagon; movement-only, same/lower tiers block, higher crush; shared 32-slot cap with husks |
 | Projectile impact sparks | existing direct-hit path and pooled MeleeEffects | Actual body contact; no extra collision query |
 | Shield ricochets | ProjectileDefinition.ShieldRicochetEnabled, existing shield contact/ricochet paths | Light bolts/minigun rounds; projectile-level flag, not a blanket unit flag; inspect current dome and individual shield rules |

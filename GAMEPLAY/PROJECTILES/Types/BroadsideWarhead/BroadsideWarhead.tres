@@ -17,3 +17,5 @@ ArcHeightPerDistance = 0.32
 ExplodesOnImpact = true
 ExplosionRadius = 2.5
 ExplosionEdgeFraction = 0.35
+CreatesImpactFire = true
+CreatesImpactCrater = true

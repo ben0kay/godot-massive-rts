@@ -68,6 +68,16 @@ public partial class UnitEditorPanel
             tooltip: "Authored physical size class. Mesh and collision scaling are controlled by Size multiplier.", unbounded: true);
         Flag(nameof(Unit.LeavesNavigationWreck), "Leaves blocking wreck", Unit.LeavesNavigationWreck,
             value => Unit.LeavesNavigationWreck = value, () => Unit.SizeTier >= 3f);
+        Flag(nameof(Unit.BurningWreckEnabled), "Burning wreck", Unit.BurningWreckEnabled,
+            v => Unit.BurningWreckEnabled = v, () => Unit.SizeTier >= 3f && Unit.LeavesNavigationWreck);
+        Number(nameof(Unit.WreckFireDuration), "Wreck fire duration", () => Unit.WreckFireDuration,
+            v => Unit.WreckFireDuration = v, 1, 120, 0.5, " s", () => Unit.BurningWreckEnabled);
+        Number(nameof(Unit.WreckFireScale), "Wreck fire size", () => Unit.WreckFireScale,
+            v => Unit.WreckFireScale = v, 0.15, 4, 0.05, "×", () => Unit.BurningWreckEnabled);
+        Flag(nameof(Unit.WreckFireSmokeEnabled), "Wreck smoke", Unit.WreckFireSmokeEnabled,
+            v => Unit.WreckFireSmokeEnabled = v, () => Unit.BurningWreckEnabled);
+        Flag(nameof(Unit.WreckFireGlowEnabled), "Wreck glow", Unit.WreckFireGlowEnabled,
+            v => Unit.WreckFireGlowEnabled = v, () => Unit.BurningWreckEnabled);
         Flag(nameof(Unit.LeavesTreadMarks), "Leaves tread marks", Unit.LeavesTreadMarks,
             value => Unit.LeavesTreadMarks = value, () => true);
         Flag(nameof(Unit.UseGroundAura), "Fake ground glow", Unit.UseGroundAura,
@@ -405,6 +415,19 @@ public partial class UnitEditorPanel
         Number(nameof(projectile.ExplosionEdgeFraction), "Damage at edge", () => projectile.ExplosionEdgeFraction * 100f,
             v => projectile.ExplosionEdgeFraction = v / 100f, 0, 100, 0.01, "%", tooltip: "Percentage of the firing unit's center damage.");
         card.AddChild(new Label { Text = "Base damage is set on the unit." });
+        Section("Impact visuals");
+        Flag(nameof(projectile.CreatesImpactFire), "Impact fire", projectile.CreatesImpactFire,
+            v => projectile.CreatesImpactFire = v, () => true);
+        Number(nameof(projectile.ImpactFireDuration), "Fire duration", () => projectile.ImpactFireDuration,
+            v => projectile.ImpactFireDuration = v, 0.25, 30, 0.25, " s", () => projectile.CreatesImpactFire);
+        Number(nameof(projectile.ImpactFireScale), "Fire size", () => projectile.ImpactFireScale,
+            v => projectile.ImpactFireScale = v, 0.15, 4, 0.05, "×", () => projectile.CreatesImpactFire);
+        Flag(nameof(projectile.CreatesImpactCrater), "Cosmetic crater", projectile.CreatesImpactCrater,
+            v => projectile.CreatesImpactCrater = v, () => true);
+        Number(nameof(projectile.ImpactCraterRadius), "Crater radius", () => projectile.ImpactCraterRadius,
+            v => projectile.ImpactCraterRadius = v, 0.25, 8, 0.05, " u", () => projectile.CreatesImpactCrater);
+        Number(nameof(projectile.ImpactCraterDuration), "Crater duration", () => projectile.ImpactCraterDuration,
+            v => projectile.ImpactCraterDuration = v, 1, 120, 1, " s", () => projectile.CreatesImpactCrater);
         Section("Shared resource");
         card.AddChild(new Label { Text = "Saving updates every unit using this projectile.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart });
