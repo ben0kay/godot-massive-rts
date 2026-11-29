@@ -54,6 +54,8 @@ frame timing with the HUD shown and hidden.
 
 ## Selection bar
 
+The tactical Skirmish/Mission selection dock retains its single-unit portrait, HP and kills. Multi-selection shows the combined kills of the currently selected living units and a compact two-column unit silhouette/count grid (hover for names). Counts and kill totals refresh on selection changes and the existing 24-frame UI cadence, with reused rows. The live command overlay draws one faint travelling chevron per existing shared order line towards its destination or target; stationary orders without a destination do not add an arrow. Existing line and selection caps are unchanged.
+
 The Command Sandbox uses this army balance bar and adds `SelectionHud.cs` along the bottom. The left side lists the number of selected living units and a count per unit type. Health divides the sum of their current HP by the sum of their maximum HP, so each unit contributes according to its HP pool. The HUD receives the selected unit IDs and supports mixed types. The sandbox currently selects one squad of 20 Circles.
 
 ## FAB1 controls

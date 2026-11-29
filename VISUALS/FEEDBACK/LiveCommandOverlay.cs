@@ -127,7 +127,9 @@ internal sealed partial class LiveCommandOverlay : Node2D
             if (!lines.TryGetValue(group, out var line) && lines.Count >= 16) continue;
             lines[group] = (line.From + units.Position[id] + Vector3.Up * .4f, line.To + target, line.Count + 1, kind);
         }
-        float pulse = .55f + .27f * Mathf.Sin(Time.GetTicksMsec() * .008f);
+        ulong now = Time.GetTicksMsec();
+        float pulse = .55f + .27f * Mathf.Sin(now * .008f);
+        float directionPhase = (now % 1500UL) / 1500f;
         foreach (var line in lines.Values)
         {
             Vector3 origin = line.From / line.Count;
@@ -137,6 +139,7 @@ internal sealed partial class LiveCommandOverlay : Node2D
             bool focus = line.Kind == LiveOrder.Focus;
             Color color = focus ? new Color(1f, .28f, .3f, pulse) : new Color(1f, 1f, 1f, .38f);
             DrawLine(from, to, color, line.Count > 1 ? 2 : 1, true);
+            DrawDirectionArrow(from, to, color, directionPhase);
             if (focus)
             {
                 DrawArc(to, 9, 0, Mathf.Tau, 20, color, 1.4f, true);
@@ -146,6 +149,26 @@ internal sealed partial class LiveCommandOverlay : Node2D
             else if (line.Kind == LiveOrder.Bombard)
                 DrawGroundRing(destination, 2.7f, new Color("ffc57b"));
         }
+    }
+
+    // One faint travelling chevron per existing shared line, not per unit.
+    private void DrawDirectionArrow(Vector2 from, Vector2 to, Color color, float phase)
+    {
+        Vector2 delta = to - from;
+        float distance = delta.Length();
+        if (distance < 14f) return;
+        Vector2 forward = delta / distance;
+        Vector2 side = forward.Orthogonal();
+        float length = Mathf.Min(12f, distance * .25f);
+        float width = length * .48f;
+        Vector2 tip = from.Lerp(to, phase);
+        // Fade at the ends so the repeated animation never visibly jumps back.
+        float envelope = Mathf.SmoothStep(0f, .12f, phase) *
+            (1f - Mathf.SmoothStep(.85f, 1f, phase));
+        Color tint = new(color, .46f * envelope);
+        Vector2 back = tip - forward * length;
+        DrawLine(back + side * width, tip, tint, 1.6f, true);
+        DrawLine(back - side * width, tip, tint, 1.6f, true);
     }
 
     internal void DrawGroundRing(Vector3 center, float radius, Color color)

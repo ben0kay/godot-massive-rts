@@ -944,3 +944,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Doubled the full-strength Heavy projectile death splat length and directional fragment throw. Source checked. Godot visual validation pending.
 
 - 2026-11-29 — Added tactical selection counts, single-unit portraits with HP and kills, and double-click selection of matching friendly units on screen. Source checked. Godot .NET validation pending.
+
+- 2026-11-29 — Tactical selection dock now shows combined kills and per-type icon/count tiles for multiple selected units. Existing shared command lines carry a faint travelling directional chevron, with unchanged line caps and simulation. Source reviewed; owner layout/build checks pending.

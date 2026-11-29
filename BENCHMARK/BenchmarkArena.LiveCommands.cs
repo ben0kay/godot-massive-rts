@@ -104,7 +104,7 @@ public partial class BenchmarkArena
         int before = liveSelection.Count;
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
         if (before != liveSelection.Count) RefreshLiveSelection();
-        else if (liveSelection.Count == 1) liveSelectionDock?.Refresh(units, liveSelection);
+        else if (tacticalHud?.Visible == true) liveSelectionDock?.Refresh(units, liveSelection);
     }
 
     private void CancelLivePreview()
