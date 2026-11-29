@@ -109,12 +109,14 @@ internal partial class UnitPlacementBar : PanelContainer
         Action<float> densityChanged, float density = 1f, bool inline = false)
     {
         var brushRow = new HBoxContainer();
+        if (inline) brushRow.AddThemeConstantOverride("separation", 4);
         brushControls.AddChild(brushRow);
         if (!inline) brushRow.AddChild(new Label { Text = "Brush" });
         var brushes = new ButtonGroup();
         foreach (int size in new[] { 1, 3, 6, 10 })
         {
             var button = UIButtonFactory.Create($"{size}×{size}", () => brush(size), UIButtonStyle.Compact);
+            if (inline) UIButtonFactory.ApplyDeploymentCompact(button, 38);
             button.ToggleMode = true;
             button.ButtonGroup = brushes;
             if (size == 1) button.SetPressedNoSignal(true);
@@ -123,8 +125,10 @@ internal partial class UnitPlacementBar : PanelContainer
         var densityRow = new HBoxContainer();
         if (inline) brushRow.AddChild(densityRow);
         else brushControls.AddChild(densityRow);
-        densityRow.AddThemeConstantOverride("separation", 8);
-        densityRow.AddChild(new Label { Text = "Density", VerticalAlignment = VerticalAlignment.Center });
+        densityRow.AddThemeConstantOverride("separation", inline ? 5 : 8);
+        var densityLabel = new Label { Text = "Density", VerticalAlignment = VerticalAlignment.Center };
+        if (inline) densityLabel.AddThemeFontSizeOverride("font_size", 13);
+        densityRow.AddChild(densityLabel);
         var spread = new HSlider { MinValue = 0, MaxValue = 3, Step = 0.1, Value = density,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(inline ? 64 : 0, 0) };
         densityRow.AddChild(spread);
@@ -135,6 +139,7 @@ internal partial class UnitPlacementBar : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
+        if (inline) valueLabel.AddThemeFontSizeOverride("font_size", 13);
         densityRow.AddChild(valueLabel);
         spread.ValueChanged += value =>
         {

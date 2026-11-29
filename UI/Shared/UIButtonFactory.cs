@@ -62,6 +62,22 @@ internal static class UIButtonFactory
         button.AddThemeStyleboxOverride("focus", boxes[4]);
     }
 
+    // Only the deployment dock uses this smaller treatment; shared menu
+    // styles remain immutable and unchanged elsewhere.
+    internal static void ApplyDeploymentCompact(Button button, int width = 0)
+    {
+        button.CustomMinimumSize = new Vector2(width, 32);
+        button.AddThemeFontSizeOverride("font_size", 14);
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        {
+            if (button.GetThemeStylebox(state) is not StyleBoxFlat original) continue;
+            var compact = (StyleBoxFlat)original.Duplicate();
+            compact.ContentMarginLeft = compact.ContentMarginRight = 6;
+            compact.ContentMarginTop = compact.ContentMarginBottom = 3;
+            button.AddThemeStyleboxOverride(state, compact);
+        }
+    }
+
     internal static StyleBoxFlat Box(Color fill, Color edge, int padding)
     {
         var box = new StyleBoxFlat { BgColor = fill, BorderColor = edge };

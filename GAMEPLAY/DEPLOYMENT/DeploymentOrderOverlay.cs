@@ -49,6 +49,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     internal void AddControls(VBoxContainer parent, RuntimeUnitCatalog priorityCatalog = null)
     {
         var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
         parent.AddChild(row);
         var tools = new ButtonGroup();
         AddTool("Brush", 0);
@@ -67,6 +68,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
                 else Painter.SetSoldierPaintType(mode);
                 QueueRedraw();
             }, UIButtonStyle.Compact);
+            UIButtonFactory.ApplyDeploymentCompact(button);
             button.ToggleMode = true;
             button.ButtonGroup = tools;
             button.SetPressedNoSignal(mode == 0);

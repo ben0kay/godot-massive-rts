@@ -132,15 +132,19 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         footer.AddChild(dockCenter);
         placementShell = TacticalHudStyle.Panel(dockCenter, TacticalHudStyle.Silver);
         placementShell.GetParent<Control>().MouseFilter = Control.MouseFilterEnum.Stop;
-        placementShell.AddThemeConstantOverride("separation", 6);
+        placementShell.AddThemeConstantOverride("separation", 3);
         unitPage = new VBoxContainer();
+        unitPage.AddThemeConstantOverride("separation", 4);
         placementShell.AddChild(unitPage);
 
         var actions = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
         footer.AddChild(actions);
         void LayoutFooter()
         {
-            bool narrow = deployment.Size.X < 1050f;
+            // Give the two-row roster priority over the action column.
+            // On smaller windows the action strip moves beneath the dock.
+            float rosterWidth = Math.Max(0, (choices.Length + 1) / 2 * 86 - 4);
+            bool narrow = deployment.Size.X < Math.Max(1050f, rosterWidth + 390f);
             footer.Vertical = narrow;
             dockCenter.SizeFlagsHorizontal = narrow ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
             actions.SizeFlagsHorizontal = narrow ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.Fill;
@@ -158,9 +162,13 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         actions.AddChild(actionButtons);
         actionButtons.MouseFilter = Control.MouseFilterEnum.Ignore;
         reserveToggle = UIButtonFactory.Create("Reserves · 0", () => settingsFrame.Visible = !settingsFrame.Visible, UIButtonStyle.Compact);
+        UIButtonFactory.ApplyDeploymentCompact(reserveToggle);
         actionButtons.AddChild(reserveToggle);
-        actionButtons.AddChild(UIButtonFactory.Create("Clear", clear, UIButtonStyle.Compact));
+        var clearButton = UIButtonFactory.Create("Clear", clear, UIButtonStyle.Compact);
+        UIButtonFactory.ApplyDeploymentCompact(clearButton);
+        actionButtons.AddChild(clearButton);
         fight = UIButtonFactory.Create("Fight", start, UIButtonStyle.Primary);
+        UIButtonFactory.ApplyDeploymentCompact(fight);
         actionButtons.AddChild(fight);
         settings.AddChild(circleMeshToggle);
 
@@ -171,7 +179,11 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             return;
         }
 
-        var tools = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+        // Left-aligned tool strip: mode, brush sizes and density on one line
+        // whenever the viewport has room; HFlow wraps on small windows.
+        var tools = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
+        tools.AddThemeConstantOverride("h_separation", 10);
+        tools.AddThemeConstantOverride("v_separation", 3);
         unitPage.AddChild(tools);
         DeploymentOrderControls = new VBoxContainer();
         tools.AddChild(DeploymentOrderControls);
@@ -179,18 +191,33 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         tools.AddChild(brushSettings);
         UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
 
-        var list = new ScrollContainer { FollowFocus = true, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        const int tileWidth = 82, tileHeight = 32, tileGap = 4;
+        int columns = (choices.Length + 1) / 2;
+        int rows = (choices.Length + columns - 1) / columns;
+        var list = new ScrollContainer { FollowFocus = true,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
         unitPage.AddChild(list);
-        var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        list.AddChild(row);
-        int visibleTiles = Math.Min(choices.Length, 8);
+        var grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", tileGap);
+        grid.AddThemeConstantOverride("v_separation", tileGap);
+        list.AddChild(grid);
         void SizeRoster()
         {
             float width = deployment.Size.X;
-            float budget = width < 1050f ? width - 64f : width * .55f;
-            list.CustomMinimumSize = new Vector2(Mathf.Min(Mathf.Max(660f, visibleTiles * 89f), Mathf.Max(0f, budget)), 58f);
+            float required = columns * (tileWidth + tileGap) - tileGap;
+            // Use the available footer width rather than the old 55% cap.
+            float actionSpace = footer.Vertical ? 0f : Mathf.Max(310f, actions.GetCombinedMinimumSize().X) + 12f;
+            float available = Mathf.Max(0f, width - 32f - 24f - actionSpace - 4f);
+            float desired = Mathf.Max(600f, required);
+            float height = rows * tileHeight + (rows - 1) * tileGap;
+            // Keep two rows and allow scrolling only if their minimum width cannot fit.
+            list.CustomMinimumSize = new Vector2(Mathf.Min(desired, available),
+                height + (available < required ? 16f : 2f));
         }
         deployment.Resized += SizeRoster;
+        actions.MinimumSizeChanged += SizeRoster;
         SizeRoster();
         var group = new ButtonGroup();
         var selected = UIButtonFactory.Box(new Color("153347"), new Color("68d9fb"), 4);
@@ -201,20 +228,23 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.TooltipText = choice.Name;
             button.ToggleMode = true;
             button.ButtonGroup = group;
-            button.CustomMinimumSize = new Vector2(85, 42);
+            UIButtonFactory.ApplyDeploymentCompact(button, tileWidth);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             button.AddThemeStyleboxOverride("pressed", selected);
             button.AddThemeStyleboxOverride("hover_pressed", selected);
             if (roster.Count == 0) button.SetPressedNoSignal(true);
-            row.AddChild(button);
+            grid.AddChild(button);
 
             var tile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore,
                 Alignment = BoxContainer.AlignmentMode.Center };
+            tile.AddThemeConstantOverride("separation", 3);
             button.AddChild(tile);
             tile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = Control.MouseFilterEnum.Ignore };
             icon.SetOutline(choice.Outline);
+            icon.CustomMinimumSize = new Vector2(24, 0);
             tile.AddChild(icon);
-            var count = TacticalHudStyle.Label("", 14, TacticalHudStyle.Text);
+            var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
             roster.Add(choice.Type, (button, count));
         }
