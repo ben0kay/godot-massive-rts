@@ -994,3 +994,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Added a live Blue Army Cost Credits estimate to unlimited Level Editor Test Clash deployment, including painted troops, aircraft and reserves; unpriced units flagged. Cached counts and shared entity prices, no budget enforcement or combat changes. Source review only; owner validation pending.
 
 - 2026-11-29 — DEATHFX1 / WRECK2 source implemented. Added live splat lifetime and fade controls with oldest-first recycling, and enabled bounded, pass-through wreckage on Square Infantry. In-engine visual and gameplay validation pending.
+
+- 2026-11-29 — Enabled blocking, burning Tank wrecks using the shared wreck system. In-engine visual validation pending.
