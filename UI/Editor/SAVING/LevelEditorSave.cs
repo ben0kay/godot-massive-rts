@@ -177,7 +177,7 @@ internal static class LevelEditorSave
     }
 
     // =========================================================
-    internal static void ValidateContent(LevelEditorMode mode, CommandSandbox map)
+    internal static void ValidateContent(LevelEditorMode mode, CommandSandbox map, bool skipSkirmishRoster = false)
     {
         var ruins = map.GetNodeOrNull<Node3D>(BuildingRuin.Container)?.GetChildren().OfType<BuildingRuin>().ToArray();
         if (ruins != null && (ruins.Length > WreckField.Capacity ||
@@ -234,7 +234,7 @@ internal static class LevelEditorSave
         if (mode.IsAutoBattler)
         {
             var rules = map.AutoBattlerRules;
-            if (CampaignCatalog.IsSkirmish(mode.CampaignId))
+            if (!skipSkirmishRoster && CampaignCatalog.IsSkirmish(mode.CampaignId))
             {
                 if (rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget)
                     new SkirmishArmyBudget(map, SkirmishArmyBudget.DefaultArenaCapacity).ValidateMap();

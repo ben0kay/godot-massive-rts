@@ -483,7 +483,9 @@ public partial class LevelEditor : Node
         CancelWallStroke();
         CancelCliffStroke();
         EndPaint();
-        try { LevelEditorSave.ValidateContent(mode, map); }
+        bool testSkirmishClash = mode.IsAutoBattler && CampaignCatalog.IsSkirmish(mode.CampaignId) &&
+            map.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.EliminateEnemy;
+        try { LevelEditorSave.ValidateContent(mode, map, skipSkirmishRoster: testSkirmishClash); }
         catch (Exception error) { SetStatus(error.Message); return; }
         var packed = new PackedScene();
         if (packed.Pack(map) != Error.Ok || packed.Instantiate() is not CommandSandbox test)
@@ -499,7 +501,10 @@ public partial class LevelEditor : Node
                 arena.Config = (BenchmarkConfig)arena.Config.Duplicate();
                 test.LevelSettings = metadata;
                 arena.EnableSupportTest = test.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.EliminateEnemy;
-                arena.ConfigureAutoBattlerPlaytest(test);
+                if (testSkirmishClash)
+                    arena.ConfigureEditorClashTest(test, mode.CampaignId, StopTest);
+                else
+                    arena.ConfigureAutoBattlerPlaytest(test);
                 var container = new SubViewportContainer { Stretch = true };
                 var viewport = new SubViewport { OwnWorld3D = true };
                 container.AddChild(viewport);
@@ -528,7 +533,8 @@ public partial class LevelEditor : Node
         }
         else AddChild(runningTest);
         ShowEditor();
-        SetStatus(mode.IsAutoBattler ? "Paint Blue troops, then Start painted battle · Return from Test resumes editing" :
+        SetStatus(testSkirmishClash ? "Test Clash · paint any Blue unit, then select Fight · DEBUG adjusts lighting live" :
+            mode.IsAutoBattler ? "Paint Blue troops, then Start painted battle · Return from Test resumes editing" :
             "Temporary Fortress test · use Return from Test to resume editing");
     }
 

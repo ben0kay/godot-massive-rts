@@ -980,3 +980,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | ECONOMY1 — Source Implemented / Awaiting Owner Validation.** Authored Credit prices for ground units and aircraft, separated purchase eligibility, migrated Missions, Skirmish and Conquest quotes, and added Red valuation breakdowns for aircraft, reserves and defenses. Fortress Defense Carbon recipes and existing save formats stay intact.
 
 - 2026-11-29 — Reduced Hexagon Siege Infantry size multiplier by 9% (2.0 to 1.82), including shared size-derived geometry and footprint. Other authored stats and targeting unchanged. Resource-only change; owner visual/gameplay validation pending.
+
+- **2026-11-29 | Night glints and tactical Clash test.** Added a neutral moonlight glint to lit unit armor. Skirmish Test Clash now enters tactical deployment with the full test roster and a live DEBUG lighting panel.

@@ -56,9 +56,11 @@ public partial class BenchmarkArena
     private string campaignMapError;
 
     private string battleCampaignId;
+    private Action returnFromEditorClashTest;
+    private bool IsEditorClashTest => returnFromEditorClashTest != null;
     private bool CollectCasualties => CampaignCatalog.IsSkirmish(battleCampaignId)
         ? Config.SkirmishCasualtyReport : Config.MissionCasualtyReport;
-    private bool IsBudgetSkirmish => CampaignCatalog.IsSkirmish(battleCampaignId) &&
+    private bool IsBudgetSkirmish => !IsEditorClashTest && CampaignCatalog.IsSkirmish(battleCampaignId) &&
         autoBattlerPlaytestMap?.AutoBattlerRules?.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
 
     internal void ConfigureCampaignBattle(CommandSandbox map, AutoBattlerCampaignState roster, string campaignId)
@@ -68,10 +70,18 @@ public partial class BenchmarkArena
         ConfigureAutoBattlerPlaytest(map);
     }
 
+    internal void ConfigureEditorClashTest(CommandSandbox map, string campaignId, Action returnToEditor)
+    {
+        returnFromEditorClashTest = returnToEditor;
+        var roster = GD.Load<UnitCatalog>(UnitCatalogPath).Definitions
+            .Where(unit => unit != null).ToDictionary(unit => unit.Id, _ => Config.MaxSoldiers);
+        ConfigureCampaignBattle(map, new AutoBattlerCampaignState { OwnedUnits = roster }, campaignId);
+    }
+
     private void PrepareCampaignDeployment()
     {
         var rules = autoBattlerPlaytestMap.AutoBattlerRules;
-        allowedCampaignUnits = new HashSet<string>(rules.AllowedBlueUnitIds ?? Array.Empty<string>(), StringComparer.Ordinal);
+        allowedCampaignUnits = new HashSet<string>(IsEditorClashTest ? Array.Empty<string>() : rules.AllowedBlueUnitIds ?? Array.Empty<string>(), StringComparer.Ordinal);
         campaignZoneCells = new HashSet<Vector2I>(rules.BlueDeploymentCells);
         foreach (var soldier in autoBattlerRed)
         {
@@ -94,8 +104,8 @@ public partial class BenchmarkArena
         if (choices.Length > 0) painter.BrushType = choices[0].Type;
 
         campaignHud = new AutoBattlerHud(autoBattlerPlaytestMap.LevelSettings.MenuName, choices,
-            type => painter.BrushType = type, size => painter.SoldierBrushSize = size,
-            painter.Clear, StartCampaignBattle, () => EnterDeployment(),
+            type => { SelectTestAircraft(null); painter.BrushType = type; }, size => painter.SoldierBrushSize = size,
+            () => { painter.Clear(); if (IsEditorClashTest) ClearTestAircraft(); }, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
             spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
         AddChild(campaignHud);
@@ -108,7 +118,13 @@ public partial class BenchmarkArena
         bool priorities = CampaignCatalog.IsSkirmish(battleCampaignId)
             ? Config.SkirmishDeploymentTargetPriority : Config.MissionDeploymentTargetPriority;
         if (campaignHud.DeploymentOrderControls != null)
+        {
             painter.Orders.AddControls(campaignHud.DeploymentOrderControls, priorities ? catalog : null);
+            if (IsEditorClashTest)
+                foreach (var unit in aircraftRoster)
+                    campaignHud.DeploymentOrderControls.AddChild(UIButtonFactory.Create(
+                        $"Paint {unit.DisplayName}", () => SelectTestAircraft(unit), UIButtonStyle.Compact));
+        }
     }
 
     private static Vector2I DeploymentCell(Vector3 position) => new(
@@ -169,7 +185,7 @@ public partial class BenchmarkArena
     private bool InsideCampaignPaintedZone(Vector3 position, float radius)
     {
         if (campaignZoneCells.Count == 0)
-            return autoBattlerPlaytestMap.AutoBattlerRules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled;
+            return IsEditorClashTest || autoBattlerPlaytestMap.AutoBattlerRules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled;
         var lower = DeploymentCell(position - new Vector3(radius, 0, radius));
         var upper = DeploymentCell(position + new Vector3(radius, 0, radius));
         Vector2 point = ObstacleField.Xz(position);
@@ -190,7 +206,7 @@ public partial class BenchmarkArena
     {
         if (campaignMapError != null) return campaignMapError;
         if (autoBattlerRed.Length == 0 && !autoBattlerDefenses.Any(defense => defense.Faction == Factions.Red) && AuthoredRedReserve == 0 && RedAircraftCount == 0) return "This level has no authored Red forces.";
-        if (campaignZoneCells.Count == 0 && autoBattlerPlaytestMap.AutoBattlerRules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled)
+        if (!IsEditorClashTest && campaignZoneCells.Count == 0 && autoBattlerPlaytestMap.AutoBattlerRules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled)
             return "This map has no authored Blue deployment area.";
         if (painter.Layout.Placements.Count == 0 && blueReserve.Count == 0 && BlueAircraftCount == 0) return "Deploy or reserve at least one Blue unit.";
         if ((long)painter.Layout.Placements.Count + autoBattlerRed.Length + AuthoredRedReserve + blueReserveCount > Config.MaxSoldiers)
@@ -205,6 +221,11 @@ public partial class BenchmarkArena
         {
             int owned = campaignRoster.Owned(catalog[type].Id), deployed = layout.CountForType(type);
             int reserved = Reserved(type);
+            if (IsEditorClashTest)
+            {
+                var (_, slots) = CampaignRemainingPlacementCapacity(type);
+                return ((int)Math.Max(0, slots), $"Test roster  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
+            }
             return (owned - deployed - reserved, $"{(IsBudgetSkirmish ? "Purchased" : CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
         }, layout.StrengthOf(Factions.Blue), campaignRedStrength, blueReserveCount,
             (IsOffense ? "Destroy the Red Citadel\n" : IsDefense ? "Protect the Blue Citadel\n" : "") +
@@ -318,6 +339,11 @@ public partial class BenchmarkArena
 
     private void ReturnFromCampaignBattle()
     {
+        if (returnFromEditorClashTest != null)
+        {
+            Callable.From(returnFromEditorClashTest).CallDeferred();
+            return;
+        }
         try { MenuNavigation.ReturnToCampaign(this, battleCampaignId); }
         catch (InvalidOperationException error) { campaignHud.Report(error.Message); }
     }

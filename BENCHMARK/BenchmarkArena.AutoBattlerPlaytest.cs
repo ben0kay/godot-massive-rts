@@ -109,6 +109,8 @@ public partial class BenchmarkArena
         var map = autoBattlerPlaytestMap;
         playtestSun = BattlefieldLighting.AddSun(map);
         var defaultBasis = playtestSun.Basis;
+        if (IsEditorClashTest)
+            AddClashLightingDebug(playtestSun, defaultBasis);
         panel.PlaytestLightingChanged += (strength, fill, direction) =>
         {
             sunStrength = strength;

@@ -68,20 +68,30 @@ public partial class BenchmarkArena
         testAircraftButton = MouseButton.None;
         testAircraftBrush = unit;
         placingTestBombOrder = false;
-        if (unit?.CanBombGround == true && testBombButton == null && panel.DeploymentOrderControls != null)
+        var controls = IsEditorClashTest ? campaignHud.DeploymentOrderControls : panel.DeploymentOrderControls;
+        if (unit?.CanBombGround == true && testBombButton == null && controls != null)
         {
             testBombButton = UIButtonFactory.Create("Bomb", () =>
             {
                 placingTestBombOrder = true;
-                panel.Status.Text = "Click a ground spot for the opening bombing run.";
+                ReportTestAircraft("Click a ground spot for the opening bombing run.");
             }, UIButtonStyle.Compact);
-            panel.DeploymentOrderControls.AddChild(testBombButton);
-            panel.DeploymentOrderControls.MoveChild(testBombButton, 0);
+            controls.AddChild(testBombButton);
+            controls.MoveChild(testBombButton, 0);
         }
         if (testBombButton != null) testBombButton.Visible = unit?.CanBombGround == true;
         painter.TrapInput = unit != null ? HandleTestAircraftInput : null;
         if (unit?.CanBombGround == true)
-            panel.Status.Text = "Paint bombers · Shift-click a bombing target · Shift-right-click to clear";
+        {
+            const string hint = "Paint bombers · Shift-click a bombing target · Shift-right-click to clear";
+            ReportTestAircraft(hint);
+        }
+    }
+
+    private void ReportTestAircraft(string message)
+    {
+        if (IsEditorClashTest) campaignHud.Report(message);
+        else panel.Status.Text = message;
     }
 
     private bool HandleTestAircraftInput(InputEvent input)
@@ -110,7 +120,7 @@ public partial class BenchmarkArena
                 testBombOrderEdited = true;
                 RefreshAircraftFlights();
                 ShowAircraftPreviews(true);
-                panel.Status.Text = testBombOrder.HasValue ? "Opening bombing run assigned." : "Opening bombing run cleared.";
+                ReportTestAircraft(testBombOrder.HasValue ? "Opening bombing run assigned." : "Opening bombing run cleared.");
                 return true;
             }
             testAircraftButton = mouse.ButtonIndex;
