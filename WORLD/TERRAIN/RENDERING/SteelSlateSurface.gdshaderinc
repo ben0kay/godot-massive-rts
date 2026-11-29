@@ -32,6 +32,7 @@ float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
 }
 
 global uniform vec3 battlefield_surface_light;
+global uniform float battlefield_darkness;
 
 void fragment() {
     float stone = texture(stone_noise, ground_xz * patch_scale).r;
@@ -54,6 +55,11 @@ void fragment() {
     float specular = pow(max(dot(normal_world, halfway), 0.0), mix(11.0, 25.0, polished));
     vec3 base = slate_color.rgb * (0.83 + stone * 0.30 + diffuse * 0.55 - seam * (industrial_panels ? 0.24 : seam_strength));
     vec3 ground = base + vec3(0.63, 0.77, 1.0) * specular * sheen * mix(0.10, 0.42, polished);
+    // Cool directional sheen stays visible above the dark slate base.
+    vec3 moon_key = normalize(vec3(-0.48, 0.50, 0.53));
+    float moon_facing = dot(normal_world, moon_key);
+    vec3 moon_sheen = vec3(0.022, 0.043, 0.095) *
+        smoothstep(0.28, 0.62, moon_facing) * mix(0.3, 1.0, polished);
     if (industrial_panels) {
         float ambient = texture(stone_noise, ground_xz * 0.011).r;
         ground *= mix(vec3(0.46, 0.54, 0.75), vec3(0.78, 0.83, 0.96),
@@ -65,6 +71,7 @@ void fragment() {
     if (dot(terrain_normal, terrain_normal) > 0.0) {
         terrain_normal = normalize(terrain_normal);
         terrain_normal *= terrain_normal.y < 0.0 ? -1.0 : 1.0;
+        moon_sheen *= mix(0.22, 1.45, smoothstep(0.16, 0.75, dot(terrain_normal, moon_key)));
         float slope_light = dot(terrain_normal, key) - key.y;
         // Boost shallow grades enough to read through the slate pattern at battle zoom.
         ground *= 1.0 + clamp(slope_light * 2.2, -0.32, 0.18);
@@ -86,7 +93,9 @@ void fragment() {
         ALBEDO = mix(exterior, mix(edge, ground, smoothstep(2.0, 2.0 + transition, distance_to_edge)), inside);
     }
 #ifdef SLATE_UNSHADED
-    ALBEDO *= battlefield_surface_light;
+    float battlefield_edge = map_half_width - max(abs(ground_xz.x), abs(ground_xz.y));
+    ALBEDO = ALBEDO * battlefield_surface_light + moon_sheen * battlefield_darkness *
+        (show_map_boundary ? smoothstep(0.0, 2.0, battlefield_edge) : 1.0);
 #endif
 #ifdef RECEIVE_BATTLEFIELD_SHADOWS
     EMISSION = ALBEDO * 0.48 * battlefield_surface_light;

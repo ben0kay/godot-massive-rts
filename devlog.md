@@ -970,3 +970,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | NIGHT1 contrast pass.** Fixed darkness on standard slate ground and map edges, deepened night exposure and the backdrop, and lifted cool unit rims, faction accents, laser streaks, and shield edges using shared shaders and existing effect batches.
 
 - 2026-11-29 — Compact AutoBattler deployment dock: two-row unit grid, 82×32 minimum tiles, smaller typography/padding, left-aligned inline mode/brush/density controls and responsive footer width. Reserve/Clear/Fight retain their behavior; narrow windows retain scrolling fallback. UI-only; owner validation pending.
+
+- **2026-11-29 | NIGHT1 moonlight and Hexagon headlights.** Strengthened directional blue highlights and fake ground shadows, added a night-only batched faction-tinted Hexagon headlight, and raised projectile glow onto painted water surfaces.

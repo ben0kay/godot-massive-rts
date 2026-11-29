@@ -12,6 +12,7 @@ internal static class BattlefieldLighting
 
     private const string DarknessParameter = "battlefield_darkness";
     private static Color? daylightBackground;
+    internal static float Darkness { get; private set; }
     private const string NightSurfaceParameter = "battlefield_surface_light";
     private const string AmbientFillParameter = "battlefield_ambient_fill";
 
@@ -21,6 +22,7 @@ internal static class BattlefieldLighting
     internal static void Apply(DirectionalLight3D sun, BattlefieldNightConfig night, float darkness,
         float strength = DefaultSunPercent / 100f, float fill = DefaultFillPercent / 100f)
     {
+        Darkness = darkness;
         var tint = Colors.White.Lerp(night.MoonlightTint, darkness);
         // Interpolate exposure in stops so dusk already reads darker on baked surfaces.
         float surface = Mathf.Pow(Mathf.Max(0.001f, night.UnshadedMultiplier), darkness);
@@ -38,6 +40,7 @@ internal static class BattlefieldLighting
 
     internal static void Reset()
     {
+        Darkness = 0f;
         if (daylightBackground is Color background)
         {
             RenderingServer.SetDefaultClearColor(background);

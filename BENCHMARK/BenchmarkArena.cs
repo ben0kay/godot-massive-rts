@@ -824,7 +824,7 @@ public partial class BenchmarkArena : Node3D
                 StartAirSquadron();
                 projectileRenderer = new ProjectileRenderer(); AddChild(projectileRenderer);
                 projectileRenderer.Initialize(Config.MaxProjectiles, catalog.Projectiles, projectiles,
-                    autoBattlerPlaytestMap?.LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain);
+                    autoBattlerPlaytestMap?.LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain, autoBattlerPaint);
                 dreadnaughts = DreadnaughtCombat.Create(units);
                 if (dreadnaughts != null)
                 {

@@ -15,6 +15,7 @@ public partial class ProjectileRenderer : Node3D
     private MultiMesh groundGlow;
     private ProjectileCatalog groundGlowCatalog;
     private TerrainHeightField groundGlowTerrain;
+    private System.Collections.Generic.HashSet<Vector2I> groundGlowWater;
     private ProjectileLaunchEffects launchEffects;
     private MuzzleSmoke smoke;
     private ProjectileSystem smokeSource;
@@ -27,13 +28,15 @@ public partial class ProjectileRenderer : Node3D
     private int prismEffectCap = -1;
 
     public void Initialize(int maximum, ProjectileCatalog catalog, ProjectileSystem projectiles, Vector2 smokeWind,
-        TerrainHeightField terrain = null)
+        TerrainHeightField terrain = null, WorldPaint paint = null)
     {
         capacity = maximum;
         if (catalog.HasGroundGlow && maximum > 0)
         {
             groundGlowCatalog = catalog;
             groundGlowTerrain = terrain;
+            if (paint?.Data?.WaterCells is { Count: > 0 } water)
+                groundGlowWater = new System.Collections.Generic.HashSet<Vector2I>(water);
             groundGlow = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -180,7 +183,14 @@ public partial class ProjectileRenderer : Node3D
     private bool WriteGroundGlow(int slot, Vector3 position, Vector3 direction, Color tint)
     {
         float height = groundGlowTerrain?.At(position.X, position.Z) ?? 0f;
+        bool overWater = groundGlowWater?.Contains(new Vector2I(
+            Mathf.FloorToInt(position.X / WorldPaint.CellSize),
+            Mathf.FloorToInt(position.Z / WorldPaint.CellSize))) == true;
+        if (overWater) height += PaintedWaterMesh.SurfaceOffset;
+        // Near-surface bolts still light the water when their center is below the painted surface.
         float separation = position.Y - height;
+        if (overWater && separation >= -PaintedWaterMesh.SurfaceOffset)
+            separation = Mathf.Max(0f, separation);
         if (separation < 0f || separation >= 4f) return false;
 
         var forward = new Vector3(direction.X, 0f, direction.Z).Normalized();

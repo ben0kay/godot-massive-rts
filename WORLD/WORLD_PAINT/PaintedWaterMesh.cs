@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 internal static class PaintedWaterMesh
 {
-    private const float SurfaceOffset = 0.09f;
+    internal const float SurfaceOffset = 0.09f;
     private const string RimShaderPath = "res://WORLD/OBSTACLES/IndustrialWall.gdshader";
     private const float DepthFadeDistance = 3.5f;
     private const float Step = WorldPaintMeshBuilder.Step;

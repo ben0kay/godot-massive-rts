@@ -270,6 +270,15 @@ public partial class ArmyRenderer : Node3D
     private Vector3 GroundPose(int id) => hasPreviousPose && poseBlend < 1f
         ? previousPositions[id].Lerp(units.Position[id], poseBlend) : units.Position[id];
 
+    private Vector2 DrawFacing(int id, int type)
+    {
+        Vector2 facing = units.Facing[id];
+        if (!hasPreviousPose || poseBlend >= 1f || previousFacing[id] == facing) return facing;
+        Vector2 before = previousFacing[id];
+        if (before == Vector2.Zero) before = facesPositiveX[type] ? Vector2.Right : Vector2.Up;
+        return before.Lerp(facing, poseBlend).Normalized();
+    }
+
     private void WriteShadow(int batch, int slot, Vector3 position, bool concealed)
     {
         float[] buffer = shadowBuffers[batch];
@@ -468,17 +477,7 @@ public partial class ArmyRenderer : Node3D
         float cosine = 1f, sine = 0f;
         if (type != RuntimeUnitCatalog.Circle || useCircleRobotHeading)
         {
-            Vector2 facing = units.Facing[id];
-            if (hasPreviousPose && poseBlend < 1f)
-            {
-                Vector2 before = previousFacing[id];
-                if (before != facing)
-                {
-                    if (before == Vector2.Zero)
-                        before = facesPositiveX[type] ? Vector2.Right : Vector2.Up;
-                    facing = before.Lerp(facing, poseBlend).Normalized();
-                }
-            }
+            Vector2 facing = DrawFacing(id, type);
             if (facing != Vector2.Zero)
             {
                 bool positiveX = facesPositiveX[type];
@@ -681,6 +680,73 @@ public partial class ArmyRenderer : Node3D
     }
 
     // Uses the packed charging list, so settled and non-Prism soldiers add no work.
+    private MultiMesh hexagonHeadlights;
+    private const int HexagonHeadlightCapacity = 256;
+
+    // Read the same packed live slots and interpolated heading as the Hexagon hull.
+    private void SyncHexagonHeadlights()
+    {
+        int count = 0;
+        int type = RuntimeUnitCatalog.Hexagon;
+        if (BattlefieldLighting.Darkness > 0.01f && batchMaterialOverride == null && type < typeCount)
+        {
+            float radius = units.Catalog[type].Outline.RadiusZ;
+            for (int faction = 0; faction < Factions.Count && count < HexagonHeadlightCapacity; faction++)
+            {
+                int batch = faction * typeCount + type;
+                int visible = Mathf.Min(counts[batch], HexagonHeadlightCapacity - count);
+                for (int slot = 0; slot < visible; slot++)
+                {
+                    int id = members[batch][slot];
+                    Vector3 ground = GroundPose(id);
+                    if (units.InDenseForest(ground)) continue;
+                    Vector2 facing = DrawFacing(id, type);
+                    if (facing == Vector2.Zero) facing = Vector2.Up;
+                    var forward = new Vector3(facing.X, 0f, facing.Y);
+                    const float length = 4.2f;
+                    Vector3 start = ground + forward * radius * 0.82f;
+                    Vector3 center = start + forward * (length * 0.5f);
+                    var terrain = units.Grounding?.Field;
+                    if (terrain != null)
+                    {
+                        float startY = terrain.At(start.X, start.Z);
+                        Vector3 end = start + forward * length;
+                        float endY = terrain.At(end.X, end.Z);
+                        if (Mathf.Abs(endY - startY) > 0.9f) continue;
+                        forward.Y = (endY - startY) / length;
+                        center.Y += (startY + endY) * 0.5f - terrain.At(ground.X, ground.Z);
+                    }
+                    center.Y += 0.12f;
+                    hexagonHeadlights ??= CreateHexagonHeadlights(length);
+                    hexagonHeadlights.SetInstanceTransform(count, new Transform3D(Basis.LookingAt(forward, Vector3.Up), center));
+                    hexagonHeadlights.SetInstanceColor(count++, FactionColor(faction));
+                }
+            }
+        }
+        if (hexagonHeadlights != null) hexagonHeadlights.VisibleInstanceCount = count;
+    }
+
+    private MultiMesh CreateHexagonHeadlights(float length)
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://VISUALS/RENDERING/HexagonHeadlight.gdshader")
+        };
+        var lights = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = new PlaneMesh { Size = new Vector2(2.6f, length), Material = material },
+            InstanceCount = HexagonHeadlightCapacity,
+            VisibleInstanceCount = 0
+        };
+        AddChild(new MultiMeshInstance3D
+        {
+            Name = "HexagonHeadlights", Multimesh = lights, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        return lights;
+    }
+
     private void SyncPrismCharge()
     {
         const int capacity = 256;
@@ -780,6 +846,7 @@ public partial class ArmyRenderer : Node3D
         }
         SyncPrismCharge();
         SyncGroundAuras();
+        SyncHexagonHeadlights();
         SyncShieldShells();
         DenseUploads = SparseUploads = ChangedWrites = 0;
         long uploadStart = Stopwatch.GetTimestamp();

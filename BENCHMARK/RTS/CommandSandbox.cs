@@ -248,7 +248,7 @@ public partial class CommandSandbox : Node3D
         AddChild(projectileRenderer);
         if (LevelSettings?.DarknessAffectsDetection == true)
             waves.ConfigureDarknessDetection(darkness, night);
-        projectileRenderer.Initialize(2048, catalog.Projectiles, waves.Projectiles, LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain);
+        projectileRenderer.Initialize(2048, catalog.Projectiles, waves.Projectiles, LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain, paint);
 
         var hud = new CanvasLayer();
         AddChild(hud);

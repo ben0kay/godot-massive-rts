@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-SunMultiplier = 0.1
+SunMultiplier = 0.30
 AmbientMultiplier = 0.25
-MoonlightTint = Color(0.72, 0.81, 1, 1)
+MoonlightTint = Color(0.48, 0.66, 1, 1)
 UnshadedMultiplier = 0.06
 NightPursuitReferenceRange = 80.0
 MaximumDetectionReduction = 0.4

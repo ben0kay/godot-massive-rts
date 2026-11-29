@@ -17,6 +17,7 @@ void vertex() {
 }
 
 global uniform vec3 battlefield_surface_light;
+global uniform float battlefield_darkness;
 
 void fragment() {
     float shore_distance = UV.x;
@@ -54,5 +55,5 @@ void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
     vec3 halfway = normalize(LIGHT + VIEW);
     float glint = pow(max(dot(NORMAL, halfway), 0.0), 48.0) * facing;
-    SPECULAR_LIGHT += LIGHT_COLOR * (0.16 / PI) * glint * ATTENUATION;
+    SPECULAR_LIGHT += LIGHT_COLOR * (mix(0.16, 1.35, battlefield_darkness) / PI) * glint * ATTENUATION;
 }

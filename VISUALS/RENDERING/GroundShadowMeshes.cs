@@ -15,10 +15,20 @@ internal static class GroundShadowMeshes
         CullMode = BaseMaterial3D.CullModeEnum.Disabled
     };
 
-    internal static StandardMaterial3D SilhouetteMaterial(float opacity)
+    internal static ShaderMaterial SilhouetteMaterial(float opacity)
     {
-        var material = Material(opacity);
-        material.VertexColorUseAsAlbedo = true;
+        var material = ShadowShader(opacity);
+        material.SetShaderParameter("use_vertex_alpha", true);
+        return material;
+    }
+
+    private static ShaderMaterial ShadowShader(float opacity)
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://VISUALS/RENDERING/BattlefieldGroundShadow.gdshader")
+        };
+        material.SetShaderParameter("opacity", opacity);
         return material;
     }
 
@@ -66,7 +76,9 @@ internal static class GroundShadowMeshes
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        surface.SetMaterial(Material(opacity));
+        var material = ShadowShader(opacity);
+        material.SetShaderParameter("stretch_at_night", true);
+        surface.SetMaterial(material);
         AppendDisc(surface, Vector3.Zero, Vector2.One);
         return surface.Commit();
     }
