@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Design date:** 2026-11-28  
-**Status:** CONQUEST1 and CONQUEST2 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
+**Status:** CONQUEST1, CONQUEST2 and CONQUEST2.5 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
 
 ## 1. Vision and mode boundaries
 
@@ -144,6 +144,7 @@ Suggested ownership (create only when implementing): strategic game rules under 
 | --- | --- |
 | CONQUEST1 — Strategic foundation | Replace placeholder with a small interactive territory map, stable world definition, per-profile campaign state, ownership, commander selection, adjacent moves, captures, turn flow and pending encounter detection. |
 | CONQUEST2 — Basic campaign rules and AI | Simple income, recruitment, garrison transfers, strategic production/construction data and bounded AI actions; basic auto-resolve with exactly-once results. |
+| CONQUEST2.5 — Strategic world presentation | Full-screen 3D Vesper, orthographic camera, terrain-conforming ownership, strategic landmarks and contextual command HUD. |
 | CONQUEST3 — Live Clash | Feed actual army rosters into the existing tactical battle, return survivors and resume the same campaign turn. |
 | CONQUEST4 — Persistent settlement bases | Paid structure inventory, first Defense deployment placement, saved positions and stable instance IDs, replay layout, Offense/Defense integration and destroyed-structure reconciliation. |
 | CONQUEST5 — Live Fabricator production | Real-time paid production from surviving territorial Fabricators, automatic combat/rally behavior and survivor/resource reconciliation. |
@@ -174,6 +175,10 @@ Both factions start with 2,000 Credits and one Fabricator at their capital. The 
 
 Fabricators, garrisons and queued orders are territory-level campaign data. Tactical layouts, individual structure IDs and live battle sessions come in later phases. Conquest 1 saves carry forward existing map control, armies, turn and pending attacks.
 
-## 13. Open decisions for owner review
+## 13. CONQUEST2.5 — Strategic world presentation
+
+Vesper now uses a deterministic miniature 3D landscape built from the existing territory outlines. Cached terrain surfaces drive both the rendered relief and picking. The HUD presents income, tactical options available at each selection, and the same campaign actions through contextual controls. The strategic camera is independent of battle cameras. World revision, gameplay data and save formats carry forward from CONQUEST2.
+
+## 14. Open decisions for owner review
 
 Initial map size, exact movement allowance, faction turn order details, strategic currency/Carbon conversion, construction timing, Citadel prerequisite, structure slot limits, relocation/selling, persistent HP/repairs, captured base ownership, retreat/casualty policies, battle interruption and unfinished production rules. The owner's persistent layout and permanent destroyed-structure losses are settled design requirements; the suggested defaults around them can be adjusted before implementation.

@@ -1,11 +1,12 @@
 # Conquest strategic campaign
 
-CONQUEST1 and CONQUEST2 are source implemented and awaiting owner validation. Open **Campaign → Conquest** after selecting a profile. The first visit creates a campaign and later visits resume it.
+CONQUEST1, CONQUEST2 and CONQUEST2.5 are source implemented and awaiting owner validation. Open **Campaign → Conquest** after selecting a profile. The first visit creates a campaign and later visits resume it.
 
 ## Map and orders
 
 - Click a territory to inspect ownership, biome, income, Fabricator, production queue and garrison. Click a commander marker or name to inspect its roster. Teal outlines mark valid destinations. Each commander can move one adjacent territory per round. A territory can hold one commander and a separate garrison.
-- Scroll to zoom at the pointer. Drag with the right or middle button to pan. **Reset View** fits the continent.
+- Scroll to zoom. Drag with the right or middle button, or use WASD or the arrow keys to pan. Q/E rotates the orthographic view. **Reset View** restores the north-up overview.
+- The top bar shows Credits, income, commander count and turns. The bottom dock shows the selected territory, active commander and available actions. Production, construction, recruitment and transfers open contextual dialogs.
 - Entering an undefended territory claims it. Attempting to enter a defended territory saves a pending encounter. Blue can withdraw its own attack before resolving it. A Red attack pauses the round until resolved.
 - **End Turn** gives Red one logistics action and up to one adjacent move. Red seeks expansion, reinforces or rebuilds when practical, and attacks defended targets with a strength advantage. Once Red finishes, both factions receive income, paid orders complete, and movement resets.
 
@@ -32,7 +33,9 @@ The resolution receipt, losses, ownership, and any resumed round transition save
 
 ## Code ownership
 
-- `WORLD/CONQUEST/ConquestWorld.cs` defines Vesper and its stable biome and battlefield seed references.
+- `WORLD/CONQUEST/ConquestWorld.cs` defines Vesper and its stable biome and battlefield seed references. `ConquestGeography.cs` and `ConquestLandscape.cs` build the visual relief, matched border ribbons, one batched forest and render-mesh picking surfaces once on entry.
+- `LEVELS/Conquest/Conquest.tscn` exposes a `ConquestPresentation` resource for terrain subdivision, vegetation density, ownership opacity, border width, camera pitch, close zoom and smoothing.
+- `UI/Conquest/ConquestMap.cs` projects cached labels and keeps army and Fabricator landmarks in sync with campaign snapshots. Army movement tweens affect presentation only. The strategic map uses its own camera.
 - `ConquestCampaign.cs` validates saved state and movement. `ConquestEconomy.cs`, `ConquestOpponent.cs` and `ConquestBattle.cs` own economic actions, Red’s turn and auto-resolve respectively.
 - `SYSTEMS/Profiles/ConquestStore.cs` reads, validates and writes the profile save. `UI/Conquest/` presents the current state and publishes changes after saving. Strategic actions are event-driven.
 

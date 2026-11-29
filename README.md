@@ -40,7 +40,7 @@ The current player-facing menu separates Campaign, Skirmishes and Fortress Defen
 
 | Mode | Intended experience | Current development state |
 | --- | --- | --- |
-| **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST2 source implemented with a 12-territory map, profile saves, a Credit economy, Fabricators, garrisons, Red turns and auto-resolve. Live battles are planned. |
+| **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST2.5 source implemented with a full-screen 3D map of 12 territories, profile saves, a Credit economy, Fabricators, garrisons, Red turns and auto-resolve. Live battles are planned. |
 | **Campaign → Missions** | Authored Clash, Offense and Defense missions. Starting armies, mission-specific credit allowances, unit purchases and upgrades. | Menu and authoring destinations exist; reuses existing campaign systems. Mission-specific economy and progression still need alignment with the end goal. |
 | **Skirmishes — Instant Action** | Build a temporary Blue army on the briefing screen with level-authored Credits, then deploy against authored opponents. Fixed-roster challenges remain available. | Budget sliders reuse Fabricator prices. Skirmish purchases are local to the attempt. Scenario content and gameplay validation ongoing. |
 | **Fortress Defense** | Build and defend a Citadel through escalating waves, using Carbon, workers, production and defenses. | Existing playable command mode and authoring tools; continued gameplay and performance development. |
