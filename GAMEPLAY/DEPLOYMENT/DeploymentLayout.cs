@@ -52,7 +52,7 @@ public sealed class DeploymentLayout
 
     // =========================================================
     internal static IEnumerable<Vector2I> RectangleSoldierSlots(ObstacleRectangle area, float spread, float footprint,
-        bool evenlySpaced = false)
+        bool evenlySpaced = false, long placementLimit = long.MaxValue)
     {
         int subdivisions = SoldierSubdivisions;
         float step = area.GridSize / subdivisions;
@@ -75,11 +75,27 @@ public sealed class DeploymentLayout
             countX = spanX < 0 ? 0 : spanX / stride + 1;
             countZ = spanZ < 0 ? 0 : spanZ / stride + 1;
         }
-        if ((long)countX * countZ > 100_000)
+        long capacity = (long)countX * countZ;
+        long total = evenlySpaced ? System.Math.Min(capacity, placementLimit) : capacity;
+        if (total > 100_000)
             throw new System.InvalidOperationException("Rectangle exceeds 100,000 placement positions. Use a smaller area or wider spacing.");
-        for (int z = 0; z < countZ; z++)
-        for (int x = 0; x < countX; x++)
-            yield return new Vector2I(startX + Offset(x, countX, spanX), startZ + Offset(z, countZ, spanZ));
+        if (total <= 0) yield break;
+
+        int rows = countZ;
+        if (total < capacity)
+        {
+            // Choose enough rows to fit the roster, with a row count proportional to
+            // the rectangle's aspect ratio. Each row spans its full usable width.
+            int minimumRows = (int)((total + countX - 1) / countX);
+            int preferredRows = Mathf.RoundToInt(Mathf.Sqrt((float)total * countZ / countX));
+            rows = Mathf.Clamp(preferredRows, minimumRows, (int)System.Math.Min(countZ, total));
+        }
+        for (int z = 0; z < rows; z++)
+        {
+            int columns = (int)((z + 1L) * total / rows - z * total / rows);
+            for (int x = 0; x < columns; x++)
+                yield return new Vector2I(startX + Offset(x, columns, spanX), startZ + Offset(z, rows, spanZ));
+        }
 
         int Offset(int index, int count, int span) => !evenlySpaced ? index * stride :
             count == 1 ? span / 2 : (int)((long)index * span / (count - 1));

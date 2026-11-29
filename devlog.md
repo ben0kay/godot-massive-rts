@@ -938,3 +938,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Added directional Heavy projectile death splats and crumble using existing effect pools, and a stationary right-drag menu for issuing orders to the drawn formation. Source checked. Godot .NET validation pending.
 
 - 2026-11-29 — Kept unit fracture masks during hit flashes, capped white tint at 30%, and halved opted-in ranged ground attack size pulses (+15% to +7.5%). Existing melee attack/received-hit pulses, recoil and combat unchanged; shared settings expose both visual adjustments. Source reviewed; owner visual/build checks pending.
+
+- 2026-11-29 — Ctrl-drag battle deployment now distributes the remaining roster across the rectangle before preview and placement. Verified slot math. Godot .NET validation pending.

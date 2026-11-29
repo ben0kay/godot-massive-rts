@@ -252,7 +252,7 @@ public partial class DeploymentPainter : Node3D
             if (!TryCell(GetViewport().GetMousePosition(), out var end)) return;
             var cell = new ObstacleRectangle(end.X, end.Y, 1, 1) { GridSize = Layout.GridSize };
             if (!cell.IsValid) return;
-            slots = DeploymentLayout.RectangleSoldierSlots(dragging ? DragArea(end) : cell, SoldierBrushSpread, radius,
+            slots = SoldierRectangleSlots(dragging ? DragArea(end) : cell, radius,
                 dragging && dragButton == MouseButton.Left && Input.IsKeyPressed(Key.Ctrl));
         }
         else
@@ -387,6 +387,18 @@ public partial class DeploymentPainter : Node3D
             ShowDragRectangle(DragArea(hover), soldiers);
     }
 
+    private System.Collections.Generic.IEnumerable<Vector2I> SoldierRectangleSlots(
+        ObstacleRectangle area, float radius, bool evenlySpaced)
+    {
+        long limit = long.MaxValue;
+        if (evenlySpaced && RemainingPlacementCapacity != null)
+        {
+            var (units, slots) = RemainingPlacementCapacity(BrushType);
+            limit = System.Math.Min(units, slots);
+        }
+        return DeploymentLayout.RectangleSoldierSlots(area, SoldierBrushSpread, radius, evenlySpaced, limit);
+    }
+
     private void EditSoldierRectangle(ObstacleRectangle area, Vector2I origin, bool erase, bool evenlySpaced)
     {
         paintError = null;
@@ -414,7 +426,7 @@ public partial class DeploymentPainter : Node3D
                 Vector2 opposite = new(origin.X == area.X ? area.X + area.Width - 1 : area.X,
                     origin.Y == area.Z ? area.Z + area.Depth - 1 : area.Z);
                 float secondsPerCell = 1f / Mathf.Max(cellsPerSecond, start.DistanceTo(opposite) / maxStagger);
-                foreach (var slot in DeploymentLayout.RectangleSoldierSlots(area, SoldierBrushSpread, catalog[BrushType].Footprint, evenlySpaced))
+                foreach (var slot in SoldierRectangleSlots(area, catalog[BrushType].Footprint, evenlySpaced))
                 {
                     float distance = start.DistanceTo((Vector2)slot / DeploymentLayout.SoldierSubdivisions);
                     changed |= PaintSoldier(slot, distance * secondsPerCell);
