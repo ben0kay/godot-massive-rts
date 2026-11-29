@@ -982,3 +982,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Reduced Hexagon Siege Infantry size multiplier by 9% (2.0 to 1.82), including shared size-derived geometry and footprint. Other authored stats and targeting unchanged. Resource-only change; owner visual/gameplay validation pending.
 
 - **2026-11-29 | Night glints and tactical Clash test.** Added a neutral moonlight glint to lit unit armor. Skirmish Test Clash now enters tactical deployment with the full test roster and a live DEBUG lighting panel.
+
+- **2026-11-29 | Softer shared moonlight.** Replaced the strong unit glint and fixed-direction rim with a restrained cool tint on light-facing facets. Trees, rocks, cliffs, walls, bridges and tower armor use the same directional tint.

@@ -27,8 +27,11 @@ void fragment() {
     ALPHA = opacity;
 }
 
+#include "res://VISUALS/RENDERING/MoonlightTint.gdshaderinc"
+
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
     vec3 sun_color = foliage ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
     DIFFUSE_LIGHT += sun_color * LIGHT_COLOR * (0.72 / PI) * facing * ATTENUATION;
+    DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
 }

@@ -38,8 +38,11 @@ void fragment() {
     ROUGHNESS = 1.0;
 }
 
+#include "res://VISUALS/RENDERING/MoonlightTint.gdshaderinc"
+
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
     vec3 sun = clamp(LIGHT_COLOR / PI, vec3(0.0), vec3(1.0));
     DIFFUSE_LIGHT += ALBEDO * sun * facing * ATTENUATION * 0.34;
+    DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
 }
