@@ -23,7 +23,7 @@ The owner is considering removing fixed-roster scenarios from ordinary Skirmishe
 - Permanent ownership: once a unit is purchased, it remains available for subsequent missions. Casualties, damaged health, battle expenditure of temporary abilities, defeat, retry and withdrawal do not remove owned units or charge replenishment fees. Battle-only spawned or granted assets do not become permanent recruits unless an explicit one-time campaign grant is authored and implemented.
 - The same Credits pay for permanent recruits and research, including new unit unlocks, improvements to existing units and ability unlocks/upgrades. Unspent Credits carry forward without expiry. No second research currency.
 - Deploy all owned units or any subset. No arbitrary unit count, Battle Rating, supply cap or mission budget ceiling. Legal Blue deployment space, terrain, footprints, actual simulation capacity and explicit special scenario rules remain valid constraints; never silently truncate the army.
-- The normal player prepares and paints formations, then uses existing autonomous tactical combat and supported opening orders/abilities. No new per-unit RTS micro system.
+- The normal player prepares and paints formations, then uses existing autonomous tactical combat and supported opening orders/abilities. The owner additionally wants optional in-battle selection and tactical group commands in Missions (see Sections 7.2–7.3), reusing Fortress Defense controls where practical. Units still fight autonomously when not explicitly ordered; no requirement for intensive individual-unit micromanagement.
 - The owner authors maps, Red formations and reserves, terrain, defenses, objectives and Blue deployment areas. Do not automatically overwrite, generate or rebalance existing authored maps.
 - Retain stable profile, campaign, level, unit and research identities. Skirmishes, Conquest, Fortress Defense and Benchmark remain isolated.
 
@@ -53,7 +53,7 @@ One ordered sequence must support all three existing tactical objectives, not th
 | --- | --- |
 | Clash | Defeat the opposing field army and any objective-relevant enemies/defenses under existing Clash rules. |
 | Offense | Attack an enemy fortress and destroy its Citadel using existing short Offense rules. |
-| Defense | Protect the friendly Citadel using the existing short Defense encounter rules; do not turn it into the progressive-wave Fortress Defense mode. |
+| Defense | Protect the friendly Citadel using the existing short Defense encounter rules; do not turn it into the separate Fortress Defense campaign/economy. An explicitly authored Mission may use timed survival and scripted waves (see Section 7.1). |
 
 Each mission has an explicit battle type and stable identity independent of its position in the storyline. Reuse the existing tactical launcher and simulation. Preserve existing mode-specific scene paths and IDs; inspect the catalogue and existing profile records before unifying. Different current catalogues can contain the same Level001 ID, so never merge records by bare level ID. A stable mission entry must reference the correct existing campaign/level identity or an explicit migration map. The new sequence order is authored, not derived from scene names or a hard-coded UI list. Keep existing Campaign001 and preset_battles.json compatibility; avoid destructive renames.
 
@@ -123,6 +123,92 @@ Keep this metadata independent of Skirmish's existing per-level Credit Budget / 
 
 Build on the existing Skirmish budget estimator and shared Battle Rating calculation where useful, but adapt it to a cumulative campaign. Display enemy strength, roster/structure cost estimate, expected earnings before this mission (starting Credits plus prior first-clear rewards and optional survival bonus ranges), example player investment mixes and suggested reward ranges. Distinguish raw counts from combat power and account for objective/terrain factors qualitatively unless measured. Estimates are advisory; never cap deployment, auto-modify Red forces or silently adjust rewards. Keep actual player balances separate from authoring reference estimates.
 
+### 7.1 Custom objectives and Mission Event Editor — owner direction
+
+Missions should be more interactive and varied than budget-based Skirmishes. Beyond the baseline Clash, Offense and Defense templates, the owner wants authored objectives, waves and battlefield events that make an individual mission feel like a military operation. Keep the objective system data-driven and scoped to the active mission, rather than writing a custom C# script for every level.
+
+Examples of objectives:
+- **Destroy all enemy artillery towers on the map.** Select the actual artillery building definition IDs and Red faction. Display the number remaining, e.g. 2/6 destroyed. Other enemies do not need to be eliminated unless another required objective says so.
+- **Hold out for five minutes against incoming waves.** Author a 300-second simulation-time survival duration, a protected target or other explicit failure condition, and one or more staged Red reinforcement waves. Display a countdown. Reaching the duration with the required survival conditions met is success, even if Red units remain. The existing generic five-minute stalemate limit must not override an authored five-minute survival victory.
+- Destroy a specific structure or group of structures, protect a Citadel or friendly formation, secure a designated area, defeat specified enemy forces, or survive a counterattack.
+- Optional secondary objectives and sequential stages, e.g. destroy artillery → survive reinforcements → attack a Citadel. Further objective types such as capture/escort are proposed extensions, not existing mechanics.
+
+Allow a mission to explicitly retain its current standard victory condition, supplement it with objectives, or replace it with a custom set. Distinguish required objectives, optional objectives and failure conditions. Required objectives must be satisfied according to an explicit combination/sequence rule; optional objectives do not block victory. Define deterministic precedence for simultaneous success/failure. Never let an invalid/missing target, empty artillery target set, a generic timeout or default enemy wipe silently award a custom victory. For destroy-all targets, explicitly define whether the scope is the authored initial set or also includes event-spawned targets, and how pending spawns affect completion. For survival, count simulation time rather than wall-clock time; pause and speed controls must behave consistently.
+
+#### Per-mission resource ownership (owner requirement)
+
+Keep objectives neatly stored **inside the owning mission level folder**, grouped by chapter. Use Godot typed Resource definitions and .tres assets produced by the Mission Event Editor. Suggested folder layout, adapted to actual project conventions:
+
+```text
+LEVELS/
+  Missions/
+    Chapter01/
+      Level001/
+        Level001.tscn
+        Level001.tres
+        Objectives/
+          DestroyEnemyArtillery.tres
+          SurviveFiveMinutes.tres
+        Events/
+          RedWave01.tres
+          RedWave02.tres
+      Level002/
+        Objectives/
+          ...
+```
+
+This illustrates the desired ownership, not a demand to move all existing maps during this documentation task. New mission content should follow the chapter/level layout; existing legacy map paths and stable campaign/level IDs must remain compatible. If an existing scene stays at its old path, keep its objectives/events together under its own level folder until a separately authorized safe migration. Do not create empty placeholder directories. Do not put every mission's objective assets into a single global list/folder or bake them into menu scripts. Shared Resource classes/evaluators belong to the relevant gameplay feature; mission-specific instances belong to that mission. Each level references its own objective/event resources explicitly through its metadata or a local manifest; do not depend on scanning file names or directory order to decide runtime behavior.
+
+Each objective resource should have a stable mission-local ID, display text, type, faction/target/filter references, thresholds/duration as applicable, required/optional classification, activation/prerequisite references and explicit completion/failure semantics. Each event resource should have a stable ID, trigger, conditions, action parameters and a one-shot/repeat policy. Reference authored structures, regions, staged waves and formations through stable identifiers or validated resource references, not transient unit-array indices or display names. Validate missing assets, invalid targets, thresholds, incompatible objective combinations and dependency cycles before play. Keep mutable progress and event-fired flags in per-attempt runtime state, not in the authored .tres assets.
+
+#### Mission Event Editor
+
+Extend the existing Level Editor with a Missions-only **Objectives / Events** section. The owner can create, edit, reorder, duplicate, delete and inspect objectives and events, select target types or actual map entities/regions, configure conditions and preview the objective summary. Save .tres files in the selected mission's folders; keep references valid on rename/save-as/duplicate and avoid overwriting another mission's resources. For later chapter migrations, preserve identity and references.
+
+A simple trigger → action workflow is preferred:
+- Triggers: elapsed simulation time, objective completed, eligible target destroyed, casualty threshold or other explicitly supported event.
+- Actions: release authored reinforcement wave, activate next objective, show story notification, enable supported temporary support or issue a supported authored order.
+- Initial example: at 60 seconds release Red wave A; at 180 seconds release wave B; at 300 seconds complete the survival objective if its failure condition has not occurred. Reuse existing reinforcement staging/release and wave scheduling where practical, without importing Carbon, building production or endless Fortress Defense rules.
+
+Show objectives in the pre-battle briefing and a compact in-battle tracker with progress, completion, failure and a countdown if applicable. Existing maps without custom resources must behave exactly as before. Retry, withdraw, scene exit and reset must clear pending triggers/waves and restore objective runtime state; editor playtest must not award campaign Credits. Mission results should report completed objectives. If bonus rewards are added later, integrate them into the existing idempotent campaign reward transaction, never pay directly from an event callback.
+
+Prefer objective progress from shared death/destruction/spawn events, existing counters and bounded timer checks. No per-unit objective nodes, individual polling timers or full-army rescans every frame. Use existing shared spatial queries for area objectives at an appropriate bounded cadence. Keep the system dormant outside active custom-objective missions.
+
+### 7.2 In-battle tactical group commands — owner direction
+
+The owner wants live unit selection and tactical commands in Missions, building on the existing Fortress Defense unit-control system. This adds active battlefield decisions to the permanent-army campaign. It does not replace the autonomous combat simulation or make these commands mandatory for ordinary battles.
+
+Inspect and reuse appropriate parts of:
+- GAMEPLAY/SIMULATION/COMMANDS/CommandMovement.cs (existing shared movement, formation slots, attack-move and pursuit).
+- BENCHMARK/RTS/SquadCommandInput.cs and CommandOverlay.cs (existing selection and command input/preview; currently coupled in places to building/Carbon controls).
+- UI/GameplayHUD/SelectionHud.cs, GAMEPLAY/DEPLOYMENT/DeploymentOrderOverlay.cs, OpeningOrders.cs and existing targeting/navigation/icon systems.
+
+Extract narrowly shared, mode-neutral functionality only where necessary. Do not instantiate the Fortress Defense scene or introduce its economy, production UI or workers into Missions. Keep existing Fortress Defense controls working. Skirmishes and other modes retain their current behavior unless separately approved.
+
+During an active eligible Mission, select friendly units or drag a selection rectangle, view selected composition, and issue a tactical command from a small contextual bar or shortcut. Support normal move/attack-move, hold/return to auto where appropriate using existing semantics; extend with Flank, Pincer and Focus Target. Exact hotkeys, command availability by mission/tutorial/research, cancellation UI and air-unit policy are open tuning/design choices. For ground-route orders, respect footprint, terrain, cliffs, bridges and obstacles. Never allow a command to bypass movement or weapon eligibility.
+
+#### Flank
+
+Select a formation, choose a target location and desired left/right flank (or preview a viable side), then order the group around the target rather than directly through it. Derive a lateral approach from group-to-target direction in world XZ, not screen left/right, and choose a legal lateral waypoint/approach area. Reuse existing shared routes/formation slots and staggered routing. Let units respond to nearby threats using the documented movement/attack-move policy, then converge on the intended approach and resume autonomous combat. Show route preview and clear failure feedback; no teleportation or forcing units through impassable terrain.
+
+#### Pincer attack — explicit owner requirement
+
+Select any eligible group of units during combat, choose Pincer, then click a target spot. Automatically split the selection into two roughly equal wings (half left and half right, odd unit assigned deterministically; proposed initial split by count with sensible spatial assignment). Both wings approach the same target from opposite sides, using lateral waypoint(s) offset from the group-to-target axis, then converge on the target. Avoid obstacles and respect route/footprint constraints. Choose sensible separation based on formation width and configurable lateral distance; do not hard-code it to screen coordinates.
+
+Preview the two routes/approach arrows and target before confirmation. If a flank route is blocked, attempt a bounded legal alternative using shared navigation; if neither reasonable route exists or one wing cannot reach its assigned side, communicate the limitation and use an explicit safe policy (cancel/replan or owner-approved fallback), rather than silently abandoning the pincer or stalling forever. For one eligible unit, disable Pincer with a reason or use a clearly explained fallback. No requirement to force synchronization, hold a wing indefinitely, or guarantee encirclement against moving enemies. Proposed first pass: both wings move via their respective approach points and return to normal combat once the order is finished. Fine-grained timing, engagement policy and split-by-strength options can be tuned later.
+
+#### Focus Target — explicit owner requirement
+
+Select friendly units and then click one specific enemy unit or structure as the priority target. Eligible selected soldiers **ignore other enemy targets and pursue/attack only the designated target until it is destroyed or becomes invalid**, then automatically return to their normal autonomous behavior. Incoming damage, separation, movement and defensive survival logic still apply; ignoring other targets means suppressing ordinary attack target acquisition, not invulnerability or bypassing projectile collision.
+
+Validate target identity, hostility, weapon eligibility (air/ground, structure permissions), life state and reachability. A target may move: use existing bounded pursuit and target-position refresh rather than new independent pathfinding every frame. Preserve LOS, attack range, minimum range, cooldown, footprint and damage rules. If a designated target cannot be attacked by a selected unit (e.g. ground-only weapon versus aircraft), exclude that unit with feedback rather than leaving it indefinitely stuck. Handle dead/despawned, changed-faction, stale/recycled IDs and persistently unreachable targets safely; use a bounded retry/invalidity policy rather than a permanent unreachable lock. New orders or explicit cancellation supersede the focus order. Return to auto when the target is gone/invalid; do not immediately reacquire an obsolete forced target. The order is transient per battle and never saved into permanent roster state.
+
+### 7.3 Command feedback and performance
+
+The owner wants small icons on or above commanded units to indicate the active tactical order. Reuse existing overhead/command indicator rendering and icon conventions wherever possible. Examples: curved arrow for Flank, paired converging arrows for Pincer, crosshair for Focus Target; distinguish left/right pincer wings if helpful. Use small, readable faction-tinted or neutral holographic symbols with restrained glow. Mark the destination and selected target, and show selection/route feedback. Display icons only while the corresponding order is active; remove immediately when finished, canceled, invalidated or superseded. At distant zoom or huge selections, use batched/group-level indicators and cull/limit visual clutter; avoid a Label3D, Sprite3D, node, timer or script per soldier. Provide feedback for rejected or partial orders.
+
+Build on the project's data-oriented and bounded command-processing approach in endgoal.md and CodePreferences.md. Acknowledge commands immediately; costly routing or assignment can be spread across frames (the owner accepts several seconds for thousands of soldiers). Store compact shared group orders, wing definitions, target handles and order/version IDs; per-unit data should remain minimal. Shared destinations/waypoints and cached routes are preferred when valid. New commands supersede queued work; death, despawn, reset, retry and scene exit invalidate stale work. Focus Target may require a compact explicit-target override in existing targeting logic, not a parallel targeting engine. No per-frame all-army scans or independent pathfinding for every unit. Keep normal simulation/movement/separation active during order distribution. Measure only if separately requested; no promised FPS.
+
 ## 8. State, saves and integration
 
 The current permanent roster foundation lives under LEVELS/AutoBattler/PROGRESSION/ and UI/Menus/AutoBattler/. It already stores Credits, owned unit quantities, purchased research IDs, completion and claim-related fields. Inspect live code before changing it, reuse the existing atomic JSON writer, and preserve per-profile separation. Keep old save files and recoverable backups; do not delete or reset a valid save.
@@ -151,6 +237,9 @@ These are independently authorized stages. They supersede the scope/order of the
 | MISSIONS4 — Mission authoring and balance | Editor metadata, chapter/order, story/rewards, cumulative economy estimator and authoring workflows. Reuses CAMPAIGN3-B as applicable. | Planned |
 | MISSIONS5 — Tutorial and narrative | Guided first missions, gradual mechanic introduction, story briefings/chapter presentation and owner-authored content. | Planned |
 | MISSIONS6 — Presentation and polish | Headquarters/research presentation, army overview, useful deployment templates and results refinements. | Planned |
+| MISSIONS7 — Custom objectives and event authoring | Per-mission .tres resources, objective tracker/evaluator, Mission Event Editor, timed waves and custom win/failure conditions. See Section 7.1. | Planned |
+| MISSIONS8 — Live tactical command foundation | Reuse Fortress Defense selection/movement, contextual orders and batched order indicators in Missions. See Sections 7.2–7.3. | Planned |
+| MISSIONS9 — Advanced tactical commands | Flank, Pincer and Focus Target with shared navigation, target overrides, order previews and safe cancellation/invalidity. See Sections 7.2–7.3. | Planned |
 
 ### Stage boundaries and owner acceptance
 
@@ -166,6 +255,14 @@ The Headquarters lists registered missions from the three existing Missions cata
 
 **MISSIONS5/6:** implement only the explicitly approved tutorial/narrative/presentation content after the core loop and authoring workflow are accepted. Do not assume the illustrative first chapter is the final storyline.
 
+**MISSIONS7:** implement the first supported objective types (destroy all specified artillery towers and timed survival against authored waves), local resources, editor authoring, briefing/HUD tracking and deterministic result integration. Verify a mission can win with unrelated enemy units alive if its custom conditions allow, survive exactly five simulation minutes without a generic stalemate overriding it, and retry without duplicate events or payouts. Validate legacy/default battles remain unchanged. Expand additional objective/action types only as authorized.
+
+**MISSIONS8:** reuse existing live selection and normal move/attack-move/hold or return-to-auto command support in eligible Missions, with order feedback and bounded processing. Verify friendly-only selection, input isolation, retry cleanup and Fortress Defense regression safety. No advanced tactics or new economy in this stage.
+
+**MISSIONS9:** implement Flank, Pincer and Focus Target on that foundation. Verify a selected mixed ground formation divides into two sensible wings and navigates around obstacles; a flank routes legally; eligible focused units suppress normal target acquisition until the target dies/becomes invalid or the order is canceled, then return to auto. Verify mixed weapon eligibility, replacement orders, unreachable targets, death/recycled IDs, and compact indicator cleanup at large army sizes. No new per-soldier nodes or unbounded route work.
+
+These are proposed milestone names/order; they are not implementation authorization. MISSIONS7 can be prioritized earlier after the core reward loop if the owner explicitly chooses; MISSIONS8 must precede MISSIONS9. Keep MISSIONS1–6's existing status and scope intact.
+
 ## 10. Open decisions
 
 - Keep existing 500-Credit/no-soldier start, or a one-time permanent tutorial starter force and revised starting balance?
@@ -174,6 +271,8 @@ The Headquarters lists registered missions from the three existing Missions cata
 - Whether special missions may deliberately grant temporary units or restrict deployment; no normal deployment cap.
 - Whether fixed-roster Skirmishes are eventually replaced by a separate Daily Challenge. This is outside Missions and remains optional.
 - How and when shared research definitions are reused by Conquest, without sharing player ownership or changing that roadmap.
+- Exact custom objective combination/failure rules, bonus reward policy, wave/target references and optional objective types beyond the initial artillery destruction and timed survival examples.
+- Tactical order availability, hotkeys, air-unit policy, flank/pincer offset and engagement/fallback rules; icon style and zoom/visibility limits. Focus Target's ignore-other-targets and automatic return-to-auto behavior is an owner requirement, not an open balance choice.
 
 ## 11. Implementation and validation conventions
 
