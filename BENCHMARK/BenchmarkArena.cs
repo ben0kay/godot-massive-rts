@@ -1077,6 +1077,8 @@ public partial class BenchmarkArena : Node3D
         long total = Stamp(), start;
         if (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged)
         {
+            units.BlockedSight ??= new BlockedSightCache();
+            units.BlockedSight.BeginTick(tick, Mathf.RoundToInt(panel.BlockedSightSeconds / dt), obstacles, BattleSight);
             start = Stamp(); grid.Rebuild(units); gridMs += Elapsed(start);
             if (units.Morale?.Resolve(units, grid, airSquadron, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary) == true)
                 grid.Rebuild(units);
@@ -1096,7 +1098,8 @@ public partial class BenchmarkArena : Node3D
                 CombatSystem.Acquire(units, grid, Config, acquisitionStep, targetingStepSeconds, BattleSight,
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,
-                    localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1);
+                    localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1,
+                    noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds);
                 if (guards != null) AcquireGuards(acquisitionStep);
                 AcquireDefenseTargets(acquisitionStep);
                 targetingMs += Elapsed(start);
@@ -1293,6 +1296,8 @@ public partial class BenchmarkArena : Node3D
             MovementBreakdown() +
             $"Separation  {separationMs / divisor:F3}\nGrid rebuild  {gridMs / divisor:F3}\nTargeting  {targetingMs / divisor:F3}\n" +
             $"  Local enemy search  {(grid?.LocalSearchTicks ?? 0) * targetingTickToMsPerFrame:F3}\n" +
+            $"  Local queries  {grid?.LocalSearchQueries ?? 0:N0}\n" +
+            $"Ground unit sight · traces {units?.BlockedSight?.Queries ?? 0:N0} · cached blocks {units?.BlockedSight?.Hits ?? 0:N0}\n" +
             $"  Long-range pursuit  {(grid?.PursuitSearchTicks ?? 0) * targetingTickToMsPerFrame:F3}\n" +
             $"  Pursuit tree build  {(grid?.PursuitBuildTicks ?? 0) * targetingTickToMsPerFrame:F3}\n" +
             "\nPursuit search breakdown\n" +
@@ -1401,6 +1406,7 @@ public partial class BenchmarkArena : Node3D
         movementMs = separationMs = gridMs = targetingMs = combatMs = projectileMs = simulationMs = renderMs = 0;
         worstTickMs = armyUploadMs = routeBuildMs = 0;
         grid?.ResetTargetingTimings();
+        units?.BlockedSight?.ResetCounters();
         obstacles?.ResetCounters();
         navigation?.ResetCounters();
         measuredFrames = measuredTicks = maxTicksInFrame = measuredSyncs = denseUploads = sparseUploads = changedWrites = 0;

@@ -1,10 +1,10 @@
 # Performance
 
-## Planned changes — at a glance
+## Implemented changes
 
-All intervals are simulation seconds. Nothing below has been implemented yet.
+All intervals are simulation seconds. Benchmark → Live combat → Target search and cover exposes the three controls and a baseline reset. CPU and separation shows local queries, ground-unit sight traces and cached blocks per sample window.
 
-| ID | Operation | Current | Planned |
+| ID | Operation | Previous | Default |
 | --- | --- | ---: | ---: |
 | PERF1 | Nearby enemy search — no valid target | 0.2 s | **0.3 s** |
 | PERF1 | Nearby enemy search — valid living target | 0.2 s | **0.5 s** |
@@ -14,7 +14,7 @@ Keep core simulation, movement and attack execution at 0.0167 s (60 Hz).
 
 ## PERF1 — Reduce local enemy search frequency
 
-**Status:** Planned — not implemented.
+**Status:** Source implemented. In-game measurements pending.
 
 - Apply to shared ground-unit Auto Attack acquisition; stagger searches (9 and 15 acquisition steps at 30 Hz).
 - Preserve target validity checks, long-range pursuit intervals and separate aircraft, tower, independent weapon and explicit tactical-order targeting behavior.
@@ -29,7 +29,7 @@ Keep core simulation, movement and attack execution at 0.0167 s (60 Hz).
 
 ## PERF2 — Cache blocked line of sight
 
-**Status:** Planned — not implemented.
+**Status:** Source implemented. In-game measurements pending.
 
 - When an obstacle blocks sight to a target, remember the blocked result for 0.2 s; avoid repeating the same expensive query during that period. Make the interval configurable (including 0.1 s for comparison).
 - Share compatible blocked results between movement and combat. Key by attacker, target and relevant sight/obstacle context; invalidate on target change, significant endpoint movement or changes to the obstacle field.

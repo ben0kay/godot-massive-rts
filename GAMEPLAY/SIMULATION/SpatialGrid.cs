@@ -29,6 +29,7 @@ public sealed class SpatialGrid
     public int LimitedQueries { get; private set; }
     private readonly bool profileTargeting;
     public bool ProfileTargeting => profileTargeting;
+    public int LocalSearchQueries { get; private set; }
     public long LocalSearchTicks { get; private set; }
     public long PursuitSearchTicks { get; private set; }
     public long PursuitBuildTicks { get; private set; }
@@ -55,6 +56,7 @@ public sealed class SpatialGrid
 
     public void ResetTargetingTimings()
     {
+        LocalSearchQueries = 0;
         LocalSearchTicks = PursuitSearchTicks = PursuitBuildTicks = 0;
         Array.Clear(pursuitSamples);
         Array.Clear(scheduledPursuitSamples);
@@ -158,6 +160,7 @@ public sealed class SpatialGrid
     {
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
         if (!profileTargeting) return SearchLocal(units, id, radius, budget, tick, clearSight, rank, incumbent, minimumRange, meleeReachPadding, guardPost, guardRadius);
+        LocalSearchQueries++;
         long start = Stopwatch.GetTimestamp();
         int found = SearchLocal(units, id, radius, budget, tick, clearSight, rank, incumbent, minimumRange, meleeReachPadding, guardPost, guardRadius);
         LocalSearchTicks += Stopwatch.GetTimestamp() - start;

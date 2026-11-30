@@ -152,6 +152,10 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal float ShieldInterval => (float)shieldInterval.Value;
 	private readonly CheckButton attackRangesToggle = new() { Text = "Attack ranges on hover" };
 	public bool ShowAttackRanges => attackRangesToggle.ButtonPressed;
+	private HSlider noTargetSearch, liveTargetSearch, blockedSight;
+	internal float NoTargetSearchSeconds => (float)noTargetSearch.Value;
+	internal float LiveTargetSearchSeconds => (float)liveTargetSearch.Value;
+	internal float BlockedSightSeconds => (float)blockedSight.Value;
 	private bool leftPanelVisible = true, rightPanelVisible = true;
 
 	// =========================================================
@@ -279,6 +283,15 @@ public partial class BenchmarkPanel : CanvasLayer
 		combat.AddChild(prunePursuitCells);
 		combat.AddChild(delayFarMeleeRetarget);
 		combat.AddChild(limitPursuitQueries);
+		var search = Section(combat, "Target search and cover", false, out _);
+		noTargetSearch = LabeledSlider(search, "Search without target", .6, .3, .1, " s", min: .1);
+		liveTargetSearch = LabeledSlider(search, "Search with target", .6, .5, .1, " s", min: .1);
+		blockedSight = LabeledSlider(search, "Blocked sight (0 = Off)", .3, .2, .1, " s");
+		AddButton(search, "Use baseline", () =>
+		{
+			noTargetSearch.Value = liveTargetSearch.Value = .2;
+			blockedSight.Value = 0;
+		});
 		var separation = Section(column, "Live separation", false, out _);
 		separationChoice.AddItem("Off", (int)SeparationMode.Off);
 		separationChoice.AddItem("Normal", (int)SeparationMode.Normal);

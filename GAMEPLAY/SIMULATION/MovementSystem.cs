@@ -107,7 +107,9 @@ public static class MovementSystem
                 var attackSight = type.Ranged ? sight : movementField ?? sight;
                 bool blockedInRange = attackSight != null && distanceSquared <= sightRange * sightRange &&
                     (type.DirectFire(units.Catalog.Projectiles)) &&
-                    attackSight.BlocksSight(units.Position[i], destination);
+                    (hasTarget && units.BlockedSight != null
+                        ? units.BlockedSight.Blocks(units, i, target, attackSight)
+                        : attackSight.BlocksSight(units.Position[i], destination));
                 bool terrainBlocked = rangedCombat && !inside && !blockedInRange &&
                     ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
                     !ProjectileSystem.HasTerrainSight(units, i, target, type);

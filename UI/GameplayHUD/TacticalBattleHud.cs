@@ -50,6 +50,7 @@ internal sealed partial class TacticalBattleHud : Control
         selectionDock = null;
         selectionCommandBar = null;
     }
+    private Label fpsCounter;
     private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
     private HSlider cameraYaw, cameraTilt, darknessSlider;
@@ -98,6 +99,9 @@ internal sealed partial class TacticalBattleHud : Control
         controls = Dock();
         var controlRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         controls.AddChild(controlRow);
+        fpsCounter = TacticalHudStyle.Label($"{Engine.GetFramesPerSecond()} FPS", 12, TacticalHudStyle.Silver, HorizontalAlignment.Right);
+        fpsCounter.CustomMinimumSize = new Vector2(58, 0);
+        controlRow.AddChild(fpsCounter);
         pauseButton = TacticalHudStyle.Button("Ⅱ", "Pause or resume", pause);
         speedButton = TacticalHudStyle.Button("1×", "Cycle simulation speed", speed);
         controlRow.AddChild(pauseButton);
@@ -439,6 +443,7 @@ internal sealed partial class TacticalBattleHud : Control
     internal void Refresh()
     {
         if (units == null || cinematic) return;
+        TacticalHudStyle.Set(fpsCounter, $"{Engine.GetFramesPerSecond()} FPS");
         strengthStrip.Refresh(units, air);
         foreach (byte faction in factions)
         {

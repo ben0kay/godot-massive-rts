@@ -21,11 +21,18 @@ public static class CombatSystem
 
     // =========================================================
     public static void Acquire(UnitState units, SpatialGrid grid, BenchmarkConfig config, int tick, float acquisitionSeconds, ObstacleField obstacles = null, bool rangedVariety = false, uint battleSeed = 0, bool slowPursuitRefresh = false,
-        bool delayFarMeleeRetarget = false, bool limitPursuitQueries = false, int end = -1, int[] activeIds = null, int localOnlyFaction = -1)
+        bool delayFarMeleeRetarget = false, bool limitPursuitQueries = false, int end = -1, int[] activeIds = null, int localOnlyFaction = -1,
+        float noTargetSeconds = .3f, float liveTargetSeconds = .5f)
     {
         int localInterval = Mathf.Max(1, Mathf.RoundToInt(config.TargetRefreshTicks * BenchmarkConfig.TargetingStepSeconds / acquisitionSeconds));
         int pursuitInterval = Mathf.Max(localInterval, Mathf.RoundToInt(0.8f / acquisitionSeconds));
         int localPhase = tick % localInterval;
+        int noTargetInterval = Mathf.Max(1, Mathf.RoundToInt(noTargetSeconds / acquisitionSeconds));
+        int liveTargetInterval = Mathf.Max(1, Mathf.RoundToInt(liveTargetSeconds / acquisitionSeconds));
+        int noTargetPhase = tick % noTargetInterval, liveTargetPhase = tick % liveTargetInterval;
+        bool RefreshLocal(int id, int target) => units.Catalog.IndependentPrimary(units.Type[id]).HasValue
+            ? id % localInterval == localPhase
+            : target < 0 ? id % noTargetInterval == noTargetPhase : id % liveTargetInterval == liveTargetPhase;
         int pursuitPhase = tick % pursuitInterval;
         int retainedPursuitInterval = pursuitInterval * 2;
         int retainedPursuitPhase = tick % retainedPursuitInterval;
@@ -65,7 +72,7 @@ public static class CombatSystem
                     (units.Health[current] <= 0f || !units.CanDetectGroundTarget(units.Position[i], current) || units.Position[i].DistanceSquaredTo(units.Position[current]) > reach * reach ||
                      cover?.BlocksSight(units.Position[i], units.Position[current]) == true))
                     current = -1;
-                if ((current < 0 || units.TargetPriority(i) != 0) && i % localInterval == localPhase)
+                if ((current < 0 || units.TargetPriority(i) != 0) && RefreshLocal(i, current))
                 {
                     int found = grid.FindEnemy(units, i, grid.DetectionRadius(units, i, reach), config.QueryCandidateLimit, tick, cover,
                         minimumRange: attacker.MinimumFireRange);
@@ -80,9 +87,10 @@ public static class CombatSystem
             if (deadlines != null && target < 0 && previous >= 0 && deadlines[i] == 0)
                 deadlines[i] = tick + delaySteps;
 
-            bool refreshLocal = i % localInterval == localPhase;
+            bool refreshLocal = RefreshLocal(i, target);
+            bool refreshReplacement = target < 0 && previous >= 0 && i % localInterval == localPhase;
             bool refreshPursuit = i % pursuitInterval == pursuitPhase;
-            if (refreshLocal || refreshPursuit)
+            if (refreshLocal || refreshPursuit || refreshReplacement)
             {
                 ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
                 float radius = type.Ranged ? units.RangedReach(i, type) : Mathf.Max(config.CellSize * 2, type.MeleeDetectionReach + units.MaxFootprint);
@@ -144,7 +152,7 @@ public static class CombatSystem
                 float radiusSquared = radius * radius;
                 bool scheduled = refreshPursuit && distance >= radiusSquared &&
                     (!slowPursuitRefresh || target < 0 || i % retainedPursuitInterval == retainedPursuitPhase);
-                bool extra = !scheduled && refreshLocal && target < 0 && previous >= 0 &&
+                bool extra = !scheduled && refreshReplacement && target < 0 &&
                     (extraPursuitQueries > 0 || grid.ProfileTargeting) &&
                     units.Alive > units.FactionAlive[units.Faction[i]];
                 if (scheduled || extra)
@@ -256,7 +264,8 @@ public static class CombatSystem
                 type.MinimumFireRange * type.MinimumFireRange) continue;
             var attackSight = type.Ranged ? obstacles : meleeObstacles?.ForTier(type.SizeTier) ?? obstacles;
             if (attackSight != null && type.DirectFire(units.Catalog.Projectiles) &&
-                attackSight.BlocksSight(units.Position[i], units.Position[target])) continue;
+                (units.BlockedSight?.Blocks(units, i, target, attackSight) ??
+                 attackSight.BlocksSight(units.Position[i], units.Position[target]))) continue;
             Vector2 facing = units.Facing[i];
             if (!type.Ranged && (type.Shape != UnitShape.Circle || type.CleaveEnabled || robotCircle))
             {

@@ -5,6 +5,7 @@ namespace MassiveRts;
 
 public sealed class UnitState
 {
+    internal BlockedSightCache BlockedSight { get; set; }
     public readonly Vector3[] Position;
     public readonly Vector3[] Goal;
     public readonly Vector2[] Facing;
