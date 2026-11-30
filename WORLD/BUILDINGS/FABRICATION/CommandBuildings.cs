@@ -440,6 +440,14 @@ internal sealed class CommandBuildings
         if (building is not CarbonExtractor) RebuildObstacles();
     }
 
+    internal void RefreshForestObstacles()
+    {
+        var areas = new List<ObstacleRectangle>(CoverField?.RectangleCount ?? 0);
+        if (CoverField != null)
+            foreach (var area in CoverField.Rectangles) areas.Add(area);
+        RebuildForestAndMovementFields(areas, deferGraphs: true);
+    }
+
     private void RebuildObstacles()
     {
         var areas = new List<ObstacleRectangle>(authoredWalls.Length + paintedRocks.Length + structures.Count + deposits.Count);
@@ -451,11 +459,22 @@ internal sealed class CommandBuildings
         CoverField = areas.Count == 0 ? null : new ObstacleField(areas.ToArray(), movement.MapHalfWidth);
         var paint = root.GetNodeOrNull<WorldPaint>("WorldPaint");
         paint?.SetUndergrowthBlockers(CoverField);
-        CombatSight = ObstacleField.WithDenseForest(CoverField, paint?.DenseForestSight);
+        RebuildForestAndMovementFields(areas);
+    }
+
+    private void RebuildForestAndMovementFields(List<ObstacleRectangle> areas, bool deferGraphs = false)
+    {
+        var paint = root.GetNodeOrNull<WorldPaint>("WorldPaint");
+        var forest = units.ForestCrushing;
+        CombatSight = ObstacleField.WithDenseForest(CoverField,
+            forest?.DenseEnabled == true ? forest.DenseSight : paint?.DenseForestSight);
         areas.AddRange(movementWater);
-        baseMovementField = areas.Count == 0 ? null : movementWater.Length == 0 && bridges.Length == 0
-            ? CoverField : new ObstacleField(areas.ToArray(), movement.MapHalfWidth, bridges);
-        RefreshWreckObstacles();
+        var denseMovement = forest?.DenseMovement ?? paint?.DenseForestBlockers;
+        if (denseMovement != null) areas.AddRange(denseMovement);
+        baseMovementField = areas.Count == 0 ? null :
+            movementWater.Length == 0 && bridges.Length == 0 && (denseMovement?.Length ?? 0) == 0
+                ? CoverField : new ObstacleField(areas.ToArray(), movement.MapHalfWidth, bridges);
+        RefreshWreckObstacles(deferGraphs);
     }
 
     internal void RefreshWreckObstacles(bool deferGraphs = false)

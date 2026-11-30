@@ -17,6 +17,14 @@ internal sealed class ForestCover
     private HashSet<Vector2I> dense = new();
     private readonly Dictionary<Vector2I, Vector2I> exits = new();
     private static readonly Vector2I[] Neighbors = { Vector2I.Up, Vector2I.Left, Vector2I.Right, Vector2I.Down };
+    private HashSet<Vector2I> activeCells;
+    private HashSet<Vector2I> exitBlockers;
+    private TerrainHeightField forestSurface;
+    private int forestGridEdge;
+    private const int FloorChunkSize = 16;
+    private Dictionary<Vector2I, (HashSet<Vector2I> Cells, MeshInstance3D View)> floorChunks;
+    private HashSet<Vector2I> dirtyFloorChunks;
+    internal bool HasRegular => trees.Count > dense.Count;
     internal bool HasDense => dense.Count != 0;
 
     internal bool IsDense(Vector3 point) => HasDense && dense.Contains(Cell(point));
@@ -97,6 +105,20 @@ internal sealed class ForestCover
     internal void Rebuild(HashSet<Vector2I> cells, HashSet<Vector2I> denseCells, TerrainHeightField surface, int gridEdge, HashSet<Vector2I> blocked)
     {
         ResetMotion();
+        if (floorChunks != null)
+        {
+            foreach (var chunk in floorChunks.Values)
+            {
+                parent.RemoveChild(chunk.View);
+                chunk.View.QueueFree();
+            }
+            floorChunks = null;
+            dirtyFloorChunks = null;
+        }
+        activeCells = cells;
+        exitBlockers = blocked;
+        forestSurface = surface;
+        forestGridEdge = gridEdge;
         dense = denseCells;
         BuildExits(gridEdge, blocked);
         trees.Clear();
@@ -188,6 +210,126 @@ internal sealed class ForestCover
             crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
             return new Tree(index++, center, radius * radius, crownTint);
         }
+    }
+
+    private static Vector2I FloorChunk(Vector2I cell) => new(
+        Mathf.FloorToInt((float)cell.X / FloorChunkSize), Mathf.FloorToInt((float)cell.Y / FloorChunkSize));
+
+    internal void PrepareCrushableFloor()
+    {
+        floorChunks = new();
+        dirtyFloorChunks = new();
+        foreach (var cell in activeCells)
+        {
+            var key = FloorChunk(cell);
+            if (!floorChunks.TryGetValue(key, out var chunk))
+            {
+                var view = new MeshInstance3D
+                {
+                    Name = "ForestFloorChunk",
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    MaterialOverride = groundCover.MaterialOverride
+                };
+                parent.AddChild(view);
+                chunk = (new HashSet<Vector2I>(), view);
+                floorChunks.Add(key, chunk);
+            }
+            chunk.Cells.Add(cell);
+        }
+        foreach (var chunk in floorChunks.Values)
+            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells);
+        groundCover.Mesh = null;
+    }
+
+    internal bool IntersectsTreeBounds(Vector2I min, Vector2I max) =>
+        min.X < visibilityBounds.End.X && max.X >= visibilityBounds.Position.X &&
+        min.Y < visibilityBounds.End.Y && max.Y >= visibilityBounds.Position.Y;
+
+    internal bool TryCrushableCell(Vector2I cell, bool regularEligible, bool denseEligible) =>
+        trees.TryGetValue(cell, out var cluster) && (cluster.Count == 1 ? regularEligible : denseEligible);
+
+    internal ObstacleRectangle[] CompileDenseMovement(float crushTier)
+    {
+        var areas = ObstacleCellCompiler.Merge(dense, WorldPaint.CellSize, dense.Count);
+        for (int i = 0; i < areas.Length; i++)
+            areas[i] = areas[i] with
+            {
+                MinimumBlockingTier = 2f, MaximumBlockingTierExclusive = crushTier, AllowInteriorEscape = true
+            };
+        return areas;
+    }
+
+    internal readonly record struct FallingTree(int Index, Transform3D Trunk, Transform3D Crown,
+        Vector3 Base, Vector3 Axis, float Duration, float Started);
+
+    internal bool ClearCell(Vector2I cell, Vector3 axis, float duration, float now, int limit,
+        List<FallingTree> falling)
+    {
+        if (!trees.Remove(cell, out var cluster)) return false;
+        activeCells.Remove(cell);
+        var key = FloorChunk(cell);
+        floorChunks[key].Cells.Remove(cell);
+        dirtyFloorChunks.Add(key);
+        foreach (var neighbor in Neighbors)
+        {
+            var adjacent = FloorChunk(cell + neighbor);
+            if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
+        }
+        bool wasDense = cluster.Count > 1;
+        if (wasDense) dense.Remove(cell);
+        for (int i = 0; i < cluster.Count; i++)
+        {
+            int index = cluster.Start + i;
+            for (int slot = swaying.Count - 1; slot >= 0; slot--)
+                if (swaying[slot].Tree == index) swaying.RemoveAt(slot);
+            faded.Remove(index);
+            crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
+            HideTree(shadows, index);
+            if (falling.Count >= limit)
+            {
+                HideTree(trunks, index);
+                HideTree(crowns, index);
+                continue;
+            }
+            var trunk = trunks.GetInstanceTransform(index);
+            var crown = crowns.GetInstanceTransform(index);
+            var foot = trunk.Origin - trunk.Basis.Y * .5f;
+            trunks.SetInstanceColor(index, Colors.White);
+            crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
+            falling.Add(new FallingTree(index, trunk, crown, foot, axis, duration, now + i * .055f));
+            if (i == 0) DropLeaves(crown.Origin);
+        }
+        return wasDense;
+    }
+
+    internal void DrawFall(in FallingTree tree, float progress)
+    {
+        var rotation = new Basis(tree.Axis, progress * progress * Mathf.Pi * .46f);
+        trunks.SetInstanceTransform(tree.Index, Rotate(tree.Trunk, tree.Base, rotation));
+        crowns.SetInstanceTransform(tree.Index, Rotate(tree.Crown, tree.Base, rotation));
+    }
+
+    private static Transform3D Rotate(Transform3D original, Vector3 pivot, Basis rotation) =>
+        new(rotation * original.Basis, pivot + rotation * (original.Origin - pivot));
+
+    internal void HideFallen(int index)
+    {
+        HideTree(trunks, index);
+        HideTree(crowns, index);
+    }
+
+    private static void HideTree(MultiMesh batch, int index) =>
+        batch.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero));
+
+    internal void RefreshCrushedForest(bool denseChanged)
+    {
+        foreach (var key in dirtyFloorChunks)
+        {
+            var chunk = floorChunks[key];
+            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells);
+        }
+        dirtyFloorChunks.Clear();
+        if (denseChanged) BuildExits(forestGridEdge, exitBlockers);
     }
 
     private static Mesh PineCrown(Material material)

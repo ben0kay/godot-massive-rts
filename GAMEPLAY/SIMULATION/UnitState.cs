@@ -101,6 +101,7 @@ public sealed class UnitState
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();
     internal ForestCover Forest { get; set; }
+    internal ForestCrushing ForestCrushing { get; set; }
     internal bool CircleUsesFacing { get; init; }
 
     internal bool InDenseForest(Vector3 position) => Forest?.IsDense(position) == true;

@@ -196,6 +196,7 @@ public partial class CommandSandbox : Node3D
         var (rocks, water) = paint?.Compile() ??
             (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());
         units.Forest = paint?.Forest;
+        units.ForestCrushing = ForestCrushing.Create(units.Forest, settings, halfWidth);
         units.MarshCells = paint?.MarshCells;
         units.Geothermal = GeothermalHazards.Create(this, units);
         units.Trenches = GetNodeOrNull<CommandTerrain>("Terrain")?.Trenches;
@@ -205,7 +206,7 @@ public partial class CommandSandbox : Node3D
         units.HeavyRubbleCells = paint?.HeavyRubbleCells;
         units.HeavyRubbleSpeed = paint?.HeavyRubbleSpeed ?? 0.75f;
         buildings = new CommandBuildings(this, units, movement, CitadelHealth, ReadAuthoredWalls(groundForPlay: true), GetNodeOrNull<Node3D>("Citadel"),
-            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(paint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>()).Concat(GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
+            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
         units.Wrecks.SeedAuthored(this, terrain);
         buildings.RefreshWreckObstacles();
         if (GetNodeOrNull<Node3D>("StartingFabricators") is Node3D fabricators)
@@ -639,6 +640,7 @@ public partial class CommandSandbox : Node3D
         impactRings.SampleCavalry(units, (float)delta);
         if (waves.Defeat || waves.Victory) buildings.WorkerProductionOpen = false;
         impactRings.SampleDamagedBuildings(buildings.Structures, units.Grounding?.Field, (float)delta);
+        if (units.ForestCrushing?.Step((float)delta) == true) buildings.RefreshForestObstacles();
         buildings.RemoveDestroyed(impactRings);
         if (feedbackChanged || changed || previousCount != units.Count || army.HasInfantryWalkMotion) SyncArmy();
         projectileRenderer.Sync(waves.Projectiles);

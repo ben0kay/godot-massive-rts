@@ -232,8 +232,11 @@ public partial class BenchmarkArena
         var survivingDefenses = defenseSystem?.Structures.Where(structure => structure?.Destroyed == false)
             .Select(structure => structure.Area) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
-        autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), autoBattlerPaint?.DenseForestSight);
+        var forest = units?.ForestCrushing;
+        var denseSight = forest?.DenseEnabled == true ? forest.DenseSight : autoBattlerPaint?.DenseForestSight;
+        var denseMovement = forest?.DenseMovement ?? autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>();
+        autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), denseSight);
         SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
-            .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>()), autoBattlerPaint?.BridgeAreas), null);
+            .Concat(denseMovement), autoBattlerPaint?.BridgeAreas), null);
     }
 }

@@ -343,9 +343,23 @@ public sealed class ObstacleNavigation
         public Graph(ObstacleField field, float radius)
         {
             Radius = radius;
-            var corners = new List<Vector2>(field.Rectangles.Length * 4);
+            // Fragmented dynamic forest may produce many small blockers. Keep the
+            // exact collision field, while bounding its contribution to the all-pairs graph.
+            const int maxDynamicForestAreas = 128;
+            int dynamicAreas = 0;
+            if (field.HasDynamicDenseForest)
+                foreach (var rectangle in field.Rectangles)
+                    if (rectangle.MaximumBlockingTierExclusive > 0f) dynamicAreas++;
+            var corners = new List<Vector2>((field.Rectangles.Length - dynamicAreas + Mathf.Min(dynamicAreas, maxDynamicForestAreas)) * 4);
+            int dynamicIndex = 0;
             foreach (ObstacleRectangle rectangle in field.Rectangles)
             {
+                if (dynamicAreas > maxDynamicForestAreas && rectangle.MaximumBlockingTierExclusive > 0f)
+                {
+                    int previousSample = dynamicIndex * maxDynamicForestAreas / dynamicAreas;
+                    dynamicIndex++;
+                    if (previousSample == dynamicIndex * maxDynamicForestAreas / dynamicAreas) continue;
+                }
                 Vector2 min = rectangle.Min, max = rectangle.Max;
                 AddCorner(corners, field, min, new Vector2(-1, -1));
                 AddCorner(corners, field, max, new Vector2(1, 1));

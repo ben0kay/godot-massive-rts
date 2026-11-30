@@ -152,6 +152,7 @@ public sealed class GuardGroup
             if (movementFlags != null) movementFlags[id] = 1;
             if (type.Shape != UnitShape.Circle) SoldierFacing.Turn(units, id, direction, turnSteps[units.Type[id]]);
             if (!deferWreckCrush) units.Wrecks?.CrushAlong(from, next, type);
+            units.ForestCrushing?.Contact(from, next, type, dt);
             units.Position[id] = new Vector3(next.X, position.Y, next.Y);
             units.Grounding?.MarkMoved(id);
             units.Dirty[id] = true;

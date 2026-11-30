@@ -259,7 +259,9 @@ public sealed class TrampleSystem
         if (travel > 0f)
         {
             if (type.Shape != UnitShape.Circle) SoldierFacing.Turn(units, id, charge.Heading, turnStep);
-            Place(units, id, origin + charge.Heading * travel);
+            Vector2 end = origin + charge.Heading * travel;
+            units.ForestCrushing?.Contact(origin, end, type, dt);
+            Place(units, id, end);
 
         }
         charge.Distance -= travel;

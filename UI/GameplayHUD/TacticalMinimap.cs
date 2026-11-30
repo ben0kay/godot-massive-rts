@@ -20,7 +20,7 @@ internal sealed partial class TacticalMinimap : Control
     private readonly Vector2[] frameOutline = new Vector2[7];
     private ImageTexture terrainTexture, densityTexture;
     internal Texture2D StaticTerrain => terrainTexture;
-    private Image densityImage;
+    private Image densityImage, mutableTerrain, bareTerrain;
     private Rect2 world;
     private Rect2 MapRect => new(new Vector2(7, 7), Size - new Vector2(14, 14));
     private TerrainHeightField terrain;
@@ -55,14 +55,22 @@ internal sealed partial class TacticalMinimap : Control
 
     // =========================================================
     internal void Configure(Rect2 bounds, TerrainHeightField field, ReadOnlySpan<ObstacleRectangle> water,
-        ReadOnlySpan<ObstacleRectangle> cover, Rect2[] bridges, IsometricCamera view, ForestCover forest)
+        ReadOnlySpan<ObstacleRectangle> cover, Rect2[] bridges, IsometricCamera view, ForestCover forest, bool trackForestClearing = false)
     {
         world = bounds;
         terrain = field;
         camera = view;
         previousZoom = 0;
         CustomMinimumSize = bounds.Size / Mathf.Max(bounds.Size.X, bounds.Size.Y) * 206 + new Vector2(14, 14);
-        using var image = Image.CreateEmpty(TerrainResolution, TerrainResolution, false, Image.Format.Rgba8);
+        mutableTerrain?.Dispose();
+        bareTerrain?.Dispose();
+        mutableTerrain = bareTerrain = null;
+        var image = Image.CreateEmpty(TerrainResolution, TerrainResolution, false, Image.Format.Rgba8);
+        if (trackForestClearing)
+        {
+            mutableTerrain = image;
+            bareTerrain = Image.CreateEmpty(TerrainResolution, TerrainResolution, false, Image.Format.Rgba8);
+        }
         for (int y = 0; y < TerrainResolution; y++)
         for (int x = 0; x < TerrainResolution; x++)
         {
@@ -71,20 +79,49 @@ internal sealed partial class TacticalMinimap : Control
             float slope = field == null ? 0 : Mathf.Abs(height - field.At(point.X + bounds.Size.X / TerrainResolution, point.Y));
             var shade = new Color("263339").Lightened(Mathf.Clamp(height * .007f, -.11f, .13f));
             shade = shade.Lerp(Cover, Mathf.Clamp(slope * .045f, 0, .7f));
-            // Sample the same compiled forest cells once when the static texture is baked.
+            bareTerrain?.SetPixel(x, y, shade);
+            // Sample authored forest once, then update cleared cell pixels in batches.
             var ground = new Vector3(point.X, 0, point.Y);
             if (forest?.IsDense(ground) == true) shade = shade.Lerp(DenseForestTint, .36f);
             else if (forest?.Contains(ground) == true) shade = shade.Lerp(ForestTint, .24f);
             image.SetPixel(x, y, shade);
         }
-        foreach (var obstacle in cover) Stamp(image, new Rect2(obstacle.Min, obstacle.Max - obstacle.Min), Cover);
-        foreach (var area in water) Stamp(image, new Rect2(area.Min, area.Max - area.Min), Water);
+        foreach (var obstacle in cover) StampTerrain(new Rect2(obstacle.Min, obstacle.Max - obstacle.Min), Cover);
+        foreach (var area in water) StampTerrain(new Rect2(area.Min, area.Max - area.Min), Water);
         if (bridges != null)
-            foreach (var bridge in bridges) Stamp(image, bridge, Bridge);
+            foreach (var bridge in bridges) StampTerrain(bridge, Bridge);
         terrainTexture = ImageTexture.CreateFromImage(image);
         densityImage = Image.CreateEmpty(DensityResolution, DensityResolution, false, Image.Format.Rgba8);
         densityTexture = ImageTexture.CreateFromImage(densityImage);
         SetProcess(IsVisibleInTree());
+        QueueRedraw();
+
+        if (!trackForestClearing) image.Dispose();
+        void StampTerrain(Rect2 area, Color colour)
+        {
+            Stamp(image, area, colour);
+            if (bareTerrain != null) Stamp(bareTerrain, area, colour);
+        }
+    }
+
+    internal void ClearForestCell(Vector2I cell)
+    {
+        if (mutableTerrain == null) return;
+        Vector2 low = ((Vector2)cell * WorldPaint.CellSize - world.Position) / world.Size * TerrainResolution - Vector2.One * .5f;
+        Vector2 high = low + Vector2.One * WorldPaint.CellSize / world.Size * TerrainResolution;
+        int left = Mathf.Clamp(Mathf.CeilToInt(low.X), 0, TerrainResolution);
+        int top = Mathf.Clamp(Mathf.CeilToInt(low.Y), 0, TerrainResolution);
+        int right = Mathf.Clamp(Mathf.CeilToInt(high.X), 0, TerrainResolution);
+        int bottom = Mathf.Clamp(Mathf.CeilToInt(high.Y), 0, TerrainResolution);
+        for (int y = top; y < bottom; y++)
+        for (int x = left; x < right; x++)
+            mutableTerrain.SetPixel(x, y, bareTerrain.GetPixel(x, y));
+    }
+
+    internal void FlushForestTerrain()
+    {
+        if (mutableTerrain == null) return;
+        terrainTexture.Update(mutableTerrain);
         QueueRedraw();
     }
 

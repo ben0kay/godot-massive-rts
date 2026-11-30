@@ -72,6 +72,7 @@ public partial class BenchmarkArena : Node3D
     private DeploymentFactory deployment;
     private int autoAttackCount;
     private GuardGroup[] guards;
+    private SimulationSettings forestSettings;
     private int[] autoAttackIds;
     private DeploymentPainter painter;
     private RuntimeBuildingCatalog buildings;
@@ -108,6 +109,7 @@ public partial class BenchmarkArena : Node3D
     public override void _Ready()
     {
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
+        forestSettings = simulationSettings;
         float movementScale = simulationSettings.EffectiveMovementSpeedMultiplier;
         catalog = editorCatalog ?? (SoldierCatalog ?? GD.Load<UnitCatalog>(UnitCatalogPath)).Compile(movementScale);
         // Keep the distance cap implied by the authored projectile lifetime.
@@ -349,6 +351,7 @@ public partial class BenchmarkArena : Node3D
             RemoveChild(wrecks);
             wrecks.QueueFree();
         }
+        if (units?.ForestCrushing != null) autoBattlerPaint?.RebuildForest();
         WreckField.RestoreAuthoringPreview(autoBattlerPlaytestMap);
         baseMovementObstacles = obstacles = null; navigation = null; battleWalls.Mesh = null; battleObstacleShadows.Mesh = null;
         meleeSteering = null;
@@ -715,8 +718,9 @@ public partial class BenchmarkArena : Node3D
         }
         if (HasCitadelObjective && defenseSystem != null && offenseCitadelSlot >= 0 && offenseCitadelSlot < defenseSystem.Structures.Count)
             offenseCitadel = defenseSystem.Structures[offenseCitadelSlot];
-        if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields();
         units = CreateUnitState((uint)settings.Seed);
+        units.ForestCrushing = ForestCrushing.Create(autoBattlerForest, forestSettings, BattleBoundary);
+        if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields();
         if (autoBattlerPlaytestMap != null && units.Wrecks is { } authoredWrecks)
         {
             authoredWrecks.SeedAuthored(autoBattlerPlaytestMap, terrain);
@@ -1227,11 +1231,15 @@ public partial class BenchmarkArena : Node3D
         // A finished Offense battle needs no new route graph or additional simulation ticks.
         if (offenseCitadel != null) TryFinishOffense();
         shockwaves.SampleDamagedBuildings(defenseSystem?.Structures, units.Grounding?.Field, dt);
-        if (defenseSystem != null && defenseSystem.RemoveDestroyed(out var remainingObstacles, shockwaves, units.Grounding?.Field, units.Wrecks))
+        bool denseChanged = !offenseBattleEnded && units.ForestCrushing?.Step(dt) == true;
+        ObstacleField remainingObstacles = null;
+        bool defensesChanged = defenseSystem?.RemoveDestroyed(out remainingObstacles, shockwaves,
+            units.Grounding?.Field, units.Wrecks) == true;
+        if (denseChanged || defensesChanged)
         {
             if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields();
             else SetBattleObstacles(remainingObstacles, battleWalls.Mesh);
-            RebuildBattleNavigation();
+            RebuildBattleNavigation(deferGraphs: denseChanged);
         }
         tick++;
         double tickMs = Elapsed(total);
@@ -1292,7 +1300,10 @@ public partial class BenchmarkArena : Node3D
               $"Last coverage / update  {shields.CoverageMilliseconds:F3} / {shields.UpdateMilliseconds:F3} ms\n" +
               $"Visible shells  {armyRenderer?.ShieldVisualCount ?? 0} · sync {(armyRenderer?.ShieldVisualMilliseconds ?? 0):F3} ms\n"
             : "";
-        panel.CpuMetrics.Text = shieldStats +
+        string forestStats = units?.ForestCrushing is { } forest
+            ? $"Forest · {forest.Pending:N0} queued · {forest.Cleared:N0} cleared · {forest.Falling:N0} falling · {forest.Fallen:N0} fallen · {forest.Refreshes:N0} refreshes\n"
+            : "";
+        panel.CpuMetrics.Text = shieldStats + forestStats +
             $"Simulation rate  {achievedRate:F1} / {1f / Config.TickSeconds:F0} Hz\nSimulation / tick  {costPerTick}\nWorst tick  {worstTickMs:F2} ms\nSeparation / tick  {separationPerTick}\n" +
             $"Ticks / frame  {measuredTicks / divisor:F2} · peak {maxTicksInFrame}\nSkipped ticks  {skippedSteps:N0}\n\n" +
             $"CPU time / rendered frame (ms)\nSimulation  {simulationMs / divisor:F3}\nMovement  {movementMs / divisor:F3}\n" +

@@ -71,7 +71,13 @@ public partial class BenchmarkArena
             if (airSquadron != null) airSquadron.CasualtyRecorder = units.CasualtyRecorder;
         }
         tacticalHud.Minimap.Configure(bounds, terrain,
-            autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest);
+            autoBattlerWater, autoBattlerCover, autoBattlerPaint?.BridgeAreas, camera, autoBattlerForest,
+            trackForestClearing: units.ForestCrushing != null);
+        if (units.ForestCrushing is { } forest)
+        {
+            forest.CellCleared = tacticalHud.Minimap.ClearForestCell;
+            forest.FlushTerrainDisplay = tacticalHud.Minimap.FlushForestTerrain;
+        }
         tacticalHud.Begin(units, airSquadron, HasCitadelObjective ? offenseCitadel : null, IsDefense, expected);
         units.UnitPromoted = (id, rank) =>
         {

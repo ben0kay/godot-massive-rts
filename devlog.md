@@ -1105,3 +1105,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Tank Destroyer deals 70% bonus weapon damage to ground units tagged Tank. Shared tagged-target modifiers apply per victim on direct and splash hits. Source implemented, awaiting owner validation.
 
 - 2026-11-30 — Set shared cloud and fog defaults to owner screenshot values; both master effects remain disabled, river mist remains enabled, and Clear/Reset Environment restores the new tuning. Rain unchanged. Source reviewed; runtime validation pending.
+
+- 2026-11-30 — FOREST-CRUSH1 and FOREST-CRUSH2. Added bounded forest clearing from ground movement, tree falls, and batched terrain updates. Dense crushing defaults off with a separate Tier 7 threshold and preserves Tier 2+ blocking while disabled. Source implemented, awaiting owner validation.

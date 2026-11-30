@@ -54,3 +54,20 @@ Choose **Dense Forest** in the Terrain palette. Paint with the brush or rectangl
 ### FOREST1 — Dense forest sight
 
 Dense forest cells reuse the merged forest rectangles in the ranged sight field. Ground-level direct shots and beams are blocked through or into dense forest for every tier. Tier 2+ movement remains blocked, while lighter units retain their existing traversal and speed rules. Ranged weapons cannot fire from inside dense forest. Melee and indirect flight retain their own cover rules, and indirect acquisition still respects concealment.
+
+### FOREST-CRUSH1 and FOREST-CRUSH2
+
+Configure **Forest Destruction** in `GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`. Settings take effect when a battle initializes.
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `EnableForestCrushing` | On | Master switch for both forest types. |
+| `MinimumForestCrushTier` | 4.0 | Minimum tier to crush regular forest. |
+| `EnableDenseForestCrushing` | Off | Tier 2 and above still collide with dense forest while off. Dense contact checks and blocker refreshes are bypassed. |
+| `MinimumDenseForestCrushTier` | 7.0 | With both switches on, this tier and above can enter and crush dense forest. Tiers from 2 up to the threshold remain blocked. Units below Tier 2 retain their usual movement. |
+
+Actual ground movement sweeps the unit footprint across local cells. Crush contacts are deduplicated and processed in order, at two cells per simulation tick by default. Trunks and crowns fall together in the direction of travel, with faster units producing shorter falls. Fallen trees are temporary scenery. Visual capacity has no effect on gameplay clearing.
+
+Cleared cells lose their forest penalties and concealment. Floor chunks and minimap pixels refresh in batches. Dense changes also refresh exit data and regenerate the exact remaining dense movement and sight rectangles. Route graphs are deferred to existing route requests. When remaining dense collision becomes highly fragmented, the graph samples a bounded subset of dense obstacle corners while collision and sight keep the exact coverage. Existing terrain and other obstacles retain their own rules.
+
+The shared code runs in tactical battles, editor battle playtests and Fortress Defense. A fresh battle restores authored forest. Benchmark CPU diagnostics show pending and cleared cells, current falling and fallen trees, and refresh counts.

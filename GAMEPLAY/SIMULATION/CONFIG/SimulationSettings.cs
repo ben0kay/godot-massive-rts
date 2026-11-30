@@ -13,6 +13,19 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
 
+    [ExportGroup("Forest Destruction")]
+    [Export] public bool EnableForestCrushing { get; set; } = true;
+    [Export] public bool EnableDenseForestCrushing { get; set; }
+    [Export(PropertyHint.Range, "2,10,0.5,or_greater")] public float MinimumDenseForestCrushTier { get; set; } = 7f;
+    [Export(PropertyHint.Range, "1,10,0.5,or_greater")] public float MinimumForestCrushTier { get; set; } = 4f;
+    [Export(PropertyHint.Range, "1,32,1")] public int ForestCellsClearedPerTick { get; set; } = 2;
+    [Export(PropertyHint.Range, "0,512,1")] public int MaximumFallingTrees { get; set; } = 128;
+    [Export(PropertyHint.Range, "0.05,5,0.05")] public float MinimumTreeFallSeconds { get; set; } = .35f;
+    [Export(PropertyHint.Range, "0.05,10,0.05")] public float MaximumTreeFallSeconds { get; set; } = 2f;
+    [Export(PropertyHint.Range, "0.1,5,0.1")] public float TreeFallSpeedMultiplier { get; set; } = 1f;
+    [Export(PropertyHint.Range, "0,60,0.5")] public float FallenTreeLifetime { get; set; } = 15f;
+    [Export(PropertyHint.Range, "0.05,2,0.05")] public float ForestRefreshInterval { get; set; } = .25f;
+
     public float EffectiveMovementSpeedMultiplier =>
         float.IsFinite(MovementSpeedMultiplier) && MovementSpeedMultiplier > 0f
             ? Mathf.Clamp(MovementSpeedMultiplier, 0.1f, 4f) : DefaultMovementSpeedMultiplier;

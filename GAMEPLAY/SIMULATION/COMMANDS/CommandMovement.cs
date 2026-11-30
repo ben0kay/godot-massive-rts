@@ -184,6 +184,7 @@ internal sealed class CommandMovement
                 next = barricades.Traverse(units.Faction[id], stats.SizeTier, stats.Footprint, start, next, delta);
             if (next == start) continue;
             units.Wrecks?.CrushAlong(start, next, stats);
+            if (!units.IsAirborne(id)) units.ForestCrushing?.Contact(start, next, stats, delta);
             units.Position[id] = new Vector3(next.X, previous.Y, next.Y);
             units.Grounding?.MarkMoved(id);
             if (stats.Shape != UnitShape.Circle)

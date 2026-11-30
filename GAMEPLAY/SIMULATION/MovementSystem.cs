@@ -265,6 +265,7 @@ public static class MovementSystem
                 next.Z = adjusted.Y;
             }
             if (!deferWreckCrush) units.Wrecks?.CrushAlong(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type);
+            units.ForestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
             units.Position[i] = next;
             units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;

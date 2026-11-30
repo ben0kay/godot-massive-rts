@@ -240,7 +240,7 @@ public partial class WorldPaint : Node3D
         return field;
     }
 
-    private void RebuildForest()
+    internal void RebuildForest()
     {
         var cells = new HashSet<Vector2I>(data?.ForestCells ?? new Cells());
         var dense = new HashSet<Vector2I>(data?.DenseForestCells ?? new Cells());

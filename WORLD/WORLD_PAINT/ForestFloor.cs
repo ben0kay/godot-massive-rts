@@ -15,7 +15,8 @@ internal static class ForestFloor
         Vector2I.Up, Vector2I.Right, Vector2I.Down, Vector2I.Left
     };
 
-    internal static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, float heightOffset = 0.018f)
+    internal static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, float heightOffset = 0.018f,
+        IEnumerable<Vector2I> region = null)
     {
         if (cells.Count == 0) return null;
         using var surface = new SurfaceTool();
@@ -23,7 +24,7 @@ internal static class ForestFloor
         const float size = WorldPaint.CellSize;
         System.Span<bool> exposed = stackalloc bool[4];
         bool hasTriangles = false;
-        foreach (var cell in cells)
+        foreach (var cell in region ?? cells)
         {
             for (int edge = 0; edge < 4; edge++)
                 exposed[edge] = !cells.Contains(cell + Neighbors[edge]);
