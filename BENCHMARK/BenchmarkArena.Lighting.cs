@@ -106,6 +106,7 @@ public partial class BenchmarkArena
         BattlefieldWeatherControls.AddLightning(BenchmarkPanel.Section(sliders, "Lightning & Storms", false, out _), weather);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
+        BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);
         var classification = new CheckButton
         {
             Text = "Damage types", TooltipText = "Toggle the damage classification system.",

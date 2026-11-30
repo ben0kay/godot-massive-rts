@@ -70,6 +70,55 @@ internal sealed class ForestCover
 
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
     private readonly Mesh trunkMesh, crownMesh, shadowMesh;
+    private Mesh simplifiedCrown, flatCrown;
+    internal SceneryTier Tier { get; private set; }
+    internal int ActiveTreeBatches => batches.Count * (Tier == SceneryTier.Full ? 3 : 1);
+
+    // =========================================================
+    // Share the existing instance buffers, animation state and winter material at all tiers.
+    internal void SetTier(SceneryTier tier)
+    {
+        if (Tier == tier) return;
+        Tier = tier;
+        foreach (var batch in batches.Values) ApplyTier(batch);
+    }
+
+    private void ApplyTier(TreeBatch batch)
+    {
+        bool full = Tier == SceneryTier.Full;
+        batch.Trunks.Visible = batch.Shadows.Visible = full;
+        batch.Crowns.Multimesh.Mesh = Tier switch
+        {
+            SceneryTier.Simplified => simplifiedCrown ??= PineCrown(crownMaterial, simplified: true),
+            SceneryTier.Flat => flatCrown ??= FlatPine(crownMaterial),
+            _ => crownMesh
+        };
+    }
+
+    private static Mesh FlatPine(Material material)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        // Crossed pine silhouettes retain their ground-relative pose during orbit and tree falls.
+        foreach (var axis in new[] { Vector3.Right, Vector3.Back })
+        {
+            var a = -axis * CrownRadius - Vector3.Up * 0.48f;
+            var b = axis * CrownRadius - Vector3.Up * 0.48f;
+            var tip = Vector3.Up * 0.81f;
+            Face(a, b);
+            Face(b, a);
+            void Face(Vector3 left, Vector3 right)
+            {
+                surface.SetNormal(Vector3.Up);
+                surface.SetColor(Colors.White);
+                surface.SetUV(new Vector2(0f, 0f)); surface.AddVertex(left);
+                surface.SetUV(new Vector2(0f, 1f)); surface.AddVertex(right);
+                surface.SetUV(new Vector2(1f, 0.5f)); surface.AddVertex(tip);
+            }
+        }
+        return surface.Commit();
+    }
     private readonly ShaderMaterial crownMaterial, floorMaterial;
     private Dictionary<Vector2I, TreeBatch> batches = new();
     private readonly List<TreeSlot> slots = new();
@@ -344,7 +393,7 @@ internal sealed class ForestCover
             Trunks(index).SetInstanceColor(slots[index].Index, Colors.White);
             Crowns(index).SetInstanceColor(slots[index].Index, treeInstances[index].CrownTint);
             falling.Add(new FallingTree(index, trunk, crown, foot, axis, duration, now + i * .055f));
-            if (i == 0) DropLeaves(crown.Origin);
+            if (i == 0 && Tier == SceneryTier.Full) DropLeaves(crown.Origin);
         }
         return wasDense;
     }
@@ -379,13 +428,13 @@ internal sealed class ForestCover
         if (denseChanged) BuildExits(forestGridEdge, exitBlockers);
     }
 
-    private static Mesh PineCrown(Material material)
+    private static Mesh PineCrown(Material material, bool simplified = false)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
-        const int sides = 7;
-        for (int tier = 0; tier < 3; tier++)
+        int sides = simplified ? 5 : 7;
+        for (int tier = 0; tier < (simplified ? 1 : 3); tier++)
         {
             float radius = CrownRadius * (1f - 0.23f * tier);
             float bottom = -0.4f + 0.29f * tier;
@@ -393,7 +442,7 @@ internal sealed class ForestCover
             float rotation = tier * 0.41f;
             float lean = 0.035f + 0.012f * tier;
             var tip = new Vector3(Mathf.Sin(rotation + 0.7f) * lean,
-                bottom + 0.63f + (tier == 1 ? 0.045f : 0f), Mathf.Cos(rotation + 0.7f) * lean);
+                (simplified ? 0.81f : bottom + 0.63f + (tier == 1 ? 0.045f : 0f)), Mathf.Cos(rotation + 0.7f) * lean);
             Vector3 Rim(int side)
             {
                 side %= sides;
@@ -467,6 +516,7 @@ internal sealed class ForestCover
             batch.Shadows = CreateBatch(parent, shadowMesh);
             batch.Trunks.Multimesh.InstanceCount = batch.Crowns.Multimesh.InstanceCount =
                 batch.Shadows.Multimesh.InstanceCount = batch.Count;
+            ApplyTier(batch);
         }
     }
 

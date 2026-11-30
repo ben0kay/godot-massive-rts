@@ -10,36 +10,54 @@ internal static class WorldPaintMeshBuilder
     internal const float MaxRockHeightScale = 1.2f;
 
     // =========================================================
-    public static Mesh BuildRocks(HashSet<Vector2I> cells, TerrainHeightField terrain, float height, Color tint)
+    internal sealed class RockLayout
     {
-        if (cells.Count == 0) return null;
-        using var surface = new SurfaceTool();
-        surface.Begin(Mesh.PrimitiveType.Triangles);
-        surface.SetMaterial(new ShaderMaterial
-        {
-            Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/RockSurface.gdshader")
-        });
+        private readonly HashSet<Vector2I> cells, broadAnchors, covered;
+        private readonly TerrainHeightField terrain;
+        private readonly float height;
+        private readonly Color tint;
+        private readonly Material rock, shadow;
 
-        using var shadows = new SurfaceTool();
-        shadows.Begin(Mesh.PrimitiveType.Triangles);
-        shadows.SetMaterial(GroundShadowMeshes.SilhouetteMaterial(0.30f));
-        tint = tint.Lerp(new Color("#384256"), 0.65f);
-        var broadAnchors = SelectBroadBoulders(cells, out var covered);
-        foreach (var cell in cells)
+        internal RockLayout(HashSet<Vector2I> cells, TerrainHeightField terrain, float height, Color tint)
         {
-            bool north = cells.Contains(cell + Vector2I.Up), south = cells.Contains(cell + Vector2I.Down);
-            bool west = cells.Contains(cell + Vector2I.Left), east = cells.Contains(cell + Vector2I.Right);
-            int neighbours = (north ? 1 : 0) + (south ? 1 : 0) + (east ? 1 : 0) + (west ? 1 : 0);
-            // Break up the regular grid with scattered large rocks and irregular satellite rubble.
-            uint seed = CellSeed(cell) ^ 0xD2511F53u;
-            float scale = covered.Contains(cell) ? Mathf.Lerp(0.22f, 0.48f, Next(ref seed)) :
-                Mathf.Lerp(0.68f, 1f, Next(ref seed));
-            AddBoulder(surface, shadows, cell, terrain, height * scale, tint, neighbours, broad: false);
-            if (broadAnchors.Contains(cell))
-                AddBoulder(surface, shadows, cell, terrain, height, tint, neighbours, broad: true);
-            AddLooseStones(surface, cell, terrain, tint);
+            this.cells = cells;
+            this.terrain = terrain;
+            this.height = height;
+            this.tint = tint.Lerp(new Color("#384256"), 0.65f);
+            rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/RockSurface.gdshader") };
+            shadow = GroundShadowMeshes.SilhouetteMaterial(0.30f);
+            broadAnchors = SelectBroadBoulders(cells, out var occupied);
+            covered = occupied;
         }
-        return shadows.Commit(surface.Commit());
+
+        // Neighbour and broad-rock decisions always see the whole map.
+        internal Mesh Build(List<Vector2I> group, SceneryTier tier)
+        {
+            using var surface = new SurfaceTool();
+            surface.Begin(Mesh.PrimitiveType.Triangles);
+            surface.SetMaterial(rock);
+            using var shadows = new SurfaceTool();
+            shadows.Begin(Mesh.PrimitiveType.Triangles);
+            shadows.SetMaterial(shadow);
+            foreach (var cell in group)
+            {
+                int neighbours = 0;
+                if (cells.Contains(cell + Vector2I.Up)) neighbours++;
+                if (cells.Contains(cell + Vector2I.Down)) neighbours++;
+                if (cells.Contains(cell + Vector2I.Left)) neighbours++;
+                if (cells.Contains(cell + Vector2I.Right)) neighbours++;
+                uint seed = CellSeed(cell) ^ 0xD2511F53u;
+                float scale = covered.Contains(cell) ? Mathf.Lerp(0.22f, 0.48f, Next(ref seed)) :
+                    Mathf.Lerp(0.68f, 1f, Next(ref seed));
+                AddBoulder(surface, shadows, cell, terrain, height * scale, tint, neighbours, broad: false, tier: tier);
+                if (broadAnchors.Contains(cell))
+                    AddBoulder(surface, shadows, cell, terrain, height, tint, neighbours, broad: true, tier: tier);
+                if (tier == SceneryTier.Full) AddLooseStones(surface, cell, terrain, tint);
+            }
+            var mesh = surface.Commit();
+            if (tier == SceneryTier.Full) shadows.Commit(mesh);
+            return mesh;
+        }
     }
 
     // =========================================================
@@ -83,7 +101,7 @@ internal static class WorldPaintMeshBuilder
     // Build rotated, uneven polygon rings with offset peaks and asymmetrical slopes.
     private static void AddBoulder(SurfaceTool surface, SurfaceTool shadows,
         Vector2I cell, TerrainHeightField terrain,
-        float height, Color tint, int neighbours, bool broad)
+        float height, Color tint, int neighbours, bool broad, SceneryTier tier)
     {
         uint seed = CellSeed(cell) ^ (broad ? 0xC2B2AE35u : 0x27D4EB2Fu);
         float size = WorldPaint.CellSize;
@@ -122,6 +140,25 @@ internal static class WorldPaintMeshBuilder
             var capOffset = lean.Lerp(rim, Mathf.Clamp(inset * Mathf.Lerp(0.78f, 1.14f, Next(ref seed)), 0.12f, 0.87f));
             shoulder[i] = new Vector3(x + shoulderOffset.X, topY - columnHeight * Mathf.Lerp(0.32f, 0.52f, Next(ref seed)), z + shoulderOffset.Y);
             cap[i] = new Vector3(x + capOffset.X, topY, z + capOffset.Y);
+        }
+
+        if (tier != SceneryTier.Full)
+        {
+            // Reuse the original seeded footprint and peak. Flat faces follow the terrain.
+            var peak = tier == SceneryTier.Flat
+                ? new Vector3(x, baseY + 0.055f, z) : crown;
+            for (int edge = 0; edge < 4; edge++)
+            {
+                var a = foot[edge * sides / 4];
+                var b = foot[((edge + 1) * sides / 4) % sides];
+                if (tier == SceneryTier.Flat)
+                {
+                    a.Y += 0.07f;
+                    b.Y += 0.07f;
+                }
+                Triangle(surface, peak, a, b, stone);
+            }
+            return;
         }
 
         var projected = new Vector2[sides * 3 + 1];

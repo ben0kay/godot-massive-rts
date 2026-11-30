@@ -1,6 +1,6 @@
 # SCENERY-BATCH2 — Adaptive spatial rock batching
 
-**Status:** Planned — implement only on owner request.
+**Status:** Source implemented — awaiting owner visual and performance validation.
 **Dependency:** SCENERY-BATCH1 source implementation; review its owner validation and live code first.
 **Scope:** Painted rock rendering only. No changes to forest batching behavior, rock appearance, gameplay or LOD.
 

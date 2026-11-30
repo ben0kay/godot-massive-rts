@@ -17,7 +17,17 @@ public partial class WorldPaint : Node3D
     private WorldPaintData data;
     private WorldPaintData observedData;
     private CommandTerrain terrain;
-    private MeshInstance3D rocksView, waterView, bridgeView, marshView, roadView;
+    private sealed record RockGroup(MeshInstance3D View, List<Vector2I> Cells, Mesh[] Tiers);
+    private readonly List<RockGroup> rockGroups = new();
+    private HashSet<Vector2I> renderedRockCells;
+    private WorldPaintMeshBuilder.RockLayout rockLayout;
+    private ForestBatchStrategy rockStrategy;
+    private int rockChunkSize, rockSurfaces, rockTriangles;
+    private SceneryTier rockTier;
+    private float pixelsPerUnit = float.NaN;
+    private int lodTransitions;
+    private double rockBuildMs, lodTransitionMs;
+    private MeshInstance3D waterView, bridgeView, marshView, roadView;
     internal HashSet<Vector2I> MarshCells { get; private set; }
     internal const int MaxBarricades = 2048;
     private MultiMeshInstance3D barricadeView;
@@ -64,13 +74,11 @@ public partial class WorldPaint : Node3D
 
     public override void _Ready()
     {
-        rocksView = AddView("RockPreview");
-        rocksView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         waterView = AddView("WaterPreview");
         bridgeView = AddView("BridgePreview");
         bridgeView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         if (Engine.IsEditorHint()) Invalidate();
-        SetProcess(Engine.IsEditorHint());
+        SetProcess(true);
     }
 
     public override void _ExitTree()
@@ -90,6 +98,8 @@ public partial class WorldPaint : Node3D
 
     public override void _Process(double delta)
     {
+        UpdateSceneryLod();
+        if (!Engine.IsEditorHint()) return;
         if (displayedHalfWidth != MapHalfWidth) Invalidate();
         if (!visualDirty) return;
         visualDirty = false;
@@ -342,7 +352,8 @@ public partial class WorldPaint : Node3D
     {
         if (data == null)
         {
-            rocksView.Mesh = waterView.Mesh = bridgeView.Mesh = null;
+            RebuildRocks(null);
+            waterView.Mesh = bridgeView.Mesh = null;
             return;
         }
         if (Engine.IsEditorHint())
@@ -353,7 +364,7 @@ public partial class WorldPaint : Node3D
             water.RemoveWhere(cell => !Contains(cell));
             water.ExceptWith(rocks);
         }
-        rocksView.Mesh = WorldPaintMeshBuilder.BuildRocks(rocks, Surface, data.RockHeight, data.RockColor);
+        RebuildRocks(rocks);
         if (data.Bridges.Count == 0)
         {
             bridgeView.Mesh = null;
@@ -366,6 +377,106 @@ public partial class WorldPaint : Node3D
             bridgeView.Mesh = BridgeDeck.Build(FittingBridges(), Surface);
         }
         waterView.Mesh = PaintedWaterMesh.Build(water, Surface, data);
+    }
+
+    internal string SceneryStats =>
+        $"Rock rendering · {ForestBatchSettings.Label(rockStrategy)} · " +
+        (rockChunkSize == 0 ? "map-wide" : $"{rockChunkSize}×{rockChunkSize}") +
+        $" · {renderedRockCells?.Count ?? 0:N0} cells · {rockGroups.Count:N0} mesh views · {rockSurfaces:N0} active surfaces · {rockTriangles:N0} active mesh triangles · {rockBuildMs:F2} ms rebuild\n" +
+        $"Scenery LOD · {pixelsPerUnit:F2} px/unit · trees {Forest?.Tier ?? SceneryTier.Full} " +
+        $"({pixelsPerUnit * SceneryLodSettings.Current.TreeReferenceSize:F1} px, {Forest?.ActiveTreeBatches ?? 0} batches) · " +
+        $"rocks {rockTier} ({pixelsPerUnit * SceneryLodSettings.Current.RockReferenceSize:F1} px) · " +
+        $"{lodTransitions:N0} transitions · last {lodTransitionMs:F2} ms\n";
+
+    // =========================================================
+    // Rebuild only the render groups when changing the debug strategy.
+    internal void SetRockBatchStrategy()
+    {
+        if (rockStrategy != RockBatchSettings.Strategy) BuildRockGroups(System.Diagnostics.Stopwatch.GetTimestamp());
+    }
+
+    private void RebuildRocks(HashSet<Vector2I> cells)
+    {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        renderedRockCells = cells;
+        rockLayout = cells?.Count > 0 ? new WorldPaintMeshBuilder.RockLayout(cells, Surface, data.RockHeight, data.RockColor) : null;
+        BuildRockGroups(start);
+    }
+
+    private void BuildRockGroups(long start)
+    {
+        foreach (var group in rockGroups)
+        {
+            RemoveChild(group.View);
+            group.View.QueueFree();
+        }
+        rockGroups.Clear();
+        rockStrategy = RockBatchSettings.Strategy;
+        rockChunkSize = RockBatchSettings.ChunkSize(renderedRockCells?.Count ?? 0);
+        if (rockLayout != null)
+        {
+            var groups = new Dictionary<Vector2I, List<Vector2I>>();
+            foreach (var cell in renderedRockCells)
+            {
+                var key = rockChunkSize == 0 ? Vector2I.Zero : new Vector2I(
+                    Mathf.FloorToInt(cell.X * CellSize / rockChunkSize),
+                    Mathf.FloorToInt(cell.Y * CellSize / rockChunkSize));
+                if (!groups.TryGetValue(key, out var group)) groups.Add(key, group = new List<Vector2I>());
+                group.Add(cell);
+            }
+            if (groups.Count == 1) rockChunkSize = 0;
+            foreach (var group in groups.Values)
+            {
+                var view = AddView("RockPreview");
+                view.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                rockGroups.Add(new RockGroup(view, group, new Mesh[3]));
+            }
+        }
+        ApplyRockTier();
+        rockBuildMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    private void ApplyRockTier()
+    {
+        rockSurfaces = rockTriangles = 0;
+        foreach (var group in rockGroups)
+        {
+            group.View.Mesh = group.Tiers[(int)rockTier] ??= rockLayout.Build(group.Cells, rockTier);
+            var mesh = (ArrayMesh)group.View.Mesh;
+            int surfaces = mesh.GetSurfaceCount();
+            rockSurfaces += surfaces;
+            for (int i = 0; i < surfaces; i++)
+                rockTriangles += mesh.SurfaceGetArrayLen(i) / 3;
+        }
+    }
+
+    // =========================================================
+    // Use the viewport camera's actual smoothed size, including manual overhead views.
+    private void UpdateSceneryLod()
+    {
+        if (Forest == null && rockGroups.Count == 0) return;
+        var camera = GetViewport().GetCamera3D();
+        bool orthographic = camera != null && camera.Projection == Camera3D.ProjectionType.Orthogonal && camera.Size > 0f;
+        var size = GetViewport().GetVisibleRect().Size;
+        pixelsPerUnit = orthographic
+            ? (camera.KeepAspect == Camera3D.KeepAspectMode.Width ? size.X : size.Y) / camera.Size : float.NaN;
+        bool overhead = camera != null && Mathf.Abs(camera.GlobalTransform.Basis.Z.Normalized().Y) > .94f;
+        var settings = SceneryLodSettings.Current;
+        var treeTier = settings.Select(SceneryLodSettings.Trees, Forest?.Tier ?? SceneryTier.Full,
+            pixelsPerUnit * settings.TreeReferenceSize, overhead);
+        var nextRock = settings.Select(SceneryLodSettings.Rocks, rockTier, pixelsPerUnit * settings.RockReferenceSize, false);
+        bool treesChanged = Forest != null && Forest.Tier != treeTier;
+        bool rocksChanged = rockGroups.Count != 0 && rockTier != nextRock;
+        if (!treesChanged && !rocksChanged) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (treesChanged) Forest.SetTier(treeTier);
+        if (rocksChanged)
+        {
+            rockTier = nextRock;
+            ApplyRockTier();
+        }
+        lodTransitions++;
+        lodTransitionMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
     internal bool BridgeFits(Rect2I bridge)

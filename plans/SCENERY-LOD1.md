@@ -1,6 +1,6 @@
 # SCENERY-LOD1 — Automatic zoom-dependent tree and rock rendering
 
-**Status:** Planned — implement only on owner request.
+**Status:** Source implemented — awaiting owner visual and performance validation.
 **Dependencies:** SCENERY-BATCH1; SCENERY-BATCH2 recommended first for shared rock chunk ownership.
 **Scope:** Painted regular/dense forest and painted rock visual LOD. No unit LOD, terrain mesh simplification, camera tilt changes or strategic icon mode.
 

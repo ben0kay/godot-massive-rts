@@ -1,0 +1,41 @@
+// Selects painted scenery detail from the active orthographic camera's scale.
+using Godot;
+
+namespace MassiveRts;
+
+internal enum SceneryTier { Full, Simplified, Flat }
+internal enum SceneryLodOverride { Automatic, ForceFull, ForceSimplified, ForceFlat }
+
+public partial class SceneryLodSettings : Resource
+{
+    [Export] public bool EnableAdaptiveSceneryLod { get; set; } = true;
+    [Export] public float TreeReferenceSize { get; set; } = 2f;
+    [Export] public float RockReferenceSize { get; set; } = 1.6f;
+    [Export] public float FullExitPixels { get; set; } = 16f;
+    [Export] public float FullEnterPixels { get; set; } = 19f;
+    [Export] public float FlatEnterPixels { get; set; } = 6f;
+    [Export] public float FlatExitPixels { get; set; } = 7.5f;
+
+    private static SceneryLodSettings settings;
+    internal static SceneryLodSettings Current =>
+        settings ??= GD.Load<SceneryLodSettings>("res://WORLD/WORLD_PAINT/SceneryLodSettings.tres") ?? new();
+    internal static SceneryLodOverride Trees { get; set; }
+    internal static SceneryLodOverride Rocks { get; set; }
+
+    internal SceneryTier Select(SceneryLodOverride mode, SceneryTier current, float pixels, bool topDownTree)
+    {
+        if (mode != SceneryLodOverride.Automatic)
+        {
+            var forced = (SceneryTier)((int)mode - 1);
+            return topDownTree && forced == SceneryTier.Flat ? SceneryTier.Simplified : forced;
+        }
+        if (!EnableAdaptiveSceneryLod || !float.IsFinite(pixels)) return SceneryTier.Full;
+        float flatEnter = Mathf.Max(0f, FlatEnterPixels);
+        float flatExit = Mathf.Max(flatEnter, FlatExitPixels);
+        float fullExit = Mathf.Max(flatExit, FullExitPixels);
+        float fullEnter = Mathf.Max(fullExit, FullEnterPixels);
+        if (pixels >= (current == SceneryTier.Full ? fullExit : fullEnter)) return SceneryTier.Full;
+        if (!topDownTree && pixels < (current == SceneryTier.Flat ? flatExit : flatEnter)) return SceneryTier.Flat;
+        return SceneryTier.Simplified;
+    }
+}

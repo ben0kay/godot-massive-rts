@@ -56,7 +56,7 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly Label cameraRotationValue = new() { Text = "45° (original diagonal)" };
 	public bool SmoothMotion { get => smoothMotion.ButtonPressed; internal set => smoothMotion.ButtonPressed = value; }
 	internal BattlefieldWeather Weather { get; init; }
-	internal System.Func<ForestCover> GetForest { get; init; }
+	internal System.Func<WorldPaint> GetPaint { get; init; }
 
 	private readonly OptionButton separationChoice = new();
 	private readonly HSlider hardOverlap = new()
@@ -429,7 +429,8 @@ public partial class BenchmarkPanel : CanvasLayer
 			AddButton(paintControls, "Load deployment", () => LoadRequested?.Invoke());
 		}
 		var renderingControls = Section(column, "Rendering", false, out _);
-		AddForestRenderingControls(renderingControls, GetForest);
+		AddForestRenderingControls(renderingControls, () => GetPaint?.Invoke()?.Forest);
+		AddSceneryRenderingControls(renderingControls, GetPaint);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
@@ -630,6 +631,51 @@ public partial class BenchmarkPanel : CanvasLayer
 	// =========================================================
 	// Left sections have colored headers and an inset body; right diagnostics stay unchanged.
 	// =========================================================
+	internal static void AddSceneryRenderingControls(VBoxContainer parent, System.Func<WorldPaint> getPaint)
+	{
+		var rocks = Section(parent, "Rock Rendering", false, out _);
+		var batching = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+		foreach (var mode in System.Enum.GetValues<ForestBatchStrategy>())
+			batching.AddItem(ForestBatchSettings.Label(mode), (int)mode);
+		batching.Select((int)RockBatchSettings.Strategy);
+		batching.ItemSelected += index =>
+		{
+			RockBatchSettings.Strategy = (ForestBatchStrategy)batching.GetItemId((int)index);
+			getPaint?.Invoke()?.SetRockBatchStrategy();
+		};
+		rocks.AddChild(batching);
+		rocks.VisibilityChanged += () =>
+		{
+			if (rocks.IsVisibleInTree()) batching.Select((int)RockBatchSettings.Strategy);
+		};
+
+		var lod = Section(parent, "Scenery LOD", false, out _);
+		var enabled = new CheckButton { Text = "Enable Adaptive Scenery LOD",
+			ButtonPressed = SceneryLodSettings.Current.EnableAdaptiveSceneryLod };
+		lod.AddChild(enabled);
+		enabled.Toggled += value => SceneryLodSettings.Current.EnableAdaptiveSceneryLod = value;
+		AddLodChoice("Tree LOD", () => SceneryLodSettings.Trees, mode => SceneryLodSettings.Trees = mode);
+		AddLodChoice("Rock LOD", () => SceneryLodSettings.Rocks, mode => SceneryLodSettings.Rocks = mode);
+		lod.VisibilityChanged += () =>
+		{
+			if (lod.IsVisibleInTree()) enabled.SetPressedNoSignal(SceneryLodSettings.Current.EnableAdaptiveSceneryLod);
+		};
+
+		void AddLodChoice(string label, System.Func<SceneryLodOverride> current, System.Action<SceneryLodOverride> change)
+		{
+			var choice = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+			foreach (string name in new[] { "Automatic", "Force Full 3D", "Force Simplified 3D", "Force Flat" })
+				choice.AddItem(name);
+			choice.Select((int)current());
+			Field(lod, label, choice);
+			choice.ItemSelected += index => change((SceneryLodOverride)index);
+			lod.VisibilityChanged += () =>
+			{
+				if (lod.IsVisibleInTree()) choice.Select((int)current());
+			};
+		}
+	}
+
 	internal static void AddForestRenderingControls(VBoxContainer parent, System.Func<ForestCover> getForest)
 	{
 		var section = Section(parent, "Forest Rendering", false, out _);
