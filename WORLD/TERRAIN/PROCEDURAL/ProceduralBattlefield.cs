@@ -17,7 +17,8 @@ internal static class ProceduralBattlefield
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
         int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
-        float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f);
+        float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
+        CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -27,6 +28,8 @@ internal static class ProceduralBattlefield
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal float FlatBaseShare { get; init; }
+        internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
+        internal float SnowCoverage { get; init; } = .85f;
     }
 
     // =========================================================
@@ -234,6 +237,9 @@ internal static class ProceduralBattlefield
         // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
+        bool snowy = CommandSandbox.IsSnowy(settings.BaseTerrain);
+        float snowCoverage = Mathf.Clamp(settings.SnowCoverage, 0f, 1f);
+        var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
         for (int z = 0; z < pixels; z++)
         for (int x = 0; x < pixels; x++)
         {
@@ -244,12 +250,23 @@ internal static class ProceduralBattlefield
             if (Protected(point)) color = new Color("#647668");
             if (forest.Contains(cell)) color = new Color("#28543d").Lightened(Mathf.Clamp((height + 9f) / 110f, 0f, 0.3f));
             if (denseForest.Contains(cell)) color = new Color("#143824").Lightened(Mathf.Clamp((height + 9f) / 140f, 0f, 0.15f));
+            if (snowy)
+            {
+                // Climate palette is illustrative; the runtime material uses seamless texture noise.
+                float noise = snowMask.GetNoise2D(point.X, point.Y) * .5f + .5f;
+                float cover = snowCoverage <= 0f ? 0f : snowCoverage >= 1f ? 1f :
+                    Mathf.SmoothStep(Mathf.Lerp(.79f, .21f, snowCoverage) - .035f, Mathf.Lerp(.79f, .21f, snowCoverage) + .035f, noise);
+                var substrate = settings.BaseTerrain == CommandSandbox.BaseTerrainStyle.Snowfield ? new Color("#84919a") : new Color("#696b70");
+                color = substrate.Lerp(new Color("#d4dfe5"), cover).Darkened(Mathf.Clamp(-height / 100f, 0f, .12f));
+                if (forest.Contains(cell)) color = new Color("#78908a");
+                if (denseForest.Contains(cell)) color = new Color("#4c6867");
+            }
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples) };
+        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = settings.BaseTerrain, SnowCoverage = snowCoverage };
     }
 
     // =========================================================

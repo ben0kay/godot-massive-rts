@@ -115,6 +115,8 @@ public partial class LevelEditor : Node
         newLevelTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
         newLevelTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
         newLevelTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
+        newLevelTerrain.AddItem("Rocky Snow", (int)CommandSandbox.BaseTerrainStyle.RockySnow);
+        newLevelTerrain.AddItem("Snowfield", (int)CommandSandbox.BaseTerrainStyle.Snowfield);
         newLevelTerrain.Select((int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
         creation.AddChild(newLevelTerrain);
         var newLevel = Button(creation, "+ New Level", ChooseNewLevel);
@@ -318,7 +320,12 @@ public partial class LevelEditor : Node
         try { next = adapter.Open(existing, out nextMetadata); }
         catch (Exception error) { startStatus.Text = error.Message; return; }
         if (existing == null) next.BaseTerrain = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
-        if (generated != null) nextMetadata.MapSize = generated.Size;
+        if (generated != null)
+        {
+            nextMetadata.MapSize = generated.Size;
+            next.BaseTerrain = generated.BaseTerrain;
+            next.SnowCoverage = generated.SnowCoverage;
+        }
         EndPaint();
         CancelBridge();
         CancelWallStroke();

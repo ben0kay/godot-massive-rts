@@ -4,6 +4,7 @@ render_mode depth_prepass_alpha, ambient_light_disabled, shadows_disabled;
 
 uniform vec4 tree_color : source_color;
 uniform bool foliage = false;
+uniform bool snowy = false;
 varying float opacity;
 
 void vertex() {
@@ -23,6 +24,15 @@ global uniform float battlefield_ambient_fill;
 
 void fragment() {
     ALBEDO = tree_color.rgb * COLOR.rgb;
+    if (foliage && snowy) {
+        // Each whorl has its own snow cap, with green lower branches exposed.
+        float edge = 0.32 + 0.09 * sin(UV.y * 18.8496) + 0.05 * sin(UV.y * 43.9823);
+        float cap = smoothstep(edge - 0.035, edge + 0.035, UV.x);
+        float shade = dot(COLOR.rgb, vec3(0.3333));
+        vec3 pine = ALBEDO * vec3(0.72, 0.86, 0.93);
+        vec3 snow = vec3(0.83, 0.90, 0.95) * mix(0.78, 1.0, shade);
+        ALBEDO = mix(pine, snow, cap);
+    }
     EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
     ALPHA = opacity;
 }
@@ -31,7 +41,7 @@ void fragment() {
 
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
-    vec3 sun_color = foliage ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
+    vec3 sun_color = foliage && !snowy ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
     DIFFUSE_LIGHT += sun_color * LIGHT_COLOR * (0.72 / PI) * facing * ATTENUATION;
     DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
 }

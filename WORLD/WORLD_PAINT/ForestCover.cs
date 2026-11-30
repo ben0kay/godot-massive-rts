@@ -70,6 +70,7 @@ internal sealed class ForestCover
 
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
     private readonly Mesh trunkMesh, crownMesh, shadowMesh;
+    private readonly ShaderMaterial crownMaterial, floorMaterial;
     private Dictionary<Vector2I, TreeBatch> batches = new();
     private readonly List<TreeSlot> slots = new();
     private ForestBatchStrategy strategy;
@@ -110,16 +111,26 @@ internal sealed class ForestCover
 
         trunkMesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.18f, Height = 1f,
             RadialSegments = 6, Rings = 0, Material = Material(new Color("#523322")) };
-        crownMesh = PineCrown(Material(new Color("#3b683d"), foliage: true));
+        crownMaterial = Material(new Color("#3b683d"), foliage: true);
+        crownMesh = PineCrown(crownMaterial);
+        floorMaterial = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
         shadowMesh = GroundShadowMeshes.Pine();
 
         groundCover = new MeshInstance3D
         {
             Name = "ForestFloor",
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres")
+            MaterialOverride = floorMaterial
         };
         parent.AddChild(groundCover);
+    }
+
+    // One material per forest; also updates chunked floors through their shared reference.
+    internal void SetClimate(bool snowy, float snowCoverage)
+    {
+        crownMaterial.SetShaderParameter("snowy", snowy);
+        floorMaterial.SetShaderParameter("snowy", snowy);
+        floorMaterial.SetShaderParameter("snow_coverage", Mathf.Clamp(snowCoverage, 0f, 1f));
     }
 
     // Rebuild only when authored forest data changes or a fresh battlefield loads.
@@ -397,8 +408,12 @@ internal sealed class ForestCover
                 var b = Rim(side + 1);
                 surface.SetNormal((tip - a).Cross(b - a).Normalized());
                 surface.SetColor(Colors.White.Darkened(0.14f - 0.05f * tier));
+                // UV.x tracks each individual branch tier from rim to tip.
+                surface.SetUV(new Vector2(0f, side / (float)sides));
                 surface.AddVertex(a);
+                surface.SetUV(new Vector2(0f, (side + 1f) / sides));
                 surface.AddVertex(b);
+                surface.SetUV(new Vector2(1f, (side + .5f) / sides));
                 surface.AddVertex(tip);
             }
         }

@@ -273,6 +273,8 @@ public partial class WorldPaint : Node3D
             blocked.UnionWith(data.BlueWallCells);
             blocked.UnionWith(data.RedWallCells);
         }
+        var level = GetParent() as CommandSandbox;
+        Forest.SetClimate(level?.SnowyClimate == true, level?.SnowCoverage ?? .85f);
         Forest.Rebuild(cells, dense, Surface, GridEdge, blocked);
     }
 

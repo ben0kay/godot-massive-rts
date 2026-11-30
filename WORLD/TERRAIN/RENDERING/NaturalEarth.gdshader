@@ -15,6 +15,9 @@ uniform float detail_strength : hint_range(0.0, 0.5) = 0.22;
 uniform float gravel_scale : hint_range(0.02, 0.6) = 0.12;
 uniform float gravel_amount : hint_range(0.0, 1.0) = 0.32;
 uniform float slope_strength : hint_range(0.0, 3.0) = 1.8;
+uniform bool snowy = false;
+uniform bool soft_snow = false;
+uniform float snow_coverage : hint_range(0.0, 1.0) = 0.85;
 
 uniform bool show_map_boundary = true;
 uniform float map_half_width = 2500.0;
@@ -64,6 +67,17 @@ void fragment() {
         * smoothstep(0.27, 0.57, medium) * fine_fade * step(0.001, gravel_amount);
     float rim = clamp((shifted - distance) * 1.5, -0.18, 0.18);
     ground = mix(ground, gravel_color.rgb * (0.86 + fine * 0.21 + rim), stone * 0.85);
+
+    // WINTER1: reuse the existing static noise samples for a broad snow mask.
+    if (snowy) {
+        float snow_field = broad * 0.72 + medium * 0.28;
+        float cutoff = mix(0.79, 0.21, snow_coverage);
+        float cover = snow_coverage <= 0.0 ? 0.0 : (snow_coverage >= 1.0 ? 1.0 : smoothstep(cutoff - 0.035, cutoff + 0.035, snow_field));
+        vec3 substrate = soft_snow ? mix(vec3(0.39, 0.43, 0.47), vec3(0.53, 0.57, 0.61), medium) : ground * vec3(0.80, 0.89, 1.03);
+        vec3 snow = mix(vec3(0.69, 0.76, 0.82), vec3(0.91, 0.94, 0.96), smoothstep(0.17, 0.83, medium));
+        snow *= 1.0 + (fine - 0.5) * 0.09 * fine_fade;
+        ground = mix(substrate, snow, cover);
+    }
 
     // Terrain meshes lack a shared authored normal stream; recover their face normal
     // just as Steel Slate does, to keep hills and plateau shoulders readable.

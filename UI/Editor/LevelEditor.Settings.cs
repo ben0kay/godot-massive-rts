@@ -51,8 +51,15 @@ public partial class LevelEditor
         baseTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
         baseTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
         baseTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
+        baseTerrain.AddItem("Rocky Snow (Snowy)", (int)CommandSandbox.BaseTerrainStyle.RockySnow);
+        baseTerrain.AddItem("Snowfield (Snowy)", (int)CommandSandbox.BaseTerrainStyle.Snowfield);
         baseTerrain.Select((int)map.BaseTerrain);
         form.AddChild(baseTerrain);
+        var snowFields = new VBoxContainer();
+        form.AddChild(snowFields);
+        var snowCoverage = Number(snowFields, "Ground snow coverage (%)", map.SnowCoverage * 100f, 0, 100);
+        snowFields.Visible = map.SnowyClimate;
+        baseTerrain.ItemSelected += _ => snowFields.Visible = CommandSandbox.IsSnowy((CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
         Heading(form, "Custom name (optional)", 15);
         levelTitle = new LineEdit { Text = metadata.CustomName };
         form.AddChild(levelTitle);
@@ -99,11 +106,11 @@ public partial class LevelEditor
             try
             {
                 string title = levelTitle.Text.Trim(), description = levelDescription.Text;
-                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain, metadata.DarknessPercent, metadata.DarknessAffectsDetection);
+                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain, metadata.DarknessPercent, metadata.DarknessAffectsDetection, map.SnowCoverage);
                 var after = (title, description, (float)mapSize.Value, (float)zoom.Value,
                     new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)yawDegrees.Value)),
                         new Vector3((float)x.Value, cameraMarker.Position.Y, (float)z.Value)),
-                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed);
+                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed, (float)snowCoverage.Value / 100f);
                 string previousDialogue = metadata.MissionDialoguePath ?? "";
                 string nextDialogue = dialoguePath?.Text.Trim() ?? previousDialogue;
                 if (nextDialogue != previousDialogue && nextDialogue.Length > 0 &&
@@ -111,7 +118,7 @@ public partial class LevelEditor
                      ResourceLoader.Load(nextDialogue) is not MissionDialogueSequence))
                     throw new InvalidOperationException("Choose an existing res:// MissionDialogueSequence resource.");
                 var rules = readRules();
-                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection) values, Action rulesAction, string dialogue)
+                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection, float SnowCoverage) values, Action rulesAction, string dialogue)
                 {
                     metadata.DisplayName = values.Title;
                     metadata.Description = values.Description;
@@ -119,6 +126,7 @@ public partial class LevelEditor
                     map.OpeningCameraSize = values.Zoom;
                     cameraMarker.Transform = values.Camera;
                     map.BaseTerrain = values.Terrain;
+                    map.SnowCoverage = values.SnowCoverage;
                     metadata.DarknessPercent = values.Darkness;
                     metadata.DarknessAffectsDetection = values.Detection;
                     metadata.MissionDialoguePath = dialogue;

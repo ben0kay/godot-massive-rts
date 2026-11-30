@@ -5,6 +5,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D ground_detail : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool marsh = false;
 uniform bool road = false;
+uniform bool snowy = false;
+uniform float snow_coverage : hint_range(0.0, 1.0) = 0.85;
 varying vec2 world_xz;
 
 void vertex() {
@@ -37,6 +39,13 @@ void fragment() {
     vec3 foliage = mix(vec3(0.047, 0.068, 0.028), vec3(0.145, 0.175, 0.067),
         smoothstep(0.22, 0.81, grass_fiber));
     ALBEDO = mix(dirt, foliage, grass);
+    if (snowy && !marsh && !road) {
+        float cutoff = mix(0.82, 0.18, snow_coverage);
+        float cover = snow_coverage <= 0.0 ? 0.0 : (snow_coverage >= 1.0 ? 1.0 : smoothstep(cutoff - 0.08, cutoff + 0.08, patch * 0.65 + grit * 0.35));
+        vec3 litter = mix(vec3(0.19, 0.20, 0.21), vec3(0.32, 0.33, 0.34), grit);
+        vec3 frost = mix(vec3(0.57, 0.64, 0.70), vec3(0.78, 0.83, 0.86), grit);
+        ALBEDO = mix(litter, frost, cover);
+    }
     if (marsh) {
         vec2 channels = skew * vec2(0.12, 0.63);
         channels.y += (noise_at(world_xz * 0.13) - 0.5) * 1.3;

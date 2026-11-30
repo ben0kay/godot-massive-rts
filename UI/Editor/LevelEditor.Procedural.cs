@@ -74,7 +74,42 @@ public partial class LevelEditor
             return fields;
         }
 
-        var general = Section(form, "Map & terrain · Temperate");
+        var climateFields = Section(form, "Climate & environment");
+        Heading(climateFields, "Climate", 15);
+        var climate = new OptionButton();
+        climate.AddItem("Temperate", 0);
+        climate.AddItem("Snowy / Arctic", 1);
+        climateFields.AddChild(climate);
+        Heading(climateFields, "Base terrain", 15);
+        var baseTerrain = new OptionButton();
+        climateFields.AddChild(baseTerrain);
+        var snowFields = new VBoxContainer();
+        climateFields.AddChild(snowFields);
+        var snow = Percentage(snowFields, "Ground snow coverage", "", "Approximate snow mask strength; tree snow is selected by climate.", initial: 85);
+        void PopulateClimate(bool winter, CommandSandbox.BaseTerrainStyle preferred)
+        {
+            baseTerrain.Clear();
+            void AddStyle(string name, CommandSandbox.BaseTerrainStyle style) => baseTerrain.AddItem(name, (int)style);
+            if (winter)
+            {
+                AddStyle("Rocky Snow", CommandSandbox.BaseTerrainStyle.RockySnow);
+                AddStyle("Snowfield", CommandSandbox.BaseTerrainStyle.Snowfield);
+            }
+            else
+            {
+                AddStyle("Natural Earth", CommandSandbox.BaseTerrainStyle.NaturalEarth);
+                AddStyle("Industrial", CommandSandbox.BaseTerrainStyle.Industrial);
+                AddStyle("Steel Slate", CommandSandbox.BaseTerrainStyle.SteelSlate);
+            }
+            int index = baseTerrain.GetItemIndex((int)preferred);
+            baseTerrain.Select(index < 0 ? 0 : index);
+            snowFields.Visible = winter;
+        }
+        var initialStyle = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
+        bool initialWinter = CommandSandbox.IsSnowy(initialStyle);
+        climate.Select(initialWinter ? 1 : 0);
+        PopulateClimate(initialWinter, initialStyle);
+        var general = Section(form, "Map & terrain");
         Heading(general, "Layout", 15);
         var preset = new OptionButton();
         preset.AddItem("Open Plains", (int)ProceduralBattlefield.Layout.OpenPlains);
@@ -174,11 +209,17 @@ public partial class LevelEditor
             cliffLabel.Text = $"Cliff density · {(int)value}";
             Invalidate();
         };
+        climate.ItemSelected += _ =>
+        {
+            PopulateClimate(climate.GetSelectedId() == 1, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
+            Invalidate();
+        };
+        baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
             slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
@@ -201,7 +242,7 @@ public partial class LevelEditor
                     (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
-                    (float)flatCoverage.Value / 100f);
+                    (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

@@ -138,3 +138,8 @@ In the Entity Editor, select a ground unit or aircraft to edit **Credit Price (p
 In a Skirmish or Mission, open **Units** and use the faction dropdown beside the palette tabs before painting an enemy ground formation. Each faction with painted troops gets a roster card in the briefing. Factions fight each other and Blue. Blue is deployed by the player. Aircraft, defenses, Red staging and Red opening orders use their existing controls. The recommended credit budget still uses Red strength. The total troop capacity includes every painted faction.
 
 In **Setup → Deployment Zones**, enable **Multi-faction deployment** to hide and suspend the default Blue/Red split. Select a faction and paint its zone. Ground formations must fit entirely within their faction’s painted area, and Blue uses its painted zone during deployment. Turn the toggle off to restore the previous split without clearing any painted zones.
+
+
+### WINTER1 — Climate and environment
+
+The procedural dialog has a Climate & environment section: Temperate (Natural Earth, Industrial, Steel Slate) or Snowy / Arctic (Rocky Snow or Snowfield). Snow coverage defaults to 85% and controls the approximate ground mask, not an exact map area. Both winter styles automatically give regular/dense pines snowy branch caps and winter forest floors. New blank maps and existing maps can select the same winter styles in Base Terrain; Map Settings exposes snow coverage and supports undo/redo. Climate is derived from the saved terrain style, so no separate climate value can drift out of sync. Preview colours are illustrative. Existing maps remain unchanged, and no weather, water, rock, movement or combat rules change.

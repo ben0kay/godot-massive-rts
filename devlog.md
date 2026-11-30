@@ -1141,3 +1141,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Procedural liquids: Added independent liquid coverage, size and elongation controls on all layouts; generate separated ponds/channels before rocks and forest, respecting protected land and the shared navigation budget. Preview reports achieved coverage; existing water appearance and save format retained. Source reviewed; Godot generation/UI validation pending.
 
 - 2026-11-30 — Procedural elevation: Split vertical relief from whole-map flatness coverage (editor default 65%), reserving seeded flat plains after mandatory flat zones and blending remaining hills into them. Added preview estimate; existing saved terrain unaffected. Source reviewed; Godot validation pending.
+
+- 2026-11-30 — WINTER1: Added saved winter terrain styles, procedural climate and snow coverage controls, shared snow ground/crown/floor shading, winter preview palette and existing-map selection. Visual-only; source reviewed, Godot compile and owner visual checks pending.
