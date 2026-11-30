@@ -35,14 +35,7 @@ public partial class DeathEffectRenderer : Node3D
 
         var splatMaterial = new ShaderMaterial
         {
-            Shader = new Shader
-            {
-                Code = @"shader_type spatial;
-render_mode unshaded, depth_draw_never, cull_disabled;
-varying vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() { ALBEDO = tint.rgb; ALPHA = tint.a; }"
-            }
+            Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_DEATHS/GroundSplat.gdshader")
         };
         groundSplats = CreateBatch(BuildSplatMesh(splatMaterial), DeathFeedbackSystem.SplatCapacity);
     }

@@ -1,6 +1,7 @@
 // Keeps angular fragments depth-writing while they fade through ordered coverage.
 shader_type spatial;
 render_mode unshaded;
+global uniform vec3 battlefield_surface_light;
 
 void fragment() {
     if (COLOR.a < 1.0) {
@@ -13,5 +14,5 @@ void fragment() {
             discard;
         }
     }
-    ALBEDO = COLOR.rgb;
+    ALBEDO = COLOR.rgb * battlefield_surface_light;
 }
