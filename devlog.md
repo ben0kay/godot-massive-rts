@@ -1041,3 +1041,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — FOREST-VIS1 — Increased regular/dense pine horizontal visual scale by 11% and baseline height by 50%, tightened height variation, added stable subtle green tints, and updated canopy fade/overhang handling and shadow scale. Paint, navigation and combat rules unchanged; source review only, owner Godot visual/FPS validation pending.
 
 - **2026-11-29 | Compile fixes | Source implemented.** Corrected Tier 1 wreck flag forwarding, Fortress Waves sight scope and the obstacle-field constructor overload. Build validation pending.
+
+- **2026-11-29 | Pine height tuning | Source implemented.** Shortened regular and dense pines by a stable 10–20% per tree relative to FOREST-VIS1, including their canopy placement and shadows. In-game visual validation pending.

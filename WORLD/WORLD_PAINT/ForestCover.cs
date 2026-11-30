@@ -141,9 +141,10 @@ internal sealed class ForestCover
 
         Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
         {
-            // Keep the old 1.2-unit mean trunk height, but narrow its variation around the taller baseline.
+            // Shorten each pine consistently across trunk, crown and shadow.
             float baseHeight = 0.96f + (seed & 255) / 255f * 0.48f;
-            float height = baseHeight * PineHeightScale;
+            float heightScale = PineHeightScale * Mathf.Lerp(0.9f, 0.8f, (seed & 255u) / 255f);
+            float height = baseHeight * heightScale;
             float width = (0.72f + ((seed >> 8) & 255) / 255f * 0.51f) * PineWidthScale;
             if (clustered) width *= .88f;
             Vector2 low = (Vector2)cell * cellSize;
@@ -162,7 +163,7 @@ internal sealed class ForestCover
             shape ^= shape >> 16;
             float yaw = (shape & 255u) / 255f * Mathf.Tau;
             float narrow = 0.84f + ((shape >> 8) & 255u) / 255f * 0.16f;
-            float crownHeight = (0.6f + baseHeight * 0.65f) * PineHeightScale *
+            float crownHeight = (0.6f + baseHeight * 0.65f) * heightScale *
                 (0.94f + ((shape >> 16) & 255u) / 255f * 0.12f);
             // Small cool/warm shifts on the shared pine material, stable per tree.
             Color crownTint = new Color(0.87f, 0.97f, 1f).Lerp(new Color(1f, 0.96f, 0.84f),
@@ -174,8 +175,8 @@ internal sealed class ForestCover
             trunks.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
                 new Vector3(center.X, ground + height * 0.5f, center.Y)));
             crowns.SetInstanceTransform(index, new Transform3D(crownBasis,
-                new Vector3(center.X, ground + height + 0.25f * PineHeightScale, center.Y)));
-            Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * PineHeightScale);
+                new Vector3(center.X, ground + height + 0.25f * heightScale, center.Y)));
+            Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * heightScale);
             Vector2 along = cast.Normalized();
             var shadowBasis = new Basis(new Vector3(along.X, 0f, along.Y) * (cast.Length() + radius * 0.55f),
                 Vector3.Up, new Vector3(-along.Y, 0f, along.X) * radius);
