@@ -211,4 +211,4 @@ Use the [shared fire renderer](FEEDBACK/FIRE/README.md) for sustained wreck and 
 
 ### Cosmetic unit wreckage
 
-Enable **Leaves cosmetic wreck** under **Death & Wreckage** for pass-through remains. Burial and lifetime tune its settled height and expiry. The renderer reuses the authored unit silhouette with a neutral wreck material. See [death effects](FEEDBACK/UNIT_DEATHS/README.md) for the shared budgets and live splat controls.
+Enable **Leaves cosmetic wreck** under **Death & Wreckage** for pass-through remains. Burial and lifetime tune its settled height and expiry. The renderer reuses the authored unit silhouette and reads its original UV armor masks in `WreckArmor.gdshader`. Keep the baked face tones and the world-space directional shading together: darken the faces away from the sun or moon so small wrecks retain visible depth in a pile. Keep faction trim inactive and use the shared MultiMesh material without real-time shadows or per-wreck lights. Compare Square Infantry with Hexagon wrecks at normal camera zoom in both daylight and moonlight. See [death effects](FEEDBACK/UNIT_DEATHS/README.md) for the shared budgets and live splat controls.

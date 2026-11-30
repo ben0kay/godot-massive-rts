@@ -10,6 +10,8 @@ internal static class BattlefieldLighting
     internal static BattlefieldNightConfig LoadNightConfig() =>
         GD.Load<BattlefieldNightConfig>("res://VISUALS/RENDERING/DefaultBattlefieldNight.tres");
 
+    private static readonly Vector3 DefaultLightDirection = new Vector3(-0.48f, 0.70f, 0.53f).Normalized();
+    private const string LightDirectionParameter = "battlefield_light_direction";
     private const string DarknessParameter = "battlefield_darkness";
     private static Color? daylightBackground;
     internal static float Darkness { get; private set; }
@@ -35,9 +37,14 @@ internal static class BattlefieldLighting
             sun.LightEnergy = Mathf.Lerp(strength, nightStrength ?? strength * night.SunMultiplier, darkness);
             sun.LightColor = tint;
         }
+        SetLightDirection(sun);
         SetAmbientFill(Mathf.Lerp(fill, nightFill ?? fill * night.AmbientMultiplier, darkness));
         RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, new Vector3(tint.R, tint.G, tint.B) * surface);
     }
+
+    internal static void SetLightDirection(DirectionalLight3D sun) =>
+        RenderingServer.GlobalShaderParameterSet(LightDirectionParameter,
+            sun == null ? DefaultLightDirection : sun.GlobalTransform.Basis.Z.Normalized());
 
     internal static void Reset()
     {
@@ -48,6 +55,7 @@ internal static class BattlefieldLighting
             daylightBackground = null;
         }
         RenderingServer.GlobalShaderParameterSet(DarknessParameter, 0f);
+        SetLightDirection(null);
         SetAmbientFill(DefaultFillPercent / 100f);
         RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, Vector3.One);
     }
@@ -58,7 +66,7 @@ internal static class BattlefieldLighting
         {
             Name = "BattlefieldSun",
             LightEnergy = DefaultSunPercent / 100f,
-            Basis = Basis.LookingAt(new Vector3(0.48f, -0.70f, -0.53f), Vector3.Up),
+            Basis = Basis.LookingAt(-DefaultLightDirection, Vector3.Up),
             ShadowEnabled = false
         };
         battlefield.AddChild(sun);

@@ -147,7 +147,10 @@ public partial class BenchmarkArena
             ApplyBattlefieldLight();
         });
         Slider("Direction", 0f, 360f, "°", "Rotate the sun and moon direction around the battlefield.", value =>
-            sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value)));
+        {
+            sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value));
+            BattlefieldLighting.SetLightDirection(sun);
+        });
     }
 
     private void ApplyDarknessDetection() =>

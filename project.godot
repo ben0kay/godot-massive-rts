@@ -64,3 +64,8 @@ battlefield_darkness={
 "type": "float",
 "value": 0.0
 }
+
+battlefield_light_direction={
+"type": "vec3",
+"value": Vector3(-0.48, 0.70, 0.53)
+}
