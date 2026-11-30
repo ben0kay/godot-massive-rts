@@ -1157,3 +1157,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-LOD1: Fixed the invalid Camera3D enum reference in orthographic scenery scale calculation.
 
 - 2026-11-30 — Applied further relative unit size reductions (seven −10%, Hexagon −3%, Dreadnaught −35%); added optional default-on Dreadnaught armored tracked fortress mesh with shared faction palette, four distinct independently aimed minigun turrets and extended deck cannon aligned to its launch origin. Existing weapons, raw stats and special hull contact retained. Source reviewed; Godot build and visual validation pending.
+
+- 2026-11-30 — Procedural editor UI: Restyled the dialog with a local navy/cyan briefing palette, compact inline fields and readouts, two settings columns at desktop widths, scalable preview and pinned action footer. Generation logic unchanged; source reviewed, Godot visual/layout validation pending.

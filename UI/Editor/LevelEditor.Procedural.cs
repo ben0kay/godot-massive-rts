@@ -45,54 +45,104 @@ public partial class LevelEditor
     {
         var dialog = NewLevelDialog("Procedural Level", out var content);
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
-        // Leave room for embedded-window chrome. The popup size is a target,
-        // not a minimum for its scrollable contents.
-        int dialogWidth = Mathf.Max(1, Mathf.Min(1240, (int)viewport.X - 64));
-        int dialogHeight = Mathf.Max(1, Mathf.Min(860, (int)viewport.Y - 100));
-        content.AddThemeConstantOverride("separation", 8);
+        // Responsive target size, never a minimum inherited from the preview.
+        int dialogWidth = Mathf.Max(1, Mathf.Min(1660, (int)viewport.X - 48));
+        int dialogHeight = Mathf.Max(1, Mathf.Min(880, (int)viewport.Y - 92));
+        bool wide = dialogWidth >= 1120;
+        dialog.Theme = ProceduralTheme();
+        content.AddThemeConstantOverride("separation", 10);
+        var titleBar = ProceduralPanel(content, new Color("102b40"), ProceduralAccent, 8, 12);
+        var titleRow = new HBoxContainer();
+        titleBar.AddChild(titleRow);
+        var title = Heading(titleRow, "//  PROCEDURAL LEVEL", 21);
+        title.AddThemeColorOverride("font_color", ProceduralAccent);
+        title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var subtitle = Heading(titleRow, "WORLD GENERATION", 12);
+        subtitle.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
+        subtitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+
         var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 14);
+        body.AddThemeConstantOverride("separation", 10);
         content.AddChild(body);
         var scroll = new ScrollContainer
         {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            SizeFlagsStretchRatio = 0.95f,
+            SizeFlagsStretchRatio = wide ? 2.10f : 1.05f,
             FollowFocus = true
         };
         body.AddChild(scroll);
-        var form = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        scroll.AddChild(form);
+        // At desktop widths two settings columns fit without a long vertical form.
+        // Narrower screens keep one independently scrollable column.
+        BoxContainer settingsColumns = wide ? new HBoxContainer() : new VBoxContainer();
+        settingsColumns.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        settingsColumns.AddThemeConstantOverride("separation", 8);
+        scroll.AddChild(settingsColumns);
+        VBoxContainer Column()
+        {
+            var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            column.AddThemeConstantOverride("separation", 8);
+            settingsColumns.AddChild(column);
+            return column;
+        }
+        var form = Column();
+        var sceneryForm = Column();
 
         VBoxContainer Section(VBoxContainer parent, string title, bool expanded = false)
         {
+            var panel = ProceduralPanel(parent, new Color("0b1d2c"), ProceduralAccent.Darkened(.52f), 6, 8);
+            var header = new Button { Text = (expanded ? "▾  " : "▸  ") + title.ToUpperInvariant(),
+                Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None };
+            header.AddThemeFontSizeOverride("font_size", 14);
+            header.AddThemeColorOverride("font_color", ProceduralAccent);
+            header.AddThemeStyleboxOverride("normal", ProceduralBox(new Color("12354c"), ProceduralAccent.Darkened(.56f), 5, 5));
+            panel.AddChild(header);
             var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = expanded };
-            var header = new Button { Text = (expanded ? "▾ " : "▸ ") + title, Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None };
-            header.AddThemeFontSizeOverride("font_size", 16);
-            parent.AddChild(header);
-            parent.AddChild(fields);
+            fields.AddThemeConstantOverride("separation", 4);
+            panel.AddChild(fields);
             header.Pressed += () =>
             {
                 fields.Visible = !fields.Visible;
-                header.Text = (fields.Visible ? "▾ " : "▸ ") + title;
+                header.Text = (fields.Visible ? "▾  " : "▸  ") + title.ToUpperInvariant();
             };
             return fields;
         }
 
+        HBoxContainer Field(VBoxContainer parent, string text, string tooltip = "")
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            parent.AddChild(row);
+            var label = Heading(row, text, 13);
+            label.CustomMinimumSize = new Vector2(126, 0);
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            label.TooltipText = tooltip;
+            return row;
+        }
+
+        SpinBox CompactNumber(VBoxContainer parent, string text, double value, double min, double max, double step = 1, string tooltip = "")
+        {
+            var row = Field(parent, text, tooltip);
+            var number = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = value,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = tooltip };
+            row.AddChild(number);
+            return number;
+        }
+
         var climateFields = Section(form, "Climate & environment", expanded: true);
-        Heading(climateFields, "Climate", 15);
-        var climate = new OptionButton();
+        var climateRow = Field(climateFields, "Climate");
+        var climate = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         climate.AddItem("Temperate", 0);
         climate.AddItem("Snowy / Arctic", 1);
-        climateFields.AddChild(climate);
-        Heading(climateFields, "Base terrain", 15);
-        var baseTerrain = new OptionButton();
-        climateFields.AddChild(baseTerrain);
+        climateRow.AddChild(climate);
+        var terrainRow = Field(climateFields, "Base terrain");
+        var baseTerrain = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        terrainRow.AddChild(baseTerrain);
         var snowFields = new VBoxContainer();
         climateFields.AddChild(snowFields);
-        var snow = Percentage(snowFields, "Ground snow coverage", "", "Approximate snow mask strength; tree snow is selected by climate.", initial: 85);
+        var snow = Percentage(snowFields, "Snow coverage", "", "Approximate snow mask strength; tree snow is selected by climate.", initial: 85);
         void PopulateClimate(bool winter, CommandSandbox.BaseTerrainStyle preferred)
         {
             baseTerrain.Clear();
@@ -117,53 +167,63 @@ public partial class LevelEditor
         climate.Select(initialWinter ? 1 : 0);
         PopulateClimate(initialWinter, initialStyle);
         var general = Section(form, "Map & terrain", expanded: true);
-        Heading(general, "Layout", 15);
-        var preset = new OptionButton();
+        var layoutRow = Field(general, "Layout");
+        var preset = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         preset.AddItem("Open Plains", (int)ProceduralBattlefield.Layout.OpenPlains);
         preset.AddItem("River Divide", (int)ProceduralBattlefield.Layout.RiverDivide);
         preset.AddItem("Mountain Pass", (int)ProceduralBattlefield.Layout.MountainPass);
         preset.AddItem("Cliffs", (int)ProceduralBattlefield.Layout.Cliffs);
-        general.AddChild(preset);
-        var seedRow = new HBoxContainer();
-        general.AddChild(seedRow);
-        var seed = Number(seedRow, "Seed", 1, int.MinValue, int.MaxValue);
-        seed.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        Button(seedRow, "Randomize", () => seed.Value = Random.Shared.Next());
-        var size = Number(general, "Map width and depth", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4);
-        var relief = Number(general, "Elevation (0 flat · 1 very gentle)", 0, 0, 24);
-        relief.TooltipText = "Vertical strength of the hills and valleys on non-flat ground.";
+        layoutRow.AddChild(preset);
+        var seedRow = Field(general, "Seed");
+        var seed = new SpinBox { MinValue = int.MinValue, MaxValue = int.MaxValue, Step = 1, Value = 1,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        seedRow.AddChild(seed);
+        var randomize = Button(seedRow, "↻", () => seed.Value = Random.Shared.Next());
+        randomize.CustomMinimumSize = new Vector2(30, 0);
+        randomize.TooltipText = "Randomize seed";
+        var size = CompactNumber(general, "Map size (W × D)", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4,
+            "Width and depth share the same value; maps are square.");
+        var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat deployment ends, fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
-        var flat = Number(general, "Flat deployment ends (%) per side", 20, 12, 26);
-        var liquidOptions = Section(form, "Liquid settings");
+        var flat = CompactNumber(general, "Flat ends (%)", 20, 12, 26, tooltip: "Flat deployment area as a percentage per side.");
+        var liquidOptions = Section(sceneryForm, "Liquid settings", expanded: wide);
         var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
             "Target additional liquid area, independent of the River Divide preset. Zero disables additional bodies.", maximum: 25);
         var liquidSize = Percentage(liquidOptions, "Liquid body size", "",
             "Low values create smaller pools; high values create larger bodies at the same coverage target.", initial: 40);
         var liquidShape = Percentage(liquidOptions, "Liquid elongation", "",
             "0% rounded ponds; 50% elongated pools; 100% long, narrow river-like bodies.");
-        Heading(liquidOptions, "Rounded ponds ← shape → narrow rivers", 13);
-        var forestOptions = Section(form, "Forest settings");
-        Heading(forestOptions, "Forest pattern", 15);
-        var trees = new OptionButton();
+        var shapeHint = Heading(liquidOptions, "Rounded ponds  ←  shape  →  narrow rivers", 11);
+        shapeHint.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
+        var forestOptions = Section(sceneryForm, "Forest settings", expanded: wide);
+        var treeRow = Field(forestOptions, "Forest pattern");
+        var trees = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
-        forestOptions.AddChild(trees);
+        treeRow.AddChild(trees);
         HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0)
         {
-            var label = Heading(parent, $"{title} · {initial}%{suffix}", 15);
+            string hint = suffix.Length == 0 ? tooltip : $"Percentage{suffix}. {tooltip}";
+            var row = Field(parent, title, hint);
             var slider = new HSlider { MinValue = 0, MaxValue = maximum, Step = 1, Value = initial,
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = tooltip };
-            parent.AddChild(slider);
-            slider.ValueChanged += value => label.Text = $"{title} · {(int)value}%{suffix}";
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = hint };
+            slider.CustomMinimumSize = new Vector2(42, 24);
+            row.AddChild(slider);
+            var valueBox = new PanelContainer { CustomMinimumSize = new Vector2(44, 0), TooltipText = hint };
+            valueBox.AddThemeStyleboxOverride("panel", ProceduralBox(new Color("081522"), ProceduralAccent.Darkened(.65f), 3, 3));
+            row.AddChild(valueBox);
+            var valueText = Heading(valueBox, $"{initial}%", 13);
+            valueText.HorizontalAlignment = HorizontalAlignment.Center;
+            slider.ValueChanged += value => valueText.Text = $"{(int)value}%";
             return slider;
         }
         var forest = Percentage(forestOptions, "Forest coverage", " of map",
             "Target total woodland coverage, including any dense forest.");
         var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
             "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
-        var rockOptions = Section(form, "Rock settings");
-        var rock = Percentage(rockOptions, "Rock outcrop density", "",
+        var rockOptions = Section(sceneryForm, "Rock settings", expanded: wide);
+        var rock = Percentage(rockOptions, "Outcrop density", "",
             "Controls the frequency of the original large and medium outcrops, not exact map coverage.");
         var rockNoise = Percentage(rockOptions, "Small rock noise", "",
             "Adds independent scattered single rocks and small compact bundles across eligible land.");
@@ -171,26 +231,33 @@ public partial class LevelEditor
             "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
         var riverOptions = new VBoxContainer();
         form.AddChild(riverOptions);
-        var riverFields = Section(riverOptions, "River settings");
-        var riverWidth = Number(riverFields, "River width", 16, 8, 40, 4);
-        var meander = Number(riverFields, "River meander (%)", 45, 0, 75, 5);
+        var riverFields = Section(riverOptions, "River settings", expanded: true);
+        var riverWidth = CompactNumber(riverFields, "River width", 16, 8, 40, 4);
+        var meander = CompactNumber(riverFields, "Meander (%)", 45, 0, 75, 5);
 
         var cliffOptions = new VBoxContainer();
         form.AddChild(cliffOptions);
-        var cliffFields = Section(cliffOptions, "Cliff settings");
-        var cliffLabel = Heading(cliffFields, "Cliff density · 6", 15);
-        var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6, Scrollable = false };
-        cliffFields.AddChild(cliffDensity);
+        var cliffFields = Section(cliffOptions, "Cliff settings", expanded: true);
+        var cliffRow = Field(cliffFields, "Cliff density");
+        var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6,
+            Scrollable = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        cliffRow.AddChild(cliffDensity);
+        var cliffLabel = Heading(cliffRow, "6", 13);
+        cliffLabel.CustomMinimumSize = new Vector2(44, 0);
+        cliffLabel.HorizontalAlignment = HorizontalAlignment.Center;
         cliffOptions.Hide();
 
-        var previewPanel = new VBoxContainer
-        {
-            CustomMinimumSize = new Vector2(Mathf.Min(220, dialogWidth * .30f), 0),
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            SizeFlagsStretchRatio = 1.05f
-        };
-        body.AddChild(previewPanel);
+        var previewPanel = ProceduralPanel(body, new Color("081725"), ProceduralAccent.Darkened(.30f), 8, 10);
+        var previewFrame = previewPanel.GetParent<Control>();
+        previewFrame.CustomMinimumSize = new Vector2(Mathf.Min(210, dialogWidth * .27f), 0);
+        previewFrame.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        previewFrame.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        previewFrame.SizeFlagsStretchRatio = wide ? 1.05f : 1f;
+        var previewTitle = Heading(previewPanel, "TACTICAL MAP  /  PREVIEW", 15);
+        previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
+        var mapFrame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        mapFrame.AddThemeStyleboxOverride("panel", ProceduralBox(new Color("050f19"), ProceduralAccent.Darkened(.40f), 5, 6));
+        previewPanel.AddChild(mapFrame);
         // Ignore the texture's intrinsic size: fit a square preview into the
         // remaining space instead of pushing the footer below the viewport.
         var image = new TextureRect
@@ -202,7 +269,9 @@ public partial class LevelEditor
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        previewPanel.AddChild(image);
+        mapFrame.AddChild(image);
+        var infoTitle = Heading(previewPanel, "MAP INTELLIGENCE", 13);
+        infoTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var statistics = new ScrollContainer
         {
             CustomMinimumSize = new Vector2(0, Mathf.Clamp(dialogHeight * .23f, 75f, 190f)),
@@ -210,22 +279,40 @@ public partial class LevelEditor
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto
         };
         previewPanel.AddChild(statistics);
-        var message = Heading(statistics, "", 15);
+        var message = Heading(statistics, "", 13);
         message.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         ProceduralBattlefield.Candidate candidate = null;
+        var footer = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 6, 8);
         var buttons = new HBoxContainer();
-        content.AddChild(buttons);
+        buttons.AddThemeConstantOverride("separation", 8);
+        footer.AddChild(buttons);
+        var footerHint = Heading(buttons, "TERRAIN AUTHORING  /  SEED-BASED", 12);
+        footerHint.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
+        footerHint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        footerHint.Visible = wide;
         Button generateButton = null;
-        var previewButton = Button(buttons, "Preview", RefreshPreview);
-        generateButton = Button(buttons, "Generate", Generate);
-        var cancelButton = Button(buttons, "Cancel", dialog.QueueFree);
+        var previewButton = Button(buttons, "PREVIEW", RefreshPreview);
+        generateButton = Button(buttons, "GENERATE", Generate);
+        var cancelButton = Button(buttons, "CANCEL", dialog.QueueFree);
+        foreach (var button in new[] { previewButton, generateButton, cancelButton })
+        {
+            UIButtonFactory.Apply(button, button == generateButton ? UIButtonStyle.Primary : UIButtonStyle.Secondary);
+            // Use shared button semantics, with briefing-style local colors.
+            var accent = button == generateButton ? ProceduralAccent : ProceduralAccent.Darkened(.28f);
+            var fill = button == generateButton ? new Color("13546e") : new Color("102b40");
+            button.AddThemeFontSizeOverride("font_size", 15);
+            button.AddThemeStyleboxOverride("normal", ProceduralBox(fill, accent, 6, 8));
+            button.AddThemeStyleboxOverride("hover", ProceduralBox(fill.Lightened(.12f), accent.Lightened(.15f), 6, 8));
+            button.AddThemeStyleboxOverride("pressed", ProceduralBox(fill.Darkened(.15f), accent, 6, 8));
+            button.AddThemeStyleboxOverride("disabled", ProceduralBox(new Color("142331"), accent.Darkened(.65f), 6, 8));
+        }
         // Footer is a sibling of the body, never part of either scroll area.
         foreach (var button in new[] { previewButton, generateButton, cancelButton })
         {
-            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            button.CustomMinimumSize = new Vector2(0, 36);
+            button.SizeFlagsHorizontal = wide ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.ExpandFill;
+            button.CustomMinimumSize = new Vector2(wide ? 128 : 0, 36);
             // Moving focus from a SpinBox commits typed values before Preview/Generate.
             button.FocusMode = Control.FocusModeEnum.All;
         }
@@ -240,7 +327,7 @@ public partial class LevelEditor
         };
         cliffDensity.ValueChanged += value =>
         {
-            cliffLabel.Text = $"Cliff density · {(int)value}";
+            cliffLabel.Text = $"{(int)value}";
             Invalidate();
         };
         climate.ItemSelected += _ =>
@@ -334,6 +421,74 @@ public partial class LevelEditor
             if (dirty) Confirm("Discard unsaved changes?", "Opening the generated map replaces this editing session.", OpenGenerated);
             else OpenGenerated();
         }
+    }
+
+    // =========================================================
+    // Local navy/cyan treatment matching LevelBriefing. Do not change the global
+    // theme or style boxes used by the rest of the editor.
+    private static readonly Color ProceduralAccent = new("35cde9");
+
+    private static StyleBoxFlat ProceduralBox(Color fill, Color edge, int padding, int bevel)
+    {
+        var box = UIButtonFactory.Box(fill, edge, padding);
+        box.SetCornerRadiusAll(2);
+        box.CornerRadiusTopLeft = box.CornerRadiusBottomRight = bevel;
+        box.CornerDetail = 1;
+        return box;
+    }
+
+    private static VBoxContainer ProceduralPanel(Control parent, Color fill, Color edge, int padding, int bevel)
+    {
+        var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        panel.AddThemeStyleboxOverride("panel", ProceduralBox(fill, edge, padding, bevel));
+        parent.AddChild(panel);
+        var stack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        stack.AddThemeConstantOverride("separation", 5);
+        panel.AddChild(stack);
+        return stack;
+    }
+
+    private static Theme ProceduralTheme()
+    {
+        var theme = new Theme { DefaultFontSize = 13 };
+        var config = UIMasterConfig.Current;
+        Color ink = new("071521"), fill = new("10283a"), edge = ProceduralAccent.Darkened(.62f);
+        theme.SetStylebox("panel", "AcceptDialog", ProceduralBox(ink, ProceduralAccent.Darkened(.15f), 10, 12));
+        theme.SetColor("title_color", "Window", ProceduralAccent);
+        theme.SetFontSize("title_font_size", "Window", 16);
+        theme.SetColor("font_color", "Label", config.Text);
+        foreach (string type in new[] { "Button", "OptionButton" })
+        {
+            theme.SetStylebox("normal", type, ProceduralBox(fill, edge, 4, 4));
+            theme.SetStylebox("hover", type, ProceduralBox(fill.Lightened(.10f), ProceduralAccent, 4, 4));
+            theme.SetStylebox("pressed", type, ProceduralBox(fill.Darkened(.12f), ProceduralAccent, 4, 4));
+            theme.SetStylebox("disabled", type, ProceduralBox(ink, edge, 4, 4));
+            var focus = ProceduralBox(Colors.Transparent, ProceduralAccent, 4, 4);
+            focus.DrawCenter = false;
+            theme.SetStylebox("focus", type, focus);
+            foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
+                theme.SetColor(state, type, config.Text);
+            theme.SetColor("font_disabled_color", type, config.MutedText);
+        }
+        theme.SetStylebox("normal", "LineEdit", ProceduralBox(ink, edge, 4, 3));
+        var lineFocus = ProceduralBox(Colors.Transparent, ProceduralAccent, 4, 3);
+        lineFocus.DrawCenter = false;
+        theme.SetStylebox("focus", "LineEdit", lineFocus);
+        theme.SetColor("font_color", "LineEdit", config.Text);
+        theme.SetColor("caret_color", "LineEdit", ProceduralAccent);
+        theme.SetColor("selection_color", "LineEdit", new Color("245978"));
+        theme.SetStylebox("panel", "PopupMenu", ProceduralBox(ink, edge, 4, 4));
+        theme.SetStylebox("hover", "PopupMenu", ProceduralBox(fill.Lightened(.12f), edge, 3, 3));
+        theme.SetColor("font_color", "PopupMenu", config.Text);
+        theme.SetColor("font_hover_color", "PopupMenu", config.Text);
+        theme.SetStylebox("slider", "HSlider", ProceduralBox(new Color("234659"), edge, 2, 2));
+        theme.SetStylebox("grabber_area", "HSlider", ProceduralBox(new Color("219fca"), new Color("219fca"), 2, 2));
+        theme.SetStylebox("grabber_area_highlight", "HSlider", ProceduralBox(ProceduralAccent, ProceduralAccent, 2, 2));
+        theme.SetStylebox("scroll", "VScrollBar", ProceduralBox(ink, edge, 2, 2));
+        theme.SetStylebox("grabber", "VScrollBar", ProceduralBox(new Color("265a70"), edge, 3, 3));
+        theme.SetStylebox("grabber_highlight", "VScrollBar", ProceduralBox(new Color("367e97"), ProceduralAccent, 3, 3));
+        theme.SetStylebox("grabber_pressed", "VScrollBar", ProceduralBox(new Color("367e97"), ProceduralAccent, 3, 3));
+        return theme;
     }
 
     // =========================================================
