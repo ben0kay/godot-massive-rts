@@ -47,7 +47,8 @@ public partial class IsometricCamera : Camera3D
         float endScale = Mathf.Max(.1f, settings.EndMapScale);
         float end = Mathf.Clamp(framing * endScale, MinimumZoomSize + 2f, Mathf.Max(MinimumZoomSize + 2f, MaximumZoomSize));
         float start = Mathf.Clamp(end * Mathf.Clamp(settings.StartMapScale / endScale, .05f, .96f), MinimumZoomSize, end - 1f);
-        return Mathf.SmoothStep(start, end, Size);
+        // Wheel steps multiply the zoom, so spread the tilt across those steps evenly.
+        return Mathf.SmoothStep(Mathf.Log(start), Mathf.Log(end), Mathf.Log(Mathf.Max(Size, MinimumZoomSize)));
     }
     public bool ArrowsAlwaysPan { get; set; }
     public bool TopDown { get; set; }

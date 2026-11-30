@@ -25,6 +25,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
     private readonly int[] trailHeads, trailCounts;
     private float trailTimer;
     private bool strategic;
+    private ulong nextIconSyncMs;
     private float iconCullMargin;
     internal int StrategicIconCount { get; private set; }
     private TerrainHeightField lastTerrain;
@@ -188,6 +189,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
         }
         iconCullMargin = margin;
         strategic = next;
+        nextIconSyncMs = 0;
         if (strategic) exhaust?.SuspendRendering();
         foreach (var (unit, batch) in aircraft)
         {
@@ -201,6 +203,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
     internal void Sync(AirSquadron.Fighter[] fighters, TerrainHeightField terrain)
     {
         lastTerrain = terrain;
+        if (strategic && !StrategicViewSettings.Current.TrySampleIcons(ref nextIconSyncMs)) return;
         StrategicIconCount = 0;
         foreach (var batch in aircraft.Values) batch.Visible = 0;
         streaks.ClearSurfaces();

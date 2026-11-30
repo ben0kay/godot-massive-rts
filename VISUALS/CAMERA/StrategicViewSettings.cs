@@ -10,9 +10,19 @@ public partial class StrategicViewSettings : Resource
 {
     [Export] public bool EnableAutomaticOverhead { get; set; } = true;
     [Export] public bool EnableStrategicIcons { get; set; } = true;
-    [Export(PropertyHint.Range, "0.1,2,0.01")] public float StartMapScale { get; set; } = .72f;
+    [Export(PropertyHint.Range, "0.1,2,0.01")] public float StartMapScale { get; set; } = .42f;
     [Export(PropertyHint.Range, "0.1,2,0.01")] public float EndMapScale { get; set; } = 1.15f;
     [ExportGroup("Strategic Icons")]
+    [Export(PropertyHint.Range, "5,60,1")] public int IconUpdatesPerSecond { get; set; } = 20;
+
+    internal bool TrySampleIcons(ref ulong nextSampleMs)
+    {
+        int rate = Mathf.Clamp(IconUpdatesPerSecond, 5, 60);
+        ulong now = Time.GetTicksMsec();
+        if (rate < 60 && now < nextSampleMs) return false;
+        nextSampleMs = now + (ulong)(1000 / rate);
+        return true;
+    }
     [Export(PropertyHint.Range, "0.25,3,0.05")] public float IconScale { get; set; } = 1f;
     [Export(PropertyHint.Range, "0,4,0.1")] public float IconOutlinePixels { get; set; } = 1.2f;
     [Export(PropertyHint.Range, "3,64,1")] public float MinimumIconPixels { get; set; } = 6f;

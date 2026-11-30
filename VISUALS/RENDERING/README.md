@@ -58,7 +58,7 @@ Only the standard Tank opts in. Live batches swap shared mesh references while r
 
 ### Strategic view
 
-In a supported battlefield, zoom out to tilt the orthographic camera smoothly to overhead. Scroll back in to restore the authored angle. The transition defaults to 72–115% of the map extent, adjusted for viewport aspect and clamped to the allowed zoom. Edit `StrategicViewSettings.tres` to tune the band or disable automatic camera tilt or icons independently. The editor's manual top-down toggle and FreeRoam keep their own behavior.
+In a supported battlefield, zoom out to tilt the orthographic camera smoothly to overhead. Scroll back in to restore the authored angle. The transition defaults to 42–115% of the map extent, adjusted for viewport aspect and clamped to the allowed zoom. Edit `StrategicViewSettings.tres` to tune the band or disable automatic camera tilt or icons independently. The editor's manual top-down toggle and FreeRoam keep their own behavior.
 
 Extreme zoom swaps the live army and aircraft batches to role symbols, flattens trees and rocks, and shows faction markers for tower batches and Citadels. The army shader retains the dense-forest concealment pattern. Mine slots do not get markers. Existing terrain and crossings remain visible. Reserve entry batches retain their clipping shader and switch when their units join the live army.
 
@@ -67,3 +67,5 @@ Benchmark **Rendering → Strategic View** and Test Clash **DEBUG → Rendering 
 ### Strategic icon artwork and size
 
 Strategic unit icons use a single unlit surface per batch with a dark border and optional internal markings. Icon size is measured in viewport pixels, with a configurable scale, outline thickness and limits. The optional density policy reduces ground icon size using the existing live count. See [strategic icon authoring](../authoring.md#adding-a-strategic-unit-icon) for the four reference icons and stable-ID registration.
+
+Ground and aircraft icons refresh their transforms at up to 20 Hz by default. Tune `IconUpdatesPerSecond` in `StrategicViewSettings.tres`. The normal 3D render paths use their usual update cadence.

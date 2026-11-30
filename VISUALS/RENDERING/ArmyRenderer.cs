@@ -18,6 +18,7 @@ public partial class ArmyRenderer : Node3D
     private Mesh[] batchShapes;
     private Mesh[] activeBatchShapes;
     private bool strategic;
+    private ulong nextIconSyncMs;
     private float iconCullMargin;
     internal float StrategicDensityScale { get; private set; } = 1f;
     internal int StrategicIconCount => strategic ? InstanceCount : 0;
@@ -47,6 +48,7 @@ public partial class ArmyRenderer : Node3D
         iconCullMargin = margin;
         StrategicDensityScale = density;
         strategic = next;
+        nextIconSyncMs = 0;
         if (strategic && hexagonHeadlights != null) hexagonHeadlights.VisibleInstanceCount = 0;
         for (int batch = 0; batch < batches.Length; batch++)
         {
@@ -959,6 +961,10 @@ public partial class ArmyRenderer : Node3D
 
     public void Sync(float blend = 1f)
     {
+        DenseUploads = SparseUploads = ChangedWrites = 0;
+        UploadMilliseconds = 0;
+        // Keep Dirty entries pending until the next icon sample, including spawns and deaths.
+        if (strategic && !StrategicViewSettings.Current.TrySampleIcons(ref nextIconSyncMs)) return;
         poseBlend = blend;
         HasInterpolatedMotion = false;
         HasInfantryWalkMotion = false;
@@ -1001,7 +1007,6 @@ public partial class ArmyRenderer : Node3D
         SyncGroundAuras();
         if (!strategic) SyncHexagonHeadlights();
         SyncShieldShells();
-        DenseUploads = SparseUploads = ChangedWrites = 0;
         long uploadStart = Stopwatch.GetTimestamp();
         for (int b = 0; b < batches.Length; b++) Upload(b);
         UploadMilliseconds = Stopwatch.GetElapsedTime(uploadStart).TotalMilliseconds;

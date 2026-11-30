@@ -1183,3 +1183,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Campaign HQ/Army UI: Applied shared UI-FX1 frames, navigation/mission buttons, faction-blue owned roster cards and recruitment row/slider cosmetics. Preserved selection, purchases, unlocks and save behavior; source reviewed, Godot build/visual validation pending.
 
 - 2026-11-30 — STRATEGIC-VIEW3: Added outlined, screen-space tactical icons, stable-ID artwork registration and live sizing controls for strategic view. Owner visual and performance validation pending.
+
+- 2026-11-30 — Strategic view: Sample ground and air icon transforms at up to 20 Hz and spread overhead tilt across a wider zoom band.
