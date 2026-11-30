@@ -27,7 +27,9 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var config = UIMasterConfig.Current;
-        var background = new ColorRect { Color = config.Background, MouseFilter = MouseFilterEnum.Ignore };
+        var cosmetics = SciFiUIConfig.Current;
+        var background = new ColorRect { Color = cosmetics.EnableSciFiEffects ? new Color("050e18") : config.Background,
+            MouseFilter = MouseFilterEnum.Ignore };
         AddChild(background);
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var margin = new MarginContainer();
@@ -42,10 +44,13 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         var header = new PanelContainer();
         header.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
         body.AddChild(header);
+        LevelBriefing.AttachBriefingFrame(header, SciFiFrameStyle.Window, cosmetics.BorderColor, extendGlow: true);
         var headerContent = new VBoxContainer();
         header.AddChild(headerContent);
         var title = MenuLayout.Label("Campaign HQ");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
+        if (cosmetics.EnableSciFiEffects)
+            title.AddThemeColorOverride("font_color", cosmetics.BorderColor);
         headerContent.AddChild(title);
         summary = MenuLayout.Label("", muted: true);
         headerContent.AddChild(summary);
@@ -62,11 +67,13 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             tab.ButtonGroup = tabGroup;
             tab.Disabled = true;
             tabs.AddChild(tab);
+            SciFiUI.StyleButton(tab, SciFiButtonStyle.Secondary);
         }
 
         var researchTab = UIButtonFactory.Create("Research · Coming soon", () => { });
         researchTab.Disabled = true;
         tabs.AddChild(researchTab);
+        SciFiUI.StyleButton(researchTab, SciFiButtonStyle.Secondary);
 
         var pages = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddChild(pages);
@@ -76,6 +83,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         status.Hide();
         var back = UIButtonFactory.Create("Back to Main", Back);
         body.AddChild(back);
+        SciFiUI.StyleButton(back, SciFiButtonStyle.Secondary);
         back.GrabFocus();
 
         Run(() =>
@@ -93,7 +101,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             armyPage.AddThemeConstantOverride("separation", 8);
             pages.AddChild(armyPage);
             (rosterRows, rosterTotal, rosterEmpty) = LevelBriefing.BuildRoster(armyPage,
-                "OWNED ROSTER", Factions.Color(Factions.Blue), scrollRoster: true);
+                "OWNED ROSTER", Factions.Color(Factions.Blue), scrollRoster: true, sciFi: true);
             rosterScroll = rosterRows.GetParent<ScrollContainer>();
             rosterEmpty.Text = "No troops owned yet. Recruit below to build your army.";
             armyPage.Resized += FitRoster;
@@ -134,7 +142,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         {
             var unit = recruitment.FindUnit(entry.Key);
             if (unit != null)
-                LevelBriefing.AddRosterChip(rosterRows, unit, entry.Value, Factions.Color(Factions.Blue), detailed: true);
+                LevelBriefing.AddRosterChip(rosterRows, unit, entry.Value, Factions.Color(Factions.Blue), detailed: true, sciFi: true);
             else
             {
                 var tile = new PanelContainer { CustomMinimumSize = new Vector2(176, 46), TooltipText = entry.Key };
@@ -143,6 +151,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
                 label.ClipText = true;
                 tile.AddChild(label);
                 rosterRows.AddChild(tile);
+                LevelBriefing.AttachBriefingFrame(tile, SciFiFrameStyle.Card, Factions.Color(Factions.Blue));
             }
         }
         FitRoster();

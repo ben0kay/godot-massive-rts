@@ -1179,3 +1179,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Fixed ground splats and crumble fragments ignoring night exposure; both now use the shared battlefield surface lighting multiplier, with the splat shader extracted to GroundSplat.gdshader. Existing fades, batches and budgets unchanged. Source reviewed; owner Godot visual validation pending.
 
 - 2026-11-30 — Skirmish briefing UI: Opted the existing pre-deployment panels, faction rosters, purchase rows/sliders and Back/Deploy buttons into UI-FX1. Preserved faction tints, layout, budget/transfer logic and other menus' default styles. Source reviewed; Godot build/visual validation pending.
+
+- 2026-11-30 — Campaign HQ/Army UI: Applied shared UI-FX1 frames, navigation/mission buttons, faction-blue owned roster cards and recruitment row/slider cosmetics. Preserved selection, purchases, unlocks and save behavior; source reviewed, Godot build/visual validation pending.

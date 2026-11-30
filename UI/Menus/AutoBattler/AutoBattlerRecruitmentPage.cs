@@ -21,7 +21,7 @@ internal sealed partial class AutoBattlerRecruitmentPage : VBoxContainer
     {
         this.recruitment = recruitment;
         AddThemeConstantOverride("separation", 6);
-        var content = LevelBriefing.BriefingPanel(this, new Color("35cde9"));
+        var content = LevelBriefing.BriefingPanel(this, new Color("35cde9"), sciFi: true, extendGlow: true);
         content.GetParent<Control>().SizeFlagsVertical = SizeFlags.ExpandFill;
         var heading = new HBoxContainer();
         content.AddChild(heading);
@@ -56,8 +56,9 @@ internal sealed partial class AutoBattlerRecruitmentPage : VBoxContainer
         footer.AddChild(totals);
         var clear = UIButtonFactory.Create("Clear", () => { ClearSelection(); RefreshSummary(); }, UIButtonStyle.Compact);
         footer.AddChild(clear);
+        SciFiUI.StyleButton(clear, SciFiButtonStyle.Compact);
         recruit = UIButtonFactory.Create("Recruit", () => buy(new Dictionary<string, int>(selection)), UIButtonStyle.Primary);
-        LevelBriefing.StyleBriefingButton(recruit, true);
+        LevelBriefing.StyleBriefingButton(recruit, true, sciFi: true);
         recruit.Disabled = true;
         footer.AddChild(recruit);
     }
@@ -74,7 +75,7 @@ internal sealed partial class AutoBattlerRecruitmentPage : VBoxContainer
 
     private void AddRow(Container list, string id, UnitDefinition unit, string name, string role, int price, string unavailable)
     {
-        var (_, slider, count, cost, unitPrice) = LevelBriefing.AddArmyOfferRow(list, unit, name, role, price, unavailable, 0);
+        var (_, slider, count, cost, unitPrice) = LevelBriefing.AddArmyOfferRow(list, unit, name, role, price, unavailable, 0, sciFi: true);
         if (slider == null) return;
         var row = new Row(id, price, slider, count, cost, unitPrice);
         rows.Add(row);

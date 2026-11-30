@@ -11,13 +11,25 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         Func<string, string, bool> isComplete, Action<string, string> brief)
     {
         var config = UIMasterConfig.Current;
+        var cosmetics = SciFiUIConfig.Current;
         SizeFlagsVertical = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", config.Spacing);
 
         var sidebar = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f };
-        AddChild(sidebar);
-        sidebar.AddChild(MenuLayout.Label("Operations", muted: true));
+        if (cosmetics.EnableSciFiEffects)
+        {
+            var operations = LevelBriefing.BriefingPanel(this, cosmetics.BorderColor, sciFi: true);
+            var operationsFrame = operations.GetParent<Control>();
+            operationsFrame.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            operationsFrame.SizeFlagsStretchRatio = 1f;
+            sidebar.SizeFlagsVertical = SizeFlags.ExpandFill;
+            operations.AddChild(sidebar);
+        }
+        else AddChild(sidebar);
+        var operationsTitle = MenuLayout.Label("Operations", muted: true);
+        if (cosmetics.EnableSciFiEffects) operationsTitle.AddThemeColorOverride("font_color", cosmetics.BorderColor);
+        sidebar.AddChild(operationsTitle);
         var list = MenuLayout.ScrollList(sidebar, expand: true);
         var panel = new PanelContainer
         {
@@ -26,11 +38,14 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         };
         panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
         AddChild(panel);
+        LevelBriefing.AttachBriefingFrame(panel, SciFiFrameStyle.Panel, cosmetics.BorderColor, extendGlow: true);
 
         var detail = new VBoxContainer();
         detail.AddThemeConstantOverride("separation", config.Spacing);
         panel.AddChild(detail);
-        detail.AddChild(MenuLayout.Label("Command Briefing", muted: true));
+        var briefingTitle = MenuLayout.Label("Command Briefing", muted: true);
+        if (cosmetics.EnableSciFiEffects) briefingTitle.AddThemeColorOverride("font_color", cosmetics.BorderColor);
+        detail.AddChild(briefingTitle);
         var title = MenuLayout.Label("");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
         detail.AddChild(title);
@@ -43,7 +58,18 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         message.AddChild(description);
 
         var preview = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        detail.AddChild(preview);
+        if (cosmetics.EnableSciFiEffects)
+        {
+            // Keep the frame outside the preview content, which is rebuilt when
+            // selecting a mission. Never clear the shared decoration with the map.
+            var previewHost = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            var previewBox = UIButtonFactory.Box(new Color("071725"), cosmetics.BorderColor, 7);
+            previewHost.AddThemeStyleboxOverride("panel", previewBox);
+            detail.AddChild(previewHost);
+            LevelBriefing.AttachBriefingFrame(previewHost, SciFiFrameStyle.Preview, cosmetics.BorderColor);
+            previewHost.AddChild(preview);
+        }
+        else detail.AddChild(preview);
         var objective = MenuLayout.Label("");
         detail.AddChild(objective);
         var intel = MenuLayout.Label("", muted: true);
@@ -64,6 +90,7 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         int selected = -1;
         var briefing = UIButtonFactory.Create("Mission Briefing", OpenBriefing, UIButtonStyle.Primary);
         detail.AddChild(briefing);
+        SciFiUI.StyleButton(briefing, SciFiButtonStyle.Primary);
         briefing.Disabled = true;
 
         if (entries.Length == 0)
@@ -89,6 +116,10 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
             button.CustomMinimumSize = new Vector2(0, 58);
             buttons[i] = button;
             list.AddChild(button);
+            // Locked missions remain selectable for inspection, not disabled.
+            // The native toggle state highlights the currently selected mission.
+            SciFiUI.StyleButton(button, i == next ? SciFiButtonStyle.Primary : SciFiButtonStyle.Secondary,
+                accent: entry.Available ? (Color?)null : config.MutedText.Darkened(.30f));
         }
         int availableIndex = Array.FindIndex(entries, entry => entry.Available);
         Select(next >= 0 ? next : Mathf.Max(0, availableIndex));

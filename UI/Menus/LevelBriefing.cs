@@ -596,7 +596,7 @@ public partial class LevelBriefing : Control
         box.BorderColor = Colors.Transparent;
     }
 
-    private static void AttachBriefingFrame(PanelContainer host, SciFiFrameStyle preset, Color accent, bool extendGlow = false)
+    internal static void AttachBriefingFrame(PanelContainer host, SciFiFrameStyle preset, Color accent, bool extendGlow = false)
     {
         if (!SciFiUIConfig.Current.EnableSciFiEffects) return;
         if (host.GetThemeStylebox("panel") is StyleBoxFlat original)
