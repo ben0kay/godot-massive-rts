@@ -53,6 +53,12 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 ### Environmental bombardment
 - **Proposal** — Mark an area that receives periodic telegraphed explosions or other hazards during a battle. Use existing projectile/splash/effect budgets and deterministic scenario timings.
 - **Goal** — Make dangerous approaches and timed events possible without scripted per-unit work.
+- **Mission priority (proposal):** Paint or select a zone with authored start/end times, strike cadence, optional warning and intensity. Use a bounded seeded sequence of off-map artillery impacts, independent of living artillery units; neutral damage to either faction is a proposed default. Reuse existing artillery flight/impact, damage and effect pools. No per-unit scripting.
+
+### Passive environmental hazards and modifiers
+- **Proposal** — Toxic gas pockets gradually damage exposed infantry (heavy armor may have reduced vulnerability); battlefield fires damage units crossing burning areas. Reuse shared timed area damage and damage-type resistance rules.
+- **Proposal** — Heavy fog reduces detection range; heavy rain slows ground movement; electrical storms produce occasional localized electric damage; wind adds slight artillery dispersion; sandstorms reduce ranged effectiveness; electromagnetic interference weakens shields; rolling smoke clouds temporarily obstruct direct LOS. Keep these optional level settings with bounded updates and no new player controls.
+- **Notes** — Keep modifiers data-driven, define overlap/stacking rules before coding, and retain unchanged defaults for existing maps. Concealed faction-owned mines belong in [structures and defenses](structures-and-defenses.md#concealed-proximity-mines-mine1).
 
 ### Future geothermal and trench refinements
 - **Status** — GEO1 and TRENCH1 are source implemented. Keep neutral tier-scaled launch, bounded eruption updates, terrain-based trench access and concealment as existing foundations. Further balance or access changes require owner approval; inspect live behavior before editing.

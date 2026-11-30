@@ -16,6 +16,12 @@ Procedural terrain generation and authoring tools now live in [level editor](lev
 - **Moving capture zones:** Later optional objective requiring armies to advance toward changing positions. Avoid automatic hard-coded mode changes.
 - **Scripted hazards:** Author bombardment locations and event timing via the editor; see [gameplay mechanics](gameplay-mechanics.md#environmental-bombardment).
 
+### Additional mission objectives and evolving battlefields
+
+- **Proposals** — Autonomous convoy escort; breakthrough (a specified share of troops reaches an exit); relief of an isolated garrison; evacuation cover; timed demolition/sabotage of an experimental weapon or several generators; multi-front arrivals; and automatic capture zones based on friendly presence. Reuse existing survival, reinforcement, and objective systems where possible; preserve standard battle victory rules unless explicitly authored otherwise.
+- **Proposals** — Timed fortress gate opening, reserves emerging from bunkers, reactor destruction/explosion, generator-linked shield failure, night-to-dawn lighting transition, scheduled artillery bombardment and industrial structures leaving battlefield wreckage. Use bounded one-shot time or event triggers and existing effects; avoid a separate scripting engine initially.
+- **Priority for future discussion:** concealed defense minefields and mission-authored [artillery bombardment zones](gameplay-mechanics.md#environmental-bombardment). Both should enhance autonomous mass warfare, not require extra micromanagement.
+
 ## Example skirmishes
 
 | Scenario | Mode | Concept |

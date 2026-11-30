@@ -44,6 +44,8 @@ Add a level-local Environment section with lighting, ambient color, fog and weat
 ## Scenario authoring
 Add optional event triggers, guard zones, patrols, starting conditions and objective metadata only after agreement on scenario behavior. See [maps and modes](maps-and-modes.md#scenario-events-and-objectives). Reuse current level rules and reserve authoring.
 
+- **Proposals:** Paint faction-owned concealed mines from Defenses with explicit editor-only placement markers, and author mission bombardment zones with area, timing and intensity. Reuse existing painting/selection, undo/redo and persistence; keep mine locations concealed from the opposing player's normal battle and briefing view. See [mine design](structures-and-defenses.md#concealed-proximity-mines-mine1) and [environmental bombardment](gameplay-mechanics.md#environmental-bombardment).
+
 ## Generator follow-up priorities
 - Add supported biomes and layouts (Fortress Basin, Twin Plateaus, later Archipelago); use existing terrain data and safe layout constraints.
 - Automatic bridge placement with valid bank connection, sufficient width for relevant tiers and bounded connectivity validation.

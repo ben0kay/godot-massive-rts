@@ -38,7 +38,7 @@ Stationary defenses, fortifications, utility buildings and strategic objects. Al
 
 ### Power and communications stations
 - **Proposal** — Destroy a power station to disable linked towers or shield generators; communications stations extend nearby friendly detection range, without necessarily extending attack range. Explicit links and bounded support updates; avoid global per-unit scans.
-- **Goal** — Give Offense battles meaningful secondary targets.
+- **Goal** — Give Offense battles meaningful secondary targets. An optional communications variant could grant a local attack-range or attack-cadence bonus instead of detection; do not assume these bonuses stack.
 
 ### Field repair station
 - **Proposal** — Slowly restore HP of nearby friendly mechanical units, capped and non-stacking. Decide mechanical eligibility, combat healing, range and rate.
@@ -46,7 +46,14 @@ Stationary defenses, fortifications, utility buildings and strategic objects. Al
 
 ### Volatile storage tanks
 - **Proposal** — Neutral destructible fuel/energy containers damage nearby units of either faction when destroyed, using existing bounded splash and pooled effects. Clarify whether units deliberately target them.
-- **Goal** — Make industrial battlefields tactically interactive.
+- **Goal** — Make industrial battlefields tactically interactive. Optional bounded chain reactions and temporary ground fires are later extensions, using shared damage and fire effects.
+
+### Concealed proximity mines (MINE1)
+
+- **Proposal — owner interested; not approved for implementation.** Add a faction-owned defense in the Level Editor Defenses palette. The author can paint individual mines or minefield patterns for Red or other factions. Show clear placement markers in the editor; during opposing-player gameplay use only a very faint ground blemish, not a visible faction icon or range ring.
+- **Initial game rules:** A hostile ground unit entering a small trigger radius starts a short, approximately 0.5-second game timer. The mine then resolves one local area-damage event and is consumed. Proposed defaults: ignore allied units and aircraft, keep mines passable, and do not make ordinary autonomous units target unrevealed mines. Exact trigger radius, blast radius, damage, tier eligibility and shielding are open balance decisions.
+- **Goal:** Add finite defensive hazards, especially for authored Missions, without new player orders or route planning.
+- **Notes:** Reuse defense authoring, stable faction IDs, the fixed-step simulation, bounded spatial queries, existing damage and pooled impact effects. A triggered mine remains committed even if the initiating unit leaves the area (proposed). No per-mine physics bodies or independent timers; reveal editor-owned data only where appropriate, including minimap/briefing behavior. Consumed mines reset on replay. Future detector/scout units could automatically reveal hostile mines and allow eligible attacks or a dedicated clearance unit; defer detection, clearance and dynamic avoidance to separate approval. See [Level Editor authoring](level-editor.md#scenario-authoring).
 
 ### Heavy proximity mines
 - **Proposal** — A game-only defensive trap that triggers on Tier 3+ ground units, ignoring lighter infantry. Use existing trap lifecycle and bounded spatial queries; define cooldown/consumption and friendly behavior.
