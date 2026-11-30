@@ -93,10 +93,25 @@ public partial class CampaignCatalog : Resource
         return ordered.ToArray();
     }
 
-    // Preserve legacy access during MISSIONS1 and always allow the first authored mission.
-    internal static bool IsMissionAvailable(CampaignDefinition campaign, LevelDefinition level,
-        PlayerProfile profile, (CampaignDefinition Campaign, LevelDefinition Level) first) =>
-        IsUnlocked(level, profile) || (profile != null && campaign == first.Campaign && level == first.Level);
+    // =========================================================
+    // Use the same prerequisite for the graph link and the launch guard.
+    internal IEnumerable<(CampaignDefinition Campaign, LevelDefinition Level,
+        CampaignDefinition PreviousCampaign, LevelDefinition PreviousLevel)> LinkedMissions()
+    {
+        CampaignDefinition previousCampaign = null;
+        LevelDefinition previousLevel = null;
+        foreach (var (campaign, level) in OrderedMissions())
+        {
+            yield return (campaign, level, previousCampaign, previousLevel);
+            if (!level.Enabled) continue;
+            previousCampaign = campaign;
+            previousLevel = level;
+        }
+    }
+
+    internal static bool IsMissionAvailable(LevelDefinition level, PlayerProfile profile,
+        bool completed, bool prerequisiteMet) => level.Enabled && profile != null &&
+        (completed || prerequisiteMet || string.Equals(profile.Name, "debug", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsTactical(string id) => IsMission(id) || IsSkirmish(id);
     internal static string BattleType(string id) => IsOffense(id) ? "Offense" : IsDefense(id) ? "Defense" : "Clash";

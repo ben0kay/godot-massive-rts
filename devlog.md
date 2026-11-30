@@ -1187,3 +1187,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Strategic view: Sample ground and air icon transforms at up to 20 Hz and spread overhead tilt across a wider zoom band.
 
 - 2026-11-30 — Forest fall visuals: Added deterministic per-tree fall-direction variation of ±5 degrees, preserving fall timing, mesh alignment and crush behavior. Source reviewed; visual validation pending.
+
+- 2026-11-30 — MISSIONS-TREE1: Added a reusable pannable hex graph, a dedicated Missions tab with intel and briefing access, and persistent victory-based prerequisite unlocks. Owner validation pending.

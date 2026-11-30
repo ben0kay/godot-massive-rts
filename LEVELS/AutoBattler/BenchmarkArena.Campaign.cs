@@ -58,6 +58,15 @@ public partial class BenchmarkArena
         if (steps == 0 || autoBattlerPlaytestMap == null) return;
         tacticalHud?.SetClock(AutoBattlerElapsedSeconds);
         if (campaignBattleRunning) missionDialogue?.AdvanceClock(AutoBattlerElapsedSeconds);
+        if (victory && campaignSession != null)
+        {
+            try { campaignSession.CompleteCurrentLevel(true); }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or
+                InvalidOperationException or ArgumentException)
+            {
+                detail += $"\nMission completion could not be saved: {error.Message}";
+            }
+        }
         int seconds = (int)AutoBattlerElapsedSeconds;
         if (autoBattlerClock != null && seconds != (int)((autoBattlerElapsedTicks - steps) * (double)Config.TickSeconds))
             TacticalHudStyle.Set(autoBattlerClock, $"{seconds / 60:00}:{seconds % 60:00}");
@@ -73,8 +82,12 @@ public partial class BenchmarkArena
     private bool IsBudgetSkirmish => !IsEditorClashTest && CampaignCatalog.IsSkirmish(battleCampaignId) &&
         autoBattlerPlaytestMap?.AutoBattlerRules?.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
 
-    internal void ConfigureCampaignBattle(CommandSandbox map, AutoBattlerCampaignState roster, string campaignId)
+    private LevelSession campaignSession;
+
+    internal void ConfigureCampaignBattle(CommandSandbox map, AutoBattlerCampaignState roster, string campaignId,
+        LevelSession session = null)
     {
+        campaignSession = session;
         campaignRoster = roster;
         battleCampaignId = campaignId;
         ConfigureAutoBattlerPlaytest(map);

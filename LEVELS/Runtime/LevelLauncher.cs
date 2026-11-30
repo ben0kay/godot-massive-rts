@@ -84,7 +84,8 @@ internal static class LevelLauncher
             }
             state = new AutoBattlerCampaignState { OwnedUnits = roster };
         }
-        arena.ConfigureCampaignBattle(map, state, campaignId);
+        arena.ConfigureCampaignBattle(map, state, campaignId,
+            CampaignCatalog.IsMission(campaignId) ? new LevelSession(profileId, campaignId, level.Id) : null);
         MenuNavigation.Change(source, arena);
     }
 
@@ -101,9 +102,18 @@ internal static class LevelLauncher
         var level = campaign.Levels.FirstOrDefault(entry => entry.Id == levelId);
         if (level == null || !level.Enabled)
             throw new InvalidOperationException("This level is unavailable or locked.");
-        bool available = CampaignCatalog.IsMission(campaignId)
-            ? CampaignCatalog.IsMissionAvailable(campaign, level, profile, catalog.OrderedMissions().FirstOrDefault(entry => entry.Level.Enabled))
-            : CampaignCatalog.IsSkirmish(campaignId) || CampaignCatalog.IsUnlocked(level, profile);
+        bool available;
+        if (CampaignCatalog.IsMission(campaignId))
+        {
+            var link = catalog.LinkedMissions().First(entry => entry.Campaign == campaign && entry.Level == level);
+            var progress = CampaignProgressStore.Load(profile.Id, out _);
+            var army = AutoBattlerCampaignStore.Open(profile.Id, out _);
+            bool Complete(string id, string mission) => progress.IsComplete(id, mission) ||
+                (id == AutoBattlerCampaignStore.CampaignId && army.CompletedLevelIds.Contains(mission));
+            available = CampaignCatalog.IsMissionAvailable(level, profile, Complete(campaignId, levelId),
+                link.PreviousLevel == null || Complete(link.PreviousCampaign.Id, link.PreviousLevel.Id));
+        }
+        else available = CampaignCatalog.IsSkirmish(campaignId) || CampaignCatalog.IsUnlocked(level, profile);
         if (!available)
             throw new InvalidOperationException("This level is unavailable or locked.");
         return (catalog, campaign, level, profile);

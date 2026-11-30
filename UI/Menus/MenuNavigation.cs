@@ -26,7 +26,7 @@ internal static class MenuNavigation
         if (!source.IsInsideTree()) return;
         if (CampaignCatalog.IsMission(campaignId))
         {
-            OpenHeadquarters(source);
+            OpenHeadquarters(source, missions: true);
             return;
         }
 
@@ -43,8 +43,8 @@ internal static class MenuNavigation
         Open(source, Main);
     }
 
-    public static void OpenHeadquarters(Node source, bool recruitment = false) =>
-        Change(source, new AutoBattlerCampaignHeadquarters { OpenRecruitment = recruitment });
+    public static void OpenHeadquarters(Node source, bool recruitment = false, bool missions = false) =>
+        Change(source, new AutoBattlerCampaignHeadquarters { OpenRecruitment = recruitment, OpenMissions = missions });
 
     // =========================================================
     // Surface missing or invalid references before touching the active scene.

@@ -10,17 +10,18 @@ namespace MassiveRts;
 internal sealed partial class AutoBattlerCampaignHeadquarters : Control
 {
     internal bool OpenRecruitment { get; init; }
+    internal bool OpenMissions { get; init; }
     private PlayerProfile profile;
     private AutoBattlerCampaignState state;
     private AutoBattlerRecruitment recruitment;
     private Label summary, status;
-    private enum Page { Headquarters, Army }
-    private Button levelsTab, armyTab;
+    private enum Page { Headquarters, Missions, Army }
+    private Button headquartersTab, missionsTab, armyTab;
     private VBoxContainer armyPage;
     private HFlowContainer rosterRows;
     private Label rosterTotal, rosterEmpty;
     private ScrollContainer rosterScroll;
-    private Control levelsPage;
+    private Control headquartersPage, missionsPage;
     private AutoBattlerRecruitmentPage recruitmentPage;
 
     public override void _Ready()
@@ -58,10 +59,11 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         var tabs = new HBoxContainer();
         tabs.AddThemeConstantOverride("separation", config.Spacing);
         body.AddChild(tabs);
-        levelsTab = UIButtonFactory.Create("Headquarters", () => SelectPage(Page.Headquarters), UIButtonStyle.Primary);
+        headquartersTab = UIButtonFactory.Create("Headquarters", () => SelectPage(Page.Headquarters), UIButtonStyle.Primary);
+        missionsTab = UIButtonFactory.Create("Missions", () => SelectPage(Page.Missions));
         armyTab = UIButtonFactory.Create("Army", () => SelectPage(Page.Army));
         var tabGroup = new ButtonGroup();
-        foreach (var tab in new[] { levelsTab, armyTab })
+        foreach (var tab in new[] { headquartersTab, missionsTab, armyTab })
         {
             tab.ToggleMode = true;
             tab.ButtonGroup = tabGroup;
@@ -92,11 +94,13 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             recruitment = new AutoBattlerRecruitment();
             state = AutoBattlerCampaignStore.Open(profile.Id, out bool recovered);
             var legacy = CampaignProgressStore.Load(profile.Id, out bool legacyRecovered);
-            levelsPage = new AutoBattlerCampaignLevelPicker(CampaignCatalog.Load(), profile,
+            headquartersPage = BuildHeadquarters(() => SelectPage(Page.Missions), () => SelectPage(Page.Army));
+            pages.AddChild(headquartersPage);
+            missionsPage = new AutoBattlerCampaignLevelPicker(CampaignCatalog.Load(), profile,
                 (campaignId, levelId) => legacy.IsComplete(campaignId, levelId) ||
                     (campaignId == AutoBattlerCampaignStore.CampaignId && state.CompletedLevelIds.Contains(levelId)),
                 (campaignId, levelId) => Run(() => LevelLauncher.Brief(this, campaignId, levelId)));
-            pages.AddChild(levelsPage);
+            pages.AddChild(missionsPage);
             armyPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
             armyPage.AddThemeConstantOverride("separation", 8);
             pages.AddChild(armyPage);
@@ -109,18 +113,32 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             recruitmentPage.SizeFlagsVertical = SizeFlags.ExpandFill;
             armyPage.AddChild(recruitmentPage);
             Refresh();
-            levelsTab.Disabled = armyTab.Disabled = false;
-            SelectPage(OpenRecruitment ? Page.Army : Page.Headquarters);
-            (OpenRecruitment ? armyTab : levelsTab).GrabFocus();
+            headquartersTab.Disabled = missionsTab.Disabled = armyTab.Disabled = false;
+            SelectPage(OpenRecruitment ? Page.Army : OpenMissions ? Page.Missions : Page.Headquarters);
+            (OpenRecruitment ? armyTab : OpenMissions ? missionsTab : headquartersTab).GrabFocus();
             if (recovered || legacyRecovered) Report("Recovered campaign data from the previous backup.");
         });
     }
 
+    private static Control BuildHeadquarters(Action openMissions, Action openArmy)
+    {
+        var panel = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
+        LevelBriefing.AttachBriefingFrame(panel, SciFiFrameStyle.Panel, SciFiUIConfig.Current.BorderColor);
+        var actions = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        panel.AddChild(actions);
+        actions.AddChild(UIButtonFactory.CreateSciFi("View Missions", openMissions, SciFiButtonStyle.Primary));
+        actions.AddChild(UIButtonFactory.CreateSciFi("Manage Army", openArmy, SciFiButtonStyle.Secondary));
+        return panel;
+    }
+
     private void SelectPage(Page page)
     {
-        levelsPage.Visible = page == Page.Headquarters;
+        headquartersPage.Visible = page == Page.Headquarters;
+        missionsPage.Visible = page == Page.Missions;
         armyPage.Visible = page == Page.Army;
-        levelsTab.SetPressedNoSignal(page == Page.Headquarters);
+        headquartersTab.SetPressedNoSignal(page == Page.Headquarters);
+        missionsTab.SetPressedNoSignal(page == Page.Missions);
         armyTab.SetPressedNoSignal(page == Page.Army);
         if (page == Page.Army) FitRoster();
     }
