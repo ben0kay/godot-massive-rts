@@ -341,7 +341,7 @@ public partial class UnitEditorPanel
 
         ResistanceFields(() => defense.DamageResistancePercent, value => defense.DamageResistancePercent = value);
 
-        bool aa = AntiAirTowerMeshes.Variant(defense.Id) > 0;
+        bool aa = defense.AirMissileMagazine > 0;
         if (aa) Section("Guided anti-air");
         else AbilitySection("Static defense", nameof(defense.AttacksSoldiers), defense.AttacksSoldiers,
             value => defense.AttacksSoldiers = value, () => true, () => defense.AttacksSoldiers);

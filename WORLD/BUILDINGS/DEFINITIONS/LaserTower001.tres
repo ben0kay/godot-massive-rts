@@ -2,6 +2,11 @@
 
 [ext_resource type="Script" uid="uid://cpsyeivmu3hai" path="res://WORLD/BUILDINGS/DEFINITIONS/BuildingDefinition.cs" id="1"]
 
+[ext_resource type="Script" path="res://WORLD/BUILDINGS/RENDERING/RailgunBuildingVisual.cs" id="visual"]
+
+[sub_resource type="Resource" id="VisualProvider"]
+script = ExtResource("visual")
+
 [resource]
 script = ExtResource("1")
 Id = "laser_tower_001"
@@ -15,3 +20,6 @@ BurningEnabled = true
 ShotsPerSecond = 0.25
 TurretDegreesPerSecond = 45.0
 BeamSeconds = 3.0
+VisualProvider = SubResource("VisualProvider")
+FortressBuildOrder = 10
+BuildCost = 750

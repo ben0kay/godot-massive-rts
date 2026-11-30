@@ -55,19 +55,9 @@ public partial class CommandBottomHud : Control
         menu.AddChild(new Label { Text = "Build" });
         menu.AddChild(UIButtonFactory.Create($"Fabricator  ·  {CommandStructure.FabricatorCost} Carbon",
             () => PlaceRequested?.Invoke(CommandBuildType.Fabricator), UIButtonStyle.Compact));
-        menu.AddChild(UIButtonFactory.Create($"Railgun Tower  ·  {CommandBuildings.LaserTowerCost} Carbon",
-            () => PlaceRequested?.Invoke(CommandBuildType.LaserTower), UIButtonStyle.Compact));
-        menu.AddChild(UIButtonFactory.Create($"{buildings.RocketTowerName}  ·  {CommandBuildings.RocketTowerCost} Carbon",
-            () => PlaceRequested?.Invoke(CommandBuildType.RocketTower), UIButtonStyle.Compact));
         foreach (var option in buildings.CatalogBuildOptions)
             menu.AddChild(UIButtonFactory.Create($"{option.Name}  ·  {option.Cost} Carbon",
                 () => PlaceRequested?.Invoke(option.Type), UIButtonStyle.Compact));
-        menu.AddChild(UIButtonFactory.Create($"Missile Barrage Tower  ·  {buildings.MissileBarrageTowerCost} Carbon",
-            () => PlaceRequested?.Invoke(CommandBuildType.MissileBarrageTower), UIButtonStyle.Compact));
-        menu.AddChild(UIButtonFactory.Create($"Long-Range AA Tower  ·  {buildings.LongRangeAATowerCost} Carbon",
-            () => PlaceRequested?.Invoke(CommandBuildType.LongRangeAATower), UIButtonStyle.Compact));
-        menu.AddChild(UIButtonFactory.Create($"Shield Generator  ·  {buildings.ShieldGeneratorCost} Carbon",
-            () => PlaceRequested?.Invoke(CommandBuildType.ShieldGenerator), UIButtonStyle.Compact));
         menu.AddChild(UIButtonFactory.Create("Carbon Extractor",
             () => PlaceRequested?.Invoke(CommandBuildType.Extractor), UIButtonStyle.Compact));
 

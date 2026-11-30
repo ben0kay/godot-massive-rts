@@ -1,7 +1,12 @@
-[gd_resource type="Resource" script_class="BuildingDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="BuildingDefinition" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://WORLD/BUILDINGS/DEFINITIONS/BuildingDefinition.cs" id="1"]
 [ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.tres" id="2"]
+
+[ext_resource type="Script" path="res://WORLD/BUILDINGS/RENDERING/BroadsideBuildingVisual.cs" id="visual"]
+
+[sub_resource type="Resource" id="VisualProvider"]
+script = ExtResource("visual")
 
 [resource]
 script = ExtResource("1")
@@ -25,3 +30,6 @@ EjectShellCasings = true
 ShellCasingScale = 1.0
 ProjectileArcScale = 1.1
 ExplosionRadiusMultiplier = 2.0
+VisualProvider = SubResource("VisualProvider")
+FortressBuildOrder = 20
+BuildCost = 1450

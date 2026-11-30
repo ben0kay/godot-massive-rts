@@ -1,6 +1,11 @@
-[gd_resource type="Resource" script_class="BuildingDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="BuildingDefinition" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://WORLD/BUILDINGS/DEFINITIONS/BuildingDefinition.cs" id="1"]
+
+[ext_resource type="Script" path="res://WORLD/BUILDINGS/RENDERING/AirDefenseBuildingVisual.cs" id="visual"]
+
+[sub_resource type="Resource" id="VisualProvider"]
+script = ExtResource("visual")
 
 [resource]
 script = ExtResource("1")
@@ -21,3 +26,5 @@ AirMissileMagazine = 1
 AirMissileReloadSeconds = 6.0
 AirMissileVisualScale = 2.2
 BuildCost = 1800
+VisualProvider = SubResource("VisualProvider")
+FortressBuildOrder = 50

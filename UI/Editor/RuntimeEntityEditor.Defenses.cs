@@ -47,6 +47,8 @@ public partial class RuntimeEntityEditor
                 $"{definition.MinimumRange:0.#}–{definition.MaximumRange:0.#} range · {definition.Damage:0.#} damage · {definition.ShotsPerSecond:0.##} shots/s",
                 muted: true));
         }
+        if (definition.AirMissileMagazine > 0)
+            fields.AddChild(MenuLayout.Label($"{definition.MaximumRange:0.#} air range · {definition.AirMissileMagazine} missiles per magazine", muted: true));
         var faction = new OptionButton();
         faction.AddItem("Blue", Factions.Blue);
         faction.AddItem("Red", Factions.Red);
@@ -56,7 +58,17 @@ public partial class RuntimeEntityEditor
         fields.AddChild(faction);
 
         HSlider turret = provider.HeadMesh != null ? PoseSlider("Turret rotation", -180, 180) : null;
-        HSlider weapon = provider.WeaponMesh != null ? PoseSlider("Weapon elevation", -45, 45) : null;
+        HSlider weapon = provider.AimElevation ? PoseSlider("Weapon elevation", -45, 45) : null;
+        OptionButton variant = null;
+        if (provider.BaseVariantCount > 1)
+        {
+            variant = new OptionButton();
+            for (int i = 0; i < provider.BaseVariantCount; i++) variant.AddItem($"Variant {i + 1}");
+            variant.Select(provider.BaseVariant(area));
+            SciFiUI.StyleButton(variant, SciFiButtonStyle.Compact);
+            fields.AddChild(variant);
+            variant.ItemSelected += _ => ShowPose();
+        }
         faction.ItemSelected += _ => ShowPose();
         if (turret != null) turret.ValueChanged += _ => Aim();
         if (weapon != null) weapon.ValueChanged += _ => Aim();
@@ -74,7 +86,8 @@ public partial class RuntimeEntityEditor
 
         void ShowPose()
         {
-            defenseRenderer.ShowRegisteredVisual(0, area, (byte)faction.GetSelectedId(), height, 0f, provider);
+            defenseRenderer.ShowRegisteredVisual(0, area, (byte)faction.GetSelectedId(), height, 0f, provider, variant?.Selected);
+            defenseRenderer.SetAirAmmo(0, definition.AirMissileMagazine, 0);
             Aim();
         }
 

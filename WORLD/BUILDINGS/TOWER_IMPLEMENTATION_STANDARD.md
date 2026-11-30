@@ -2,6 +2,8 @@
 
 > **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-21  
 > **Status:** Documentation / design guardrail. **This document does not authorize a framework refactor or implement a new tower.**  
+> **Current registration workflow:** Follow [Building Authoring](BUILDING_AUTHORING.md) for catalog visuals and Fortress construction. It supersedes the legacy registration examples below.
+>
 > **Applies to:** buildable and authored stationary defense towers (Railgun, Rocket, Shield Generator, and future towers). Citadels, Fabricators, Carbon Extractors, and mobile support units have distinct responsibilities and are not automatically weapon towers.
 
 ## 0. Read first (mandatory for AI agents)
@@ -154,6 +156,6 @@ The `twin_minigun_tower` definition uses the existing projectile weapon schedule
 
 Author a positive **Credit valuation** for every combat defense. The Skirmish estimator uses it for placed Red combat defenses. Fortress Defense continues to use the separate Carbon build cost. Citadels have zero objective valuation.
 
-### Catalog-driven direct turrets
+### Catalog-driven towers and shelters
 
-Twin Minigun Tower uses the registered visual provider, compiled direct-fire mounts and catalog-driven Fortress option described in [Building Authoring](BUILDING_AUTHORING.md). Follow that workflow for compatible static structures and direct turrets. The explicit registrations above still describe the remaining legacy paths.
+Prefab Shelter, Twin Minigun, Broadside, Railgun, Shield Generator and both AA towers use the definition-owned provider described in [Building Authoring](BUILDING_AUTHORING.md). The tower purchase list comes from `FortressBuildOrder` and `BuildCost` in those definitions.

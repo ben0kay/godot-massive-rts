@@ -32,12 +32,10 @@ public sealed class RuntimeBuildingCatalog
                 !ids.TryAdd(definition.Id, types.Count))
                 throw new ArgumentException($"Duplicate or missing building ID '{definition?.Id}' at '{definition?.ResourcePath}'.");
             var visual = definition.VisualProvider;
-            if ((visual != null && (visual.BaseMesh == null || definition.ShieldEmitterEnabled ||
-                    definition.ProximityMine || definition.AirMissileMagazine > 0 ||
-                    (definition.AttacksSoldiers && !definition.DirectProjectile))) ||
+            if ((visual != null && (visual.BaseMesh == null || definition.ProximityMine)) ||
                 (definition.DirectProjectile && (visual == null || visual.MuzzleCount is < 1 or > 8 ||
                     visual.HeadMesh == null || visual.WeaponMesh == null || definition.Projectile == null ||
-                    !definition.AttacksSoldiers)))
+                    !definition.AttacksSoldiers || definition.AirMissileMagazine > 0)))
                 throw new ArgumentException($"Invalid visual or direct projectile configuration for '{definition.Id}' at '{definition.ResourcePath}'.");
             if (definition.FortressBuildOrder >= 0 && (visual == null || definition.ProximityMine))
                 throw new ArgumentException($"Invalid Fortress build option '{definition.Id}' at '{definition.ResourcePath}'.");
@@ -109,6 +107,7 @@ public readonly record struct BuildingStats(string Id, string Name, int Width, i
     bool ProximityMine = false, float MineActivationDelay = 0.5f, float MineBlastRadius = 2.5f, float MineEdgeDamageFraction = 0.3f,
     BuildingVisualProvider Visual = null, BuildingWeaponMount[] DirectMounts = null)
 {
+    internal BuildingVisualProvider Model => Visual ?? BuildingVisualProvider.Fallback(ProjectileType >= 0, ShieldEmitter.Enabled, AirDefense.Enabled);
     internal bool DirectProjectile => DirectMounts != null;
     internal TowerWeapon Weapon => ProximityMine ? TowerWeapon.ProximityMine : AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
         : ProjectileType >= 0 ? TowerWeapon.Projectile : TowerWeapon.DirectBeam;

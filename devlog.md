@@ -1203,3 +1203,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-CATALOG1 through ENTITY-SCENERY1. Registered shared scenery definitions, saved forest families and autumn foliage, added batched oak geometry across LOD tiers, integrated climate-driven generation and species painting, and added Entity Editor scenery inspection. Godot .NET build and focused headless checks passed.
 
 - 2026-11-30 — BUILDING-MODULAR1 first migration: Twin Minigun now uses a definition-owned visual provider, compiled direct-fire attachments, automatic Fortress construction registration and a shared Entity Editor preview. Pending owner Godot validation.
+
+- 2026-11-30 — BUILDING-MODULAR1: migrated Prefab Shelter, Broadside Artillery, Railgun, Shield Generator and both AA towers to definition-owned visual providers and the shared batched renderer. Fortress Defense tower purchases now read catalog order and prices. Godot gameplay and visual validation pending.

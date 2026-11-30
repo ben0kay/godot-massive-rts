@@ -6,7 +6,6 @@ namespace MassiveRts;
 
 internal static class PrefabShelterMeshes
 {
-    internal const string Id = "prefab_shelter";
     internal const int VariantCount = 3;
 
     // Stable pseudo-random choice from the placement cell, not the batch slot

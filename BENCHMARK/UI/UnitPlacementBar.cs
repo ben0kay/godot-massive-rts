@@ -387,8 +387,8 @@ internal partial class UnitPlacementBar : PanelContainer
 
         internal void SetDefense(BuildingStats stats)
         {
-            if (stats.Id == PrefabShelterMeshes.Id) SetWall();
-            else SetDefense(stats.Weapon == TowerWeapon.Projectile, stats.ShieldEmitter.Enabled, stats.DirectProjectile, AntiAirTowerMeshes.Variant(stats.Id));
+            if (stats.Weapon == TowerWeapon.None && !stats.ShieldEmitter.Enabled) SetWall();
+            else SetDefense(stats.Weapon == TowerWeapon.Projectile, stats.ShieldEmitter.Enabled, stats.DirectProjectile, stats.AirDefense.Enabled ? stats.Model.AirSocketCount : 0);
         }
 
         internal void SetDefense(bool projectile, bool shield, bool minigun = false, int antiAir = 0)
@@ -437,7 +437,7 @@ internal partial class UnitPlacementBar : PanelContainer
                 DrawRect(baseRect, edge, false, 1.6f);
                 if (stats.AntiAir > 0)
                 {
-                    int count = stats.AntiAir == 1 ? 12 : 1;
+                    int count = stats.AntiAir;
                     for (int i = 0; i < count; i++)
                     {
                         Vector2 cell = count == 12 ? new Vector2((i % 4 - 1.5f) * 5f, (i / 4 - 1f) * 4f + 3f) : new Vector2(0, 3);

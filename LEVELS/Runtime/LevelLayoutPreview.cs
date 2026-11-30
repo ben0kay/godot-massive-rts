@@ -161,8 +161,10 @@ internal static class LevelLayoutPreview
                     float ground = terrain?.SampleFootprint(area.Min, area.Max) ?? 0f;
                     var emitter = ShieldEmitterStats.Compile(definition.ShieldEmitterEnabled, definition.ShieldRadius,
                         definition.ShieldCapacity, definition.ShieldRegenerationPerSecond, definition.ShieldDecayPerSecond);
+                    var visual = definition.VisualProvider ?? BuildingVisualProvider.Fallback(
+                        definition.Projectile != null, emitter.Enabled, definition.AirMissileMagazine > 0);
                     defenses.ShowTower(index++, area, tower.Faction, CommandLaserPlacement.BaseHeight, ground,
-                        definition.Projectile != null, emitter.Enabled, emitter.Radius, definition.Id == PrefabShelterMeshes.Id, definition.VisualProvider, AntiAirTowerMeshes.Variant(definition.Id), mine: definition.ProximityMine, concealMine: concealMines);
+                        visual, emitter.Enabled ? emitter.Radius : 0f, mine: definition.ProximityMine, concealMine: concealMines);
                 }
         }
     }

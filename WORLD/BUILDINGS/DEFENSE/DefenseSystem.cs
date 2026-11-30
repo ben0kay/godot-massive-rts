@@ -55,9 +55,8 @@ internal sealed class DefenseSystem
         int slot = System.Array.IndexOf(structures, null);
         structures[slot] = structure;
         towers[slot] = CreateTower(structure, stats, height, ground);
-        renderer.ShowTower(slot, structure.Area, structure.Faction, height, ground, stats.ProjectileType >= 0, stats.ShieldEmitter.Enabled,
-            stats.ShieldEmitter.Radius, stats.Id == PrefabShelterMeshes.Id, stats.Visual,
-            AntiAirTowerMeshes.Variant(stats.Id), mine: stats.ProximityMine, concealMine: true);
+        renderer.ShowTower(slot, structure.Area, structure.Faction, height, ground, stats.Model,
+            stats.ShieldEmitter.Enabled ? stats.ShieldEmitter.Radius : 0f, mine: stats.ProximityMine, concealMine: true);
         renderer.SetAirAmmo(slot, stats.AirDefense.Magazine, 0);
         ActiveCount++;
         if (stats.ProximityMine) activeMines++;
@@ -170,7 +169,7 @@ internal sealed class DefenseSystem
                 continue;
             }
             if (structures[i] is not { Destroyed: false } structure) continue;
-            renderer.SetDamageCracks(i, structure.Health / structure.MaxHealth, tower.Stats.ShieldEmitter.Enabled);
+            renderer.SetDamageCracks(i, structure.Health / structure.MaxHealth);
             if (weapon == TowerWeapon.None || weapon == TowerWeapon.AntiAir) continue;
             if (units.InDenseForest(tower.Pivot))
             {
@@ -220,7 +219,7 @@ internal sealed class DefenseSystem
                     var mounts = tower.Stats.DirectMounts;
                     var mount = mounts[tower.NextGroundMuzzle];
                     Basis yaw = new(Vector3.Up, tower.Yaw);
-                    Vector3 muzzle = tower.Pivot + BuildingVisualProvider.WeaponBasis(yaw, tower.BeamSlope) * mount.Muzzle;
+                    Vector3 muzzle = tower.Stats.Model.WeaponPose(tower.Pivot, yaw, tower.BeamSlope, 0, 0f) * mount.Muzzle;
                     Vector3 aim = units.Position[tower.Target] + Vector3.Up *
                         (units.Catalog[units.Type[tower.Target]].Height * 0.5f);
                     // The short barrels sit inside the tower footprint. Ignore only
@@ -238,8 +237,9 @@ internal sealed class DefenseSystem
                 }
                 else if (rocket)
                 {
+                    var visual = tower.Stats.Model;
                     bool useLeft = tower.NextGroundMuzzle == 0;
-                    Vector3 muzzle = DefenseRenderer.RocketMuzzle(tower.Pivot, tower.Yaw,
+                    Vector3 muzzle = visual.WeaponMuzzle(tower.Pivot, tower.Yaw, 0f,
                         tower.NextGroundMuzzle, useLeft ? tower.LeftRecoil : tower.RightRecoil);
                     if (projectiles?.LaunchFrom(muzzle,
                         units.Position[tower.Target], tower.Faction, tower.Stats.ProjectileType,
@@ -251,7 +251,7 @@ internal sealed class DefenseSystem
                         renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field);
                         if (useLeft) tower.LeftRecoil = 0.30f;
                         else tower.RightRecoil = 0.30f;
-                        tower.NextGroundMuzzle ^= 1;
+                        if (visual.IndependentBarrels) tower.NextGroundMuzzle ^= 1;
                         tower.Cooldown = Mathf.Max(0f, tower.Cooldown + tower.Stats.Interval);
                     }
                 }
@@ -260,7 +260,7 @@ internal sealed class DefenseSystem
                     tower.LeftRecoil = 0.64f;
                     tower.BeamRemaining = tower.Stats.BeamSeconds;
                     tower.Cooldown = tower.Stats.Interval;
-                    renderer.EmitFlash(DefenseRenderer.Muzzle(tower.Pivot, tower.Yaw, tower.LeftRecoil, tower.BeamSlope), tower.Yaw, 1.9f);
+                    renderer.EmitFlash(tower.Stats.Model.WeaponMuzzle(tower.Pivot, tower.Yaw, tower.BeamSlope, 0, tower.LeftRecoil), tower.Yaw, 1.9f);
                 }
             }
 
@@ -331,15 +331,15 @@ internal sealed class DefenseSystem
                 tower.AirAmmo = tower.Stats.AirDefense.Magazine;
                 renderer.SetAirAmmo(i, tower.AirAmmo, tower.AirSocket);
             }
-            int variant = AntiAirTowerMeshes.Variant(tower.Stats.Id);
-            Vector3 muzzle = AntiAirTowerMeshes.Muzzle(tower.Pivot, tower.Footprint, tower.BaseHeight, variant, tower.AirSocket);
+            var visual = tower.Stats.Model;
+            Vector3 muzzle = visual.AirMuzzle(tower.Pivot, tower.Footprint, tower.BaseHeight, tower.AirSocket);
             if (!air.TryLaunchTowerMissile(tower.Pivot, muzzle, source, in tower.Stats))
             {
                 tower.AirCooldown = 0.2f;
                 continue;
             }
-            effects?.EmitMuzzleSmoke(muzzle, tower.Stats.Id == AntiAirTowerMeshes.HeavyId ? 1.60f : 0.55f);
-            tower.AirSocket = (tower.AirSocket + 1) % AntiAirTowerMeshes.SocketCount(variant);
+            effects?.EmitMuzzleSmoke(muzzle, visual.AirSmokeScale);
+            tower.AirSocket = (tower.AirSocket + 1) % visual.AirSocketCount;
             tower.AirAmmo--;
             renderer.SetAirAmmo(i, tower.AirAmmo, tower.AirSocket);
             tower.AirCooldown = tower.AirAmmo == 0
@@ -353,10 +353,10 @@ internal sealed class DefenseSystem
     private static void EjectRocketCasing(in Tower tower, ProjectileSystem projectiles, int barrel)
     {
         if (!tower.Stats.EjectShellCasings) return;
-        float side = barrel == 0 ? -1f : 1f;
+        var visual = tower.Stats.Model;
         Basis yaw = new(Vector3.Up, tower.Yaw);
-        Vector3 port = tower.Pivot + yaw * new Vector3(side * 1.96f, 0.75f, 0.62f);
-        projectiles.EmitShellCasing(port, yaw * new Vector3(side, 0f, 0.30f), tower.Stats.ShellCasingScale);
+        projectiles.EmitShellCasing(tower.Pivot + yaw * visual.CasingPort(barrel),
+            yaw * visual.CasingDirection(barrel), tower.Stats.ShellCasingScale);
     }
 
     private static void Acquire(ref Tower tower, UnitState units, SpatialGrid grid, ObstacleField obstacles)
@@ -379,7 +379,7 @@ internal sealed class DefenseSystem
     private void TraceBeam(int index, in Tower tower, UnitState units, SpatialGrid grid, ObstacleField obstacles, float firingSeconds)
     {
         float damage = tower.Stats.Damage * firingSeconds;
-        Vector3 from = DefenseRenderer.Muzzle(tower.Pivot, tower.Yaw, tower.LeftRecoil, tower.BeamSlope);
+        Vector3 from = tower.Stats.Model.WeaponMuzzle(tower.Pivot, tower.Yaw, tower.BeamSlope, 0, tower.LeftRecoil);
         Vector3 forward = Vector3.Forward.Rotated(Vector3.Up, tower.Yaw);
         float length = Mathf.Max(0f, tower.Stats.MaximumRange - (from - tower.Pivot).Dot(forward));
         Vector3 segment = (forward + Vector3.Up * tower.BeamSlope) * length;

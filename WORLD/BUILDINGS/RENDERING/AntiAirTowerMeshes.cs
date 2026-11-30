@@ -6,8 +6,6 @@ namespace MassiveRts;
 
 internal static class AntiAirTowerMeshes
 {
-    internal const string BarrageId = "missile_barrage_tower", HeavyId = "long_range_aa_tower";
-    internal static int Variant(string id) => id == BarrageId ? 1 : id == HeavyId ? 2 : 0;
     internal static int SocketCount(int variant) => variant == 1 ? 12 : 1;
     private static Vector2 Socket(int variant, int index) => variant == 1
         ? new Vector2((index % 4 - 1.5f) * 0.19f, (index / 4 - 1f) * 0.22f) : Vector2.Zero;

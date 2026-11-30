@@ -94,4 +94,4 @@ Broadside Artillery projectile tuning: its dedicated `BroadsideWarhead.tres` fli
 
 ## Catalog-driven building authoring
 
-The Twin Minigun Tower uses a definition-owned visual provider and catalog-driven Fortress construction. The Entity Editor's Defenses section uses the production meshes for registered providers. See [Building Authoring](BUILDING_AUTHORING.md) for the current workflow and supported capabilities.
+Tower and shelter definitions select their visual provider. Fortress Defense reads its tower prices and ordering from the definitions. The Entity Editor's Defenses section uses the production meshes, including the Prefab Shelter variants. See [Building Authoring](BUILDING_AUTHORING.md) for the current workflow and supported capabilities.

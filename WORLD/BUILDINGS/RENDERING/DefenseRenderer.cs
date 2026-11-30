@@ -7,9 +7,6 @@ namespace MassiveRts;
 
 public partial class DefenseRenderer : Node3D
 {
-    // Preserve the existing extended barrel and its laser/muzzle endpoint.
-    private const float BarrelLength = 3.8f;
-    private const float BarrelCenterForward = BarrelLength * 0.5f;
     private const float FlashSeconds = 0.16f;
     private const float GroundFlashSeconds = 0.32f;
     private const int GroundFlashCapacity = 64;
@@ -17,9 +14,6 @@ public partial class DefenseRenderer : Node3D
     {
         Shader = GD.Load<Shader>("res://WORLD/BUILDINGS/RENDERING/TowerArmor.gdshader")
     };
-    private static readonly Mesh BaseMesh = RailgunTowerMeshes.CreateBase();
-    private static readonly Mesh HeadMesh = RailgunTowerMeshes.CreateHead();
-    private static readonly Mesh BarrelMesh = RailgunTowerMeshes.CreateBarrel(BarrelLength);
     // Shared neutral metal / faction paint / emissive trim for authored two-tone towers.
     private static readonly ShaderMaterial TwoToneTowerMaterial = CreateTowerArmor();
 
@@ -37,9 +31,6 @@ public partial class DefenseRenderer : Node3D
             GD.Load<Texture2D>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCrackMask.svg"));
         return material;
     }
-    private static readonly Mesh RocketBaseMesh = BroadsideTowerMeshes.CreateBase();
-    private static readonly Mesh RocketHeadMesh = BroadsideTowerMeshes.CreateHead();
-    private static readonly Mesh RocketBarrelMesh = BroadsideTowerMeshes.CreateBarrel();
     private static readonly Mesh BeamMesh = new PlaneMesh { Size = Vector2.One };
     private static readonly Mesh BeamGlowMesh = new QuadMesh();
     private static readonly ShaderMaterial BeamMaterial = new()
@@ -62,51 +53,20 @@ public partial class DefenseRenderer : Node3D
     private readonly float[] groundFlashTime = new float[GroundFlashCapacity];
     private readonly Transform3D[] groundFlashPose = new Transform3D[GroundFlashCapacity];
     private readonly Color[] groundFlashTint = new Color[GroundFlashCapacity];
-    private MultiMesh bases, heads, barrels, rocketBases, rocketHeads, rocketBarrels, rightRocketBarrels, beams, beamGlows, flashes;
+    private MultiMesh beams, beamGlows, flashes;
     private readonly int[] railChargeSteps = new int[DeploymentLayout.MaxBuildings];
     private readonly int[] crackStages = new int[DeploymentLayout.MaxBuildings];
-    private readonly bool[] rocketSlots = new bool[DeploymentLayout.MaxBuildings];
     private readonly int[] beamSlots = new int[DeploymentLayout.MaxBuildings];
     private readonly int[] beamOwners = new int[DeploymentLayout.MaxBuildings];
     private BeamGroundGlow beamGround;
     private int liveBeams, liveFlashes;
-    private MultiMesh shieldTowers;
-    private sealed record VisualBatch(MultiMesh Base, MultiMesh Head, MultiMesh Weapon);
-    private readonly Dictionary<BuildingVisualProvider, VisualBatch> visualBatches = new();
+    private sealed record VisualBatch(BuildingVisualProvider Provider, MultiMesh Base, MultiMesh Head, MultiMesh Weapon, MultiMesh RightWeapon);
+    private readonly Dictionary<(BuildingVisualProvider Provider, int Variant), VisualBatch> visualBatches = new();
     private readonly VisualBatch[] visualSlots = new VisualBatch[DeploymentLayout.MaxBuildings];
-    private readonly int[] airSlots = new int[DeploymentLayout.MaxBuildings];
-    private readonly MultiMesh[] airBatches = new MultiMesh[2];
-    private static readonly Mesh[] AirMeshes = new Mesh[2];
-    private readonly MultiMesh[] shelterBatches = new MultiMesh[PrefabShelterMeshes.VariantCount];
-    private static readonly Mesh[] ShelterMeshes = new Mesh[PrefabShelterMeshes.VariantCount];
-    private readonly bool[] shelterSlots = new bool[DeploymentLayout.MaxBuildings];
-    private readonly int[] shelterVariants = new int[DeploymentLayout.MaxBuildings];
     private ShieldFieldDomeRenderer shieldDomes;
     private bool showShieldDomes = true;
-    private static Mesh shieldTowerMesh;
     private MultiMesh mineMarkers;
     private static readonly Transform3D Hidden = new(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
-
-    // =========================================================
-    private static Basis RailBarrelBasis(Basis yaw, float slope) =>
-        yaw * new Basis(Vector3.Right, Mathf.Atan(slope));
-
-    // Keep the beam origin on the tip as the barrel pitches and recoils.
-    public static Vector3 Muzzle(Vector3 pivot, float yaw, float recoil, float slope) =>
-        pivot + RailBarrelBasis(new Basis(Vector3.Up, yaw), slope) * new Vector3(0f, 0f, recoil - BarrelLength);
-
-    private static readonly Basis RocketBarrelPitch = new(Vector3.Right, Mathf.DegToRad(15f));
-
-    // Share the barrel transform so the shot and recoil follow the same raised axis.
-    private static Transform3D RocketBarrelTransform(Vector3 pivot, Basis yaw, int side, float recoil)
-    {
-        Basis barrel = yaw * RocketBarrelPitch;
-        Vector3 mount = new(side == 0 ? -0.7f : 0.7f, 0.9f, 0f);
-        return new Transform3D(barrel, pivot + yaw * mount + barrel * (Vector3.Back * recoil));
-    }
-
-    public static Vector3 RocketMuzzle(Vector3 pivot, float yaw, int side, float recoil = 0f) =>
-        RocketBarrelTransform(pivot, new Basis(Vector3.Up, yaw), side, recoil) * (Vector3.Forward * 4.7f);
 
     // A small white-core/cyan-tip starburst inspired by the short flash style in Tower Defense.
     // Geometry is shared, so firing requires no nodes or mesh construction.
@@ -199,7 +159,6 @@ public partial class DefenseRenderer : Node3D
     // =========================================================
     public void Initialize(IReadOnlyList<BuildingPlacement> placements, RuntimeBuildingCatalog catalog, float height, bool battle, TerrainHeightField terrain = null)
     {
-        InitializeBatches();
         markerCount = 0;
         System.Array.Fill(strategicPoses, Hidden);
         if (strategicMarkers != null) strategicMarkers.VisibleInstanceCount = 0;
@@ -213,60 +172,46 @@ public partial class DefenseRenderer : Node3D
             ResetSparseBatch(batch.Base);
             ResetSparseBatch(batch.Head);
             ResetSparseBatch(batch.Weapon);
+            ResetSparseBatch(batch.RightWeapon);
         }
         Array.Clear(visualSlots, 0, visualSlots.Length);
-        foreach (var batch in airBatches) ResetSparseBatch(batch);
-        foreach (var batch in shelterBatches)
-        {
-            if (batch == null) continue;
-            for (int i = 0; i < batch.VisibleInstanceCount; i++) batch.SetInstanceTransform(i, Hidden);
-            batch.VisibleInstanceCount = 0;
-        }
-        if (shieldTowers != null)
-        {
-            for (int i = 0; i < shieldTowers.VisibleInstanceCount; i++) shieldTowers.SetInstanceTransform(i, Hidden);
-            shieldTowers.VisibleInstanceCount = 0;
-        }
-        bases.VisibleInstanceCount = heads.VisibleInstanceCount = barrels.VisibleInstanceCount =
-            rocketBases.VisibleInstanceCount = rocketHeads.VisibleInstanceCount = rocketBarrels.VisibleInstanceCount = rightRocketBarrels.VisibleInstanceCount = placements.Count;
+        Array.Fill(beamSlots, -1);
+        if (beams != null) beams.VisibleInstanceCount = beamGlows.VisibleInstanceCount = flashes.VisibleInstanceCount = 0;
+        liveBeams = liveFlashes = 0;
         for (int i = 0; i < placements.Count; i++)
         {
             var placement = placements[i];
             var area = placement.Footprint(catalog);
+            var stats = catalog[placement.Type];
             ShowTower(i, area, placement.Faction, height, terrain?.FootprintHeight(area.Min, area.Max, out _) ?? 0f,
-                catalog[placement.Type].ProjectileType >= 0, catalog[placement.Type].ShieldEmitter.Enabled,
-                catalog[placement.Type].ShieldEmitter.Radius, catalog[placement.Type].Id == PrefabShelterMeshes.Id,
-                catalog[placement.Type].Visual, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id),
-                mine: catalog[placement.Type].ProximityMine, concealMine: battle, objective: catalog[placement.Type].Id == "citadel");
+                stats.Model, stats.ShieldEmitter.Enabled ? stats.ShieldEmitter.Radius : 0f,
+                mine: stats.ProximityMine, concealMine: battle, objective: stats.Id == "citadel");
         }
         if (battle)
         {
             beams ??= Batch(BeamMesh, DeploymentLayout.MaxBuildings, BeamMaterial, useCustomData: true);
             beamGlows ??= Batch(BeamGlowMesh, DeploymentLayout.MaxBuildings * 2, BeamMaterial, useCustomData: true);
-            Array.Fill(beamSlots, -1);
             flashes ??= Batch(FlashMesh, FlashCapacity, FlashMaterial);
             beams.VisibleInstanceCount = beamGlows.VisibleInstanceCount = flashes.VisibleInstanceCount = 0;
-            liveBeams = liveFlashes = 0;
         }
     }
 
-    private void InitializeBatches()
+    internal void ShowTower(int index, ObstacleRectangle area, byte faction, float height, float ground,
+        BuildingVisualProvider visual, float shieldRadius = 0f, bool mine = false, bool concealMine = false, bool objective = false)
     {
-        bases ??= Batch(BaseMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-        heads ??= Batch(HeadMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-        barrels ??= Batch(BarrelMesh, DeploymentLayout.MaxBuildings, RailChargeMaterial, useCustomData: true);
-        rocketBases ??= Batch(RocketBaseMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-        rocketHeads ??= Batch(RocketHeadMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-        rocketBarrels ??= Batch(RocketBarrelMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-        rightRocketBarrels ??= Batch(RocketBarrelMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-    }
-
-    internal void ShowTower(int index, ObstacleRectangle area, byte faction, float height, float ground = 0f,
-        bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, BuildingVisualProvider visual = null, int antiAir = 0,
-        bool mine = false, bool concealMine = false, bool objective = false)
-    {
-        ShowTowerModel(index, area, faction, height, ground, rocket, shield, shieldRadius, shelter, visual, antiAir, mine, concealMine);
-        if (mine) return;
+        HideTower(index);
+        if (mine)
+        {
+            ShowMine(index, area, faction, ground, concealMine);
+            return;
+        }
+        ShowRegisteredVisual(index, area, faction, height, ground, visual);
+        if (shieldRadius > 0f)
+        {
+            Vector2 center = (area.Min + area.Max) * .5f;
+            shieldDomes ??= new ShieldFieldDomeRenderer(this, showShieldDomes);
+            shieldDomes.Show(index, new Vector3(center.X, ground, center.Y), shieldRadius, Factions.Color(faction));
+        }
         strategicPoses[index] = new Transform3D(objective ? Basis.Identity.Scaled(Vector3.One * 1.65f) : Basis.Identity,
             Pivot(area, height) + Vector3.Up * ground);
         strategicColors[index] = ArmyRenderer.FactionColor(faction).Lightened(.25f);
@@ -276,79 +221,6 @@ public partial class DefenseRenderer : Node3D
         strategicMarkers.VisibleInstanceCount = markerCount;
     }
 
-    private void ShowTowerModel(int index, ObstacleRectangle area, byte faction, float height, float ground,
-        bool rocket, bool shield, float shieldRadius, bool shelter, BuildingVisualProvider visual, int antiAir, bool mine, bool concealMine)
-    {
-        crackStages[index] = 0;
-        railChargeSteps[index] = 16;
-        shelterSlots[index] = shelter;
-        airSlots[index] = antiAir;
-        mineMarkers?.SetInstanceTransform(index, Hidden);
-        if (mine)
-        {
-            HideTower(index);
-            ShowMine(index, area, faction, ground, concealMine);
-            return;
-        }
-        if (antiAir > 0)
-        {
-            HideTower(index);
-            ShowAntiAir(index, area, faction, height, ground, antiAir);
-            return;
-        }
-        HideAntiAir(index);
-        if (visual != null)
-        {
-            HideTower(index);
-            ShowRegisteredVisual(index, area, faction, height, ground, visual);
-            return;
-        }
-        HideRegisteredVisual(index);
-        if (shelter)
-        {
-            HideTower(index);
-            ShowShelter(index, area, faction, height, ground);
-            return;
-        }
-        HideShelter(index);
-        if (shield)
-        {
-            HideTower(index);
-            ShowShieldTower(index, area, faction, height, ground, shieldRadius);
-            return;
-        }
-        shieldTowers?.SetInstanceTransform(index, Hidden);
-        shieldDomes?.Hide(index);
-        rocketSlots[index] = rocket;
-        Vector2 size = area.Max - area.Min;
-        Vector3 pivot = Pivot(area, height) + Vector3.Up * ground;
-        Color color = ArmyRenderer.FactionColor(faction);
-        var activeBase = rocket ? rocketBases : bases;
-        var activeHead = rocket ? rocketHeads : heads;
-        var activeBarrels = rocket ? rocketBarrels : barrels;
-        var inactiveBase = rocket ? bases : rocketBases;
-        var inactiveHead = rocket ? heads : rocketHeads;
-        var inactiveBarrels = rocket ? barrels : rocketBarrels;
-        var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
-        inactiveBase.SetInstanceTransform(index, hidden);
-        inactiveHead.SetInstanceTransform(index, hidden);
-        inactiveBarrels.SetInstanceTransform(index, hidden);
-        if (!rocket) rightRocketBarrels.SetInstanceTransform(index, hidden);
-        activeBase.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
-            new Vector3(pivot.X, ground + height * 0.5f, pivot.Z)));
-        // Keep the baked material mask intact; the faction tint travels separately.
-        SetArmorTint(activeBase, index, color);
-        SetArmorTint(activeHead, index, color);
-        SetArmorTint(activeBarrels, index, color);
-        if (rocket) SetArmorTint(rightRocketBarrels, index, color);
-        Aim(index, pivot, 0f);
-        int count = Mathf.Max(bases.VisibleInstanceCount, index + 1);
-        bases.VisibleInstanceCount = heads.VisibleInstanceCount = barrels.VisibleInstanceCount =
-            rocketBases.VisibleInstanceCount = rocketHeads.VisibleInstanceCount =
-                rocketBarrels.VisibleInstanceCount = rightRocketBarrels.VisibleInstanceCount = count;
-    }
-
-    // =========================================================
     // Set once on placement/reuse, not during aiming or recoil.
     private static void SetArmorTint(MultiMesh batch, int index, Color faction)
     {
@@ -357,42 +229,15 @@ public partial class DefenseRenderer : Node3D
         batch.SetInstanceCustomData(index, faction);
     }
 
-    internal void SetDamageCracks(int index, float fraction, bool shield)
+    internal void SetDamageCracks(int index, float fraction)
     {
         int stage = fraction <= 0.25f ? 3 : fraction <= 0.50f ? 2 : fraction <= 0.75f ? 1 : 0;
-        if (crackStages[index] == stage) return;
+        if (crackStages[index] == stage || visualSlots[index] is not { } visual) return;
         crackStages[index] = stage;
-        MultiMesh batch = airSlots[index] > 0 ? airBatches[airSlots[index] - 1] : visualSlots[index] is { } visual ? visual.Base : shelterSlots[index] ? shelterBatches[shelterVariants[index]] : shield ? shieldTowers : rocketSlots[index] ? rocketBases : bases;
+        var batch = visual.Base;
         Color data = batch.GetInstanceCustomData(index);
         data.A = stage / 3f;
         batch.SetInstanceCustomData(index, data);
-    }
-
-    // =========================================================
-    // The static generator reuses the same armor mask as the weapon towers.
-    private void ShowShieldTower(int index, ObstacleRectangle area, byte faction, float height, float ground, float radius)
-    {
-        if (shieldTowers == null)
-        {
-            shieldTowerMesh ??= ShieldGeneratorMeshes.Create();
-            shieldTowers = Batch(shieldTowerMesh, DeploymentLayout.MaxBuildings, TwoToneTowerMaterial, useCustomData: true);
-            for (int i = 0; i < shieldTowers.InstanceCount; i++) shieldTowers.SetInstanceTransform(i, Hidden);
-            shieldTowers.VisibleInstanceCount = 0;
-        }
-        Vector2 size = area.Max - area.Min;
-        Vector3 pivot = Pivot(area, height);
-        Vector3 center = new(pivot.X, ground, pivot.Z);
-        Color color = Factions.Color(faction);
-        shieldTowers.SetInstanceTransform(index, new Transform3D(
-            Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)), center));
-        SetArmorTint(shieldTowers, index, color);
-        shieldTowers.VisibleInstanceCount = Mathf.Max(shieldTowers.VisibleInstanceCount, index + 1);
-
-        if (radius > 0f)
-        {
-            shieldDomes ??= new ShieldFieldDomeRenderer(this, showShieldDomes);
-            shieldDomes.Show(index, center, radius, color);
-        }
     }
 
     internal void RefreshStructureDome(int slot, StructureShieldDomes.Dome dome)
@@ -423,34 +268,6 @@ public partial class DefenseRenderer : Node3D
         return new Vector3(center.X, height + 0.25f, center.Y);
     }
 
-    private void ShowShelter(int index, ObstacleRectangle area, byte faction, float height, float ground)
-    {
-        int variant = PrefabShelterMeshes.Variant(area);
-        shelterVariants[index] = variant;
-        MultiMesh batch = shelterBatches[variant];
-        if (batch == null)
-        {
-            ShelterMeshes[variant] ??= PrefabShelterMeshes.Create(variant);
-            batch = shelterBatches[variant] = Batch(ShelterMeshes[variant], DeploymentLayout.MaxBuildings,
-                TwoToneTowerMaterial, useCustomData: true);
-            for (int i = 0; i < batch.InstanceCount; i++) batch.SetInstanceTransform(i, Hidden);
-            batch.VisibleInstanceCount = 0;
-        }
-        var size = area.Max - area.Min;
-        var center = (area.Min + area.Max) * 0.5f;
-        batch.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
-            new Vector3(center.X, ground, center.Y)));
-        SetArmorTint(batch, index, ArmyRenderer.FactionColor(faction));
-        batch.VisibleInstanceCount = Mathf.Max(batch.VisibleInstanceCount, index + 1);
-    }
-
-    private void HideShelter(int index)
-    {
-        // Only placement/reuse/destruction paths call this, not simulation ticks.
-        foreach (var batch in shelterBatches) batch?.SetInstanceTransform(index, Hidden);
-    }
-
-    // Three lazy shared batches, with both barrels baked into the pitched assembly.
     private static void ResetSparseBatch(MultiMesh batch)
     {
         if (batch == null) return;
@@ -467,25 +284,33 @@ public partial class DefenseRenderer : Node3D
     }
 
     internal void ShowRegisteredVisual(int index, ObstacleRectangle area, byte faction, float height, float ground,
-        BuildingVisualProvider visual)
+        BuildingVisualProvider visual, int? previewVariant = null)
     {
-        if (!visualBatches.TryGetValue(visual, out var batch))
+        int variant = previewVariant ?? visual.BaseVariant(area);
+        var key = (visual, variant);
+        if (!visualBatches.TryGetValue(key, out var batch))
         {
-            batch = new VisualBatch(CreateSparseBatch(visual.BaseMesh),
+            Mesh weapon = visual.WeaponMesh;
+            batch = new VisualBatch(visual, CreateSparseBatch(visual.BaseMeshFor(variant), visual.MagazineVisual ? BarrageAmmoMaterial : null),
                 visual.HeadMesh is { } head ? CreateSparseBatch(head) : null,
-                visual.WeaponMesh is { } weapon ? CreateSparseBatch(weapon) : null);
-            visualBatches.Add(visual, batch);
+                weapon != null ? CreateSparseBatch(weapon, visual.ChargeVisual ? RailChargeMaterial : null) : null,
+                weapon != null && visual.IndependentBarrels ? CreateSparseBatch(weapon) : null);
+            visualBatches.Add(key, batch);
         }
         if (visualSlots[index] != batch) HideRegisteredVisual(index);
         visualSlots[index] = batch;
+        crackStages[index] = 0;
+        railChargeSteps[index] = 16;
         Vector2 size = area.Max - area.Min;
         Vector3 pivot = Pivot(area, height) + Vector3.Up * ground;
+        float baseY = visual.GroundedBase ? ground : ground + height * .5f;
         batch.Base.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
-            new Vector3(pivot.X, ground + height * 0.5f, pivot.Z)));
-        Color color = ArmyRenderer.FactionColor(faction);
+            new Vector3(pivot.X, baseY, pivot.Z)));
+        Color color = visual.ShieldTint ? Factions.Color(faction) : ArmyRenderer.FactionColor(faction);
         WritePart(batch.Base);
         WritePart(batch.Head);
         WritePart(batch.Weapon);
+        WritePart(batch.RightWeapon);
         Aim(index, pivot, 0f);
 
         void WritePart(MultiMesh part)
@@ -496,28 +321,13 @@ public partial class DefenseRenderer : Node3D
         }
     }
 
-    // =========================================================
-    // Static vertical-launch cells are baked into one shared model per AA type.
-    private void ShowAntiAir(int index, ObstacleRectangle area, byte faction, float height, float ground, int variant)
-    {
-        int kind = variant - 1;
-        var batch = airBatches[kind] ??= CreateSparseBatch(AirMeshes[kind] ??= AntiAirTowerMeshes.Create(variant),
-            variant == 1 ? BarrageAmmoMaterial : TwoToneTowerMaterial);
-        Vector2 size = area.Max - area.Min;
-        Vector2 center = (area.Max + area.Min) * 0.5f;
-        batch.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
-            new Vector3(center.X, ground, center.Y)));
-        SetArmorTint(batch, index, ArmyRenderer.FactionColor(faction));
-        batch.VisibleInstanceCount = Mathf.Max(batch.VisibleInstanceCount, index + 1);
-    }
-
     // COLOR alpha is otherwise unused by the opaque tower shader. Pack up to
     // 12 rounds and next socket into one normalized byte; custom alpha remains cracks.
     internal void SetAirAmmo(int index, int ammo, int nextSocket)
     {
-        if (airSlots[index] != 1 || airBatches[0] == null) return;
+        if (visualSlots[index] is not { Provider.MagazineVisual: true } batch) return;
         float packed = (Mathf.Clamp(ammo, 0, 12) * 12 + nextSocket % 12) / 255f;
-        airBatches[0].SetInstanceColor(index, new Color(1f, 1f, 1f, packed));
+        batch.Base.SetInstanceColor(index, new Color(1f, 1f, 1f, packed));
     }
 
     internal void SetRailCharge(int index, float charge)
@@ -525,12 +335,7 @@ public partial class DefenseRenderer : Node3D
         int step = Mathf.RoundToInt(Mathf.Clamp(charge, 0f, 1f) * 16f);
         if (railChargeSteps[index] == step) return;
         railChargeSteps[index] = step;
-        barrels.SetInstanceColor(index, new Color(1f, 1f, 1f, step / 16f));
-    }
-
-    private void HideAntiAir(int index)
-    {
-        foreach (var batch in airBatches) batch?.SetInstanceTransform(index, Hidden);
+        visualSlots[index]?.Weapon?.SetInstanceColor(index, new Color(1f, 1f, 1f, step / 16f));
     }
 
     internal void HideRegisteredVisual(int index)
@@ -540,6 +345,7 @@ public partial class DefenseRenderer : Node3D
         batch.Base.SetInstanceTransform(index, Hidden);
         batch.Head?.SetInstanceTransform(index, Hidden);
         batch.Weapon?.SetInstanceTransform(index, Hidden);
+        batch.RightWeapon?.SetInstanceTransform(index, Hidden);
         visualSlots[index] = null;
     }
 
@@ -556,18 +362,12 @@ public partial class DefenseRenderer : Node3D
                 groundCenter - Vector3.Up * (height * .16f))
         };
 
-        if (airSlots[index] > 0) Copy(airBatches[airSlots[index] - 1]);
-        else if (visualSlots[index] is { } visual) { Copy(visual.Base); Copy(visual.Head); Copy(visual.Weapon); }
-        else if (shelterSlots[index]) Copy(shelterBatches[shelterVariants[index]]);
-        else if (rocketSlots[index])
+        if (visualSlots[index] is { } visual)
         {
-            Copy(rocketBases); Copy(rocketHeads); Copy(rocketBarrels); Copy(rightRocketBarrels);
-        }
-        else
-        {
-            // Hidden batches have a zero basis. Only the active shield or railgun
-            // parts are copied, never the shield dome or beam.
-            Copy(shieldTowers); Copy(bases); Copy(heads); Copy(barrels);
+            Copy(visual.Base);
+            Copy(visual.Head);
+            Copy(visual.Weapon);
+            Copy(visual.RightWeapon);
         }
         return wreck;
 
@@ -616,44 +416,18 @@ public partial class DefenseRenderer : Node3D
         strategicPoses[index] = Hidden;
         if (strategic && strategicMarkers != null) WriteStrategicMarker(index);
         mineMarkers?.SetInstanceTransform(index, Hidden);
-        var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
-        HideShelter(index);
         HideRegisteredVisual(index);
-        HideAntiAir(index);
-        bases.SetInstanceTransform(index, hidden);
-        heads.SetInstanceTransform(index, hidden);
-        barrels.SetInstanceTransform(index, hidden);
-        rocketBases.SetInstanceTransform(index, hidden);
-        rocketHeads.SetInstanceTransform(index, hidden);
-        rocketBarrels.SetInstanceTransform(index, hidden);
-        rightRocketBarrels.SetInstanceTransform(index, hidden);
-        shieldTowers?.SetInstanceTransform(index, Hidden);
         shieldDomes?.Hide(index);
         HideBeam(index);
     }
 
     public void Aim(int index, Vector3 pivot, float yaw, float leftRecoil = 0f, float rightRecoil = 0f, float beamSlope = 0f)
     {
-        if (airSlots[index] > 0) return;
-        Basis basis = new Basis(Vector3.Up, yaw);
-        if (visualSlots[index] is { } visual)
-        {
-            visual.Head?.SetInstanceTransform(index, new Transform3D(basis, pivot));
-            visual.Weapon?.SetInstanceTransform(index, new Transform3D(BuildingVisualProvider.WeaponBasis(basis, beamSlope), pivot));
-        }
-        else if (rocketSlots[index])
-        {
-            rocketHeads.SetInstanceTransform(index, new Transform3D(basis, pivot));
-            rocketBarrels.SetInstanceTransform(index, RocketBarrelTransform(pivot, basis, 0, leftRecoil));
-            rightRocketBarrels.SetInstanceTransform(index, RocketBarrelTransform(pivot, basis, 1, rightRecoil));
-        }
-        else
-        {
-            heads.SetInstanceTransform(index, new Transform3D(basis, pivot));
-            Basis barrelBasis = RailBarrelBasis(basis, beamSlope);
-            barrels.SetInstanceTransform(index, new Transform3D(barrelBasis,
-                pivot + barrelBasis * new Vector3(0, 0, leftRecoil - BarrelCenterForward)));
-        }
+        if (visualSlots[index] is not { } visual) return;
+        Basis basis = new(Vector3.Up, yaw);
+        visual.Head?.SetInstanceTransform(index, new Transform3D(basis, pivot));
+        visual.Weapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pivot, basis, beamSlope, 0, leftRecoil));
+        visual.RightWeapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pivot, basis, beamSlope, 1, rightRecoil));
     }
 
     internal void ShowBeam(int index, Vector3 from, Vector3 to, byte faction, Vector3? impact, TerrainHeightField terrain)
