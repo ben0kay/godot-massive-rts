@@ -799,13 +799,14 @@ public static class FacetedSoldierMeshes
         Block(pivot + new Vector3(0,.18f,-.12f)*size,
             new Vector3(.30f,.035f,.05f)*size,Trim(.90f),1);
         float length = Mathf.Max(.05f,-muzzle.Z);
-        // Barrel tip and casing port use the same authored offsets as the shot.
+        // Slim autocannon with a compact breech, narrow tube and small muzzle collar.
+        // Preserve the actual rotating/recoiling muzzle endpoint.
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.5f),
-            new Vector3(.17f*size,.16f*size,length),Steel(.92f),2);
-        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.24f),
-            new Vector3(.27f*size,.23f*size,length*.36f),Steel(.78f),2);
-        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length+.08f*size),
-            new Vector3(.25f,.22f,.16f)*size,Steel(.65f),2);
+            new Vector3(.085f*size,.085f*size,length),Steel(.92f),2);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.19f),
+            new Vector3(.16f*size,.14f*size,length*.30f),Steel(.78f),2);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length+.045f*size),
+            new Vector3(.12f,.12f,.09f)*size,Steel(.65f),2);
         Block(pivot + mount.CasingPortOffset*size,
             new Vector3(.10f,.08f,.18f)*size,Steel(.32f),1);
     }

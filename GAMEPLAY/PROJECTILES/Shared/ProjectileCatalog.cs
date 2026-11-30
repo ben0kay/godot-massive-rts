@@ -20,6 +20,7 @@ public sealed class ProjectileCatalog
     private readonly ProjectileDefinition basicArrow = GD.Load<ProjectileDefinition>(BasicArrowPath);
 
     private readonly List<bool> launchEffects = new();
+    private readonly List<float> launchEffectScales = new();
     private readonly List<bool> flightSmoke = new();
     private readonly List<ProjectileImpactVisuals> impactVisuals = new();
 
@@ -43,6 +44,7 @@ public sealed class ProjectileCatalog
 
     internal bool HasLaunchEffects => launchEffects.Contains(true);
     internal bool UsesLaunchEffects(int index) => launchEffects[index];
+    internal float LaunchEffectScale(int index) => launchEffectScales[index];
 
     internal bool HasFlightSmoke => flightSmoke.Contains(true);
     internal bool UsesFlightSmoke(int index) => flightSmoke[index];
@@ -93,6 +95,7 @@ public sealed class ProjectileCatalog
         ricochetSizes.Add(definition.ShieldRicochetEnabled && flights[index].ExplosionRadius <= 0f
             ? domeTracerSizes[index] : Vector3.Zero);
         launchEffects.Add(definition.UseLaunchEffects);
+        launchEffectScales.Add(VisualValue(definition.LaunchEffectScale, 1f, .1f, 1f));
         flightSmoke.Add(definition.UseLaunchEffects && definition.UseFlightSmoke);
         impactVisuals.Add(new ProjectileImpactVisuals(
             definition.CreatesImpactFire ? VisualValue(definition.ImpactFireDuration, 5f, .25f, 30f) : 0f,

@@ -39,3 +39,5 @@ The saved unit definition is authoritative. The editor calculator uses compiled 
 | Tank (`tank`) | 800 | 1,050 | 66.67 | 10.00 | 16.29 | 6,054 | 0.91× | **5,600** |
 
 Light Tank (`light_tank`): 800 HP, primary 50 DPS, expected splash 9.92 DPS, no secondary weapon, range factor 1.0867 and handling factor 0.90 (faster than Tank but cannon alignment remains). Existing formula recommends 3,600 after upward rounding. Provisional 650 Credits; no existing ratings changed.
+
+LIGHT-TANK2: Primary DPS remains 50 (50 damage per second), but the smaller 1.6 splash radius reduces estimated extra DPS to 5.67 and the formula's recommendation to 3,500. Existing authored 3,600 BattleRating and 650 Credits retained pending owner balance review.

@@ -90,3 +90,7 @@ Supersedes the PROJ-SMOKE1 curved smoke ribbon (the existing bright faction ribb
 ### ARTILLERY2 — Impact dispersion
 
 Indirect weapons can set a per-unit or per-building `ImpactDispersionRadius`. Light Artillery uses 0.5 world units and Broadside Artillery Tower uses 0.75. The launch samples a deterministic XZ offset and resamples terrain height at the displaced destination. Other weapons default to zero, even when sharing the projectile resource.
+
+### LIGHT-TANK2 — Light Tank autocannon
+
+The existing LightTankShell resource path now holds a compact faction-tinted ballistic round (0.08 × 0.08 × 0.26 world units, speed 120, radius 1.6, edge fraction 0.35, Standard dome weight). It retains direct collision, impact effects and ground glow. `LaunchEffectScale` (default 1) scales the shared tracer width, sampled duration and muzzle flash; Light Tank uses 0.40. Other projectiles retain their previous launch visuals. No flight-smoke wake is enabled for the autocannon.

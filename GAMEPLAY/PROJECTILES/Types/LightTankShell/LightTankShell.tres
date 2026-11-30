@@ -1,20 +1,39 @@
-[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 
-[ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
+[sub_resource type="Shader" id="TintShader"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled;
+varying vec3 faction_tint;
+void vertex() { faction_tint = COLOR.rgb; }
+void fragment() {
+    vec3 round_color = mix(vec3(1.0, 0.88, 0.65), faction_tint, 0.28);
+    ALBEDO = round_color;
+    EMISSION = round_color * 0.20;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Material"]
+shader = SubResource("TintShader")
+
+[sub_resource type="BoxMesh" id="Mesh"]
+material = SubResource("Material")
+size = Vector3(0.32, 0.32, 1.04)
 
 [resource]
 script = ExtResource("1")
-Speed = 82.0
+Speed = 120.0
 ArcHeight = 0.0
 ArcHeightPerDistance = 0.0
-DomeImpactWeight = 2
+DomeImpactWeight = 1
 BlocksOnObstacles = true
-VisualMesh = ExtResource("2")
-VisualSizeMultiplier = 0.4
+VisualMesh = SubResource("Mesh")
+VisualSizeMultiplier = 0.25
+TintByFaction = true
 ExplodesOnImpact = true
-ExplosionRadius = 2.8
+ExplosionRadius = 1.6
 ExplosionEdgeFraction = 0.35
 UseGroundGlow = true
 UseLaunchEffects = true
+LaunchEffectScale = 0.40

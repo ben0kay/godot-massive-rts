@@ -45,6 +45,7 @@ internal sealed class ProjectileLaunchEffects
             int type = projectiles.Type[i];
             if (!catalog.UsesLaunchEffects(type)) continue;
             float scale = catalog.VisualScale(type);
+            float effectScale = catalog.LaunchEffectScale(type);
             Vector3 origin = projectiles.Position[i];
             bool hasSmoke = catalog.UsesFlightSmoke(type);
             Vector3 glowPosition = hasSmoke ? origin + projectiles.Direction[i].Normalized() * (0.48f * scale) : origin;
@@ -54,13 +55,13 @@ internal sealed class ProjectileLaunchEffects
             if (age > 0f)
             {
                 trails.SetInstanceTransform(trailCount, new Transform3D(Basis.Identity, projectiles.Position[i]));
-                trails.SetInstanceColor(trailCount, Factions.Color(projectiles.FactionAt(i)));
-                trails.SetInstanceCustomData(trailCount++, projectiles.TrailCurveAt(i, TrailSeconds));
+                trails.SetInstanceColor(trailCount, new Color(Factions.Color(projectiles.FactionAt(i)), effectScale));
+                trails.SetInstanceCustomData(trailCount++, projectiles.TrailCurveAt(i, TrailSeconds * effectScale));
             }
             if (age < FlashSeconds)
             {
                 flashes.SetInstanceTransform(flashCount, new Transform3D(Basis.Identity, projectiles.MuzzleAt(i)));
-                flashes.SetInstanceCustomData(flashCount++, new Color(age / FlashSeconds, 0f, 0f, -1f));
+                flashes.SetInstanceCustomData(flashCount++, new Color(age / FlashSeconds, effectScale, 0f, -1f));
             }
         }
         trails.VisibleInstanceCount = trailCount;

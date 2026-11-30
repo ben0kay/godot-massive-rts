@@ -16,14 +16,14 @@ void vertex() {
         // Sit just in front of the projectile mesh while depth testing against scenery.
         VERTEX = anchor + vec3((UV - 0.5) * 1.55 * size, 0.32 * size);
     } else if (effect < 0.0) {
-        VERTEX = anchor + vec3((UV - 0.5) * mix(0.65, 1.15, flash_age), 0.0);
+        VERTEX = anchor + vec3((UV - 0.5) * mix(0.65, 1.15, flash_age) * INSTANCE_CUSTOM.y, 0.0);
     } else {
         float t = UV.x;
         vec3 quadratic = vec3(0.0, -INSTANCE_CUSTOM.w, 0.0);
         vec3 offset = t * (INSTANCE_CUSTOM.xyz + quadratic * t);
         vec2 tangent = (mat3(MODELVIEW_MATRIX) * (INSTANCE_CUSTOM.xyz + 2.0 * quadratic * t)).xy;
         vec2 across = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.0001);
-        float width = mix(0.26, 0.065, t);
+        float width = mix(0.26, 0.065, t) * COLOR.a;
         VERTEX = anchor + mat3(MODELVIEW_MATRIX) * offset + vec3(across * width * (UV.y - 0.5), 0.0);
     }
 }

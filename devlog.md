@@ -1067,3 +1067,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | CAMPAIGN-HQ1 | Source implemented.** Refined the existing Headquarters with a persistent army summary, read-only owned roster, Recruitment and disabled Research tabs, and a command briefing with authored enemy counts. Existing mission routing and progression rules are preserved. Build and visual validation pending.
 
 - **2026-11-30 | Unit thumbnail fixes.** Restored ground meshes in briefing and selection cards, sized deployment icons explicitly, and refreshed one-shot previews when cards become visible. In-game visual validation pending.
+
+- 2026-11-30 — LIGHT-TANK2: Converted Light Tank to a slim rotating autocannon firing compact tinted ballistic rounds at 50 damage/1s (unchanged 50 base DPS), speed 120, 1.6 splash and smaller tracer/flash/recoil/casing. Standard Tank and other projectile defaults unchanged; source reviewed, owner Godot validation pending.

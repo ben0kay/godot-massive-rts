@@ -21,6 +21,7 @@ public partial class ProjectileDefinition : Resource
     // Cosmetic only: a fully shield-absorbed direct hit can spawn a fading reflected tracer.
     [Export] public bool ShieldRicochetEnabled { get; set; }
     [Export] public bool UseLaunchEffects { get; set; }
+    [Export(PropertyHint.Range, "0.1,1,0.05")] public float LaunchEffectScale { get; set; } = 1f;
     [Export] public bool UseFlightSmoke { get; set; }
     [Export(PropertyHint.Range, "1,200,0.1,or_greater")] public float Speed { get; set; } = 45f;
     [Export(PropertyHint.Range, "0,5,0.05,or_greater")] public float ArcHeight { get; set; } = 0.65f;
