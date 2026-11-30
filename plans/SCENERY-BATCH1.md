@@ -273,8 +273,8 @@ Commit and push to main.
 | Milestone | Scope |
 | --- | --- |
 | SCENERY-BATCH1 | Adaptive forest batching and debug comparisons (this plan). |
-| SCENERY-BATCH2 | Apply adaptive spatial batching principles to rocks and other static scenery. Preserve deterministic broad boulders, scattered stones, terrain grounding and gameplay footprints. |
-| SCENERY-LOD1 | Trees and rocks: existing full 3D geometry, simplified low-poly geometry, then flat billboard/impostor representations at extreme zoom. Use projected screen size for the orthographic camera; preserve all gameplay masks and collisions. |
+| [SCENERY-BATCH2](SCENERY-BATCH2.md) | Detailed adaptive painted-rock batching plan; other scenery types remain future work. |
+| [SCENERY-LOD1](SCENERY-LOD1.md) | Detailed automatic tree/rock LOD plan, including winter appearance, debug controls and strategic-view compatibility. |
 | UNIT-LOD1 | Simplified unit meshes and eventually flat faction-colored silhouettes at extreme zoom; reduce small cosmetic details without changing simulation, targeting, collision or unit counts. |
 
 | STRATEGIC-VIEW1 | Automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
