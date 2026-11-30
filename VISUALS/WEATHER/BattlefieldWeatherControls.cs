@@ -43,6 +43,59 @@ internal static class BattlefieldWeatherControls
         Read();
     }
 
+    internal static void AddClouds(VBoxContainer parent, BattlefieldWeather weather)
+    {
+        var enabled = Toggle(parent, "Enable cloud shadows");
+        var coverage = Slider(parent, "Cloud coverage", 0, 100, 1, "%");
+        var intensity = Slider(parent, "Shadow intensity", 0, 70, 1, "%");
+        var scale = Slider(parent, "Cloud scale", 20, 500, 1, " u");
+        var softness = Slider(parent, "Edge softness", 0, 100, 1, "%");
+        var speed = Slider(parent, "Drift speed", 0, 20, .1, " u/s");
+        var direction = Slider(parent, "Wind direction", 0, 360, 1, "°");
+        var variation = Slider(parent, "Shape variation", 0, 100, 1, "%");
+        var seedRow = new HBoxContainer();
+        seedRow.AddChild(new Label { Text = "Cloud seed" });
+        var seed = new SpinBox
+        {
+            MinValue = int.MinValue, MaxValue = int.MaxValue, Step = 1,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        seedRow.AddChild(seed);
+        parent.AddChild(seedRow);
+        bool synchronizing = false;
+
+        void Read()
+        {
+            synchronizing = true;
+            var settings = weather.Clouds;
+            enabled.SetPressedNoSignal(settings.Enabled);
+            coverage.Value = settings.Coverage * 100f;
+            intensity.Value = settings.Intensity * 100f;
+            scale.Value = settings.Scale;
+            softness.Value = settings.Softness * 100f;
+            speed.Value = settings.Speed;
+            direction.Value = settings.Direction;
+            variation.Value = settings.Variation * 100f;
+            seed.Value = settings.Seed;
+            synchronizing = false;
+        }
+
+        void Write()
+        {
+            if (synchronizing) return;
+            weather.ConfigureClouds(new(enabled.ButtonPressed, (float)coverage.Value / 100f,
+                (float)intensity.Value / 100f, (float)scale.Value, (float)softness.Value / 100f,
+                (float)speed.Value, (float)direction.Value, (float)variation.Value / 100f, (int)seed.Value));
+        }
+
+        enabled.Toggled += _ => Write();
+        foreach (var control in new Range[] { coverage, intensity, scale, softness, speed, direction, variation, seed })
+            control.ValueChanged += _ => Write();
+        weather.CloudsChanged += Read;
+        parent.TreeExiting += () => weather.CloudsChanged -= Read;
+        Read();
+    }
+
     private static CheckButton Toggle(VBoxContainer parent, string title)
     {
         var toggle = new CheckButton { Text = title, FocusMode = Control.FocusModeEnum.None };

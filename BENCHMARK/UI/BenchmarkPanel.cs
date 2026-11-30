@@ -470,7 +470,10 @@ public partial class BenchmarkPanel : CanvasLayer
 			shadowDistance.ValueChanged += value => ShadowDistanceChanged?.Invoke((float)value);
 		}
 		if (Weather != null)
+		{
 			BattlefieldWeatherControls.AddFog(Section(renderingControls, "Fog and haze", false, out _), Weather);
+			BattlefieldWeatherControls.AddClouds(Section(renderingControls, "Clouds", false, out _), Weather);
+		}
 
 		var display = Section(column, "Display and controls", false, out _);
 		display.AddChild(smoothMotion);

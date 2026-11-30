@@ -1073,3 +1073,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Level Editor: Replaced the Missions picker with one ordered Campaign level list. Existing maps retain their original save destinations. Source review complete, Godot validation pending.
 
 - 2026-11-30 — WEATHER1: Expanded tactical Test DEBUG into a scrollable panel with collapsible sections and shared fog, haze and river mist controls. Godot layout and interaction validation pending.
+
+- 2026-11-30 — WEATHER2: Added opt-in world-space cloud shadows to Benchmark and tactical Test, with live cloud tuning and day/night attenuation. Visual and FPS validation pending.

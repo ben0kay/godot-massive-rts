@@ -8,13 +8,23 @@ internal sealed class BattlefieldWeather
     private readonly Camera3D camera;
     private MeshInstance3D overlay;
     private ShaderMaterial material;
-    private float driftOffset, driftSpeed;
-    private bool drifting;
+    private float driftOffset, cloudPhase;
+    private Vector2 cloudOffset, cloudVelocity;
+    private NoiseTexture2D cloudNoise;
     private ObstacleRectangle[] water;
+    private bool waterMaskBound;
 
     internal readonly record struct FogSettings(bool Enabled, float Mist, float Drift, float Haze, bool RiverMist);
     internal FogSettings Fog { get; private set; } = new(false, .45f, 2f, .25f, true);
     internal event System.Action FogChanged;
+
+    internal readonly record struct CloudSettings(bool Enabled, float Coverage, float Intensity, float Scale,
+        float Softness, float Speed, float Direction, float Variation, int Seed);
+    internal CloudSettings Clouds { get; private set; } = new(false, .45f, .25f, 120f, .65f, 3f, 45f, .20f, 42);
+    internal event System.Action CloudsChanged;
+
+    private bool FogActive => Fog.Enabled && (Fog.Mist > 0f || Fog.Haze > 0f);
+    private bool CloudsActive => Clouds.Enabled && Clouds.Coverage > 0f && Clouds.Intensity > 0f;
 
     // The compiled water footprint already excludes rocks and bridge decks.
     internal void SetWater(ObstacleRectangle[] rectangles) => water = rectangles;
@@ -33,12 +43,18 @@ internal sealed class BattlefieldWeather
         FogChanged?.Invoke();
     }
 
+    internal void ConfigureClouds(CloudSettings settings)
+    {
+        if (Clouds == settings) return;
+        Clouds = settings;
+        cloudVelocity = Vector2.Right.Rotated(Mathf.DegToRad(settings.Direction)) * settings.Speed;
+        RefreshPass();
+        CloudsChanged?.Invoke();
+    }
+
     private void RefreshPass()
     {
-        bool visible = Fog.Enabled && (Fog.Mist > 0f || Fog.Haze > 0f);
-        drifting = visible && Fog.Drift > 0f;
-        driftSpeed = Fog.Drift;
-        if (!visible)
+        if (!FogActive && !CloudsActive)
         {
             if (overlay != null) overlay.Hide();
             return;
@@ -48,8 +64,7 @@ internal sealed class BattlefieldWeather
         {
             material = new ShaderMaterial
             {
-                Shader = GD.Load<Shader>("res://VISUALS/WEATHER/BattlefieldWeather.gdshader"),
-                RenderPriority = 1
+                Shader = GD.Load<Shader>("res://VISUALS/WEATHER/BattlefieldWeather.gdshader")
             };
             overlay = new MeshInstance3D
             {
@@ -60,12 +75,42 @@ internal sealed class BattlefieldWeather
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
             camera.AddChild(overlay);
-            BindWaterMask();
         }
+        if (FogActive && Fog.RiverMist && !waterMaskBound)
+        {
+            BindWaterMask();
+            waterMaskBound = true;
+        }
+        material.SetShaderParameter("fog_enabled", FogActive);
         material.SetShaderParameter("mist_density", Fog.Mist);
         material.SetShaderParameter("haze_density", Fog.Haze);
         material.SetShaderParameter("river_mist", Fog.RiverMist);
+        material.SetShaderParameter("clouds_enabled", CloudsActive);
+        // Composite shadows before the usual transparent shields, beams and glows.
+        material.RenderPriority = CloudsActive ? -10 : 1;
+        if (CloudsActive) BindClouds();
         overlay.Show();
+    }
+
+    // Reuse one seamless noise texture. The seed selects an offset without rebuilding it.
+    private void BindClouds()
+    {
+        if (cloudNoise == null)
+        {
+            cloudNoise = new NoiseTexture2D
+            {
+                Width = 256, Height = 256, Seamless = true, GenerateMipmaps = true,
+                Noise = new FastNoiseLite { Seed = 7231, Frequency = .025f, FractalOctaves = 3 }
+            };
+            material.SetShaderParameter("cloud_noise", cloudNoise);
+        }
+        using var random = new RandomNumberGenerator { Seed = unchecked((ulong)Clouds.Seed) };
+        material.SetShaderParameter("cloud_origin", new Vector2(random.Randf(), random.Randf()));
+        material.SetShaderParameter("cloud_profile", new Vector4(Clouds.Coverage, Clouds.Intensity,
+            Clouds.Scale, Clouds.Softness));
+        material.SetShaderParameter("cloud_variation", Clouds.Variation);
+        material.SetShaderParameter("cloud_offset", cloudOffset);
+        material.SetShaderParameter("cloud_phase", new Vector2(Mathf.Cos(cloudPhase), Mathf.Sin(cloudPhase)));
     }
 
     // Rasterize soft banks once on enable. The shader only needs one filtered lookup.
@@ -113,8 +158,15 @@ internal sealed class BattlefieldWeather
 
     internal void Advance(float delta)
     {
-        if (!drifting) return;
-        driftOffset += delta * driftSpeed;
-        material.SetShaderParameter("drift_offset", driftOffset);
+        if (FogActive && Fog.Drift > 0f)
+        {
+            driftOffset += delta * Fog.Drift;
+            material.SetShaderParameter("drift_offset", driftOffset);
+        }
+        if (!CloudsActive || (Clouds.Speed <= 0f && Clouds.Variation <= 0f)) return;
+        cloudOffset += cloudVelocity * delta;
+        cloudPhase = Mathf.PosMod(cloudPhase + delta * .035f, Mathf.Tau);
+        material.SetShaderParameter("cloud_offset", cloudOffset);
+        material.SetShaderParameter("cloud_phase", new Vector2(Mathf.Cos(cloudPhase), Mathf.Sin(cloudPhase)));
     }
 }

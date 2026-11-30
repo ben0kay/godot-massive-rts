@@ -3,6 +3,15 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_never, depth_test_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform bool fog_enabled = true;
+uniform bool clouds_enabled = false;
+global uniform float battlefield_darkness;
+uniform sampler2D cloud_noise : hint_default_black, repeat_enable, filter_linear_mipmap;
+uniform vec4 cloud_profile = vec4(0.45, 0.25, 120.0, 0.65);
+uniform vec2 cloud_origin = vec2(0.0);
+uniform vec2 cloud_offset = vec2(0.0);
+uniform vec2 cloud_phase = vec2(1.0, 0.0);
+uniform float cloud_variation = 0.20;
 uniform float mist_density : hint_range(0.0, 1.0) = 0.45;
 uniform float haze_density : hint_range(0.0, 1.0) = 0.25;
 uniform sampler2D water_mask : repeat_disable, filter_linear;
@@ -28,19 +37,21 @@ float noise_at(vec2 position) {
         mix(hash_cell(cell + vec2(0.0, 1.0)), hash_cell(cell + vec2(1.0)), t.x), t.y);
 }
 
-void fragment() {
-    float depth = texture(scene_depth, SCREEN_UV).r;
-    if (depth <= 0.000001) discard;
+float shadow_at(vec2 world_xz) {
+    vec2 uv = (world_xz - cloud_offset) / (6.0 * cloud_profile.z) + cloud_origin;
+    float shape = texture(cloud_noise, uv).r;
+    if (cloud_variation > 0.0) {
+        vec2 detail_uv = uv * 1.87 + vec2(0.37, 0.71) + cloud_phase * 0.08;
+        float detail = texture(cloud_noise, detail_uv).r;
+        shape = mix(shape, detail, cloud_variation * 0.42);
+    }
+    float edge = mix(0.008, 0.19, cloud_profile.w);
+    float threshold = mix(1.0 + edge, -edge, cloud_profile.x);
+    return smoothstep(threshold - edge, threshold + edge, shape)
+        * cloud_profile.y * (1.0 - battlefield_darkness);
+}
 
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-    vec3 ndc = vec3(SCREEN_UV, depth) * 2.0 - 1.0;
-#else
-    vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
-#endif
-    vec4 view_point = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-    vec3 view_position = view_point.xyz / view_point.w;
-    vec3 world = (INV_VIEW_MATRIX * vec4(view_position, 1.0)).xyz;
-
+float atmosphere_at(vec3 world, float view_depth, mat4 inverse_view, mat4 inverse_projection) {
     // Offset and rotate the layers independently so their shapes never share a grid.
     mat2 turn = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80));
     vec2 drifting = world.xz - vec2(0.80, 0.60) * drift_offset;
@@ -66,10 +77,39 @@ void fragment() {
     }
 
     // Orthographic depth relative to the ground at the centre of the view.
-    float centre_depth = INV_VIEW_MATRIX[3].y / max(INV_VIEW_MATRIX[2].y, 0.01);
-    float relative_depth = (-view_position.z - centre_depth) / max(abs(INV_PROJECTION_MATRIX[1][1]), 0.01);
+    float centre_depth = inverse_view[3].y / max(inverse_view[2].y, 0.01);
+    float relative_depth = (view_depth - centre_depth) / max(abs(inverse_projection[1][1]), 0.01);
     float depth_fade = smoothstep(-0.65, 0.95, relative_depth);
     float haze = haze_density * (0.32 + 0.68 * depth_fade) * smoothstep(0.25, 0.77, cloud) * 0.20;
-    ALBEDO = vec3(0.69, 0.77, 0.82);
-    ALPHA = min(0.50, 1.0 - (1.0 - mist) * (1.0 - haze));
+    return min(0.50, 1.0 - (1.0 - mist) * (1.0 - haze));
+}
+
+void fragment() {
+    bool cast_cloud_shadow = clouds_enabled && battlefield_darkness < 1.0;
+    if (!fog_enabled && !cast_cloud_shadow) discard;
+    float depth = texture(scene_depth, SCREEN_UV).r;
+    if (depth <= 0.000001) discard;
+
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+    vec3 ndc = vec3(SCREEN_UV, depth) * 2.0 - 1.0;
+#else
+    vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
+#endif
+    vec4 view_point = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+    vec3 view_position = view_point.xyz / view_point.w;
+    vec3 world = (INV_VIEW_MATRIX * vec4(view_position, 1.0)).xyz;
+
+    float shadow = 0.0;
+    if (cast_cloud_shadow) {
+        shadow = shadow_at(world.xz);
+    }
+    float atmosphere = 0.0;
+    if (fog_enabled) {
+        atmosphere = atmosphere_at(world, -view_position.z, INV_VIEW_MATRIX, INV_PROJECTION_MATRIX);
+    }
+
+    // Equivalent to blending neutral shadow first, then fog over the shaded scene.
+    float opacity = atmosphere + shadow * (1.0 - atmosphere);
+    ALBEDO = vec3(0.69, 0.77, 0.82) * atmosphere / max(opacity, 0.0001);
+    ALPHA = opacity;
 }

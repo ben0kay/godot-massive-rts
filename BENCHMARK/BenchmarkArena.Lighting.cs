@@ -95,7 +95,7 @@ public partial class BenchmarkArena
         scroll.VisibilityChanged += ResizeDebugPanel;
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
         var lighting = BenchmarkPanel.Section(sliders, "Lighting & Time of Day", true, out _);
-        AddWeatherPlaceholder(sliders, "Clouds", "Cloud shadow controls are planned for WEATHER2.");
+        BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(sliders, "Clouds", false, out _), weather);
         BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
         AddWeatherPlaceholder(sliders, "Rain & Weather", "Rain controls are planned for WEATHER4.");
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
