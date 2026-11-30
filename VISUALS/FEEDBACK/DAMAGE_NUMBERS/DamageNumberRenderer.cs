@@ -6,7 +6,6 @@ namespace MassiveRts;
 
 internal sealed partial class DamageNumberRenderer : Node2D
 {
-    internal const float MaximumZoomSize = 40f;
     private const float Lifetime = .65f;
     private const int Capacity = 64, FrameLimit = 16, FontSize = 14;
     private const float TextWidth = 96f;
@@ -14,21 +13,20 @@ internal sealed partial class DamageNumberRenderer : Node2D
     private static readonly Color Outline = new("#231517");
     private readonly record struct Indicator(Vector3 Anchor, string Text, float Age);
     private readonly Indicator[] active = new Indicator[Capacity];
-    private Camera3D camera;
+    private IsometricCamera camera;
     private Font font;
     private Rect2 screen;
     private int count, accepted;
     private bool accepting;
 
-    internal void Initialize(Camera3D view)
+    internal void Initialize(IsometricCamera view)
     {
         camera = view;
         font = ThemeDB.FallbackFont;
         SetProcess(false);
     }
 
-    private bool CloseZoom => camera != null && camera.Projection == Camera3D.ProjectionType.Orthogonal &&
-        camera.Size <= MaximumZoomSize;
+    private bool CloseZoom => camera?.IsFullyZoomedIn == true;
 
     // Called once by the arena before its fixed simulation steps. Pausing freezes
     // age, but existing indicators still reproject when the camera pans.

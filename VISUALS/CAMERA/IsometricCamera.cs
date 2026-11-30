@@ -13,7 +13,10 @@ public partial class IsometricCamera : Camera3D
     private Vector3 focus = Vector3.Zero;
     internal Vector3 AudioFocus => focus;
     private Vector3 velocity;
+    private const float MinimumZoomSize = 15f;
     private float targetSize = 180;
+    internal bool IsFullyZoomedIn => !FreeRoam && Projection == ProjectionType.Orthogonal &&
+        targetSize <= MinimumZoomSize && Size <= MinimumZoomSize;
     private Vector2? zoomCursor;
     private float yawDegrees = 45f;
     private Vector3 screenRight, screenBack, orbitOffset;
@@ -164,7 +167,7 @@ public partial class IsometricCamera : Camera3D
             // UI can leave wheel events unhandled when a scroll container reaches its limit.
             if (GetViewport().GuiGetHoveredControl() != null) return;
             float nextSize = wheel.ButtonIndex == MouseButton.WheelUp
-                ? Mathf.Max(15, targetSize * 0.88f)
+                ? Mathf.Max(MinimumZoomSize, targetSize * 0.88f)
                 : Mathf.Min(MaximumZoomSize, targetSize / 0.88f);
             if (nextSize != targetSize)
             {

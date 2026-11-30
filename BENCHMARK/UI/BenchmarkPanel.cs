@@ -46,7 +46,7 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal readonly CheckButton ProjectileDamageNumbers = new()
 	{
 		Text = "Projectile Damage Numbers", ButtonPressed = true,
-		TooltipText = "Show actual projectile health damage only at close orthographic zoom.",
+		TooltipText = "Show actual projectile health damage only at maximum orthographic zoom-in.",
 		FocusMode = Control.FocusModeEnum.None
 	};
 	public readonly HSlider PaintSpread = new() { MinValue = 0, MaxValue = 3, Step = 0.1, Value = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
