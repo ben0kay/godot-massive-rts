@@ -14,22 +14,17 @@ public partial class AutoBattlerRules : Resource
     [Export] public float LineOffset { get; set; }
     [Export] public bool FlipBlueSide { get; set; }
     [Export] public bool MultiFactionDeployment { get; set; }
-    [Export] public Godot.Collections.Dictionary<int, Vector2I[]> EnemyDeploymentCells { get; set; } = new();
+    [Export] public Godot.Collections.Dictionary<int, Godot.Collections.Array<Vector2I>> EnemyDeploymentCells { get; set; } = new();
 
     internal Godot.Collections.Array<Vector2I> ZoneCells(byte faction) =>
         faction == Factions.Blue ? BlueDeploymentCells :
-        new(EnemyDeploymentCells.TryGetValue(faction, out var cells) ? cells : System.Array.Empty<Vector2I>());
+        EnemyDeploymentCells.TryGetValue(faction, out var cells) ? cells : new();
 
     internal void SetZoneCells(byte faction, Godot.Collections.Array<Vector2I> cells)
     {
         if (faction == Factions.Blue) BlueDeploymentCells = cells;
         else if (cells.Count == 0) EnemyDeploymentCells.Remove(faction);
-        else
-        {
-            var points = new Vector2I[cells.Count];
-            for (int i = 0; i < cells.Count; i++) points[i] = cells[i];
-            EnemyDeploymentCells[faction] = points;
-        }
+        else EnemyDeploymentCells[faction] = cells;
     }
 
     internal bool AllowsFormation(Vector3 position, float radius, byte faction, HashSet<Vector2I> zone = null)
