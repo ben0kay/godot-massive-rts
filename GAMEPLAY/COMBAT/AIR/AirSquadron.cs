@@ -21,8 +21,11 @@ public partial class AirSquadron : Node3D
         internal DamageResistances Resistances;
         internal WeaponHitExtras WeaponExtras;
         internal int DamageType;
-        internal int BombType, BombsRemaining;
-        internal Vector2? BombOrder, LockedBombPoint;
+        internal int BombType, BombsRemaining, BombTarget;
+        internal Vector2? BombOrder;
+        internal Vector2 BombTargetPosition, BombTargetVelocity;
+        internal float BombSampleTime;
+        internal int BombSampleTicks;
         internal Vector2 BombCenter, BombAxis;
         internal int Target, Shots;
         internal Vector3 CrashVelocity;
@@ -105,7 +108,7 @@ public partial class AirSquadron : Node3D
                 heading = Mathf.Atan2(-x, -z);
             fighters[id] = new Fighter
             {
-                Unit = unit, Faction = faction, BombType = bombType, BombOrder = bombOrder, Health = maximumHealth, Target = -1,
+                Unit = unit, Faction = faction, BombType = bombType, BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
                 Damage = DamageRules.ExplicitlyUnarmed(unit.DamageType) ? 0f : unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Kinetic : WeaponDamageType.Energy),
@@ -149,7 +152,7 @@ public partial class AirSquadron : Node3D
 
             Vector3 goal = valid ? fighters[target].Position + fighters[target].Forward * 5f : Vector3.Zero;
             if (fighter.BombType >= 0)
-                valid = TryBombGoal(ref fighter, id, ground, groundGrid, out goal);
+                valid = TryBombGoal(ref fighter, id, ground, groundGrid, delta, out goal);
             float distanceToEdge = boundary - Mathf.Max(Mathf.Abs(fighter.Position.X), Mathf.Abs(fighter.Position.Z));
             bool nearEdge = distanceToEdge < 18f;
             fighter.TurnAway -= delta;
@@ -299,19 +302,62 @@ public partial class AirSquadron : Node3D
         crashSmoke?.Advance(delta);
     }
 
-    // Snapshot the target once per pass. Moving or dying ground units cannot redirect it.
-    private static bool TryBombGoal(ref Fighter fighter, int id, UnitState ground, SpatialGrid groundGrid, out Vector3 goal)
+    // Automatic runs follow a living ground unit. Manual orders retain their exact map point.
+    private static bool TryBombGoal(ref Fighter fighter, int id, UnitState ground, SpatialGrid groundGrid,
+        float delta, out Vector3 goal)
     {
-        var point = fighter.BombOrder ?? fighter.LockedBombPoint;
-        if (!point.HasValue && fighter.TurnAway <= 0f && groundGrid != null && fighter.Reacquire <= 0f)
+        if (fighter.BombOrder is { } order)
         {
-            int target = groundGrid.FindNearestGroundEnemy(ground, fighter.Position, fighter.Faction);
-            fighter.Reacquire = 0.46f + (id % 9) * 0.021f;
-            if (target >= 0)
-                point = fighter.LockedBombPoint = ObstacleField.Xz(ground.Position[target]);
+            goal = new Vector3(order.X, 0f, order.Y);
+            return true;
         }
-        goal = point is { } destination ? new Vector3(destination.X, 0f, destination.Y) : Vector3.Zero;
-        return point.HasValue;
+
+        goal = Vector3.Zero;
+        int previous = fighter.BombTarget;
+        int target = previous;
+        if (ground == null || (uint)target >= (uint)ground.Count || !ground.IsCombatant(target) ||
+            ground.IsAirborne(target))
+        {
+            target = -1;
+            if (previous >= 0)
+            {
+                fighter.BombsRemaining = 0;
+                fighter.Reacquire = 0f;
+            }
+        }
+
+        if (fighter.BombsRemaining == 0 && fighter.TurnAway <= 0f && ground != null &&
+            groundGrid != null && fighter.Reacquire <= 0f)
+        {
+            target = groundGrid.FindNearestGroundEnemy(ground, fighter.Position, fighter.Faction);
+            if (target >= 0 && ground.IsAirborne(target)) target = -1;
+            fighter.Reacquire = 0.46f + (id % 9) * 0.021f;
+        }
+
+        fighter.BombTarget = target;
+        if (target < 0) return false;
+        goal = ground.Position[target];
+        Vector2 position = ObstacleField.Xz(goal);
+        if (target != previous)
+        {
+            fighter.BombTargetVelocity = Vector2.Zero;
+            fighter.BombTargetPosition = position;
+            fighter.BombSampleTicks = 0;
+            fighter.BombSampleTime = 0f;
+        }
+        else
+        {
+            fighter.BombSampleTime += delta;
+            if (++fighter.BombSampleTicks >= 5 && fighter.BombSampleTime > 0f)
+            {
+                Vector2 velocity = (position - fighter.BombTargetPosition) / fighter.BombSampleTime;
+                fighter.BombTargetVelocity = velocity.LimitLength(ground.MaximumTravelSpeed);
+                fighter.BombTargetPosition = position;
+                fighter.BombSampleTicks = 0;
+                fighter.BombSampleTime = 0f;
+            }
+        }
+        return true;
     }
 
     private void UpdateBombRun(ref Fighter fighter, Vector3 goal, bool valid,
@@ -335,16 +381,29 @@ public partial class AirSquadron : Node3D
             fighter.BombsRemaining = 3;
         }
 
-        Vector2 point = fighter.BombCenter + fighter.BombAxis * ((2 - fighter.BombsRemaining) * 3.2f);
+        Vector3 muzzle = fighter.Position - Vector3.Up * 0.35f;
+        Vector2 point;
+        if (fighter.BombOrder.HasValue)
+        {
+            point = fighter.BombCenter + fighter.BombAxis * ((2 - fighter.BombsRemaining) * 3.2f);
+        }
+        else
+        {
+            // Match the payload's straight-flight timing and lead the sampled ground motion.
+            float flightSeconds = muzzle.DistanceTo(goal) / projectiles.FlightSpeed(fighter.BombType);
+            Vector2 lead = fighter.BombTargetVelocity * flightSeconds;
+            float spread = fighter.BombsRemaining == 3 ? 0f : fighter.BombsRemaining == 2 ? -3.2f : 3.2f;
+            point = ObstacleField.Xz(goal) + lead + fighter.BombAxis * spread;
+        }
         point = point.Clamp(Vector2.One * -boundary, Vector2.One * boundary);
         float groundY = terrain?.At(point.X, point.Y) ?? 0f;
-        if (!projectiles.LaunchFrom(fighter.Position - Vector3.Up * 0.35f, new Vector3(point.X, groundY, point.Y),
+        if (!projectiles.LaunchFrom(muzzle, new Vector3(point.X, groundY, point.Y),
             fighter.Faction, fighter.BombType, fighter.Damage, fighter.DamageType, extras: fighter.WeaponExtras)) return;
         fighter.ShotDelay = fighter.ShotInterval;
         if (--fighter.BombsRemaining == 0)
         {
             fighter.BombOrder = null;
-            fighter.LockedBombPoint = null;
+            fighter.BombTarget = -1;
             fighter.Reacquire = 0f;
             fighter.TurnAway = 2.4f;
         }

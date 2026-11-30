@@ -1018,3 +1018,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Cosmetic wreck shading | Source implemented.** Added sun- and moon-facing facet shading and deeper steel recesses for cosmetic unit wrecks using the shared baked material. Documented the approach in the visual authoring guide. In-game visual validation pending.
 
 - 2026-11-29 — PROJ-SMOKE1: Extended shared grey ballistic smoke wakes for Twin Rocket, Light Artillery and Broadside, with projectile-size-dependent width and a bounded fading wake after removal; existing coloured tracers retained. Source implemented; awaiting owner visual/FPS validation.
+
+- **2026-11-29 | Bomber target tracking | Source implemented.** Automatic bombers refresh their nearest ground target on approach and lead sampled target movement at release. Manual bomb orders retain their map point and drop pattern. Long-map playtest pending.

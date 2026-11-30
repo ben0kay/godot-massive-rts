@@ -241,6 +241,8 @@ public sealed class ProjectileSystem
         return launched;
     }
 
+    internal float FlightSpeed(int type) => catalog.Flight(type).Speed;
+
     internal bool LaunchFrom(Vector3 muzzle, Vector3 aim, byte faction, int projectileType, float amount, int damageType, ObstacleRectangle? firingFootprint = null, StructureHealth firingTower = null, int attacker = -1,
         UnitState groundUnits = null, int intendedUnit = -1, StructureHealth intendedStructure = null,
         WeaponHitExtras extras = default, float extraScale = 1f)
