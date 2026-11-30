@@ -14,7 +14,10 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     internal GroundPicker EditorGround { get; init; }
     internal bool OffenseEditor { get; init; }
     internal enum AfterCombat { StayStill, ReturnToSpawn, AutoFight }
-    private OptionButton afterCombat, priorityPicker;
+    private OptionButton afterCombat;
+    private TacticalSelectionDock targetingDock;
+    private ScrollContainer targetingScroll;
+    private RuntimeUnitCatalog targetingCatalog;
     private bool refreshPriority = true;
     internal enum Behavior { OpeningOrder, Guard, HardGuard, AutoAttack }
     internal System.Action OrdersChanged { get; init; }
@@ -85,17 +88,44 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
         }, UIButtonStyle.Compact);
         rowPriority.AddChild(reposition);
         orderPopup.GetChild<VBoxContainer>(0).AddChild(rowPriority);
-        rowPriority.AddChild(new Label { Text = "Target priority" });
-        priorityPicker = TargetPriorityPicker.Create(priorityCatalog);
-        rowPriority.AddChild(priorityPicker);
-        priorityPicker.ItemSelected += index =>
+        targetingCatalog = priorityCatalog;
+        targetingScroll = new ScrollContainer
         {
-            int choice = priorityPicker.GetItemId((int)index);
-            if (choice == TargetPriorityPicker.Mixed) return;
-            byte priority = (byte)choice;
+            Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        orderPopup.GetParent().AddChild(targetingScroll);
+        targetingDock = new TacticalSelectionDock { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        targetingScroll.AddChild(targetingDock);
+        targetingDock.AddTargetPriority(priorityCatalog, priority =>
+        {
             foreach (var soldier in selected) Painter.Layout.SetTargetPriority(soldier, priority);
             refreshPriority = true;
+        }, mode => ChangeTags(mode: mode),
+            (tag, exclusion, enabled) => ChangeTags(tag: tag, exclusion: exclusion, enabled: enabled));
+        targetingDock.FilterRequested += type =>
+        {
+            selected.RemoveWhere(soldier => soldier.Type != type);
+            refreshPriority = true;
+            QueueRedraw();
         };
+    }
+
+    private void ChangeTags(TagTargetingMode? mode = null, UnitTags? tag = null, bool exclusion = false, bool enabled = false)
+    {
+        foreach (var soldier in selected)
+        {
+            TagTargeting settings = Painter.Layout.TagTargetingFor(soldier);
+            if (mode.HasValue) settings = settings with { Mode = mode.Value };
+            if (tag is UnitTags bit)
+            {
+                UnitTags mask = exclusion ? settings.Excluded : settings.Selected;
+                mask = bit == UnitTags.None ? UnitTags.None : enabled ? mask | bit : mask & ~bit;
+                settings = exclusion ? settings with { Excluded = mask } : settings with { Selected = mask };
+            }
+            Painter.Layout.SetTagTargeting(soldier, settings);
+        }
+        refreshPriority = true;
     }
 
     internal void BuildPopup()
@@ -256,7 +286,7 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     private bool StillPlaced(SoldierPlacement soldier) =>
         Painter.Layout.TryGet(new Vector2I(soldier.X, soldier.Z), out var current) && current == soldier;
 
-    internal void Reset() { placingRoute = repositioning = false; selected.Clear(); orders.Clear(); anchor = null; editing = null; }
+    internal void Reset() { placingRoute = repositioning = false; selected.Clear(); orders.Clear(); anchor = null; editing = null; refreshPriority = true; }
     internal void LoadAuthoredOrders(AutoBattlerRules rules)
     {
         orders.Clear();
@@ -374,19 +404,25 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     {
         if (orderPopup == null) return;
         orderPopup.Visible = Visible && Selecting && selected.Count > 0 && anchor == null && editing == null;
-        if (!orderPopup.Visible) return;
-        if (priorityPicker != null && refreshPriority)
+        if (targetingScroll != null)
         {
-            int value = -1;
-            foreach (var soldier in selected)
+            targetingScroll.Visible = orderPopup.Visible;
+            if (targetingScroll.Visible)
             {
-                int current = Painter.Layout.TargetPriority(soldier);
-                if (value >= 0 && value != current) { value = TargetPriorityPicker.Mixed; break; }
-                value = current;
+                if (refreshPriority)
+                {
+                    targetingDock.RefreshDeployment(targetingCatalog, Painter.Layout, selected);
+                    refreshPriority = false;
+                }
+                Vector2 viewport = GetViewportRect().Size;
+                float width = Mathf.Max(400f, targetingDock.GetCombinedMinimumSize().X + 18f);
+                float height = Mathf.Min(targetingDock.GetCombinedMinimumSize().Y + 2f, Mathf.Max(100f, viewport.Y - 245f));
+                targetingScroll.Size = new Vector2(width, height);
+                targetingScroll.Position = new Vector2(Mathf.Max(8f, viewport.X - width - 12f),
+                    Mathf.Max(8f, viewport.Y - height - 175f));
             }
-            TargetPriorityPicker.ShowValue(priorityPicker, value);
-            refreshPriority = false;
         }
+        if (!orderPopup.Visible) return;
         if (afterCombat != null)
         {
             AfterCombat? value = null;
@@ -415,9 +451,12 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
             right = Mathf.Max(right, point.X);
             bottom = Mathf.Max(bottom, point.Y);
         }
+        float popupY = Mathf.Clamp(bottom + 20f, 8f, Mathf.Max(8f, bounds.Y - orderPopup.Size.Y - 175f));
+        float rightLimit = bounds.X - 8f;
+        if (targetingScroll?.Visible == true && popupY + orderPopup.Size.Y > targetingScroll.Position.Y)
+            rightLimit = Mathf.Min(rightLimit, targetingScroll.Position.X - 8f);
         orderPopup.Position = new Vector2(
-            Mathf.Clamp((left + right - orderPopup.Size.X) * 0.5f, 8f, Mathf.Max(8f, bounds.X - orderPopup.Size.X - 8f)),
-            Mathf.Clamp(bottom + 20f, 8f, Mathf.Max(8f, bounds.Y - orderPopup.Size.Y - 175f)));
+            Mathf.Clamp((left + right - orderPopup.Size.X) * 0.5f, 8f, Mathf.Max(8f, rightLimit - orderPopup.Size.X)), popupY);
     }
 
     public override void _Draw()

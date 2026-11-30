@@ -179,20 +179,25 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         button.AddThemeStyleboxOverride("pressed", UIButtonFactory.Box(background.Lightened(.22f), colour, 4));
     }
 
-    private void RefreshTagTargeting(UnitState units, HashSet<int> selected)
+    private void RefreshTargeting<T>(IEnumerable<T> selected, Func<T, byte> priorityFor, Func<T, TagTargeting> tagsFor)
     {
+        int priority = -1;
         UnitTags selectedAll = (UnitTags)ushort.MaxValue, excludedAll = selectedAll;
         UnitTags selectedAny = UnitTags.None, excludedAny = UnitTags.None;
         int modes = 0;
-        foreach (int id in selected)
+        foreach (T id in selected)
         {
-            TagTargeting settings = units.TagTargetingFor(id);
+            int current = priorityFor(id);
+            if (priority < 0) priority = current;
+            else if (priority != current) priority = TargetPriorityPicker.Mixed;
+            TagTargeting settings = tagsFor(id);
             modes |= 1 << (int)settings.Mode;
             selectedAll &= settings.Selected;
             selectedAny |= settings.Selected;
             excludedAll &= settings.Excluded;
             excludedAny |= settings.Excluded;
         }
+        TargetPriorityPicker.ShowValue(targetPriority, priority);
         var snapshot = (modes, selectedAll, selectedAny, excludedAll, excludedAny);
         if (shownTags == snapshot) return;
         shownTags = snapshot;
@@ -219,25 +224,15 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     {
         if (selected.Count == 0) { Hide(); return; }
         Show();
-        if (targetPriority != null)
-        {
-            int value = -1;
-            foreach (int selectedId in selected)
-            {
-                int current = units.TargetPriority(selectedId);
-                if (value >= 0 && value != current) { value = TargetPriorityPicker.Mixed; break; }
-                value = current;
-            }
-            TargetPriorityPicker.ShowValue(targetPriority, value);
-            RefreshTagTargeting(units, selected);
-        }
+        if (targetPriority != null) RefreshTargeting(selected, units.TargetPriority, units.TagTargetingFor);
         if (selected.Count > 1)
         {
             picture.Hide();
             stats.Hide();
             weaponDetail.Hide();
             groupDetail.Show();
-            RefreshGroup(units, selected);
+            RefreshGroup(units.Catalog, selected, id => units.Type[id], id => units.KillCount(id),
+                id => units.Health[id] / units.AttackMultiplier(id), id => units.VeteranRank(id) > 0);
             return;
         }
 
@@ -247,9 +242,37 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         iterator.MoveNext();
         int id = iterator.Current;
         byte type = units.Type[id];
-        ref readonly var unit = ref units.Catalog[type];
+        RefreshSingle(units.Catalog, type, units.Health[id], units.KillCount(id));
+    }
+
+    internal void RefreshDeployment(RuntimeUnitCatalog catalog, DeploymentLayout layout, HashSet<SoldierPlacement> selected)
+    {
+        if (selected.Count == 0) { Hide(); return; }
+        Show();
+        if (targetPriority != null) RefreshTargeting(selected, layout.TargetPriority, layout.TagTargetingFor);
+        if (selected.Count > 1)
+        {
+            picture.Hide();
+            stats.Hide();
+            weaponDetail.Hide();
+            groupDetail.Show();
+            RefreshGroup(catalog, selected, soldier => soldier.Type, _ => 0,
+                soldier => catalog[soldier.Type].Health, _ => false);
+            return;
+        }
+        groupDetail.Hide();
+        previousSelectionCount = -1;
+        var iterator = selected.GetEnumerator();
+        iterator.MoveNext();
+        byte type = iterator.Current.Type;
+        RefreshSingle(catalog, type, catalog[type].Health, 0);
+    }
+
+    private void RefreshSingle(RuntimeUnitCatalog catalog, byte type, float health, long kills)
+    {
+        ref readonly var unit = ref catalog[type];
         TacticalHudStyle.Set(title, unit.Name);
-        TacticalHudStyle.Set(stats, $"HP {Mathf.CeilToInt(units.Health[id]):N0} / {Mathf.CeilToInt(unit.Health):N0}\nKills {units.KillCount(id):N0}");
+        TacticalHudStyle.Set(stats, $"HP {Mathf.CeilToInt(health):N0} / {Mathf.CeilToInt(unit.Health):N0}\nKills {kills:N0}");
         picture.Show();
         stats.Show();
         weaponDetail.Show();
@@ -260,19 +283,19 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             weaponDetail.RemoveChild(child);
             child.QueueFree();
         }
-        if (units.Catalog.IndependentPrimary(type) is { } primary)
+        if (catalog.IndependentPrimary(type) is { } primary)
             AddWeapon(primary.Weapon.Damage, primary.Weapon.DamageType, "Cannon", primary.Weapon.Extras);
         else
         {
-            var mounts = units.Catalog.PrimaryRockets(type);
-            if (mounts.Length == 0) AddWeapon(unit.Damage, unit.DamageType, "", units.Catalog.WeaponExtras(type));
+            var mounts = catalog.PrimaryRockets(type);
+            if (mounts.Length == 0) AddWeapon(unit.Damage, unit.DamageType, "", catalog.WeaponExtras(type));
             else
                 for (int i = 0; i < mounts.Length; i++)
                     AddWeapon(mounts[i].Damage, mounts[i].DamageType, $"Mount {i + 1}", mounts[i].Extras);
         }
-        if (units.Catalog.RoofWeaponFor(type) is { } roof)
+        if (catalog.RoofWeaponFor(type) is { } roof)
             AddWeapon(roof.Weapon.Damage, roof.Weapon.DamageType, "Roof minigun", roof.Weapon.Extras);
-        if (unit.ProjectileType >= 0 && units.Catalog.Projectiles.Flight(unit.ProjectileType).ExplosionRadius > 0f)
+        if (unit.ProjectileType >= 0 && catalog.Projectiles.Flight(unit.ProjectileType).ExplosionRadius > 0f)
             weaponDetail.AddChild(TacticalHudStyle.Label("Radial area delivery", 12, DamageTypePresentation.AreaDeliveryColour));
         if (!detailClassificationEnabled)
             weaponDetail.AddChild(TacticalHudStyle.Label("Damage classification disabled", 12, TacticalHudStyle.Silver));
@@ -285,7 +308,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         }
         if (!portraits.TryGetValue(type, out var mesh))
         {
-            mesh = FacetedSoldierMeshes.CreatePlacementPreview(units.Catalog.Definition(type),
+            mesh = FacetedSoldierMeshes.CreatePlacementPreview(catalog.Definition(type),
                 ArmyRenderer.FactionColor(Factions.Blue));
             portraits.Add(type, mesh);
         }
@@ -320,7 +343,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             weaponDetail.AddChild(TacticalHudStyle.Label($"{effect.Kind} · {effect.Chance:P0}", 12, TacticalHudStyle.Silver));
     }
 
-    private void RefreshGroup(UnitState units, HashSet<int> selected)
+    private void RefreshGroup<T>(RuntimeUnitCatalog catalog, IReadOnlyCollection<T> selected,
+        Func<T, byte> typeFor, Func<T, long> killsFor, Func<T, float> healthFor, Func<T, bool> veteranFor)
     {
         if (previousSelectionCount != selected.Count)
         {
@@ -331,16 +355,16 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         long kills = 0, rating = 0;
         double hp = 0, maximum = 0;
         int veteranCount = 0;
-        foreach (int id in selected)
+        foreach (T id in selected)
         {
-            byte type = units.Type[id];
+            byte type = typeFor(id);
             typeCounts[type]++;
-            kills += units.KillCount(id);
-            rating += units.Catalog.BattleRating(type);
-            float maxHealth = units.Catalog[type].Health;
+            kills += killsFor(id);
+            rating += catalog.BattleRating(type);
+            float maxHealth = catalog[type].Health;
             maximum += maxHealth;
-            hp += Math.Clamp(units.Health[id] / units.AttackMultiplier(id), 0f, maxHealth);
-            if (units.VeteranRank(id) > 0) veteranCount++;
+            hp += Math.Clamp(healthFor(id), 0f, maxHealth);
+            if (veteranFor(id)) veteranCount++;
         }
         int health = maximum > 0 ? Mathf.RoundToInt((float)(hp * 100 / maximum)) : 0;
         if (rating != previousStrength)
@@ -364,7 +388,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             previousKills = kills;
             TacticalHudStyle.Set(combinedKills, $"Combined kills  {kills:N0}");
         }
-        for (int type = 0; type < units.Catalog.Count; type++)
+        for (int type = 0; type < catalog.Count; type++)
         {
             int count = typeCounts[type];
             if (count == previousCounts[type]) continue;
@@ -379,7 +403,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                 var row = new HBoxContainer
                 {
                     MouseFilter = MouseFilterEnum.Pass,
-                    TooltipText = units.Catalog[type].Name,
+                    TooltipText = catalog[type].Name,
                     CustomMinimumSize = new Vector2(80, 24)
                 };
                 row.AddThemeConstantOverride("separation", 4);
@@ -395,7 +419,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                     }
                 };
                 var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
-                icon.SetUnit(units.Catalog.Definition(type));
+                icon.SetUnit(catalog.Definition(type));
                 icon.SetColor(Factions.Color(Factions.Blue));
                 icon.CustomMinimumSize = new Vector2(28, 24);
                 row.AddChild(icon);
@@ -412,7 +436,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                 typeLabels[type] = quantity;
             }
             TacticalHudStyle.Set(typeLabels[type], $"×{count:N0}");
-            typeRows[type].TooltipText = $"{units.Catalog[type].Name} ×{count:N0} · Click to select only this type";
+            typeRows[type].TooltipText = $"{catalog[type].Name} ×{count:N0} · Click to select only this type";
             typeRows[type].Show();
         }
     }

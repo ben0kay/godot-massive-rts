@@ -224,6 +224,17 @@ public sealed class DeploymentLayout
     }
 
     private readonly Dictionary<Vector2I, byte> targetPriorities = new();
+    private readonly Dictionary<Vector2I, TagTargeting> tagTargeting = new();
+    internal TagTargeting TagTargetingFor(SoldierPlacement soldier) =>
+        tagTargeting.GetValueOrDefault(new Vector2I(soldier.X, soldier.Z));
+
+    internal void SetTagTargeting(SoldierPlacement soldier, TagTargeting settings)
+    {
+        var cell = new Vector2I(soldier.X, soldier.Z);
+        if (!slots.TryGetValue(cell, out int slot) || placements[slot] != soldier) return;
+        if (settings == default) tagTargeting.Remove(cell);
+        else tagTargeting[cell] = settings;
+    }
     internal byte TargetPriority(SoldierPlacement soldier) => targetPriorities.GetValueOrDefault(new Vector2I(soldier.X, soldier.Z));
     internal void SetTargetPriority(SoldierPlacement soldier, byte priority)
     {
@@ -275,7 +286,11 @@ public sealed class DeploymentLayout
         Vector2I center = Bucket(cell);
         if (slots.TryGetValue(cell, out slot))
         {
-            if (placements[slot] != placement) targetPriorities.Remove(cell);
+            if (placements[slot] != placement)
+            {
+                targetPriorities.Remove(cell);
+                tagTargeting.Remove(cell);
+            }
             Tally(placements[slot], -1);
             Tally(placement, 1);
             placements[slot] = placement;
@@ -296,6 +311,7 @@ public sealed class DeploymentLayout
     {
         if (!slots.Remove(cell, out slot)) return false;
         targetPriorities.Remove(cell);
+        tagTargeting.Remove(cell);
         var bucketKey = Bucket(cell);
         var bucket = soldierBuckets[bucketKey];
         bucket.Remove(cell);
@@ -359,5 +375,6 @@ public sealed class DeploymentLayout
         slots.Clear();
         soldierBuckets.Clear();
         targetPriorities.Clear();
+        tagTargeting.Clear();
     }
 }

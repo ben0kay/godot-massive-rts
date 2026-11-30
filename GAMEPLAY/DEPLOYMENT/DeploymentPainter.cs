@@ -529,10 +529,12 @@ public partial class DeploymentPainter : Node3D
         foreach (var soldier in original)
             if (!Layout.TryGet(new Vector2I(soldier.X, soldier.Z), out var existing) || existing != soldier) return false;
         var priorities = new byte[original.Length];
+        var tags = new TagTargeting[original.Length];
         for (int i = 0; i < original.Length; i++)
         {
             var soldier = original[i];
             priorities[i] = Layout.TargetPriority(soldier);
+            tags[i] = Layout.TagTargetingFor(soldier);
             Layout.TryErase(new Vector2I(soldier.X, soldier.Z), out _);
         }
         int placed = 0;
@@ -551,6 +553,7 @@ public partial class DeploymentPainter : Node3D
             {
                 Layout.TryPaint(original[i], out _);
                 Layout.SetTargetPriority(original[i], priorities[i]);
+                Layout.SetTagTargeting(original[i], tags[i]);
             }
             EditRejected?.Invoke(error ?? "The selection does not fit at that destination.");
             return false;
@@ -561,6 +564,7 @@ public partial class DeploymentPainter : Node3D
         for (int i = 0; i < moved.Length; i++)
         {
             Layout.SetTargetPriority(moved[i], priorities[i]);
+            Layout.SetTagTargeting(moved[i], tags[i]);
             previews[moved[i].Type].Add(moved[i]);
         }
         return true;
@@ -570,7 +574,9 @@ public partial class DeploymentPainter : Node3D
 
     private const string SavePath = "user://deployment.json";
 
-    private sealed record SavedPlacement(int X, int Z, byte Faction, string UnitId, byte TargetPriority = 0);
+    private sealed record SavedPlacement(int X, int Z, byte Faction, string UnitId, byte TargetPriority = 0,
+        UnitTags SelectedTags = UnitTags.None, UnitTags ExcludedTags = UnitTags.None,
+        TagTargetingMode TargetMode = TagTargetingMode.Prioritize);
     private sealed record SavedDefense(int X, int Z, byte Faction, string BuildingId);
     public sealed record BattleSettings(int Seed, GuardOrder[] Orders, float GuardRadius);
     private sealed record SavedDeployment(int Version, SavedPlacement[] Placements, ObstacleRectangle[] Obstacles,
@@ -585,7 +591,9 @@ public partial class DeploymentPainter : Node3D
         for (int i = 0; i < saved.Length; i++)
         {
             SoldierPlacement placement = Layout.Placements[i];
-            saved[i] = new SavedPlacement(placement.X, placement.Z, placement.Faction, catalog[placement.Type].Id, Layout.TargetPriority(placement));
+            var tags = Layout.TagTargetingFor(placement);
+            saved[i] = new SavedPlacement(placement.X, placement.Z, placement.Faction, catalog[placement.Type].Id,
+                Layout.TargetPriority(placement), tags.Selected, tags.Excluded, tags.Mode);
         }
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         if (file == null) return $"Save failed ({FileAccess.GetOpenError()}).";
@@ -689,7 +697,8 @@ public partial class DeploymentPainter : Node3D
                 foreach (SavedPlacement placement in saved.Placements)
                 {
                     if (placement == null || !catalog.TryResolve(placement.UnitId, out byte type) ||
-                        !TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4, placement.TargetPriority))
+                        !TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4,
+                            placement.TargetPriority, new TagTargeting(placement.SelectedTags, placement.ExcludedTags, placement.TargetMode)))
                         return "Saved deployment contains invalid placements.";
                 }
             }
@@ -703,8 +712,10 @@ public partial class DeploymentPainter : Node3D
         return "Deployment loaded.";
     }
 
-    private bool TryLoadPlacement(DeploymentLayout draft, int x, int z, byte faction, byte type, bool fine = false, byte priority = 0)
+    private bool TryLoadPlacement(DeploymentLayout draft, int x, int z, byte faction, byte type, bool fine = false, byte priority = 0,
+        TagTargeting targeting = default)
     {
+        if (!System.Enum.IsDefined(targeting.Mode)) return false;
         if (!fine)
         {
             if (x < -draft.HalfWidth || x >= draft.HalfWidth ||
@@ -715,6 +726,7 @@ public partial class DeploymentPainter : Node3D
         var soldier = new SoldierPlacement(x, z, faction, type, draft.GridSize);
         if (draft.TryGet(new Vector2I(x, z), out _) || !draft.TryPaint(soldier, out _)) return false;
         if (priority >= 2 && priority <= 254) draft.SetTargetPriority(soldier, priority);
+        draft.SetTagTargeting(soldier, targeting);
         return true;
     }
 }

@@ -746,7 +746,12 @@ public partial class BenchmarkArena : Node3D
                 ? Config.SkirmishDeploymentTargetPriority : Config.MissionDeploymentTargetPriority))
             for (int id = 0; id < snapshot.Length; id++)
                 if (snapshot[id].Faction == Factions.Blue)
+                {
                     units.SetTargetPriority(id, layout.TargetPriority(snapshot[id]));
+                    // Target arrays start zeroed before the spawn pass. No target exists yet.
+                    units.Target[id] = -1;
+                    units.SetTagTargeting(id, layout.TagTargetingFor(snapshot[id]));
+                }
         defenseSystem?.RegisterStructureDomes(units);
         units.Forest = autoBattlerForest;
         units.MarshCells = autoBattlerPaint?.MarshCells;
