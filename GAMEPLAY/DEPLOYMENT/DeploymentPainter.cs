@@ -95,8 +95,16 @@ public partial class DeploymentPainter : Node3D
         defensePreview = new DefenseRenderer();
         AddChild(defensePreview);
         previews = new DeploymentPreview[catalog.Count];
+        bool fortressPreview = UnitVisualConfig.Load().UseEnhancedDreadnaughtMesh;
         for (int i = 0; i < previews.Length; i++)
-            previews[i] = new DeploymentPreview(this, shapes[i], catalog[i].Height);
+        {
+            // The live Dreadnaught hull omits independent weapons; deployment has no
+            // weapon nodes, so bake its complete rest-pose model once for this batch.
+            Mesh shape = fortressPreview && catalog[i].Id == RuntimeUnitCatalog.DreadnaughtId
+                ? FacetedSoldierMeshes.CreatePlacementPreview(catalog.Definition(i), Colors.White)
+                : shapes[i];
+            previews[i] = new DeploymentPreview(this, shape, catalog[i].Height);
+        }
         // Shader draws the same cell boundaries used by TryCell and obstacle footprints.
         // One flat surface; no per-cell nodes, physics, or mesh rebuilds while panning.
         var gridMaterial = new ShaderMaterial

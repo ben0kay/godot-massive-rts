@@ -1516,37 +1516,65 @@ public static class FacetedSoldierMeshes
             => AppendPrism(surface, 4, w * x * diagonal, d * z * diagonal, h * height,
                 Mathf.Pi * .25f, new Vector3(px * x, py * height, pz * z), mask,
                 sideShade: SoldierSideShade, armorMask: true, armorVariant: variant);
+        void HullLayer(float width, float length, float y, float h, Color mask, float variant = 0f)
+        {
+            var layer = outline with { RadiusX = x * width, RadiusZ = z * length };
+            AppendPrism(surface, layer.Sides, layer.RadiusX, layer.RadiusZ, height * h, layer.Rotation,
+                new Vector3(0f, y * height, 0f), mask, customOutline: layer,
+                sideShade: SoldierSideShade, armorMask: true, armorVariant: variant);
+        }
 
-        // Keep the authoritative pointed prow and rear outline; layer a low armored fortress on it.
-        AppendPrism(surface, outline.Sides, x, z, height * .62f, outline.Rotation,
-            new Vector3(0f, -.19f * height, 0f), Steel(.80f), customOutline: outline,
-            sideShade: SoldierSideShade, armorMask: true);
-        var upper = outline with { RadiusX = x * .96f, RadiusZ = z * .97f };
-        AppendPrism(surface, upper.Sides, upper.RadiusX, upper.RadiusZ, height * .64f, upper.Rotation,
-            new Vector3(0f, .18f * height, 0f), Steel(.94f), customOutline: upper,
-            sideShade: SoldierSideShade, armorMask: true);
-
-        Block(0f, .35f, -.49f, .70f, .21f, .32f, Paint(.95f));
-        Block(0f, .27f, -.75f, .34f, .17f, .23f, Steel(.98f), .25f);
-        Block(0f, .48f, .01f, .69f, .04f, .39f, Steel(.87f), .25f);
-        Block(0f, .46f, .74f, .65f, .08f, .26f, Steel(.82f));
+        // Tier one: narrow chassis between two visibly separate, tall track belts.
+        // Keep the pointed prow and existing authoritative XZ envelope.
+        HullLayer(.71f, 1f, -.25f, .45f, Steel(.83f), .125f);
         for (int side = -1; side <= 1; side += 2)
         {
-            // Wide continuous tracks and heavy segmented skirts, all inside the rear hull envelope.
-            Block(side * .75f, -.28f, .25f, .48f, .44f, 1.42f, Steel(.77f), .125f);
-            for (int tread = 0; tread < 7; tread++)
-                Block(side * .75f, -.38f, -.36f + tread * .20f,
-                    .49f, .18f, .085f, Steel(.83f), .125f);
-            Block(side * .76f, .015f, .25f, .45f, .26f, 1.39f, Steel(.88f));
+            Block(side * .74f, -.24f, .25f, .50f, .52f, 1.42f, Steel(.92f), .125f);
+            // Exposed raised tread bars around the outer face, not concealed by the hull.
+            for (int tread = 0; tread < 8; tread++)
+                Block(side * .957f, -.27f, -.35f + tread * .178f,
+                    .075f, .39f, .080f, Steel(.91f), tread % 2 == 0 ? .25f : .125f);
+            for (int wheel = 0; wheel < 4; wheel++)
+            {
+                // Low faceted road-wheel hubs sit inside the track silhouette.
+                AppendPrism(surface, 8, height * .13f, height * .13f, x * .045f, 0f,
+                    new Vector3(side * .986f * x, -.24f * height, (-.23f + wheel * .31f) * z),
+                    Steel(.76f), sideShade: SoldierSideShade, armorMask: true,
+                    orientation: new Basis(Vector3.Forward, Mathf.Pi * .5f), armorVariant: .25f);
+            }
+            Block(side * .76f, .035f, .25f, .44f, .19f, 1.39f, Steel(.88f));
             for (int skirt = 0; skirt < 3; skirt++)
-                Block(side * .77f, .15f, -.22f + skirt * .47f,
-                    .34f, .15f, .37f, skirt == 1 ? Paint(.91f) : Steel(.95f), skirt == 2 ? .25f : 0f);
-            Block(side * .59f, .42f, -.36f, .24f, .10f, .17f, Steel(.91f));
-            Block(side * .59f, .42f, .64f, .24f, .10f, .17f, Steel(.91f));
-            Block(side * .39f, .41f, -.57f, .14f, .045f, .07f, Trim(.9f));
+                Block(side * .82f, .035f, -.20f + skirt * .46f, .30f, .22f, .36f,
+                    skirt == 1 ? Paint(.96f) : Steel(.95f), skirt == 2 ? .25f : 0f);
+        }
+
+        // Tier two: substantial glacis and shoulder armor, recessed from the tracks.
+        HullLayer(.84f, .97f, .045f, .31f, Steel(.95f));
+        Block(0f, .13f, -.52f, .82f, .20f, .40f, Paint(.96f));
+        Block(0f, .07f, -.80f, .34f, .18f, .24f, Steel(.98f), .25f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            // Four turret stations are separated from the central superstructure.
+            Block(side * .68f, .18f, -.36f, .39f, .26f, .22f, Steel(.94f));
+            Block(side * .68f, .18f, .64f, .39f, .26f, .22f, Steel(.94f));
+            Block(side * .68f, .295f, -.36f, .31f, .03f, .18f, Paint(.96f));
+            Block(side * .68f, .295f, .64f, .31f, .03f, .18f, Paint(.96f));
+            Block(side * .40f, .21f, -.60f, .15f, .05f, .06f, Trim(.95f));
+        }
+
+        // Tier three: a tall, chamfered central citadel and raised cannon ring.
+        // The rear engine deck steps down below the upper command block.
+        Block(0f, .29f, -.015f, 1.05f, .41f, .83f, Steel(.94f));
+        Block(0f, .34f, -.43f, .68f, .20f, .11f, Paint(.98f));
+        Block(0f, .465f, 0f, .84f, .07f, .47f, Steel(.97f), .25f);
+        Block(0f, .24f, .66f, .86f, .26f, .34f, Steel(.86f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Block(side * .49f, .29f, .015f, .11f, .22f, .43f, Paint(.86f), .125f);
+            Block(side * .37f, .41f, -.31f, .18f, .11f, .12f, Paint(.96f));
+            Block(side * .32f, .415f, .34f, .18f, .12f, .15f, Steel(.96f), .25f);
             for (int vent = 0; vent < 3; vent++)
-                Block(side * .22f, .49f, .50f + vent * .085f,
-                    .25f, .035f, .035f, Steel(.75f), .125f);
+                Block(side * .20f, .38f, .56f + vent * .08f, .29f, .035f, .045f, Steel(.85f), .125f);
         }
     }
 
@@ -1579,8 +1607,9 @@ public static class FacetedSoldierMeshes
             void GunBlock(Vector3 offset, Vector3 size, Color mask, float variant = 0f)
                 => Block(offset * scale, size * scale, mask, variant);
             GunBlock(new Vector3(0f, -.25f, 0f), new Vector3(1.16f, .15f, 1.10f), Steel(.83f), .125f);
-            GunBlock(Vector3.Zero, new Vector3(.96f, .45f, .90f), Steel(.94f));
-            GunBlock(new Vector3(0f, .25f, .08f), new Vector3(.63f, .07f, .57f), Paint(.93f));
+            GunBlock(Vector3.Zero, new Vector3(1.10f, .58f, 1.02f), Steel(.94f));
+            GunBlock(new Vector3(0f, .31f, .08f), new Vector3(.77f, .10f, .67f), Paint(.98f));
+            GunBlock(new Vector3(0f, .015f, -.47f), new Vector3(.76f, .32f, .24f), Steel(.97f), .25f);
             for (int side = -1; side <= 1; side += 2)
             {
                 GunBlock(new Vector3(side * .19f, 0f, -.675f),
@@ -1594,8 +1623,9 @@ public static class FacetedSoldierMeshes
         void Housing(Vector3 offset, Vector3 size, Color mask, float variant = 0f)
             => Block(offset * hullScale, size * hullScale, mask, variant);
         Housing(new Vector3(0f, -.55f, 0f), new Vector3(2.25f, .68f, 2.10f), Steel(.77f), .125f);
-        Housing(Vector3.Zero, new Vector3(2.04f, .76f, 1.94f), Steel(.97f));
-        Housing(new Vector3(0f, .41f, .13f), new Vector3(1.38f, .09f, 1.24f), Paint(.96f));
+        Housing(Vector3.Zero, new Vector3(2.28f, 1.02f, 2.08f), Steel(.97f));
+        Housing(new Vector3(0f, .54f, .13f), new Vector3(1.56f, .13f, 1.32f), Paint(.97f));
+        Housing(new Vector3(0f, .02f, -.88f), new Vector3(1.32f, .68f, .50f), Steel(.94f), .25f);
         float length = dims.Z;
         Block(new Vector3(0f, 0f, -length * .5f), new Vector3(dims.X * .68f, dims.Y * .68f, length), Steel(.97f), .25f);
         Block(new Vector3(0f, 0f, -length * .21f), new Vector3(dims.X * 1.30f, dims.Y * 1.30f, length * .42f), Steel(.91f));

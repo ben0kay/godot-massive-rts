@@ -10,7 +10,7 @@
 [sub_resource type="Resource" id="Deck"]
 script = ExtResource("4")
 DamageType = "Kinetic"
-Position = Vector3(0, 1.98, 0)
+Position = Vector3(0, 2.5, 0)
 ModelScale = Vector3(0.52, 0.48, 6.4)
 IndependentAim = true
 Projectile = ExtResource("3")
@@ -19,7 +19,7 @@ Damage = 24.0
 [sub_resource type="Resource" id="FrontLeft"]
 script = ExtResource("4")
 DamageType = "Kinetic"
-Position = Vector3(-2.72, 1.322222, -2.52)
+Position = Vector3(-2.72, 1.35, -2.52)
 ModelScale = Vector3(0.16, 0.16, 1.35)
 TwinMinigunModel = true
 IndependentAim = true
@@ -27,7 +27,7 @@ IndependentAim = true
 [sub_resource type="Resource" id="FrontRight"]
 script = ExtResource("4")
 DamageType = "Kinetic"
-Position = Vector3(2.72, 1.322222, -2.52)
+Position = Vector3(2.72, 1.35, -2.52)
 ModelScale = Vector3(0.16, 0.16, 1.35)
 TwinMinigunModel = true
 IndependentAim = true
@@ -35,7 +35,7 @@ IndependentAim = true
 [sub_resource type="Resource" id="RearLeft"]
 script = ExtResource("4")
 DamageType = "Kinetic"
-Position = Vector3(-2.72, 1.322222, 4.48)
+Position = Vector3(-2.72, 1.35, 4.48)
 ModelScale = Vector3(0.16, 0.16, 1.35)
 TwinMinigunModel = true
 IndependentAim = true
@@ -43,7 +43,7 @@ IndependentAim = true
 [sub_resource type="Resource" id="RearRight"]
 script = ExtResource("4")
 DamageType = "Kinetic"
-Position = Vector3(2.72, 1.322222, 4.48)
+Position = Vector3(2.72, 1.35, 4.48)
 ModelScale = Vector3(0.16, 0.16, 1.35)
 TwinMinigunModel = true
 IndependentAim = true
@@ -62,7 +62,7 @@ PulseOnAttack = false
 HullLength = 14.0
 UseLegacyMiniguns = false
 TurretShotInterval = 0.1128
-Height = 2.2
+Height = 3.3
 SizeMultiplier = 0.585
 SizeTier = 5.0
 BattleRating = 14900

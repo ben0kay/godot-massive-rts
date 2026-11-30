@@ -331,3 +331,7 @@ Additional relative reductions: Twin Rocket Launcher 1.0125 → 0.91125, Prism L
 ### MELEE-SWIPE1 — Circle and Square whole-body swipe
 
 Enhanced Circle and Square attack animation switches now also enable a randomized left/right 45-degree visual body sweep (22.5° each side) over the existing attack phase. The original arm animation, movement, damage, targeting and collision remain unchanged. Uses existing MultiMesh transforms and attack feedback; owner visual/FPS validation pending.
+
+### 2026-11-30 — Dreadnaught fortress verticality and deployment preview
+
+The enhanced tracked fortress now has a narrower chassis between taller exposed track belts, layered glacis and side skirts, four raised corner turret stations, and a tall central armored citadel with a heavier cannon housing and separate rear engine deck. Authored Height is 3.3 (was 2.2), yielding a compiled body height of 1.9305 world units at the unchanged 0.585 SizeMultiplier. Width and length, contact outline and generic radius remain unchanged. The height-aware projectile hitbox follows the new body height. The four minigun mount Y offsets are 1.35 and the deck cannon Y offset is 2.5 in authored local coordinates, so the live weapons and their launch positions move with the new decks. Damage, cadence, range, movement, Tier and price remain unchanged. Deployment now uses a complete static rest-pose mesh including all five weapons rather than the live hull-only mesh. The existing enhanced visual toggle and live weapon cache remain. Owner layout/visual and muzzle checks pending.
