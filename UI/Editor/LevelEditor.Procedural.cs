@@ -45,24 +45,31 @@ public partial class LevelEditor
     {
         var dialog = NewLevelDialog("Procedural Level", out var content);
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
-        int dialogWidth = Mathf.Min(1240, Mathf.FloorToInt(viewport.X * .94f));
-        int dialogHeight = Mathf.Min(860, Mathf.FloorToInt(viewport.Y * .90f));
-        int previewSide = Mathf.Max(180, Mathf.Min(620, Mathf.Min(dialogHeight - 150, dialogWidth - 350)));
-        int formWidth = Mathf.Max(240, dialogWidth - previewSide - 52);
+        // Leave room for embedded-window chrome. The popup size is a target,
+        // not a minimum for its scrollable contents.
+        int dialogWidth = Mathf.Max(1, Mathf.Min(1240, (int)viewport.X - 64));
+        int dialogHeight = Mathf.Max(1, Mathf.Min(860, (int)viewport.Y - 100));
+        content.AddThemeConstantOverride("separation", 8);
         var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 14);
         content.AddChild(body);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(formWidth, Mathf.Max(200, dialogHeight - 110)),
+        var scroll = new ScrollContainer
+        {
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 0.95f,
+            FollowFocus = true
+        };
         body.AddChild(scroll);
         var form = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(form);
 
-        VBoxContainer Section(VBoxContainer parent, string title)
+        VBoxContainer Section(VBoxContainer parent, string title, bool expanded = false)
         {
-            var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            var header = new Button { Text = "▾ " + title, Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None };
+            var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = expanded };
+            var header = new Button { Text = (expanded ? "▾ " : "▸ ") + title, Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None };
             header.AddThemeFontSizeOverride("font_size", 16);
             parent.AddChild(header);
             parent.AddChild(fields);
@@ -74,7 +81,7 @@ public partial class LevelEditor
             return fields;
         }
 
-        var climateFields = Section(form, "Climate & environment");
+        var climateFields = Section(form, "Climate & environment", expanded: true);
         Heading(climateFields, "Climate", 15);
         var climate = new OptionButton();
         climate.AddItem("Temperate", 0);
@@ -109,7 +116,7 @@ public partial class LevelEditor
         bool initialWinter = CommandSandbox.IsSnowy(initialStyle);
         climate.Select(initialWinter ? 1 : 0);
         PopulateClimate(initialWinter, initialStyle);
-        var general = Section(form, "Map & terrain");
+        var general = Section(form, "Map & terrain", expanded: true);
         Heading(general, "Layout", 15);
         var preset = new OptionButton();
         preset.AddItem("Open Plains", (int)ProceduralBattlefield.Layout.OpenPlains);
@@ -172,18 +179,39 @@ public partial class LevelEditor
         form.AddChild(cliffOptions);
         var cliffFields = Section(cliffOptions, "Cliff settings");
         var cliffLabel = Heading(cliffFields, "Cliff density · 6", 15);
-        var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6 };
+        var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6, Scrollable = false };
         cliffFields.AddChild(cliffDensity);
         cliffOptions.Hide();
 
-        var previewPanel = new VBoxContainer { CustomMinimumSize = new Vector2(previewSide, 0),
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var previewPanel = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(Mathf.Min(220, dialogWidth * .30f), 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 1.05f
+        };
         body.AddChild(previewPanel);
-        var image = new TextureRect { CustomMinimumSize = new Vector2(previewSide, previewSide),
-            TextureFilter = CanvasItem.TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+        // Ignore the texture's intrinsic size: fit a square preview into the
+        // remaining space instead of pushing the footer below the viewport.
+        var image = new TextureRect
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
         previewPanel.AddChild(image);
-        var message = Heading(previewPanel, "", 15);
-        message.CustomMinimumSize = new Vector2(previewSide, 0);
+        var statistics = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, Mathf.Clamp(dialogHeight * .23f, 75f, 190f)),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto
+        };
+        previewPanel.AddChild(statistics);
+        var message = Heading(statistics, "", 15);
+        message.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         ProceduralBattlefield.Candidate candidate = null;
@@ -193,8 +221,14 @@ public partial class LevelEditor
         var previewButton = Button(buttons, "Preview", RefreshPreview);
         generateButton = Button(buttons, "Generate", Generate);
         var cancelButton = Button(buttons, "Cancel", dialog.QueueFree);
+        // Footer is a sibling of the body, never part of either scroll area.
         foreach (var button in new[] { previewButton, generateButton, cancelButton })
+        {
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            button.CustomMinimumSize = new Vector2(0, 36);
+            // Moving focus from a SpinBox commits typed values before Preview/Generate.
+            button.FocusMode = Control.FocusModeEnum.All;
+        }
 
         riverOptions.Hide();
         preset.ItemSelected += _ =>
