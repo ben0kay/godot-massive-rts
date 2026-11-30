@@ -90,16 +90,24 @@ public partial class LevelEditor
         var size = Number(general, "Map width and depth", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4);
         var relief = Number(general, "Elevation (0 flat · 1 very gentle)", 0, 0, 24);
         var flat = Number(general, "Flat deployment ends (%) per side", 20, 12, 26);
+        var liquidOptions = Section(form, "Liquid settings");
+        var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
+            "Target additional liquid area, independent of the River Divide preset. Zero disables additional bodies.", maximum: 25);
+        var liquidSize = Percentage(liquidOptions, "Liquid body size", "",
+            "Low values create smaller pools; high values create larger bodies at the same coverage target.", initial: 40);
+        var liquidShape = Percentage(liquidOptions, "Liquid elongation", "",
+            "0% rounded ponds; 50% elongated pools; 100% long, narrow river-like bodies.");
+        Heading(liquidOptions, "Rounded ponds ← shape → narrow rivers", 13);
         var forestOptions = Section(form, "Forest settings");
         Heading(forestOptions, "Forest pattern", 15);
         var trees = new OptionButton();
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
         forestOptions.AddChild(trees);
-        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip)
+        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0)
         {
-            var label = Heading(parent, $"{title} · 0%{suffix}", 15);
-            var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
+            var label = Heading(parent, $"{title} · {initial}%{suffix}", 15);
+            var slider = new HSlider { MinValue = 0, MaxValue = maximum, Step = 1, Value = initial,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = tooltip };
             parent.AddChild(slider);
             slider.ValueChanged += value => label.Text = $"{title} · {(int)value}%{suffix}";
@@ -167,7 +175,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { forest, denseForest, rock, rockNoise, rockFringe })
+        foreach (var slider in new[] { liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
             slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
@@ -188,7 +196,8 @@ public partial class LevelEditor
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
                     (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
-                    (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f);
+                    (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
+                    (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -204,6 +213,14 @@ public partial class LevelEditor
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";
+                var liquids = result.Liquids;
+                message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";
+                if (liquids.TargetCells > 0)
+                {
+                    message.Text += $" ({liquids.Cells / mapCells:P1} / {liquids.TargetCells / mapCells:P1} requested extra)";
+                    if (liquids.Cells < liquids.TargetCells)
+                        message.Text += "\nLiquid coverage limited by shape, available land or obstacle budget.";
+                }
                 var rockCounts = result.Rocks;
                 message.Text += $"\nOutcrops {rockCounts.Cores}/{rockCounts.CoreTarget} · Small {rockCounts.Scatter}/{rockCounts.ScatterTarget} · Fringe {rockCounts.Fringe}/{rockCounts.FringeTarget}";
                 if (rockCounts.Cores < rockCounts.CoreTarget || rockCounts.Scatter < rockCounts.ScatterTarget || rockCounts.Fringe < rockCounts.FringeTarget)

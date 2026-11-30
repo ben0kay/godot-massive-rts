@@ -16,13 +16,16 @@ internal static class ProceduralBattlefield
 
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
         int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
-        float RockNoise = 0f, float RockFringe = 0f);
+        float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
+        float LiquidSize = .4f, float LiquidElongation = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
+    internal readonly record struct LiquidCounts(int Bodies, int Cells, int TargetCells);
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
     {
         internal RockCounts Rocks { get; init; }
+        internal LiquidCounts Liquids { get; init; }
     }
 
     // =========================================================
@@ -81,6 +84,18 @@ internal static class ProceduralBattlefield
 
         Vector2 Center(Vector2I cell) => ((Vector2)cell + Vector2.One * 0.5f) * Cell;
         var water = new HashSet<Vector2I>(paint.WaterCells);
+        // Water has priority over all scenery. Preserve the preset river and keep additional
+        // bodies outside deployment bands, cliffs and the fortress build area.
+        int riverCells = water.Count;
+        var liquidCounts = BuildLiquidBodies(settings, edge, water,
+            cell => !Protected(Center(cell)) && !OnCliff(Center(cell)));
+        if (water.Count != riverCells)
+        {
+            paint.WaterCells.Clear();
+            foreach (var cell in water) paint.WaterCells.Add(cell);
+        }
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxPaintedRectangles)?.Length
+            ?? throw new InvalidOperationException("Liquid bodies exceed the existing terrain obstacle budget.");
         var rocks = new HashSet<Vector2I>();
         bool OpenForScenery(Vector2I cell)
         {
@@ -94,7 +109,7 @@ internal static class ProceduralBattlefield
             cell.X >= -edge && cell.X < edge && cell.Y >= -edge && cell.Y < edge &&
             !Protected(Center(cell)) && OpenForScenery(cell) && !rocks.Contains(cell);
 
-        var rockCounts = BuildRockOutcrops(settings, edge, water.Count, CanPlaceRock, rocks);
+        var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
 
         var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
@@ -176,7 +191,7 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts };
+        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts };
     }
 
     // =========================================================
@@ -226,8 +241,73 @@ internal static class ProceduralBattlefield
     }
 
     // =========================================================
+    // Seeded, separated, connected liquid footprints. A few stepped shoreline
+    // bands approximate rounded or meandering shapes without per-cell nav obstacles.
+    private static LiquidCounts BuildLiquidBodies(Settings settings, int edge, HashSet<Vector2I> water,
+        Func<Vector2I, bool> eligible)
+    {
+        int requested = Mathf.RoundToInt(4f * edge * edge * Mathf.Clamp(settings.LiquidCoverage, 0f, .25f));
+        if (requested <= 0) return default;
+        int target = Math.Min(requested, Math.Max(0, WorldPaint.MaxPaintedCells - water.Count));
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxPaintedRectangles)?.Length
+            ?? throw new InvalidOperationException("Preset river exceeds the terrain obstacle budget.");
+        // Leave some room for the requested rocks without changing the shared hard cap.
+        int reserve = settings.Rock > 0f || settings.RockNoise > 0f ? 32 : 0;
+        int budget = Math.Max(0, WorldPaint.MaxPaintedRectangles - reserve - waterRectangles);
+        var random = new Random(unchecked(settings.Seed ^ 0x52D7A841));
+        float shape = Mathf.Clamp(settings.LiquidElongation, 0f, 1f);
+        float aspect = Mathf.Lerp(1f, 9f, shape);
+        float baseSize = Mathf.Lerp(6f, Mathf.Max(10f, edge * .48f), Mathf.Clamp(settings.LiquidSize, 0f, 1f));
+        int accepted = 0, cells = 0;
+        var patch = new HashSet<Vector2I>();
+
+        for (int attempt = 0; attempt < 384 && accepted < 32 && budget > 0 && target - cells >= 9; attempt++)
+        {
+            int remaining = target - cells;
+            float scale = Mathf.Min(baseSize * Mathf.Lerp(.72f, 1.25f, (float)random.NextDouble()), Mathf.Sqrt(remaining));
+            int length = Mathf.Clamp(Mathf.RoundToInt(scale * Mathf.Sqrt(aspect)), 3, Mathf.Max(3, edge * 6 / 5));
+            int width = Mathf.Clamp(Mathf.RoundToInt(scale / Mathf.Sqrt(aspect)), 2, Mathf.Max(2, edge / 2));
+            // Quantize the profile along the long axis; adjacent bands share cells.
+            int bands = Math.Min(length, 7);
+            bool turn = random.Next(2) == 0;
+            int cx = random.Next(-edge, edge), cz = random.Next(-edge, edge);
+            float phase = (float)random.NextDouble() * Mathf.Tau;
+            float bend = width * Mathf.Lerp(.10f, .36f, shape);
+            patch.Clear();
+            bool valid = true;
+            for (int along = 0; along < length && valid; along++)
+            {
+                float t = ((along * bands / length) + .5f) / bands;
+                float taper = Mathf.Sqrt(Mathf.Max(0f, 1f - (2f * t - 1f) * (2f * t - 1f)));
+                int span = Mathf.Max(2, Mathf.RoundToInt(width * taper));
+                int drift = Mathf.RoundToInt(Mathf.Sin(t * Mathf.Tau + phase) * bend);
+                for (int across = -span / 2; across < (span + 1) / 2; across++)
+                {
+                    int u = along - length / 2, v = across + drift;
+                    var cell = new Vector2I(cx + (turn ? v : u), cz + (turn ? u : v));
+                    if (cell.X < -edge || cell.X >= edge || cell.Y < -edge || cell.Y >= edge ||
+                        !eligible(cell) || water.Contains(cell) ||
+                        water.Contains(cell + new Vector2I(1, 0)) || water.Contains(cell + new Vector2I(-1, 0)) ||
+                        water.Contains(cell + new Vector2I(0, 1)) || water.Contains(cell + new Vector2I(0, -1)))
+                    { valid = false; break; }
+                    patch.Add(cell);
+                }
+            }
+            if (!valid || patch.Count == 0 || patch.Count > remaining) continue;
+            // Separated patches cannot merge with the existing water rectangles.
+            var merged = ObstacleCellCompiler.Merge(patch, Cell, budget);
+            if (merged == null) continue;
+            water.UnionWith(patch);
+            budget -= merged.Length;
+            cells += patch.Count;
+            accepted++;
+        }
+        return new LiquidCounts(accepted, cells, requested);
+    }
+
+    // =========================================================
     // Preserve the seeded broad-outcrop algorithm; scatter and fringe are optional compact patches.
-    private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount,
+    private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount, int waterRectangles,
         Func<Vector2I, bool> canPlace, HashSet<Vector2I> rocks)
     {
         bool mountain = settings.Preset == Layout.MountainPass;
@@ -237,6 +317,7 @@ internal static class ProceduralBattlefield
         int scatterTarget = Mathf.RoundToInt(noise * Mathf.Clamp(edge / 3, 18, 48));
         int rectangleBudget = settings.Preset == Layout.RiverDivide
             ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
+        rectangleBudget = Math.Min(rectangleBudget, Math.Max(0, WorldPaint.MaxPaintedRectangles - waterRectangles));
         // Give optional detail some room without increasing the existing navigation budget.
         int detailReserve = Math.Min(rectangleBudget * 2 / 3,
             scatterTarget + Mathf.RoundToInt(target * fringe * 4f));

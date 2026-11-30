@@ -1137,3 +1137,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — WEATHER6 — Added optional world-space lightning bolts, localized additive illumination and distant flash, shared debug controls and manual strikes; no gameplay changes or dependency on other weather milestones. Source review only; Godot build/shader and owner visual/FPS validation pending.
 
 - 2026-11-30 — SCENERY-BATCH1: Added automatic forest MultiMesh chunking, live render-only debug overrides and forest stats in performance captures. Godot visual and FPS validation pending.
+
+- 2026-11-30 — Procedural liquids: Added independent liquid coverage, size and elongation controls on all layouts; generate separated ponds/channels before rocks and forest, respecting protected land and the shared navigation budget. Preview reports achieved coverage; existing water appearance and save format retained. Source reviewed; Godot generation/UI validation pending.
