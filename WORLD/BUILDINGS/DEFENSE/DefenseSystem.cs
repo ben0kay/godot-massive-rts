@@ -119,7 +119,12 @@ internal sealed class DefenseSystem
             if (removed[i]) continue;
             removed[i] = true;
             effects?.EmitBuildingDestruction(structures[i], terrain);
-            wrecks?.TryAddBuilding(structures[i], towers[i].Pivot.Y - towers[i].BaseHeight - 0.25f);
+            if (wrecks != null)
+            {
+                var tower = towers[i];
+                Vector3 ground = tower.Pivot - Vector3.Up * (tower.BaseHeight + 0.25f);
+                wrecks.AddTowerWreck(structures[i], renderer.CaptureTowerWreck(i, ground, tower.BaseHeight));
+            }
             renderer.HideTower(i);
             changed = true;
         }
