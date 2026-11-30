@@ -226,41 +226,41 @@ void fragment() {
         ALBEDO *= battlefield_surface_light;
 #endif
         EMISSION = vec3(0.0);
-        return;
-    }
-    // Screen-door coverage preserves the opaque depth path and avoids sorting unit batches.
-    if (concealment > 0.0) {
-        float pattern = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-        if (pattern < concealment) discard;
-    }
-    vec3 tint = COLOR.rgb * armor_tint.rgb;
-    bool masked = use_two_tone_armor || UV.x > 8.5;
-    if (wreck_finish && shield_reactor_surface(UV)) {
-        ALBEDO = tint * 0.65;
     } else {
-        ALBEDO = masked ? unit_armor_albedo(tint, UV) : (wreck_finish ? tint : COLOR.rgb);
-    }
-    if (show_fracture && fracture >= 4.0 && fracture < 16.0 && upper_facet > 0.0) {
-        float stage = floor(fracture / 4.0);
-        float variant = mod(fracture, 4.0);
-        vec2 p = surface_point;
-        if (variant >= 2.0) {
-            p = p.yx;
+        // Screen-door coverage preserves the opaque depth path and avoids sorting unit batches.
+        if (concealment > 0.0) {
+            float pattern = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+            if (pattern < concealment) discard;
         }
-        if (mod(variant, 2.0) > 0.0) {
-            p.x = -p.x;
+        vec3 tint = COLOR.rgb * armor_tint.rgb;
+        bool masked = use_two_tone_armor || UV.x > 8.5;
+        if (wreck_finish && shield_reactor_surface(UV)) {
+            ALBEDO = tint * 0.65;
+        } else {
+            ALBEDO = masked ? unit_armor_albedo(tint, UV) : (wreck_finish ? tint : COLOR.rgb);
         }
-        float mask = surface_crack_mask(p, stage);
-        ALBEDO *= 1.0 - mask * darkness * upper_facet * (0.52 + 0.16 * stage);
-    }
+        if (show_fracture && fracture >= 4.0 && fracture < 16.0 && upper_facet > 0.0) {
+            float stage = floor(fracture / 4.0);
+            float variant = mod(fracture, 4.0);
+            vec2 p = surface_point;
+            if (variant >= 2.0) {
+                p = p.yx;
+            }
+            if (mod(variant, 2.0) > 0.0) {
+                p.x = -p.x;
+            }
+            float mask = surface_crack_mask(p, stage);
+            ALBEDO *= 1.0 - mask * darkness * upper_facet * (0.52 + 0.16 * stage);
+        }
 #ifdef BATTLEFIELD_LIT
-    EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
+        EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
 
 #else
-    ALBEDO *= battlefield_surface_light;
-    EMISSION = vec3(0.0);
+        ALBEDO *= battlefield_surface_light;
+        EMISSION = vec3(0.0);
 #endif
-    if (!wreck_finish && masked) {
-        EMISSION += unit_armor_emission(tint, UV);
+        if (!wreck_finish && masked) {
+            EMISSION += unit_armor_emission(tint, UV);
+        }
     }
 }

@@ -1043,3 +1043,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Compile fixes | Source implemented.** Corrected Tier 1 wreck flag forwarding, Fortress Waves sight scope and the obstacle-field constructor overload. Build validation pending.
 
 - **2026-11-29 | Pine height tuning | Source implemented.** Shortened regular and dense pines by a stable 10–20% per tree relative to FOREST-VIS1, including their canopy placement and shadows. In-game visual validation pending.
+
+- **2026-11-29 | Unit shader fix | Source implemented.** Replaced the early fragment return in the tower wreck branch with a mutually exclusive branch so living faction armor and tower wreck masks share a valid fragment processor. In-game visual validation pending.
