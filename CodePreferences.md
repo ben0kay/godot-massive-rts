@@ -48,6 +48,13 @@ The goal is **careful implementation with minimal AI validation overhead**, foll
 
 - Document major implemented feature folders with a brief `README.md`: ownership, important files, data flow, configs and known limitations. Read existing docs first; update when behavior changes.
 - Prefer **feature-level master config** for commonly tuned settings using typed C# `Resource` classes / `.tres` where appropriate. Avoid competing configuration systems.
+
+### Master feature toggles — IMPORTANT OWNER PREFERENCE
+
+- For every new substantial optional gameplay mechanic, visual effect or performance-sensitive subsystem, provide an obvious **master enable/disable toggle** in the appropriate shared master/feature config (`Resource` / `.tres`), using a descriptive exported boolean and a documented default. Reuse the existing owning config where practical; do not create a parallel global configuration framework just to add a switch.
+- The owner must be able to turn an entire feature off easily for experimentation, troubleshooting and like-for-like performance comparisons, without editing source code. Keep the toggle discoverable alongside related settings; document its exact config path, name, default and whether a battle restart is required.
+- When disabled, bypass the feature's event collection, queues, updates, simulation effects and visual work as early as practical; avoid expensive idle processing. Preserve pre-feature behavior and unrelated systems. Do not merely hide the visuals of a gameplay feature while its simulation remains active.
+- Define safe reset and enable/disable semantics. Prefer applying gameplay-changing settings at battle initialization unless live switching is explicitly supported and safe; do not silently undo irreversible battle events or leave stale state. Tiny fixes and correctness-critical core systems do not require artificial toggles.
 - Keep systems modular and their lifecycles explicit. Plain `Node` containers are fine for scene organization, but container-only nodes don't need processing scripts. Avoid unnecessary autoloads and monolithic managers.
 - Prefer explicit signals, interfaces, callbacks or well-defined services over hard-coded scene-tree paths between features.
 - Keep **unit definitions** separate from **per-soldier runtime data**, and authoritative simulation outcomes separate from visual presentation.
