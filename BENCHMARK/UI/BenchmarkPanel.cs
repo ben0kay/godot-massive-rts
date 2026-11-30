@@ -481,6 +481,7 @@ public partial class BenchmarkPanel : CanvasLayer
 			BattlefieldWeatherControls.AddFog(Section(renderingControls, "Fog and haze", false, out _), Weather);
 			BattlefieldWeatherControls.AddClouds(Section(renderingControls, "Clouds", false, out _), Weather);
 			BattlefieldWeatherControls.AddRain(Section(renderingControls, "Rain & Weather", false, out _), Weather);
+			BattlefieldWeatherControls.AddLightning(Section(renderingControls, "Lightning & Storms", false, out _), Weather);
 		}
 
 		var display = Section(column, "Display and controls", false, out _);

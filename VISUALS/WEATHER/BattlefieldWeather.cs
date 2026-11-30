@@ -6,6 +6,7 @@ namespace MassiveRts;
 internal sealed class BattlefieldWeather
 {
     private readonly Camera3D camera;
+    internal BattlefieldLightning Lightning { get; }
     private MeshInstance3D overlay;
     private ShaderMaterial material;
     private float driftOffset, cloudPhase, rainPhase;
@@ -43,9 +44,11 @@ internal sealed class BattlefieldWeather
     internal void SetWater(ObstacleRectangle[] rectangles) => water = rectangles;
 
 
-    internal BattlefieldWeather(Camera3D camera)
+    internal BattlefieldWeather(Camera3D camera, System.Func<float> boundary, System.Func<float, float, float> heightAt)
     {
         this.camera = camera;
+        Lightning = new BattlefieldLightning(camera, boundary, heightAt);
+        Lightning.Changed += MarkCustom;
     }
 
     internal void ConfigureFog(FogSettings settings)
@@ -91,6 +94,7 @@ internal sealed class BattlefieldWeather
             return;
         }
 
+        if (preset == WeatherPreset.Clear) Lightning.ResetSettings();
         (Fog, Clouds, Rain, overcast) = preset switch
         {
             WeatherPreset.PartlyCloudy => (StartingFog, StartingClouds with { Enabled = true }, StartingRain, 0f),

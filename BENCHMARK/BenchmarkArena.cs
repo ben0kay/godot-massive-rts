@@ -165,7 +165,7 @@ public partial class BenchmarkArena : Node3D
             authoredBuildings = new BuildingCatalog { Definitions = definitions };
         }
         buildings ??= new RuntimeBuildingCatalog(authoredBuildings, catalog.DamageRules, catalog.Projectiles);
-        weather = new BattlefieldWeather(camera);
+        weather = new BattlefieldWeather(camera, () => BattleBoundary, (x, z) => terrain?.At(x, z) ?? 0f);
         panel = new BenchmarkPanel
         {
             Weather = weather,
@@ -306,6 +306,7 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     private void Clear()
     {
+        weather?.Lightning.ClearStrike();
         AudioManager.Instance?.StopOwnedBy(this);
         ResetSupport();
         acceptedMedalCommands = 0;
@@ -798,6 +799,7 @@ public partial class BenchmarkArena : Node3D
         // Also handles an empty battlefield or a terminal objective left by the preceding frame.
         if (!spawning && offenseCitadel != null && !offenseBattleEnded) TryFinishOffense();
         if (!paused) weather.Advance((float)delta);
+        weather.Lightning.Advance((float)delta, paused);
         units?.Forest?.UpdateVisibility(units, (float)delta);
         if (obstacles != null) obstacles.ProfileQueries = panel.ProfileObstacles;
         if (navigation != null)

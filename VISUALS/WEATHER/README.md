@@ -1,6 +1,6 @@
 # Battlefield weather
 
-`BattlefieldWeather` owns one optional depth-aware camera pass per arena. Benchmark and Level Editor tactical Test controls bind to the same live instance in each arena. The tactical DEBUG header and each section can be collapsed. Expand Fog & Atmosphere to tune mist, drift and haze or disable the river contribution.
+`BattlefieldWeather` owns the optional depth-aware atmosphere pass and independent transient lightning subsystem per arena. Benchmark and Level Editor tactical Test controls bind to the same live instance in each arena. The tactical DEBUG header and each section can be collapsed. Expand Fog & Atmosphere to tune mist, drift and haze or disable the river contribution.
 
 The shader reconstructs world positions from camera depth. River mist uses a filtered mask generated from the compiled water footprint when needed. The pass stays hidden when all weather effects are off. Drift pauses with the battle.
 
@@ -21,3 +21,11 @@ Rain uses two screen-space streak layers in the existing pass. Intensity control
 ## Starting weather tuning
 
 Cloud shadows and fog/haze start disabled. When enabled manually, the starting cloud settings are 26% coverage, 70% intensity, 44 world-unit scale, 65% edge softness, 4.1 units/s drift, 45° wind, 31% variation and seed 42. Fog starts at 3% mist, 2.2 units/s drift and 24% haze, with river mist enabled. Clear / Reset Environment restores these values. Existing named weather presets retain their explicit overrides and inherit the shared defaults for other fields.
+
+## WEATHER6 — Lightning & Storms
+
+In tactical Test, expand DEBUG → Lightning & Storms; in Benchmark, expand Rendering → Lightning & Storms. Lightning starts disabled and requires neither rain nor cloud shadows nor overhead clouds. Enable it to schedule random world-space strikes (5–13 seconds by default), or use the manual random/near-camera buttons. Minimum and maximum intervals are sorted when scheduling. Entire Map uses the current battlefield boundary; Near Camera and Mixed are alternatives.
+
+One strike is active at a time. Its endpoint samples current terrain once. A reusable depth-tested crossed-ribbon mesh has a bright core, blue halo and optional branches; geometry is rebuilt only on strike. A separate depth/screen-aware additive camera pass runs only during the flash, with local XZ falloff over opaque scene surfaces and weaker distance-attenuated atmospheric brightening. This is an approximation, not true shadow-casting illumination or material reflection; transparent effects can differ. Daylight attenuates illumination. Default radius 65 units, brightness 75%, atmosphere 12%, duration .35 s, height 90 units. Reduce atmospheric flash removes the broad flash. Manual strikes are rate limited. Existing weather presets do not enable lightning; Clear / Reset Environment disables it and restores defaults.
+
+Periodic strikes pause with the battle; a current/manual flash finishes decaying while paused to avoid a bright frozen frame. Battle reset clears the active effect, retaining debug settings. Camera-owned meshes are released with the scene. No per-unit queries, real lights, gameplay damage, thunder audio or persisted map settings. Owner visual and FPS validation pending.

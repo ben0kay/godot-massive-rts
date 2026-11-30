@@ -103,6 +103,7 @@ public partial class BenchmarkArena
         BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(sliders, "Clouds", false, out _), weather);
         BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
         BattlefieldWeatherControls.AddRain(BenchmarkPanel.Section(sliders, "Rain & Weather", false, out _), weather);
+        BattlefieldWeatherControls.AddLightning(BenchmarkPanel.Section(sliders, "Lightning & Storms", false, out _), weather);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
         var classification = new CheckButton
         {
