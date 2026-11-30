@@ -17,6 +17,7 @@ public partial class ProjectileRenderer : Node3D
     private TerrainHeightField groundGlowTerrain;
     private System.Collections.Generic.HashSet<Vector2I> groundGlowWater;
     private ProjectileLaunchEffects launchEffects;
+    private ProjectileSmokeWake flightSmoke;
     private MuzzleSmoke smoke;
     private ProjectileSystem smokeSource;
     private ProjectileCatalog smokeCatalog;
@@ -63,7 +64,11 @@ public partial class ProjectileRenderer : Node3D
         if (catalog.HasLaunchEffects && visuals.UseProjectileLaunchEffects)
         {
             launchEffects = new ProjectileLaunchEffects(this, catalog, maximum);
-            if (catalog.HasFlightSmoke) projectiles.FlightSmokeEnded += launchEffects.OnFlightSmokeEnded;
+            if (catalog.HasFlightSmoke)
+            {
+                flightSmoke = new ProjectileSmokeWake(this, catalog, smokeWind);
+                projectiles.FlightSmokePuff += flightSmoke.Emit;
+            }
         }
         if (visuals.UseMuzzleSmoke)
         {
@@ -124,7 +129,7 @@ public partial class ProjectileRenderer : Node3D
     internal void AdvanceEffects(float delta)
     {
         smoke?.Advance(delta);
-        launchEffects?.Advance(delta);
+        flightSmoke?.Advance(delta);
         prismBeams?.Advance(delta);
         shellCasings?.Advance(delta);
     }
@@ -138,7 +143,7 @@ public partial class ProjectileRenderer : Node3D
         }
         if (beamSource != null)
         {
-            if (launchEffects != null) beamSource.FlightSmokeEnded -= launchEffects.OnFlightSmokeEnded;
+            if (flightSmoke != null) beamSource.FlightSmokePuff -= flightSmoke.Emit;
             beamSource.PrismBeamFired -= OnPrismBeam;
             beamSource.ShellCasingRequested -= OnShellCasing;
         }

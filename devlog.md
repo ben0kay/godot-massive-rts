@@ -1024,3 +1024,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Added cursor-anchored smooth orthographic wheel zoom in the shared IsometricCamera. Preserves XZ focus height, camera pan/rotation, zoom limits, UI scroll handling and perspective free-roam behavior. Source reviewed; owner in-game validation pending.
 
 - 2026-11-29 — Expanded shared deployment rectangle ghosts from a first-256 strip to up to 2,048 distributed slots, and added a centered live prospective unit count (approximate for sampled large rectangles). Placement rules and commit limits unchanged. Source reviewed; owner visual validation pending.
+
+- 2026-11-29 — PROJ-SMOKE2: Replaced the projectile-attached grey ribbon with independently drifting, expanding world-space smoke billows in one capped GPU-aged batch; retained faction light trails and projectile-size scaling. Source implemented; owner visual/FPS validation pending.

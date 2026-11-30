@@ -25,8 +25,8 @@ public sealed class ProjectileSystem
     public int Dropped { get; private set; }
     public bool Dirty { get; set; }
     internal event System.Action<Vector3, int> ShotLaunched;
-    internal event System.Action<Vector3, Color, int> FlightSmokeEnded;
-    internal const float FlightSmokeSeconds = 1.15f;
+    internal event System.Action<Vector3, int> FlightSmokePuff;
+    private float[] smokeDistance;
     internal event System.Action<Vector3, Vector3, float> ShellCasingRequested;
     internal void EmitShellCasing(Vector3 port, Vector3 outward, float scale) =>
         ShellCasingRequested?.Invoke(port, outward, scale);
@@ -258,6 +258,7 @@ public sealed class ProjectileSystem
             return false;
 
         int i = Count++;
+        if (smokeDistance != null) smokeDistance[i] = 0f;
         if (attacker >= 0) attackers ??= new int[Position.Length];
         if (attackers != null) attackers[i] = attacker + 1;
         if (firingFootprint.HasValue) firingFootprints ??= new ObstacleRectangle?[Position.Length];
@@ -309,10 +310,11 @@ public sealed class ProjectileSystem
             {
                 if (elapsed[i] >= endTime)
                 {
+                    EmitFlightSmoke(i, next);
                     DomeBurst(i, units, grid, movementPadding, rings, flight, next, deflectingDome);
                     Remove(i);
                 }
-                else Position[i] = next;
+                else { EmitFlightSmoke(i, next); Position[i] = next; }
                 continue;
             }
 
@@ -331,6 +333,7 @@ public sealed class ProjectileSystem
                     ? obstacles?.FirstSightHitExcept(Position[i], segment, structure.Area) ?? 1f : 1f;
                 if (barricade is { } wallCell && barricadeHit <= wall && barricadeHit < domeHit)
                 {
+                    EmitFlightSmoke(i, Position[i] + segment * Mathf.Clamp(barricadeHit, 0f, 1f));
                     barricades.Damage(wallCell, damage[i]);
                     Remove(i);
                     continue;
@@ -342,6 +345,7 @@ public sealed class ProjectileSystem
                 }
                 if (wall < 1f)
                 {
+                    EmitFlightSmoke(i, Position[i] + segment * Mathf.Clamp(wall, 0f, 1f));
                     Remove(i);
                     continue;
                 }
@@ -436,6 +440,7 @@ public sealed class ProjectileSystem
                     continue;
                 }
             }
+            EmitFlightSmoke(i, next);
             if (elapsed[i] >= endTime)
             {
                 Remove(i);
@@ -466,6 +471,7 @@ public sealed class ProjectileSystem
         hit = firstHit;
         if (barricade is { } wallCell && barricadeHit <= hit && barricadeHit < domeHit)
         {
+            EmitFlightSmoke(index, from + segment * Mathf.Clamp(barricadeHit, 0f, 1f));
             units.Barricades.Damage(wallCell, damage[index]);
             Remove(index);
             return true;
@@ -479,6 +485,7 @@ public sealed class ProjectileSystem
         // Completing the flight lands at the recorded ground aim point. Expiring in flight does not explode.
         if (hit > 1f && elapsed[index] < duration[index]) return false;
         Vector3 impact = from + segment * Mathf.Min(hit, 1f);
+        EmitFlightSmoke(index, impact);
         int kills = AreaDamage.Radial(units, grid, sourceFaction[index], impact, flight.ExplosionRadius,
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
@@ -497,6 +504,7 @@ public sealed class ProjectileSystem
         ShockwaveRenderer rings, ProjectileFlight flight, Vector3 segment, float fraction, StructureShieldDomes.Dome dome)
     {
         Vector3 point = Position[index] + segment * fraction;
+        EmitFlightSmoke(index, point);
         Vector3 normal = dome.Normal(point);
         var weight = catalog.DomeWeight(Type[index]);
         dome.Absorb(point, weight);
@@ -551,24 +559,29 @@ public sealed class ProjectileSystem
         return (shotRandom >> 8) * (1f / 16777216f);
     }
 
+    // Place smoke at distance-spaced points along confirmed swept segments only.
+    // The visual callback has no effect on projectile collision or simulation RNG.
+    private void EmitFlightSmoke(int index, Vector3 end)
+    {
+        var emit = FlightSmokePuff;
+        int type = Type[index];
+        if (emit == null || !catalog.UsesFlightSmoke(type)) return;
+        Vector3 from = Position[index], segment = end - from;
+        float length = segment.Length();
+        if (length < .0001f) return;
+        smokeDistance ??= new float[Position.Length];
+        float spacing = Mathf.Max(.48f, catalog.FlightSmokeDiameter(type) * 1.1f);
+        float carry = smokeDistance[index];
+        float distance = spacing - carry;
+        for (int n = 0; distance <= length && n < 8; n++, distance += spacing)
+            emit(from + segment * (distance / length), type);
+        smokeDistance[index] = (carry + length) % spacing;
+    }
+
     private void Remove(int index)
     {
-        // The last confirmed pose is behind elapsed by up to one simulation step.
-        // Recover its age from horizontal travel so the fading wake never extends before launch.
-        if (FlightSmokeEnded != null && catalog.UsesFlightSmoke(Type[index]))
-        {
-            Vector2 path = ObstacleField.Xz(displacement[index]);
-            float age = elapsed[index];
-            if (path.LengthSquared() > .00001f)
-                age = Mathf.Clamp(ObstacleField.Xz(Position[index] - origin[index]).Dot(path) / path.LengthSquared(), 0f, 1f) * duration[index];
-            float fraction = Mathf.Min(age, FlightSmokeSeconds) / duration[index];
-            if (fraction > .0001f)
-            {
-                Vector3 backward = -Direction[index] * fraction;
-                FlightSmokeEnded.Invoke(Position[index], new Color(backward.X, backward.Y, backward.Z, 4f * arc[index] * fraction * fraction), Type[index]);
-            }
-        }
         int last = --Count;
+        if (smokeDistance != null) smokeDistance[index] = smokeDistance[last];
         if (deflected != null)
         {
             deflected[index] = deflected[last];
