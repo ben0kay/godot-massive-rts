@@ -11,3 +11,7 @@ See [NAVIGATION](../../GAMEPLAY/NAVIGATION/README.md) for routing and the [OBST1
 ## Light Barricades
 
 Barricades live in a separate WorldPaint cell lookup. Swept ground contacts modify the move in progress. Barricade damage never rebuilds an obstacle field or route graph, and targeting sight is evaluated independently.
+
+## Faction defense wall finish
+
+Painted faction walls use `IndustrialWall.gdshader` with the existing faction lamp tint and MultiMesh box profile. Their gunmetal plates, recessed seams, roof/side faction accents and satin highlights follow the defense tower palette and share `TowerSatinHighlight.gdshaderinc` with tower lighting. Neutral industrial walls, water basin trim, lamp selection/ground spill, light barricades, wall heights, footprints and obstruction rules retain their existing paths. No additional meshes, lights or batches are required. Owner visual checks: compare Blue/Red walls beside towers at close and battle zoom in daylight and moonlight; check corners, solid fills, lamps and neutral walls.

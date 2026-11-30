@@ -1205,3 +1205,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — BUILDING-MODULAR1 first migration: Twin Minigun now uses a definition-owned visual provider, compiled direct-fire attachments, automatic Fortress construction registration and a shared Entity Editor preview. Pending owner Godot validation.
 
 - 2026-11-30 — BUILDING-MODULAR1: migrated Prefab Shelter, Broadside Artillery, Railgun, Shield Generator and both AA towers to definition-owned visual providers and the shared batched renderer. Fortress Defense tower purchases now read catalog order and prices. Godot gameplay and visual validation pending.
+- 2026-11-30 — WALL-VIS1: Refined painted faction defense wall armor with tower gunmetal, recessed panel bevels, localized faction paint and shared satin lighting; existing wall geometry, lamps, batching and gameplay unchanged. Source reviewed; Godot visual validation pending.

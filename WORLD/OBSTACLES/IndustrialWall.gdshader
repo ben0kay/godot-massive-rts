@@ -2,7 +2,8 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, shadows_disabled;
 
-#include "res://VISUALS/RENDERING/SceneryLighting.gdshaderinc"
+#include "res://VISUALS/RENDERING/MoonlightTint.gdshaderinc"
+#include "res://WORLD/BUILDINGS/RENDERING/TowerSatinHighlight.gdshaderinc"
 
 uniform bool basin_trim = false;
 uniform bool faction_wall = false;
@@ -60,17 +61,31 @@ void fragment() {
     }
     if (!top || basin_trim) steel = steel * (1.0 - 0.59 * seam) + mix(vec3(-0.035), vec3(0.12, 0.15, 0.20), clamp(lit_edge, 0.0, 1.0)) * bevel;
 
-    if (faction_wall) {
-        float collar = 1.0 - smoothstep(0.09, 0.19, min(profile_height, 1.0 - profile_height));
-        float chamfer = smoothstep(0.08, 0.15, min(profile_height, 1.0 - profile_height))
-            * (1.0 - smoothstep(0.18, 0.25, min(profile_height, 1.0 - profile_height)));
-        float grit = fract(sin(dot(floor(world_point * 21.0), vec3(13.37, 37.53, 73.19))) * 43758.5453);
-        float wear = mix(0.85, 1.12, grit);
-        steel *= wear;
+    if (faction_wall && !basin_trim) {
+        // Wide armor plates and recessed seams, using the tower gunmetal palette.
+        // Keep the panel pitch and lamp placement aligned to the existing grid.
+        vec3 armor = vec3(0.12, 0.15, 0.19);
+        float variation = mix(0.86, 1.12, panel_seed);
+        float shoulder = min(profile_height, 1.0 - profile_height);
+        float collar = 1.0 - smoothstep(0.09, 0.19, shoulder);
+        float chamfer = smoothstep(0.08, 0.15, shoulder)
+            * (1.0 - smoothstep(0.18, 0.25, shoulder));
+        float face = smoothstep(0.055, 0.10, distance_to_edge);
+        steel = armor * variation * (top ? 1.18 : 0.74);
         if (!top) {
-            steel = mix(steel, vec3(0.105, 0.13, 0.17) * wear, collar * 0.8);
-            steel += vec3(0.06, 0.07, 0.085) * chamfer;
+            steel = mix(steel, armor * 1.12, collar);
+            steel += armor * 0.48 * chamfer;
         }
+        // Recesses and lit bevels read as physical panel edges without new geometry.
+        steel *= 1.0 - 0.68 * seam;
+        steel += armor * mix(-0.20, 0.80, clamp(lit_edge, 0.0, 1.0)) * bevel;
+        // Localized faction paint on roof plates and upper side armor, not the chassis.
+        float paint = top
+            ? smoothstep(0.13, 0.19, edge.x) * (1.0 - smoothstep(0.22, 0.28, edge.x))
+                * smoothstep(0.10, 0.16, edge.y)
+            : smoothstep(0.70, 0.75, profile_height) * (1.0 - smoothstep(0.84, 0.89, profile_height))
+                * smoothstep(0.08, 0.14, edge.x);
+        steel = mix(steel, lamp_tint.rgb * (top ? 0.58 : 0.48) * variation, paint * face * 0.86);
     }
 
     vec3 glow = vec3(0.0);
@@ -91,5 +106,16 @@ void fragment() {
         glow = tint * lamp * lamp_visibility * 2.2;
     }
     ALBEDO = basin_trim ? vec3(0.0) : steel;
-    EMISSION = steel * (basin_trim ? battlefield_surface_light : vec3(0.58 * battlefield_ambient_fill)) + glow;
+    float fill = faction_wall && !basin_trim ? 0.78 * sqrt(max(battlefield_ambient_fill, 0.0)) : 0.58 * battlefield_ambient_fill;
+    EMISSION = steel * (basin_trim ? battlefield_surface_light : vec3(fill)) + glow;
+}
+
+// Neutral scenery retains its original matte response. Only faction armor gets satin.
+void light() {
+    float facing = max(dot(NORMAL, LIGHT), 0.0);
+    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.72 / PI) * facing * ATTENUATION;
+    DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
+    if (faction_wall && !basin_trim) {
+        SPECULAR_LIGHT += tower_satin_highlight(ALBEDO, NORMAL, LIGHT, VIEW, LIGHT_COLOR, facing, ATTENUATION);
+    }
 }
