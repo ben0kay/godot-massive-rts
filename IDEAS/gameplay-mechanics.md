@@ -84,3 +84,56 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 
 - **Proposal** — Selected Tier 4+ units can have a vulnerable rear, taking increased damage from rear impacts. This is a per-unit opt-in definition setting, disabled by default; a Tank may opt in while another Tier 4 unit remains unaffected. No blanket tier-based armor change.
 - Expose editable rear angle and damage multiplier; front and side retain ordinary damage unless separately approved. Classify impact relative to hull facing, not independent turret rotation, using a horizontal dot product and actual incoming direction/source. Integrate into shared damage resolution, preserving existing shield behavior and damage matrix; define splash/beam/unknown-direction handling before implementation. Avoid extra physics queries. Exact tuning remains open.
+
+## Army doctrines
+
+- **Status — Proposal.** Let the player configure how the army fights before starting, with optional per-group or per-unit-type assignments. Unordered troops remain autonomous; doctrines complement, rather than replace, existing opening orders and targeting priorities.
+- Example controls: Defensive / Balanced / Aggressive stance; Nearest / Weakest / Strongest or heavy targets / Structures preference; a cohesion slider from independent movement to staying together; optional low-health retreat and protection of nearby support units.
+- **Goal** — Design the army's behavior as well as its composition, without having to micro individual units.
+- **Notes** — Honor target eligibility, existing morale/retreat mechanics and mode restrictions. Reuse shared group orders and acquisition scheduling; avoid constant expensive formation rebuilding or additional unbounded searches. Exact behavior, thresholds and doctrine precedence remain open.
+
+## Player-authored conditional battle orders
+
+- **Status — Proposal.** Extend the existing opening-order and scenario-event concepts with player-defined conditions and automatic group responses, rather than duplicating authored scenario events. See [scenario events and objectives](maps-and-modes.md#scenario-events-and-objectives) for existing related proposals.
+
+| Example trigger | Automatic response |
+| --- | --- |
+| Enemy approaches within 30 world units | Advance infantry. |
+| 30 simulation seconds elapse | Release cavalry. |
+| Enemy shield dome collapses | Launch offensive. |
+| Army health drops below 25% | Retreat. |
+| Enemy artillery is destroyed | Advance main army. |
+| Friendly Citadel comes under attack | Return to defend. |
+| Enemy frontline breaks | Release reserves. |
+
+- Example plan: hold cavalry behind infantry until the armies engage, then automatically order a flank.
+- **Notes** — Prefer bounded group/army-level conditions, staggered checks and one-shot triggers; reuse existing order and reinforcement systems. Clarify repeat behavior, priority, group membership and definitions of events such as a broken frontline before implementation. Example numbers are provisional.
+
+## Limited commander abilities
+
+- **Status — Proposal for player-facing battles.** Existing Rally Commander pulses and editor-only test support abilities are foundations, not evidence that these player-facing abilities are implemented.
+- **Goal** — Keep the commander engaged through occasional meaningful intervention while troops fight autonomously.
+
+| Ability | Suggested effect | Illustrative availability |
+| --- | --- | --- |
+| Rally | Temporarily boost nearby allies. | 60s cooldown |
+| Full Offensive | Temporarily increase army aggression. | 90s cooldown |
+| Emergency Protection | Temporarily strengthen allied shields. | 120s cooldown |
+| Release Reserves | Deploy the previously assigned reserve force. | Single use |
+
+- Reuse existing buff, shield, reinforcement and command systems. Define mode availability, targeting, duration, stacking, ability unlocks and medal eligibility separately. Cooldowns are examples, not approved balance changes.
+
+## Autonomous combined-arms synergies
+
+- **Status — Proposal.** Prefer complementary unit behavior and natural counters over artificial bonuses merely for mixing unit types.
+
+| Combination | Example synergy |
+| --- | --- |
+| Square + Triangle | Strong infantry screens ranged infantry. |
+| Pikeman + Marksman | Anti-cavalry screen protects long-range shooters. |
+| Hexagon + Shield Generator | Protected heavy assault force. |
+| Cavalry + Rally Commander | Supported offensive charge. |
+| Light Tank + Tank | Mobile screening and heavy fire support. |
+| Infantry + Artillery | Infantry delays enemies within bombardment range. |
+
+- Some combinations already benefit from existing combat, shield and rally mechanics; proposed refinements are smarter autonomous positioning, protection and cooperation where needed. Do not rebalance stats, guarantee a synergy bonus or add continuous per-unit ally searches without separate approval.

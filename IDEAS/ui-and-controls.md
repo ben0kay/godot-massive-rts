@@ -25,3 +25,17 @@ Editor-specific UI and tools are tracked in [level editor](level-editor.md).
 
 - **Status — Planned.** Include a post-battle top performers section using existing unit kill statistics (including fallen units where tracked); consider veterancy, damage and survivors later. No report implementation in this task.
 - Battlefield Events placeholder dock is source implemented; actual event publishing, timestamps, fading, deduplication and camera jump are future work.
+
+## Battle control presets
+
+- **Status — Proposal.** Consider a pre-battle selector for how much live control is available. Reuse existing mode-specific command settings rather than building separate battle engines.
+
+| Preset | Player control |
+| --- | --- |
+| Pure Auto-Battle | Composition, deployment and opening orders; no live unit commands. |
+| Commander | Army-wide orders, limited commander abilities and reserve releases. |
+| Tactical Control | Existing live selection, movement, formations and focus targeting. |
+
+- Suggested default: Pure Auto-Battle for Skirmishes; Commander or Tactical Control for selected Campaign missions and sandbox play. Conquest control policy and whether presets are selectable or scenario-locked remain open.
+- Clearly communicate the selected rules before battle and in results. Keep inspection and camera controls available independently of command permissions. Disabled command paths must not remain accessible through shortcuts; preserve autonomous combat. Consider separate medal eligibility for each preset (see [battle medals](maps-and-modes.md#battle-medals-and-replay-challenges)).
+- No change to current mode defaults is authorized by this entry.

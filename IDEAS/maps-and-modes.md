@@ -4,6 +4,30 @@ Skirmish scenarios, scenario authoring, Fortress Defense waves, campaign and pro
 
 Procedural terrain generation and authoring tools now live in [level editor](level-editor.md#procedural-map-generator).
 
+## Battle medals and replay challenges
+
+- **Status — Proposal; owner particularly interested.** Reward army design, efficient deployment and autonomous victory rather than rapid clicking. Display earned medals in the existing post-battle report and consider persistent best results per Skirmish, with medal previews in the level selector.
+- **Illustrative medal criteria** (thresholds and names are provisional):
+
+| Medal | Example requirement |
+| --- | --- |
+| Perfect Strategy | Win without issuing any live unit commands. |
+| Economical Victory | Win using less than 70% of the available Credit budget. |
+| Overwhelming Victory | Win with more than 80% of the committed army alive. |
+| Underdog | Defeat a significantly stronger enemy army, measured using starting BattleRating. |
+| Combined Arms | Win with multiple distinct unit categories meaningfully represented. |
+| Speed Victory | Win within an authored target simulation time. |
+
+- Define eligibility per mode and scenario: budget medals apply to budget-based battles, while survival/time objectives may need different criteria. Clarify whether commander abilities, reserve releases, live targeting changes and reinforcements count against Perfect Strategy or survival calculations; avoid misleading comparisons between control presets, difficulties or starting forces.
+- Reuse the existing battle report, casualty counts, army strength and simulation clock. Track command usage and any missing medal facts as compact battle-local counters; do not scan every soldier every frame. Award on a valid victory, not on retry, defeat or an unresolved battle. Persistence, reward currency (if any) and exact thresholds remain open decisions; medals need not grant gameplay power.
+- **Goal** — Give each authored Skirmish multiple reasons to replay with different compositions, budgets and formations, without requiring live intervention.
+
+## Preserve the auto-battler identity by mode
+
+- **Status — Design proposal.** Keep autonomous combat as the main experience: compose, deploy, prepare orders, watch, assess and retry. Direct control is optional rather than a prerequisite for victory.
+- **Skirmishes:** Pure auto-battle by default, with opening orders and temporary budget; consider disabling live unit commands. **Campaign:** Autonomous tactical missions with optional live group commands and authored objectives. **Conquest:** Army-level strategy and autonomous tactical encounters as the default direction; exact tactical control policy remains open. **Fortress Defense:** Retain the more hands-on RTS-style production, construction and control experience.
+- The existing mode-specific command settings are a foundation, not an instruction to change their defaults now. See [battle control presets](ui-and-controls.md#battle-control-presets), [doctrines and conditional orders](gameplay-mechanics.md#army-doctrines) and the authoritative [end goal](../endgoal.md).
+
 ## Scenario events and objectives
 
 - **Conditional reinforcements:** Reuse existing timed reserves, adding optional triggers such as Citadel health below 50%, structure destruction, objective capture or a defined elapsed time. Support bounded one-shot events, clear staging locations, preview and reset/retry.
