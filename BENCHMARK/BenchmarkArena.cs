@@ -161,8 +161,10 @@ public partial class BenchmarkArena : Node3D
             authoredBuildings = new BuildingCatalog { Definitions = definitions };
         }
         buildings ??= new RuntimeBuildingCatalog(authoredBuildings, catalog.DamageRules, catalog.Projectiles);
+        weather = new BattlefieldWeather(camera);
         panel = new BenchmarkPanel
         {
+            Weather = weather,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
@@ -183,8 +185,6 @@ public partial class BenchmarkArena : Node3D
             panel.Hide();
             panel.SetProcessUnhandledKeyInput(false);
         }
-        weather = new BattlefieldWeather(camera);
-        panel.WeatherChanged += weather.Configure;
         panel.CameraRotationChanged += camera.SetYawDegrees;
         panel.CameraTiltChanged += camera.SetTiltDegrees;
         panel.CameraFreeRoamChanged += enabled =>

@@ -57,7 +57,8 @@ public partial class BenchmarkArena
         var box = new PanelContainer();
         layer.AddChild(box);
         box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        box.OffsetLeft = -198;
+        box.OffsetLeft = -372;
+        box.MouseForcePassScrollEvents = false;
         box.OffsetRight = -12;
         box.OffsetTop = 48;
         box.OffsetBottom = 80;
@@ -65,22 +66,46 @@ public partial class BenchmarkArena
 
         var column = new VBoxContainer();
         box.AddChild(column);
-        var sliders = new VBoxContainer { Visible = false };
-        var header = UIButtonFactory.Create("DEBUG", () =>
+        var scroll = new ScrollContainer
         {
-            sliders.Visible = !sliders.Visible;
-            box.ResetSize();
-        }, UIButtonStyle.Compact);
+            Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseForcePassScrollEvents = false
+        };
+        var sliders = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var header = UIButtonFactory.Create("▸ DEBUG", () => scroll.Visible = !scroll.Visible, UIButtonStyle.Compact);
         UIButtonFactory.ApplyDeploymentCompact(header);
         column.AddChild(header);
-        column.AddChild(sliders);
+        column.AddChild(scroll);
+        scroll.AddChild(sliders);
+
+        void ResizeDebugPanel()
+        {
+            header.Text = scroll.Visible ? "▾ DEBUG" : "▸ DEBUG";
+            float available = GetViewport().GetVisibleRect().Size.Y - box.OffsetTop
+                - header.GetCombinedMinimumSize().Y - 28f;
+            scroll.CustomMinimumSize = new Vector2(0f,
+                Mathf.Clamp(sliders.GetCombinedMinimumSize().Y, 0f, Mathf.Max(0f, available)));
+            box.ResetSize();
+        }
+
+        var viewport = GetViewport();
+        viewport.SizeChanged += ResizeDebugPanel;
+        box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
+        sliders.MinimumSizeChanged += ResizeDebugPanel;
+        scroll.VisibilityChanged += ResizeDebugPanel;
+        var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
+        var lighting = BenchmarkPanel.Section(sliders, "Lighting & Time of Day", true, out _);
+        AddWeatherPlaceholder(sliders, "Clouds", "Cloud shadow controls are planned for WEATHER2.");
+        BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
+        AddWeatherPlaceholder(sliders, "Rain & Weather", "Rain controls are planned for WEATHER4.");
+        var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
         var classification = new CheckButton
         {
             Text = "Damage types", TooltipText = "Toggle the damage classification system.",
             ButtonPressed = DamageRules.DamageClassificationEnabled
         };
         classification.AddThemeFontSizeOverride("font_size", 13);
-        sliders.AddChild(classification);
+        simulation.AddChild(classification);
         classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
         var smoothMotion = new CheckButton
         {
@@ -90,13 +115,13 @@ public partial class BenchmarkArena
             FocusMode = Control.FocusModeEnum.None
         };
         smoothMotion.AddThemeFontSizeOverride("font_size", 13);
-        sliders.AddChild(smoothMotion);
+        rendering.AddChild(smoothMotion);
         smoothMotion.Toggled += enabled => panel.SmoothMotion = enabled;
 
         HSlider Slider(string label, float value, float maximum, string suffix, string tooltip, System.Action<float> update)
         {
             var row = new HBoxContainer();
-            sliders.AddChild(row);
+            lighting.AddChild(row);
             var text = new Label { Text = label, CustomMinimumSize = new Vector2(74, 0), TooltipText = tooltip };
             text.AddThemeFontSizeOverride("font_size", 12);
             row.AddChild(text);
@@ -151,6 +176,12 @@ public partial class BenchmarkArena
             sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value));
             BattlefieldLighting.SetLightDirection(sun);
         });
+    }
+
+    private static void AddWeatherPlaceholder(VBoxContainer parent, string title, string message)
+    {
+        var section = BenchmarkPanel.Section(parent, title, false, out _);
+        section.AddChild(new Label { Text = message, AutowrapMode = TextServer.AutowrapMode.WordSmart });
     }
 
     private void ApplyDarknessDetection() =>

@@ -49,7 +49,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 	private readonly Label cameraRotationValue = new() { Text = "45° (original diagonal)" };
 	public bool SmoothMotion { get => smoothMotion.ButtonPressed; internal set => smoothMotion.ButtonPressed = value; }
-	internal event Action<bool, float, float, float> WeatherChanged;
+	internal BattlefieldWeather Weather { get; init; }
 
 	private readonly OptionButton separationChoice = new();
 	private readonly HSlider hardOverlap = new()
@@ -469,18 +469,8 @@ public partial class BenchmarkPanel : CanvasLayer
 			};
 			shadowDistance.ValueChanged += value => ShadowDistanceChanged?.Invoke((float)value);
 		}
-		var weather = Section(renderingControls, "Fog and haze", false, out _);
-		var weatherToggle = new CheckButton { Text = "Enable fog and haze" };
-		weather.AddChild(weatherToggle);
-		var mist = LabeledSlider(weather, "Mist density", 100, 45, 1, "%");
-		var drift = LabeledSlider(weather, "Drift speed", 6, 2, 0.1, " u/s");
-		var haze = LabeledSlider(weather, "Haze", 100, 25, 1, "%");
-		void UpdateWeather() => WeatherChanged?.Invoke(weatherToggle.ButtonPressed,
-			(float)mist.Value / 100f, (float)drift.Value, (float)haze.Value / 100f);
-		weatherToggle.Toggled += _ => UpdateWeather();
-		mist.ValueChanged += _ => UpdateWeather();
-		drift.ValueChanged += _ => UpdateWeather();
-		haze.ValueChanged += _ => UpdateWeather();
+		if (Weather != null)
+			BattlefieldWeatherControls.AddFog(Section(renderingControls, "Fog and haze", false, out _), Weather);
 
 		var display = Section(column, "Display and controls", false, out _);
 		display.AddChild(smoothMotion);
@@ -624,7 +614,7 @@ public partial class BenchmarkPanel : CanvasLayer
 
 	// =========================================================
 	// Left sections have colored headers and an inset body; right diagnostics stay unchanged.
-	private static VBoxContainer Section(VBoxContainer parent, string title, bool open, out Button header, bool alignRight = false)
+	internal static VBoxContainer Section(VBoxContainer parent, string title, bool open, out Button header, bool alignRight = false)
 	{
 		var button = new Button
 		{

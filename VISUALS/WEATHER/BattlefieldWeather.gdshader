@@ -6,6 +6,7 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 uniform float mist_density : hint_range(0.0, 1.0) = 0.45;
 uniform float haze_density : hint_range(0.0, 1.0) = 0.25;
 uniform sampler2D water_mask : repeat_disable, filter_linear;
+uniform bool river_mist = true;
 uniform vec4 water_bounds = vec4(0.0);
 uniform float drift_offset = 0.0;
 
@@ -54,7 +55,7 @@ void fragment() {
         float wisps = smoothstep(0.43, 0.73, cloud);
         float ground_fade = 1.0 - smoothstep(0.35, 4.5, world.y);
         mist = mist_density * wisps * ground_fade * 0.29;
-        if (water_bounds.z > 0.0) {
+        if (river_mist && water_bounds.z > 0.0) {
             vec2 uv = (world.xz - water_bounds.xy) / water_bounds.zw;
             if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
                 float river = texture(water_mask, uv).r;

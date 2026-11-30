@@ -1071,3 +1071,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — LIGHT-TANK2: Converted Light Tank to a slim rotating autocannon firing compact tinted ballistic rounds at 50 damage/1s (unchanged 50 base DPS), speed 120, 1.6 splash and smaller tracer/flash/recoil/casing. Standard Tank and other projectile defaults unchanged; source reviewed, owner Godot validation pending.
 
 - 2026-11-30 — Level Editor: Replaced the Missions picker with one ordered Campaign level list. Existing maps retain their original save destinations. Source review complete, Godot validation pending.
+
+- 2026-11-30 — WEATHER1: Expanded tactical Test DEBUG into a scrollable panel with collapsible sections and shared fog, haze and river mist controls. Godot layout and interaction validation pending.

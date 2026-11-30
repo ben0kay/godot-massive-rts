@@ -12,6 +12,10 @@ internal sealed class BattlefieldWeather
     private bool drifting;
     private ObstacleRectangle[] water;
 
+    internal readonly record struct FogSettings(bool Enabled, float Mist, float Drift, float Haze, bool RiverMist);
+    internal FogSettings Fog { get; private set; } = new(false, .45f, 2f, .25f, true);
+    internal event System.Action FogChanged;
+
     // The compiled water footprint already excludes rocks and bridge decks.
     internal void SetWater(ObstacleRectangle[] rectangles) => water = rectangles;
 
@@ -21,11 +25,19 @@ internal sealed class BattlefieldWeather
         this.camera = camera;
     }
 
-    internal void Configure(bool enabled, float mist, float drift, float haze)
+    internal void ConfigureFog(FogSettings settings)
     {
-        bool visible = enabled && (mist > 0f || haze > 0f);
-        drifting = visible && drift > 0f;
-        driftSpeed = drift;
+        if (Fog == settings) return;
+        Fog = settings;
+        RefreshPass();
+        FogChanged?.Invoke();
+    }
+
+    private void RefreshPass()
+    {
+        bool visible = Fog.Enabled && (Fog.Mist > 0f || Fog.Haze > 0f);
+        drifting = visible && Fog.Drift > 0f;
+        driftSpeed = Fog.Drift;
         if (!visible)
         {
             if (overlay != null) overlay.Hide();
@@ -50,8 +62,9 @@ internal sealed class BattlefieldWeather
             camera.AddChild(overlay);
             BindWaterMask();
         }
-        material.SetShaderParameter("mist_density", mist);
-        material.SetShaderParameter("haze_density", haze);
+        material.SetShaderParameter("mist_density", Fog.Mist);
+        material.SetShaderParameter("haze_density", Fog.Haze);
+        material.SetShaderParameter("river_mist", Fog.RiverMist);
         overlay.Show();
     }
 
