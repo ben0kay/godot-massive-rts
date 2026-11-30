@@ -1087,3 +1087,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — LIGHT-TANK2 visual tuning: reduced Light Tank firing-induced hull pitch by 80% through its shared material; barrel recoil, terrain tilt, hit reactions and standard Tank unchanged. Source reviewed; owner visual validation pending.
 
 - 2026-11-30 — Expanded Campaign/Skirmish results to a viewport-relative frame, added casualty metrics and a per-type ground force breakdown in the existing final scan, and enlarged the Battlefield heatmap with a legend and faction totals. No medals or battle-rule changes. Source reviewed; owner layout/runtime validation pending.
+
+- 2026-11-30 — Armored/ranged tuning: Broadside dedicated warhead speed +25% (38 to 47.5); Light Tank fire rate +15% (1.15 shots/s, 50 damage); Twin Rocket receives two larger 35-degree raised fixed launch tubes with shared visual/launch transforms. Existing projectile arcs, other weapons, prices and Tank Destroyer/tag plans unchanged. Source reviewed; owner Godot validation pending.

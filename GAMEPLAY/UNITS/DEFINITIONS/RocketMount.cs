@@ -10,6 +10,8 @@ public partial class RocketMount : Resource
 {
     [Export] public Vector3 Position { get; set; }
     [Export] public float YawDegrees { get; set; }
+    // Fixed launch tubes only: positive pitch lifts the local -Z muzzle.
+    [Export(PropertyHint.Range, "0,90,1")] public float FixedPitchDegrees { get; set; }
     [Export] public Vector3 ModelScale { get; set; } = Vector3.One;
     [Export] public bool TwinMinigunModel { get; set; }
     [Export] public bool IndependentAim { get; set; }
@@ -46,6 +48,7 @@ internal readonly record struct MountedRocket(Transform3D Pose, int Projectile, 
 {
     internal static Transform3D LocalPose(RocketMount mount, float size) =>
         new(new Basis(Vector3.Up, Mathf.DegToRad(mount.YawDegrees)) *
+            new Basis(Vector3.Right, mount.IndependentAim ? 0f : Mathf.DegToRad(mount.FixedPitchDegrees)) *
             new Basis(Vector3.Right * (mount.ModelScale.X * size),
                 Vector3.Up * (mount.ModelScale.Y * size), Vector3.Back * (mount.ModelScale.Z * size)), mount.Position * size);
 

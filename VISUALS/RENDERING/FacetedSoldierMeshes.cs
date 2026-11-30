@@ -1174,7 +1174,7 @@ public static class FacetedSoldierMeshes
     {
         const float k = 0.70710678f;
         Vector3 scale = new(pose.Basis.X.Length(), pose.Basis.Y.Length(), pose.Basis.Z.Length());
-        float yaw = Mathf.Atan2(pose.Basis.X.Z, pose.Basis.X.X);
+        Basis orientation = pose.Basis.Orthonormalized();
         Color Steel(float shade) => new(shade, 0f, 0f);
         Color Paint(float shade) => new(0f, shade, 0f);
         Color Trim(float shade) => new(0f, 0f, shade);
@@ -1183,7 +1183,7 @@ public static class FacetedSoldierMeshes
             Vector3 dimensions = size * scale;
             AppendPrism(surface, 4, dimensions.X * k, dimensions.Z * k,
                 dimensions.Y, Mathf.Pi * 0.25f, pose * center, mask,
-                0.16f, sideShade: SoldierSideShade, yaw: yaw, armorMask: true);
+                0.16f, sideShade: SoldierSideShade, armorMask: true, orientation: orientation);
         }
 
         Box(new Vector3(0f, 0f, -0.44f), new Vector3(0.83f, 0.90f, 0.88f), Steel(0.90f));
@@ -1496,21 +1496,23 @@ public static class FacetedSoldierMeshes
     {
         const float inverseSqrtTwo = 0.70710678f;
         Vector3 size = new(pose.Basis.X.Length(), pose.Basis.Y.Length(), pose.Basis.Z.Length());
-        float rotation = Mathf.Atan2(pose.Basis.X.Z, pose.Basis.X.X);
         AppendPrism(surface, 4, size.X * inverseSqrtTwo, size.Z * inverseSqrtTwo, size.Y, Mathf.Pi * 0.25f,
-            pose * (MountedRocket.Muzzle * 0.5f), new Color(0.77f, 0.77f, 0.77f), sideShade: SoldierSideShade, yaw: rotation);
+            pose * (MountedRocket.Muzzle * 0.5f), new Color(0.77f, 0.77f, 0.77f), sideShade: SoldierSideShade,
+            orientation: pose.Basis.Orthonormalized());
     }
 
     private static void AppendPrism(SurfaceTool surface, int sides, float radiusX, float radiusZ,
         float height, float rotation, Vector3 center, Color tint, float rectangleInset = 0f,
         UnitOutline? customOutline = null, float sideShade = 1f, bool rimmedCap = false,
         float yaw = 0f, float topCapBrightness = 1f, float pitch = 0f, bool armorMask = false,
-        Vector2[] visualOutline = null, bool swingPart = false, bool walkPart = false, int turretPart = 0)
+        Vector2[] visualOutline = null, bool swingPart = false, bool walkPart = false, int turretPart = 0,
+        Basis? orientation = null)
     {
-        // The artillery barrel is tilted once during mesh construction, never per soldier.
-        Basis tilt = pitch == 0f ? Basis.Identity : new Basis(Vector3.Right, pitch);
-        Vector3 Point(Vector3 p) => pitch == 0f ? p : center + tilt * (p - center);
-        Vector3 Normal(Vector3 n) => pitch == 0f ? n : tilt * n;
+        // Mount orientation or artillery pitch is baked once, never per soldier.
+        bool rotated = orientation.HasValue || pitch != 0f;
+        Basis tilt = orientation ?? (pitch == 0f ? Basis.Identity : new Basis(Vector3.Right, pitch));
+        Vector3 Point(Vector3 p) => rotated ? center + tilt * (p - center) : p;
+        Vector3 Normal(Vector3 n) => rotated ? tilt * n : n;
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Color color) =>
             AddTriangle(surface, Point(a), Point(b), Point(c), Normal(normal), color, armorMask, swingPart, walkPart, turretPart);
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Color color) =>
