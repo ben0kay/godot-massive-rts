@@ -13,6 +13,9 @@ internal sealed partial class WreckField : Node3D
     private readonly List<Wreck> wrecks = new(Capacity);
     private const float HuskLifetime = 30f, HuskTier = 4f;
     private readonly List<Husk> husks = new(Capacity);
+    // Actual destroyed defenses retain their original footprint for the battle.
+    // These replace existing tower obstacles rather than using the heavy casualty budget.
+    private readonly List<ObstacleRectangle> towerWrecks = new();
     private MultiMesh huskMesh;
     private static Mesh sharedHuskMesh;
     private record struct Husk(ObstacleRectangle Area, Transform3D Pose, float Remaining);
@@ -106,6 +109,18 @@ internal sealed partial class WreckField : Node3D
         return TryAddHusk(new Rect2(min, size), ground, yaw, HuskLifetime);
     }
 
+    internal void AddTowerWreck(StructureHealth building, Node3D visual)
+    {
+        Vector2 min = building.Area.Min;
+        towerWrecks.Add(new ObstacleRectangle
+        {
+            WorldBounds = new Rect2(min, building.Area.Max - min),
+            AllowInteriorEscape = true
+        });
+        AddChild(visual);
+        changed = true;
+    }
+
     internal static Vector3 HuskScale(Vector2 size) =>
         new(size.X, Mathf.Clamp(Mathf.Min(size.X, size.Y) * .27f, .65f, 2f), size.Y);
 
@@ -148,6 +163,8 @@ internal sealed partial class WreckField : Node3D
         var rect = new Rect2(area.Min, area.Max - area.Min);
         foreach (var husk in husks)
             if (rect.Intersects(husk.Area.WorldBounds.Value)) return true;
+        foreach (var tower in towerWrecks)
+            if (rect.Intersects(tower.WorldBounds.Value)) return true;
         return false;
     }
 
@@ -326,12 +343,13 @@ internal sealed partial class WreckField : Node3D
     internal ObstacleField Combine(ObstacleField staticField, float boundary)
     {
         changed = false;
-        if (wrecks.Count + husks.Count == 0) return staticField;
+        if (wrecks.Count + husks.Count + towerWrecks.Count == 0) return staticField;
         int count = staticField?.RectangleCount ?? 0;
-        var rectangles = new ObstacleRectangle[count + wrecks.Count + husks.Count];
+        var rectangles = new ObstacleRectangle[count + wrecks.Count + husks.Count + towerWrecks.Count];
         if (staticField != null) staticField.Rectangles.CopyTo(rectangles);
         for (int i = 0; i < wrecks.Count; i++) rectangles[count + i] = wrecks[i].Area;
         for (int i = 0; i < husks.Count; i++) rectangles[count + wrecks.Count + i] = husks[i].Area;
+        for (int i = 0; i < towerWrecks.Count; i++) rectangles[count + wrecks.Count + husks.Count + i] = towerWrecks[i];
         return new ObstacleField(rectangles, staticField?.Boundary ?? boundary, staticField?.Bridges);
     }
 }
