@@ -11,6 +11,12 @@ public partial class LevelEditor
     private Button[] paletteTabs;
     private Button paletteSelect, paletteMove, paletteErase, paletteRedOrders;
     private int paletteDefenseIndex;
+    private byte enemyPaintFaction = Factions.Red;
+    private byte SoldierPaintFaction => mode.IsAutoBattler
+        ? (editingReserve ? Factions.Red : enemyPaintFaction)
+        : (red ? Factions.Red : Factions.Blue);
+    private OptionButton factionPicker;
+    private readonly List<UnitPlacementBar.UnitSilhouette> groundFactionIcons = new();
     private Button offenseCitadel;
     private readonly List<Button> aircraftCards = new();
     private VBoxContainer editorBrushControls;
@@ -41,6 +47,21 @@ public partial class LevelEditor
             paletteTabs[i] = tab;
         }
 
+        header.AddChild(new VSeparator());
+        factionPicker = new OptionButton { TooltipText = "Faction for painted enemy ground units" };
+        foreach (byte faction in Factions.DisplayOrder)
+        {
+            if (faction == Factions.Blue) continue;
+            factionPicker.AddItem(Factions.Name(faction), faction);
+            if (faction == enemyPaintFaction) factionPicker.Select(factionPicker.ItemCount - 1);
+        }
+        factionPicker.ItemSelected += index =>
+        {
+            enemyPaintFaction = (byte)factionPicker.GetItemId((int)index);
+            RefreshFactionPicker();
+            UpdateTool();
+        };
+        header.AddChild(factionPicker);
         header.AddChild(new VSeparator());
         paletteSelect = AddPaletteAction(header, "Select", Tool.Select);
         paletteMove = AddPaletteAction(header, "Move", Tool.Move);
@@ -113,6 +134,7 @@ public partial class LevelEditor
                 {
                     if (i < units.Length)
                     {
+                        groundFactionIcons.Add(icon);
                         icon.SetUnit(units[i]);
                         icon.SetColor(enemy);
                         return;
@@ -201,7 +223,16 @@ public partial class LevelEditor
     {
         paletteTabs[page].ButtonPressed = true;
         editorBrushControls.Visible = page == 0;
+        RefreshFactionPicker();
         for (int i = 0; i < palettePages.Length; i++) palettePages[i].Visible = i == page;
+    }
+
+    private void RefreshFactionPicker()
+    {
+        if (factionPicker == null) return;
+        factionPicker.Visible = mode.IsAutoBattler && !editingReserve && paletteTabs[0].ButtonPressed;
+        Color color = Factions.Color(SoldierPaintFaction);
+        foreach (var icon in groundFactionIcons) icon.SetColor(color);
     }
 
     private void PickPaletteTool(Tool next)

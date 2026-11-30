@@ -61,6 +61,7 @@ public partial class BenchmarkArena
         if (tacticalHud == null) return;
         var expected = new bool[Factions.Count];
         expected[Factions.Blue] = expected[Factions.Red] = true;
+        foreach (var placement in autoBattlerEnemies) expected[placement.Faction] = true;
         foreach (var defense in autoBattlerDefenses) expected[defense.Faction] = true;
         float half = BattleBoundary;
         var bounds = new Rect2(-half, -half, 2 * half, 2 * half);

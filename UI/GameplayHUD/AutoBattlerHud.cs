@@ -397,14 +397,14 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     }
 
     // =========================================================
-    internal void ShowMissionReport(string outcome, string reason, int seconds, int blueLosses, int redLosses,
+    internal void ShowMissionReport(string outcome, string reason, int seconds, int blueLosses, int enemyLosses,
         string detail, IReadOnlyList<(string Name, int Kills)> performers, BattleCasualties.Report battlefield)
     {
         bool victory = outcome == "Victory";
         missionOutcome.Text = outcome;
         missionOutcome.AddThemeColorOverride("font_color", Factions.Color(victory ? Factions.Blue : Factions.Red).Lightened(.35f));
         missionSummary.Text = reason;
-        missionDetail.Text = $"Battle time {seconds / 60:00}:{seconds % 60:00}   ·   Casualties  Blue {blueLosses:N0} / Red {redLosses:N0}\n{detail}";
+        missionDetail.Text = $"Battle time {seconds / 60:00}:{seconds % 60:00}   ·   Casualties  Blue {blueLosses:N0} / Enemies {enemyLosses:N0}\n{detail}";
         foreach (Node child in missionPerformers.GetChildren())
         {
             missionPerformers.RemoveChild(child);

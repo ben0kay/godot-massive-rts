@@ -271,7 +271,7 @@ public partial class LevelEditor
         if (!placementCatalog.TryResolve(unit.Id, out byte type)) return;
         float radius = placementCatalog[type].Footprint;
         float half = PaintHalfWidth;
-        byte faction = mode.IsAutoBattler || red ? Factions.Red : Factions.Blue;
+        byte faction = SoldierPaintFaction;
         int subdivisions = DeploymentLayout.SoldierSubdivisions;
         int limit = mode.IsAutoBattler ? 100000 : CommandSandbox.NonWaveUnitCapacity - (map.SpawnDefaultBlueSquad ? CommandMovement.SquadSize : 0);
         int existing = 0;
@@ -368,6 +368,11 @@ public partial class LevelEditor
                 ? $"Blue budget  {rules.SkirmishCredits:N0} Credits · {rules.BlueUnitLimit:N0} unit limit"
                 : $"Blue allowance  {rules.BlueUnitLimit:N0} units · strength set by deployment";
         }
-        strength.Text = $"{map.MapSize:0} × {map.MapSize:0}     |     {blue}     |     {Team(CommandUnitPlacement.Team.Red)}";
+        string enemies = Team(CommandUnitPlacement.Team.Red);
+        if (mode.IsAutoBattler)
+            foreach (byte faction in Factions.DisplayOrder)
+                if (faction > Factions.Red && groups.Any(group => (byte)group.Faction == faction))
+                    enemies += $"     |     {Team((CommandUnitPlacement.Team)faction)}";
+        strength.Text = $"{map.MapSize:0} × {map.MapSize:0}     |     {blue}     |     {enemies}";
     }
 }

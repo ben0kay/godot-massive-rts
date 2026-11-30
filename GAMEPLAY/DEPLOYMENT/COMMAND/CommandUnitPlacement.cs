@@ -7,11 +7,12 @@ namespace MassiveRts;
 [Tool]
 public partial class CommandUnitPlacement : Marker3D
 {
-    public enum Team { Blue, Red }
+    public enum Team { Blue, Red, Green, Yellow }
     [Export] public UnitDefinition Unit { get; set; }
     [Export] public Team Faction { get; set; }
     [Export(PropertyHint.Range, "1,256,1")] public int Count { get; set; } = 1;
     [Export] public Vector2[] PaintedOffsets { get; set; } = System.Array.Empty<Vector2>();
+    internal bool IsAuthoredEnemy => (int)Faction > MassiveRts.Factions.Blue && (int)Faction < MassiveRts.Factions.Count;
     internal int SoldierCount => PaintedOffsets.Length == 0 ? Mathf.Clamp(Count, 1, 256) : PaintedOffsets.Length;
     internal IEnumerable<Vector3> Positions(float footprint) => PositionsAt(GlobalPosition, GlobalRotation.Y, footprint);
 

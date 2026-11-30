@@ -179,8 +179,9 @@ public partial class LevelBriefing : Control
         var redForces = new SkirmishForceEstimate(map, catalog);
         redEstimatedStrength = redForces.Strength;
         var units = catalog.Definitions.Where(unit => unit != null).ToArray();
-        AddRoster(details, "ENEMY STARTING FORCES", red, redForces.Entries
+        AddRoster(details, "RED STARTING FORCES", red, redForces.Entries
             .Where(entry => entry.Unit != null).Select(entry => (entry.Unit, entry.Starting)));
+        AddOtherEnemyRosters(details, AuthoredGroundGroups(map));
         long reserve = redForces.Entries.Sum(entry => entry.Reserve);
         if (reserve > 0) AddLabel(details, $"Red reinforcements  {reserve:N0} · {redForces.ReserveStrength:N0} estimated strength", 14);
         int defenses = redForces.Defenses;
@@ -384,6 +385,22 @@ public partial class LevelBriefing : Control
         parent.AddChild(chip);
     }
 
+    private static CommandUnitPlacement[] AuthoredGroundGroups(CommandSandbox map) =>
+        map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
+            .Where(group => group.Unit != null).ToArray() ?? Array.Empty<CommandUnitPlacement>();
+
+    private static void AddOtherEnemyRosters(Container parent, CommandUnitPlacement[] groups)
+    {
+        foreach (byte faction in Factions.DisplayOrder)
+        {
+            if (faction == Factions.Blue || faction == Factions.Red) continue;
+            var roster = groups.Where(group => (byte)group.Faction == faction).GroupBy(group => group.Unit.Id)
+                .Select(entry => (entry.First().Unit, entry.Sum(group => (long)group.SoldierCount))).ToArray();
+            if (roster.Length > 0)
+                AddRoster(parent, $"{Factions.Name(faction).ToUpperInvariant()} STARTING FORCES", Factions.Color(faction), roster);
+        }
+    }
+
     private static void AddRoster(Container parent, string title, Color color,
         IEnumerable<(UnitDefinition Unit, long Count)> roster)
     {
@@ -561,7 +578,11 @@ public partial class LevelBriefing : Control
         legend.AddChild(TacticalHudStyle.Label($"▧  MAP SIZE  {map.MapSize:0} × {map.MapSize:0}", 13, TacticalHudStyle.Text));
         if (rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled)
             legend.AddChild(TacticalHudStyle.Label("│  Deployment divider", 13, BriefingMuted));
-        legend.AddChild(TacticalHudStyle.Label("▪  Red starting positions", 13, Factions.Color(Factions.Red).Lightened(.35f)));
+        var groups = AuthoredGroundGroups(map);
+        foreach (byte faction in Factions.DisplayOrder)
+            if (faction == Factions.Red || (faction != Factions.Blue && groups.Any(group => (byte)group.Faction == faction)))
+                legend.AddChild(TacticalHudStyle.Label($"▪  {Factions.Name(faction)} starting positions", 13,
+                    Factions.Color(faction).Lightened(.35f)));
     }
 
     private static void StyleBriefingButton(Button button, bool primary)
@@ -594,17 +615,17 @@ public partial class LevelBriefing : Control
     {
         "Offense" => "Destroy the Red Citadel.",
         "Defense" => "Protect the Blue Citadel and repel the Red assault.",
-        _ => "Eliminate Red soldiers and defenses."
+        _ => "Eliminate enemy soldiers and defenses."
     };
 
     private void AddForces(Control details, CommandSandbox map)
     {
-        var groups = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
-            .Where(group => group.Unit != null).ToArray() ?? Array.Empty<CommandUnitPlacement>();
+        var groups = AuthoredGroundGroups(map);
         long Count(CommandUnitPlacement.Team team) => groups.Where(group => group.Faction == team).Sum(group => (long)group.SoldierCount);
 
         AddLabel(details, "Enemy forces", 22);
-        AddLabel(details, $"Starting units: {Count(CommandUnitPlacement.Team.Red):N0}", 16);
+        if (!CampaignCatalog.IsTactical(Campaign.Id))
+            AddLabel(details, $"Starting units: {Count(CommandUnitPlacement.Team.Red):N0}", 16);
         var defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
             .ToArray() ?? Array.Empty<CommandLaserPlacement>();
         int redDefenses = defenses.Count(defense => defense.Red);
@@ -618,9 +639,10 @@ public partial class LevelBriefing : Control
 
         if (CampaignCatalog.IsTactical(Campaign.Id) && map.AutoBattlerRules is AutoBattlerRules rules)
         {
-            foreach (var enemy in groups.Where(group => group.Faction == CommandUnitPlacement.Team.Red)
-                         .GroupBy(group => group.Unit.DisplayName))
-                AddLabel(details, $"{enemy.Key} × {enemy.Sum(group => (long)group.SoldierCount):N0}", 16);
+            AddRoster(details, "RED STARTING FORCES", Factions.Color(Factions.Red),
+                groups.Where(group => group.Faction == CommandUnitPlacement.Team.Red).GroupBy(group => group.Unit.Id)
+                    .Select(entry => (entry.First().Unit, entry.Sum(group => (long)group.SoldierCount))));
+            AddOtherEnemyRosters(details, groups);
             AddLabel(details, "Objective", 22);
             AddLabel(details, ObjectiveText(), 16);
             if (redDefenses > 0) AddLabel(details, "Deploy units that can attack structures to destroy Red defenses.", 16);

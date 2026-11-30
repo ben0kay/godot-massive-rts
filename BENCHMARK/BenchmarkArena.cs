@@ -435,7 +435,7 @@ public partial class BenchmarkArena : Node3D
     }
 
     private string DeploymentCount() => autoBattlerPlaytestMap != null
-        ? $"Blue: {painter.Layout.Placements.Count:N0} deployed · No roster cap\nRed: {autoBattlerRed.Length:N0} units · {autoBattlerDefenses.Count} defenses"
+        ? $"Blue: {painter.Layout.Placements.Count:N0} deployed · No roster cap\nEnemy forces: {autoBattlerEnemies.Length:N0} units · {autoBattlerDefenses.Count} defenses"
         : $"Painted {painter.Layout.Placements.Count:N0} • " +
         $"{painter.Layout.Obstacles.Field?.RectangleCount ?? 0} wall rectangles • {painter.Layout.Defenses.Count} defenses";
 
@@ -579,13 +579,13 @@ public partial class BenchmarkArena : Node3D
         if (autoBattlerPlaytestMap != null)
         {
             if ((placements.Count == 0 && blueReserve.Count == 0 && BlueAircraftCount == 0) ||
-                (autoBattlerRed.Length == 0 && autoBattlerDefenses.Count == 0 && AuthoredRedReserve == 0 && RedAircraftCount == 0))
+                (autoBattlerEnemies.Length == 0 && autoBattlerDefenses.Count == 0 && AuthoredRedReserve == 0 && RedAircraftCount == 0))
             {
                 panel.Status.Text = placements.Count == 0 ? "Paint Blue troops in the deployment area." :
-                    "Add Red troops or defenses in the Level Editor before testing.";
+                    "Add enemy troops or defenses in the Level Editor before testing.";
                 return;
             }
-            if ((long)placements.Count + autoBattlerRed.Length + AuthoredRedReserve +
+            if ((long)placements.Count + autoBattlerEnemies.Length + AuthoredRedReserve +
                 blueReserveCount > Config.MaxSoldiers)
             {
                 ReportStartError("Starting troops and reinforcements exceed soldier capacity.");
@@ -599,7 +599,7 @@ public partial class BenchmarkArena : Node3D
             }
             plannedBlue = blueWave;
             plannedRed = redWave;
-            placements = placements.Concat(autoBattlerRed).ToArray();
+            placements = placements.Concat(autoBattlerEnemies).ToArray();
             defenses = autoBattlerDefenses;
         }
         int factionMask = 0;
@@ -1032,7 +1032,7 @@ public partial class BenchmarkArena : Node3D
             ref readonly var type = ref catalog[units.Type[id]];
             bool opening = units.OpeningOrders?.Active(id) == true;
             var sight = StructureCombat.Sight(type, units, BattleSight);
-            bool siege = offenseCitadel?.Destroyed == false && units.Faction[id] == AssaultFaction &&
+            bool siege = offenseCitadel?.Destroyed == false && IsAssaultFaction(units.Faction[id]) &&
                 (type.TargetsUnits || type.TargetsStructures) && type.AgainstStructures(type.Damage) > 0f;
             if (siege && !opening && defenseCombat.TryPrioritize(id, type, offenseCitadel, sight, obstacles, tick, navigation,
                 (units.Target[id] < 0 || !units.IsCombatant(units.Target[id])))) continue;

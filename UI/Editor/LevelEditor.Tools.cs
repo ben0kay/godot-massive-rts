@@ -166,6 +166,7 @@ public partial class LevelEditor
     private void UpdateTool()
     {
         rectangleStart = null;
+        RefreshFactionPicker();
         if (IsInstanceValid(ventSelection)) ventSelection.ShowRadius(false);
         ventSelection = tool is Tool.Select or Tool.Move ? selected as GeothermalVent : null;
         ventSelection?.ShowRadius(true);
@@ -915,7 +916,7 @@ public partial class LevelEditor
             case Tool.Soldiers:
                 var formation = LoadNode<CommandUnitPlacement>("res://GAMEPLAY/DEPLOYMENT/COMMAND/CommandUnitPlacement.tscn");
                 formation.Unit = units[unitIndex];
-                formation.Faction = mode.IsAutoBattler || red ? CommandUnitPlacement.Team.Red : CommandUnitPlacement.Team.Blue;
+                formation.Faction = (CommandUnitPlacement.Team)SoldierPaintFaction;
                 formation.Count = groupSize;
                 formation.RotationDegrees = new Vector3(0, yaw, 0);
                 node = formation; parent = UnitContainerName;

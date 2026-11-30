@@ -104,7 +104,7 @@ internal static class LevelLayoutPreview
                 foreach (var child in units.GetChildren())
                 {
                     if (child is not CommandUnitPlacement placement || placement.Unit == null ||
-                        (redOnly && placement.Faction != CommandUnitPlacement.Team.Red)) continue;
+                        (redOnly && !placement.IsAuthoredEnemy)) continue;
                     var key = (placement.Unit, (byte)placement.Faction);
                     if (!groups.TryGetValue(key, out var transforms))
                         groups.Add(key, transforms = new());

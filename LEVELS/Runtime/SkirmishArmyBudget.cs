@@ -41,11 +41,11 @@ internal sealed class SkirmishArmyBudget
     {
         var rules = map.AutoBattlerRules;
         Credits = rules.SkirmishCredits;
-        long red = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
-            .Where(group => group.Faction == CommandUnitPlacement.Team.Red).Sum(group => (long)group.SoldierCount) ?? 0;
+        long enemySlots = map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
+            .Where(group => group.IsAuthoredEnemy).Sum(group => (long)group.SoldierCount) ?? 0;
         long staged = RedReserveFormation.Groups(map).Sum(group => (long)group.SoldierCount);
         long reserves = staged > 0 ? staged : Math.Max(0, rules.RedReserveCount);
-        unitLimit = (int)Math.Clamp(Math.Min((long)(blueLimit ?? rules.BlueUnitLimit), arenaCapacity - red - reserves), 0, arenaCapacity);
+        unitLimit = (int)Math.Clamp(Math.Min((long)(blueLimit ?? rules.BlueUnitLimit), arenaCapacity - enemySlots - reserves), 0, arenaCapacity);
         var catalog = EntityCreditPricing.LoadUnits();
         var allowed = allowedOverride ?? rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         offers = new();

@@ -1045,3 +1045,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Pine height tuning | Source implemented.** Shortened regular and dense pines by a stable 10–20% per tree relative to FOREST-VIS1, including their canopy placement and shadows. In-game visual validation pending.
 
 - **2026-11-29 | Unit shader fix | Source implemented.** Replaced the early fragment return in the tower wreck branch with a mutually exclusive branch so living faction armor and tower wreck masks share a valid fragment processor. In-game visual validation pending.
+
+- **2026-11-29 | Tactical enemy factions | Source implemented.** Added ground-unit faction painting, per-faction briefing rosters, and multi-faction deployment and battle accounting for Skirmishes and Missions. Budget estimates still use Red. Build and in-game validation pending.

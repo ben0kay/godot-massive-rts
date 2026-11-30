@@ -132,3 +132,7 @@ settings** commits it as an undoable change, and saving the map persists it.
 Under **Map Settings → Environment**, set the map's **Darkness (%)** and optionally enable **Darkness Affects Detection**. The darkness field previews lighting as you adjust it. **Apply Settings** records both settings as one undoable edit, and saving the map persists them. Older maps default to daylight with detection changes disabled. Tactical battle and Benchmark overrides leave the map settings intact. Retry Deployment restores the tactical map's authored darkness.
 
 In the Entity Editor, select a ground unit or aircraft to edit **Credit Price (per unit)** and save with **Save to Project**. Tower **Credit valuation** is editable in the Godot Inspector and unit-editor addon.
+
+### Enemy ground factions
+
+In a Skirmish or Mission, open **Units** and use the faction dropdown beside the palette tabs before painting an enemy ground formation. Each faction with painted troops gets a roster card in the briefing. Factions fight each other and Blue. Blue is deployed by the player. Aircraft, defenses, Red staging and Red opening orders use their existing controls. The recommended credit budget still uses Red strength. The total troop capacity includes every painted faction.

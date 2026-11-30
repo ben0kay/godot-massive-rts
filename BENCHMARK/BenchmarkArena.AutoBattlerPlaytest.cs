@@ -10,7 +10,7 @@ public partial class BenchmarkArena
 {
     private CommandSandbox autoBattlerPlaytestMap;
     private Node3D autoBattlerPlaytestPreview;
-    private SoldierPlacement[] autoBattlerRed;
+    private SoldierPlacement[] autoBattlerEnemies;
     private readonly List<BuildingPlacement> autoBattlerDefenses = new();
     private ObstacleRectangle[] autoBattlerCover, autoBattlerWater;
     private ObstacleRectangle[] autoBattlerTrenchBlockers = System.Array.Empty<ObstacleRectangle>();
@@ -28,6 +28,8 @@ public partial class BenchmarkArena
     private bool IsDefense => autoBattlerPlaytestMap?.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.ProtectCitadel;
     private bool HasCitadelObjective => IsOffense || IsDefense;
     private byte AssaultFaction => IsDefense ? Factions.Red : Factions.Blue;
+    private bool IsAssaultFaction(byte faction) => IsDefense ? faction != Factions.Blue : faction == Factions.Blue;
+    private int EnemyGroundRemaining => units.Alive - units.FactionAlive[Factions.Blue];
     private bool HasDefenseAttackers => units.HasStructureAttackers || HasCitadelObjective;
 
     // Check at the tick boundary, not after rendering or a whole frame of catch-up ticks.
@@ -38,7 +40,7 @@ public partial class BenchmarkArena
         if (airSquadron?.HasCrashes == true) return false;
         if (!offenseCitadel.Destroyed && airSquadron?.HasInterceptorEffects == true) return false;
         if (campaignRoster != null && !campaignBattleRunning) return false;
-        bool attackersRemain = units.FactionAlive[AssaultFaction] > 0 ||
+        bool attackersRemain = (IsDefense ? EnemyGroundRemaining : units.FactionAlive[Factions.Blue]) > 0 ||
             (airSquadron?.Alive(AssaultFaction) ?? 0) > 0 ||
             (IsDefense ? redWave?.Pending : blueWave?.Pending) == true;
         if (!offenseCitadel.Destroyed && (attackersRemain || (IsDefense && projectiles?.Count > 0))) return false;
@@ -137,27 +139,27 @@ public partial class BenchmarkArena
         weather.SetWater(paint?.MovementWater ?? water);
         autoBattlerForest = paint?.Forest;
 
-        var red = new List<SoldierPlacement>();
+        var enemies = new List<SoldierPlacement>();
         foreach (var child in map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren() ?? new Godot.Collections.Array<Node>())
         {
-            if (child is not CommandUnitPlacement group || group.Faction != CommandUnitPlacement.Team.Red) continue;
+            if (child is not CommandUnitPlacement group || !group.IsAuthoredEnemy) continue;
             if (!catalog.TryResolve(group.Unit?.Id, out byte type))
             {
-                if (campaignRoster != null) campaignMapError = "The map contains an unrecognized Red soldier type.";
+                if (campaignRoster != null) campaignMapError = "The map contains an unrecognized enemy soldier type.";
                 continue;
             }
             var facing = Vector2.Up.Rotated(-group.GlobalRotation.Y);
             foreach (var position in group.Positions(catalog[type].Footprint))
             {
-                if (campaignRoster != null && red.Count == Config.MaxSoldiers)
+                if (campaignRoster != null && enemies.Count == Config.MaxSoldiers)
                 {
-                    campaignMapError = "The authored Red army exceeds the simulation's soldier capacity.";
+                    campaignMapError = "The authored enemy army exceeds the simulation's soldier capacity.";
                     break;
                 }
-                red.Add(new SoldierPlacement(0, 0, Factions.Red, type) { AuthoredPosition = position, AuthoredFacing = facing });
+                enemies.Add(new SoldierPlacement(0, 0, (byte)group.Faction, type) { AuthoredPosition = position, AuthoredFacing = facing });
             }
         }
-        autoBattlerRed = red.ToArray();
+        autoBattlerEnemies = enemies.ToArray();
         paintedRedReserveCount = (int)Math.Min(int.MaxValue,
             RedReserveFormation.Groups(map).Sum(group => (long)group.SoldierCount));
 

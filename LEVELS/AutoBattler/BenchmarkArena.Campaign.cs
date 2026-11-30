@@ -92,9 +92,9 @@ public partial class BenchmarkArena
         var rules = autoBattlerPlaytestMap.AutoBattlerRules;
         allowedCampaignUnits = new HashSet<string>(IsEditorClashTest ? Array.Empty<string>() : rules.AllowedBlueUnitIds ?? Array.Empty<string>(), StringComparer.Ordinal);
         campaignZoneCells = new HashSet<Vector2I>(rules.BlueDeploymentCells);
-        foreach (var soldier in autoBattlerRed)
+        foreach (var soldier in autoBattlerEnemies)
         {
-            campaignRedStrength += catalog.BattleRating(soldier.Type);
+            if (soldier.Faction == Factions.Red) campaignRedStrength += catalog.BattleRating(soldier.Type);
             var bucket = DeploymentCell(soldier.Position());
             if (!campaignRedBuckets.TryGetValue(bucket, out var list))
                 campaignRedBuckets.Add(bucket, list = new());
@@ -157,7 +157,7 @@ public partial class BenchmarkArena
         string id = catalog[type].Id;
         long units = allowedCampaignUnits.Count != 0 && !allowedCampaignUnits.Contains(id)
             ? 0 : (long)campaignRoster.Owned(id) - Reserved(type) - painter.Layout.CountForType(type);
-        long slots = (long)Config.MaxSoldiers - autoBattlerRed.Length - AuthoredRedReserve -
+        long slots = (long)Config.MaxSoldiers - autoBattlerEnemies.Length - AuthoredRedReserve -
             blueReserveCount - painter.Layout.Placements.Count;
         return (units, slots);
     }
@@ -226,11 +226,11 @@ public partial class BenchmarkArena
     private string CampaignStartError()
     {
         if (campaignMapError != null) return campaignMapError;
-        if (autoBattlerRed.Length == 0 && !autoBattlerDefenses.Any(defense => defense.Faction == Factions.Red) && AuthoredRedReserve == 0 && RedAircraftCount == 0) return "This level has no authored Red forces.";
+        if (autoBattlerEnemies.Length == 0 && !autoBattlerDefenses.Any(defense => defense.Faction == Factions.Red) && AuthoredRedReserve == 0 && RedAircraftCount == 0) return "This level has no authored enemy forces.";
         if (!IsEditorClashTest && campaignZoneCells.Count == 0 && autoBattlerPlaytestMap.AutoBattlerRules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled)
             return "This map has no authored Blue deployment area.";
         if (painter.Layout.Placements.Count == 0 && blueReserve.Count == 0 && BlueAircraftCount == 0) return "Deploy or reserve at least one Blue unit.";
-        if ((long)painter.Layout.Placements.Count + autoBattlerRed.Length + AuthoredRedReserve + blueReserveCount > Config.MaxSoldiers)
+        if ((long)painter.Layout.Placements.Count + autoBattlerEnemies.Length + AuthoredRedReserve + blueReserveCount > Config.MaxSoldiers)
             return "Both armies together exceed the simulation's total soldier capacity.";
         return null;
     }
@@ -301,7 +301,7 @@ public partial class BenchmarkArena
         }
         bool missilesPending = airSquadron?.HasInterceptorEffects == true;
         if (!missilesPending && units.FactionAlive[Factions.Blue] == 0 && (airSquadron?.Alive(Factions.Blue) ?? 0) == 0 && blueWave?.Pending != true) FinishCampaignBattle("Defeat");
-        else if (!missilesPending && !IsOffense && units.FactionAlive[Factions.Red] == 0 && (airSquadron?.Alive(Factions.Red) ?? 0) == 0 && redWave?.Pending != true && projectiles.Count == 0 &&
+        else if (!missilesPending && !IsOffense && EnemyGroundRemaining == 0 && (airSquadron?.Alive(Factions.Red) ?? 0) == 0 && redWave?.Pending != true && projectiles.Count == 0 &&
             (defenseSystem == null || defenseSystem.Structures.All(tower => tower.Destroyed)))
             FinishCampaignBattle("Victory");
         else if (AutoBattlerElapsedSeconds >= (redWave?.Lanes != null ?
@@ -337,7 +337,7 @@ public partial class BenchmarkArena
         RefreshTacticalMinimap();
         string airResult = airSquadron == null ? "" :
             $"\nAircraft remaining: Blue {airSquadron.Alive(Factions.Blue)} / {BlueAircraftCount} · Red {airSquadron.Alive(Factions.Red)} / {RedAircraftCount}";
-        string detail = $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Red remaining {units.FactionAlive[Factions.Red]:N0} + {defenses} defenses{reserveResult}{airResult}";
+        string detail = $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Enemies remaining {EnemyGroundRemaining:N0} + {defenses} defenses{reserveResult}{airResult}";
         bool skirmish = CampaignCatalog.IsSkirmish(battleCampaignId);
         var battlefield = units.CasualtyRecorder?.Capture(AutoBattlerElapsedSeconds, tacticalHud?.Minimap.StaticTerrain);
         if (skirmish && battlefield == null)
@@ -353,8 +353,8 @@ public partial class BenchmarkArena
             "Stalemate" => "Time expired before Blue completed the objective.",
             "Victory" when IsDefense => "Blue held the Citadel.",
             "Victory" when IsOffense => "Blue destroyed the Red Citadel.",
-            "Victory" => "Blue eliminated the Red forces.",
-            _ when IsDefense => "Red destroyed the Blue Citadel.",
+            "Victory" => "Blue eliminated the enemy forces.",
+            _ when IsDefense => "The enemy destroyed the Blue Citadel.",
             _ => "Blue's fighting force was eliminated."
         };
         bool victory = result == "Victory" || (result == "Stalemate" && IsDefense);
@@ -362,7 +362,7 @@ public partial class BenchmarkArena
         int Casualties(byte faction) => units.ArmyStatistics[faction].Casualties +
             (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
         campaignHud.ShowMissionReport(skirmish ? result : victory ? "Victory" : "Defeat", reason, seconds,
-            Casualties(Factions.Blue), Casualties(Factions.Red), detail, MissionTopPerformers(), battlefield);
+            Casualties(Factions.Blue), Enumerable.Range(1, Factions.Count - 1).Sum(faction => Casualties((byte)faction)), detail, MissionTopPerformers(), battlefield);
         missionDialogue?.EndAttempt(result == "Withdrawn" ? null : victory);
     }
 
