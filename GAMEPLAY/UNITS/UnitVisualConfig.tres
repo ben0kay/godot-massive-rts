@@ -38,6 +38,7 @@ AnimateObliteratorAttack = true
 AnimateObliteratorWalk = true
 UsePrismLanceMesh = true
 UseEnhancedTankMesh = true
+UseEnhancedDreadnaughtMesh = true
 AnimatePrismWeapon = true
 AnimatePrismWalk = true
 UseEnhancedVWingMesh = true

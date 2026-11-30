@@ -15,6 +15,8 @@ internal partial class DreadnaughtCombat : Node3D
     private readonly UnitState units;
     private readonly List<Hull> hulls = new();
     private Mesh housing, basePlate, topCap, barrel, rocketHousing, rocketPedestal, rocketBarrel;
+    private readonly bool fortressVisuals;
+    private readonly Dictionary<(byte Faction, bool Minigun, Vector3 Dimensions, float HullScale), Mesh> fortressWeapons = new();
     private float time;
 
     private sealed class Hull
@@ -55,6 +57,7 @@ internal partial class DreadnaughtCombat : Node3D
     private DreadnaughtCombat(UnitState units, List<int> ids)
     {
         this.units = units;
+        fortressVisuals = UnitVisualConfig.Load().UseEnhancedDreadnaughtMesh;
 
         var housingMaterial = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color("#344353") };
@@ -101,6 +104,25 @@ internal partial class DreadnaughtCombat : Node3D
         {
             MountedRocket? mount = slot >= hull.Miniguns ? rockets[slot - hull.Miniguns] : null;
             bool rocket = mount is { TwinMinigunModel: false };
+            if (fortressVisuals && type == RuntimeUnitCatalog.Dreadnaught && mount is MountedRocket fortressMount)
+            {
+                Basis pose = fortressMount.Pose.Basis;
+                Vector3 dims = new(pose.X.Length(), pose.Y.Length(), pose.Z.Length());
+                float hullScale = UnitOutline.EffectiveSize(units.Catalog.Definition(type));
+                var key = (units.Faction[id], fortressMount.TwinMinigunModel, dims, hullScale);
+                if (!fortressWeapons.TryGetValue(key, out Mesh weapon))
+                {
+                    weapon = FacetedSoldierMeshes.CreateDreadnaughtWeapon(dims, fortressMount.TwinMinigunModel,
+                        hullScale, ArmyRenderer.FactionColor(units.Faction[id]));
+                    fortressWeapons.Add(key, weapon);
+                }
+                var fortressModel = new MeshInstance3D { Mesh = weapon };
+                AddChild(fortressModel);
+                hull.Guns[slot] = new Gun { Model = fortressModel, ModelScale = Vector3.One,
+                    VisualScale = visualScale, Rocket = mount, Yaw = InitialYaw(id, fortressMount),
+                    Target = -1, RefreshAt = time + ((index + slot) % GunsPerHull) * TargetRefresh / GunsPerHull };
+                continue;
+            }
             var model = new MeshInstance3D { Mesh = rocket ? rocketHousing : housing, Scale = Vector3.One * visualScale };
             model.AddChild(new MeshInstance3D { Mesh = rocket ? rocketPedestal : basePlate,
                 Position = Vector3.Down * (rocket ? 0.55f : 0.25f) });
