@@ -53,9 +53,36 @@ public sealed class ObstacleField
 
     public float Boundary { get; }
     internal Rect2[] Bridges { get; }
+    internal ObstacleField DenseForestSight { get; private init; }
+    private ObstacleField BaseSight { get; init; }
+    internal ObstacleField WithoutDenseForest => DenseForestSight == null ? this : BaseSight;
+
+    internal static ObstacleField WithDenseForest(ObstacleField cover, ObstacleField forest)
+    {
+        if (forest == null) return cover;
+        if (cover == null) return forest;
+        var rectangles = new ObstacleRectangle[cover.RectangleCount + forest.RectangleCount];
+        cover.Rectangles.CopyTo(rectangles);
+        forest.Rectangles.CopyTo(rectangles.AsSpan(cover.RectangleCount));
+        return new ObstacleField(rectangles, cover.Boundary)
+        {
+            BaseSight = cover, DenseForestSight = forest
+        };
+    }
+
+    internal static ObstacleField CreateDenseForestSight(ObstacleRectangle[] blockers, float boundary)
+    {
+        if (blockers.Length == 0) return null;
+        var areas = Array.ConvertAll(blockers, area => area with { AllowInteriorEscape = false });
+        return new ObstacleField(areas, boundary, forestOnly: true);
+    }
 
     public ObstacleField(ObstacleRectangle[] rectangles, float? boundary = null, Rect2[] bridges = null)
+        : this(rectangles, boundary, bridges, false) { }
+
+    private ObstacleField(ObstacleRectangle[] rectangles, float? boundary, Rect2[] bridges = null, bool forestOnly = false)
     {
+        if (forestOnly) DenseForestSight = this;
         Bridges = bridges ?? Array.Empty<Rect2>();
         float gridSize = rectangles.Length > 0 ? rectangles[0].GridSize : DeploymentLayout.CellSize;
         Boundary = boundary ?? DeploymentLayout.CellHalfWidth(gridSize) * gridSize;

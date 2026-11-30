@@ -223,7 +223,7 @@ public partial class BenchmarkArena
         var survivingDefenses = defenseSystem?.Structures.Where(structure => structure?.Destroyed == false)
             .Select(structure => structure.Area) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
-        autoBattlerSight = BuildAutoBattlerField(cover);
+        autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), autoBattlerPaint?.DenseForestSight);
         SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
             .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>()), autoBattlerPaint?.BridgeAreas), null);
     }

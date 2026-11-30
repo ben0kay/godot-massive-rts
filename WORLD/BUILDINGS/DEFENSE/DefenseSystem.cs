@@ -153,6 +153,13 @@ internal sealed class DefenseSystem
             if (structures[i] is not { Destroyed: false } structure) continue;
             renderer.SetDamageCracks(i, structure.Health / structure.MaxHealth, tower.Stats.ShieldEmitter.Enabled);
             if (weapon == TowerWeapon.None || weapon == TowerWeapon.AntiAir) continue;
+            if (units.InDenseForest(tower.Pivot))
+            {
+                tower.Target = -1;
+                if (tower.BeamRemaining > 0f) renderer.HideBeam(i);
+                tower.BeamRemaining = 0f;
+                continue;
+            }
             bool minigun = tower.Stats.Id == TwinMinigunTowerMeshes.Id && weapon == TowerWeapon.Projectile;
             bool rocket = weapon == TowerWeapon.Projectile && !minigun;
             float oldYaw = tower.Yaw, oldSlope = tower.BeamSlope, left = tower.LeftRecoil, right = tower.RightRecoil;
@@ -212,7 +219,8 @@ internal sealed class DefenseSystem
                         tower.NextRocketMuzzle, useLeft ? tower.LeftRecoil : tower.RightRecoil);
                     if (projectiles?.LaunchFrom(muzzle,
                         units.Position[tower.Target], tower.Faction, tower.Stats.ProjectileType,
-                        tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure, extras: tower.Stats.Extras) == true)
+                        tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure, extras: tower.Stats.Extras,
+                        impactDispersionRadius: tower.Stats.ImpactDispersionRadius, impactTerrain: units.Grounding?.Field) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 2.6f);
                         EjectCasing(in tower, projectiles, tower.NextRocketMuzzle, heavy: true);
@@ -297,7 +305,7 @@ internal sealed class DefenseSystem
         {
             int id = candidates.Current;
             if (!InRange(in tower, units, id, out float distance) || distance >= nearest ||
-                !Visible(in tower, units.Position[id], obstacles)) continue;
+                !Visible(in tower, units, units.Position[id], obstacles)) continue;
             tower.Target = id;
             nearest = distance;
         }
@@ -352,7 +360,7 @@ internal sealed class DefenseSystem
     }
 
     private static bool Valid(in Tower tower, UnitState units, int id, ObstacleField obstacles) =>
-        InRange(in tower, units, id, out _) && Visible(in tower, units.Position[id], obstacles);
+        InRange(in tower, units, id, out _) && Visible(in tower, units, units.Position[id], obstacles);
 
     private static bool InRange(in Tower tower, UnitState units, int id, out float distance)
     {
@@ -362,7 +370,14 @@ internal sealed class DefenseSystem
             distance <= tower.Stats.MaximumRange * tower.Stats.MaximumRange;
     }
 
-    private static bool Visible(in Tower tower, Vector3 target, ObstacleField obstacles) =>
-        !tower.Stats.RequiresLineOfSight || obstacles == null ||
-        !obstacles.BlocksSightExcept(tower.Pivot, target, tower.Footprint);
+    private static bool Visible(in Tower tower, UnitState units, Vector3 target, ObstacleField obstacles)
+    {
+        if (obstacles == null) return true;
+        bool indirect = tower.Stats.ProjectileType >= 0 &&
+            units.Catalog.Projectiles.Flight(tower.Stats.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
+        var sight = tower.Stats.RequiresLineOfSight
+            ? (indirect ? obstacles.WithoutDenseForest : obstacles)
+            : (indirect ? null : obstacles.DenseForestSight);
+        return sight?.BlocksSightExcept(tower.Pivot, target, tower.Footprint) != true;
+    }
 }

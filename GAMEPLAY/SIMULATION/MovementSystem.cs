@@ -104,7 +104,7 @@ public static class MovementSystem
                 bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
                 float sightRange = steerMelee ? reach + 0.075f : reach;
                 // Water is transparent to projectile sight but still separates melee targets.
-                var attackSight = type.Ranged ? sight : movementField ?? sight;
+                var attackSight = type.Ranged ? sight : movementField ?? sight?.WithoutDenseForest;
                 bool blockedInRange = attackSight != null && distanceSquared <= sightRange * sightRange &&
                     (type.DirectFire(units.Catalog.Projectiles)) &&
                     (hasTarget && units.BlockedSight != null

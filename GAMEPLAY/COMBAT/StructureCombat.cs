@@ -78,7 +78,7 @@ internal sealed class StructureCombat
     public Vector3 ApproachGoal(int id) => approachGoals[id];
 
     public static ObstacleField Sight(in UnitStats type, UnitState units, ObstacleField field) =>
-        type.DirectFire(units.Catalog.Projectiles) ? field : null;
+        type.DirectFire(units.Catalog.Projectiles) ? (type.Ranged || type.PrismBeam.Enabled ? field : field?.WithoutDenseForest) : null;
 
     public static Vector2 Edge(ObstacleRectangle area, Vector2 position) => position.Max(area.Min).Min(area.Max);
 

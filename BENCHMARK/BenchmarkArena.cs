@@ -1161,7 +1161,7 @@ public partial class BenchmarkArena : Node3D
             BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard);
         if (guards != null)
             foreach (GuardGroup group in guards)
-                group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard);
+                group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard, sight: BattleSight);
         units.Morale?.Move(units, navigation, obstacles, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary, dt);
         float tramplePadding = activeTrample?.MoveCharges(units, grid, dt, obstacles, shockwaves, stopOnSurvivors: strongEnemies) ?? 0f;
         double movementElapsed = Elapsed(start);

@@ -200,7 +200,8 @@ public sealed class ProjectileSystem
             groundUnits: units, intendedUnit: intendedUnit, intendedStructure: intendedStructure,
             extras: extras,
             extraScale: extras.Secondary > 0f
-                ? (againstStructure ? type.AgainstStructures(1f) : type.AgainstUnits(1f)) * units.DamageMultiplier(shooter) : 1f);
+                ? (againstStructure ? type.AgainstStructures(1f) : type.AgainstUnits(1f)) * units.DamageMultiplier(shooter) : 1f,
+            impactDispersionRadius: definition.ImpactDispersionRadius);
         if (launched)
         {
             units.RevealFromTrench(shooter);
@@ -245,11 +246,21 @@ public sealed class ProjectileSystem
 
     internal bool LaunchFrom(Vector3 muzzle, Vector3 aim, byte faction, int projectileType, float amount, int damageType, ObstacleRectangle? firingFootprint = null, StructureHealth firingTower = null, int attacker = -1,
         UnitState groundUnits = null, int intendedUnit = -1, StructureHealth intendedStructure = null,
-        WeaponHitExtras extras = default, float extraScale = 1f)
+        WeaponHitExtras extras = default, float extraScale = 1f, float impactDispersionRadius = 0f,
+        TerrainHeightField impactTerrain = null)
     {
         if (amount <= 0f && !extras.HasContactPayload) return false;
         if (Count == Position.Length) { Dropped++; return false; }
         ProjectileFlight flight = catalog.Flight(projectileType);
+        if (flight.ObstacleFire == ObstacleFireMode.IndirectFire &&
+            float.IsFinite(impactDispersionRadius) && impactDispersionRadius > 0f)
+        {
+            float angle = NextShotRoll() * Mathf.Tau;
+            float radius = Mathf.Min(impactDispersionRadius, 5f) * Mathf.Sqrt(NextShotRoll());
+            aim.X += Mathf.Cos(angle) * radius;
+            aim.Z += Mathf.Sin(angle) * radius;
+            aim.Y = (impactTerrain ?? groundUnits?.Grounding?.Field)?.At(aim.X, aim.Z) ?? aim.Y;
+        }
         Vector3 path = aim - muzzle;
         bool directGroundFire = groundUnits != null && flight.ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
         // Test the actual muzzle-to-aim line before accepting any direct ground shot.
@@ -306,6 +317,9 @@ public sealed class ProjectileSystem
             Vector3 next = origin[i] + displacement[i] * t + Vector3.Up * (4f * arc[i] * t * (1f - t));
             Vector3 segment = next - Position[i];
             ProjectileFlight flight = catalog.Flight(Type[i]);
+            bool indirect = flight.ObstacleFire == ObstacleFireMode.IndirectFire;
+            var flightSight = indirect ? obstacles?.WithoutDenseForest :
+                flight.BlocksOnObstacles ? obstacles : obstacles?.DenseForestSight;
             if (deflected?[i] is { } deflectingDome)
             {
                 if (elapsed[i] >= endTime)
@@ -329,8 +343,8 @@ public sealed class ProjectileSystem
                     Remove(i);
                     continue;
                 }
-                float wall = flight.BlocksOnObstacles
-                    ? obstacles?.FirstSightHitExcept(Position[i], segment, structure.Area) ?? 1f : 1f;
+                float wall = flight.BlocksOnObstacles || !indirect
+                    ? flightSight?.FirstSightHitExcept(Position[i], segment, structure.Area) ?? 1f : 1f;
                 if (barricade is { } wallCell && barricadeHit <= wall && barricadeHit < domeHit)
                 {
                     EmitFlightSmoke(i, Position[i] + segment * Mathf.Clamp(barricadeHit, 0f, 1f));
@@ -365,7 +379,7 @@ public sealed class ProjectileSystem
             }
             else if (flight.ExplosionRadius > 0f)
             {
-                if (ImpactShell(i, units, grid, config, movementPadding, obstacles, rings, flight, segment, dome, domeHit, barricade, barricadeHit))
+                if (ImpactShell(i, units, grid, config, movementPadding, flightSight, rings, flight, segment, dome, domeHit, barricade, barricadeHit))
                     continue;
             }
             else
@@ -374,15 +388,15 @@ public sealed class ProjectileSystem
                 bool blocked;
                 if (firingFootprints?[i] is ObstacleRectangle own)
                 {
-                    float end = flight.BlocksOnObstacles
-                        ? obstacles?.FirstSightHitExcept(Position[i], segment, own) ?? 1f : 1f;
+                    float end = flight.BlocksOnObstacles || !indirect
+                        ? flightSight?.FirstSightHitExcept(Position[i], segment, own) ?? 1f : 1f;
                     end = PiercingBeam.ClipTerrain(units.Grounding?.Field, Position[i], segment, end);
                     blocked = end < 1f;
                     if (blocked) wallHit = end;
                 }
                 else
-                    blocked = obstacles != null && flight.BlocksOnObstacles &&
-                        obstacles.FirstHit(ObstacleField.Xz(Position[i]), ObstacleField.Xz(next), 0f, out wallHit);
+                    blocked = flightSight != null && (flight.BlocksOnObstacles || !indirect) &&
+                        flightSight.FirstHit(ObstacleField.Xz(Position[i]), ObstacleField.Xz(next), 0f, out wallHit);
                 if (firingFootprints?[i] == null && units.Trenches is { } trenches &&
                     trenches.MayCross(Position[i], next))
                 {
@@ -462,8 +476,11 @@ public sealed class ProjectileSystem
         Vector3 from = Position[index];
         var terrain = units.Grounding?.Field;
         float hit = flight.BlocksOnObstacles
-            ? obstacles?.AirborneHit(from, segment, config.ObstacleHeight) ?? float.PositiveInfinity
+            ? obstacles?.WithoutDenseForest?.AirborneHit(from, segment, config.ObstacleHeight) ?? float.PositiveInfinity
             : float.PositiveInfinity;
+        if (obstacles?.DenseForestSight is { } forest &&
+            forest.FirstHit(ObstacleField.Xz(from), ObstacleField.Xz(from + segment), 0f, out float forestHit))
+            hit = Mathf.Min(hit, forestHit);
         float groundHit = terrain != null
             ? terrain.SurfaceHit(from, segment, Mathf.Min(hit, 1f))
             : (from.Y + segment.Y <= 0f && segment.Y < 0f ? Mathf.Clamp(-from.Y / segment.Y, 0f, 1f) : float.PositiveInfinity);

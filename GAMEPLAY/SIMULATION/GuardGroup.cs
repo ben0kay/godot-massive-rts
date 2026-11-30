@@ -47,7 +47,7 @@ public sealed class GuardGroup
             {
                 int found = grid.FindEnemy(units, id, float.PositiveInfinity,
                     counterattack && !offense && !type.PrismBeam.Enabled ? int.MaxValue : config.QueryCandidateLimit, tick,
-                    type.PrismBeam.Enabled || (priority && type.DirectFire(units.Catalog.Projectiles)) ? obstacles : null,
+                    type.PrismBeam.Enabled || (priority && type.DirectFire(units.Catalog.Projectiles)) ? (type.Ranged ? obstacles : obstacles?.WithoutDenseForest) : null,
                     minimumRange: type.PrismBeam.Enabled || priority ? type.MinimumFireRange : 0f,
                     guardPost: post, guardRadius: grid.DetectionRadius(units, id,
                         type.Ranged && !hardGuard ? engagementRadius * 0.5f : engagementRadius,
@@ -72,7 +72,7 @@ public sealed class GuardGroup
         post.DistanceSquaredTo(ObstacleField.Xz(units.Position[target])) <= rangeSquared;
 
     public void Move(UnitState units, float dt, float separationGap, ObstacleField obstacles,
-        ObstacleNavigation navigation, byte[] movementFlags, bool deferWreckCrush = false)
+        ObstacleNavigation navigation, byte[] movementFlags, bool deferWreckCrush = false, ObstacleField sight = null)
     {
         var turnSteps = units.TurnSteps(dt);
         for (int id = Start; id < End; id++)
@@ -116,7 +116,8 @@ public sealed class GuardGroup
                     CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, separationGap);
                 bool indirect = type.Ranged && !type.PrismBeam.Enabled &&
                     units.Catalog.Projectiles.Flight(type.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
-                bool clear = indirect || movementField?.BlocksSight(position, units.Position[target]) != true;
+                var attackSight = type.Ranged ? sight ?? movementField : movementField;
+                bool clear = indirect || attackSight?.BlocksSight(position, units.Position[target]) != true;
                 bool inRange = position.DistanceSquaredTo(units.Position[target]) <= reach * reach;
                 if (clear && inRange && type.Ranged)
                     clear = ProjectileSystem.HasTerrainSight(units, id, target, type);

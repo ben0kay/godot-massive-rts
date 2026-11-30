@@ -50,3 +50,7 @@ has no collision or combat effects.
 ## Dense Forest
 
 Choose **Dense Forest** in the Terrain palette. Paint with the brush or rectangle fill. Each dense cell stores one flag and renders four tightly spaced, deterministic trees in the existing batches. The dense layer uses separate, merged Tier 4+ movement blockers and keeps light-unit concealment and melee rules separate from ordinary forest.
+
+### FOREST1 — Dense forest sight
+
+Dense forest cells reuse the merged forest rectangles in the ranged sight field. Ground-level direct shots and beams are blocked through or into dense forest for every tier. Tier 4+ movement remains blocked, while lighter units retain their existing traversal and speed rules. Ranged weapons cannot fire from inside dense forest. Melee and indirect flight retain their own cover rules, and indirect acquisition still respects concealment.

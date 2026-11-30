@@ -25,6 +25,7 @@ public partial class WorldPaint : Node3D
     internal float RoadSpeedMultiplier => 1f + (data != null && float.IsFinite(data.RoadSpeedBonus)
         ? Mathf.Clamp(data.RoadSpeedBonus, 0f, 0.5f) : 0.2f);
     private Node3D forestView;
+    internal ObstacleField DenseForestSight { get; private set; }
     internal ObstacleRectangle[] DenseForestBlockers { get; private set; } = Array.Empty<ObstacleRectangle>();
     internal static bool ValidDenseForest(HashSet<Vector2I> cells) =>
         cells.Count == 0 || ObstacleCellCompiler.Merge(cells, CellSize, MaxPaintedRectangles * 4) != null;
@@ -254,6 +255,7 @@ public partial class WorldPaint : Node3D
         DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxPaintedRectangles * 4)
             ?.Select(area => area with { MinimumBlockingTier = 4f, AllowInteriorEscape = true }).ToArray()
             ?? Array.Empty<ObstacleRectangle>();
+        DenseForestSight = ObstacleField.CreateDenseForestSight(DenseForestBlockers, MapHalfWidth);
         if (forestView == null)
         {
             if (cells.Count == 0) return;

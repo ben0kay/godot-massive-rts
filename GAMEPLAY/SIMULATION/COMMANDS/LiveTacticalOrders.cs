@@ -213,7 +213,7 @@ internal sealed class LiveTacticalOrders
         float radius = entry.Kind == LiveOrder.Halt ? reach : Mathf.Max(reach, 10);
         bool guard = entry.Kind is LiveOrder.Guard or LiveOrder.Return or LiveOrder.Counterattack;
         int target = stats.TargetsUnits ? grid.FindEnemy(units, id, grid.DetectionRadius(units, id, radius), config.QueryCandidateLimit, tick,
-            stats.DirectFire(units.Catalog.Projectiles) ? sight : null, minimumRange: stats.MinimumFireRange,
+            StructureCombat.Sight(stats, units, sight), minimumRange: stats.MinimumFireRange,
             guardPost: guard ? entry.Anchor : null, guardRadius: radius) : -1;
         units.Target[id] = target;
         if (entry.Kind == LiveOrder.Counterattack)

@@ -101,9 +101,7 @@ public static class CombatSystem
                     int rank = rangedVariety && type.Ranged && type.MinimumFireRange == 0f ? RangedRank(i, battleSeed) : 1;
                     if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled || units.TargetPriority(i) != 0)
                     {
-                        ObstacleField cover = obstacles != null &&
-                            type.DirectFire(units.Catalog.Projectiles)
-                            ? obstacles : null;
+                        ObstacleField cover = StructureCombat.Sight(type, units, obstacles);
                         int found = grid.FindEnemy(units, i, radius, config.QueryCandidateLimit, tick, cover,
                             minimumRange: type.MinimumFireRange);
                         if (found >= 0)
@@ -114,9 +112,7 @@ public static class CombatSystem
                     }
                     else if (rank > 1)
                     {
-                        ObstacleField cover = obstacles != null &&
-                            type.DirectFire(units.Catalog.Projectiles)
-                            ? obstacles : null;
+                        ObstacleField cover = StructureCombat.Sight(type, units, obstacles);
                         int varied = grid.FindEnemy(units, i, radius, config.QueryCandidateLimit, tick, cover, rank, target);
                         if (varied >= 0)
                         {
@@ -262,7 +258,7 @@ public static class CombatSystem
             else if (offset.LengthSquared() > radius * radius) continue;
             if (type.MinimumFireRange > 0f && ObstacleField.Xz(offset).LengthSquared() <
                 type.MinimumFireRange * type.MinimumFireRange) continue;
-            var attackSight = type.Ranged ? obstacles : meleeObstacles?.ForTier(type.SizeTier) ?? obstacles;
+            var attackSight = type.Ranged ? obstacles : meleeObstacles?.ForTier(type.SizeTier) ?? obstacles?.WithoutDenseForest;
             if (attackSight != null && type.DirectFire(units.Catalog.Projectiles) &&
                 (units.BlockedSight?.Blocks(units, i, target, attackSight) ??
                  attackSight.BlocksSight(units.Position[i], units.Position[target]))) continue;
@@ -317,7 +313,7 @@ public static class CombatSystem
                 Vector3 impact = units.Position[i];
                 AreaDamage.Radial(units, grid, units.Faction[i], impact, stomp.Radius, type.UnitDamageType == (int)WeaponDamageType.None ? 0f :
                     type.AgainstUnits(stomp.Damage) * units.DamageMultiplier(i), stomp.EdgeDamageFraction,
-                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles : null, type.UnitDamageType, melee: true, attacker: i,
+                    units.MaximumTravelSpeed * dt + separationPadding, stomp.RespectsCover ? obstacles?.WithoutDenseForest : null, type.UnitDamageType, melee: true, attacker: i,
                     extras: units.Catalog.WeaponExtras(units.Type[i]));
                 shockwaves?.Emit(impact, stomp.Radius);
             }

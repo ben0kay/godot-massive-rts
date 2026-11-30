@@ -115,7 +115,7 @@ internal sealed class OpeningOrders
             Mathf.Max(config.CellSize * 2f, stats.MeleeDetectionReach + units.MaxFootprint);
         units.Target[id] = stats.TargetsUnits
             ? grid.FindEnemy(units, id, grid.DetectionRadius(units, id, radius), config.QueryCandidateLimit, tick,
-                stats.DirectFire(units.Catalog.Projectiles) ? cover : null, minimumRange: stats.MinimumFireRange)
+                StructureCombat.Sight(stats, units, cover), minimumRange: stats.MinimumFireRange)
             : -1;
     }
 }

@@ -9,6 +9,7 @@ Id = "chevron_artillery"
 CreditPrice = 200
 DamageType = "Kinetic"
 BattleRating = 1600
+ImpactDispersionRadius = 0.5
 DisplayName = "Light Artillery"
 Role = "Long-range indirect explosive fire"
 Shape = 6

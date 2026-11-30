@@ -159,7 +159,7 @@ internal sealed class FortressWaves
         if (WaitingToStart || Countdown > 0)
         {
             // Allow structure engagements and in-flight shots even between waves.
-            var idleField = buildings.CoverField;
+            var idleField = buildings.CombatSight;
             bool engageStructures = units.HasStructureAttackers;
             bool engagePrism = units.HasPrism && units.FactionAlive[Factions.Red] > 0;
             if (engagePrism || units.Rally != null) RebuildGrid();
@@ -196,7 +196,7 @@ internal sealed class FortressWaves
         units.Rally?.Step(units, grid, delta, impactRings);
         bool activeShieldChanged = shields?.Step(units, grid, delta, ShieldSystem.DefaultInterval, 0f, true) == true;
         TryRelease(delta);
-        var field = buildings.CoverField;
+        var field = buildings.CombatSight;
         units.StepWeaponEffects(delta, impactRings);
         if (buildings.HasDefenses) buildings.StepDefenses(grid, Projectiles, delta, tick);
         AcquireDefenderTargets(field);
@@ -323,7 +323,7 @@ internal sealed class FortressWaves
         type.Ranged ? units.RangedReach(id, type) : Mathf.Max(combat.CellSize * 2f, type.MeleeDetectionReach + units.MaxFootprint);
 
     private ObstacleField Sight(in UnitStats type, ObstacleField field) =>
-        type.DirectFire(units.Catalog.Projectiles) ? field : null;
+        StructureCombat.Sight(type, units, field);
 
     private void AttackStructures(float delta, ObstacleField field, byte faction)
     {
@@ -455,7 +455,8 @@ internal sealed class FortressWaves
             float distance = offset.Length();
             if (distance <= (type.PrismBeam.Enabled ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
             {
-                bool clear = !type.Ranged || ProjectileSystem.HasTerrainSight(units, id, target, type);
+                bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
+                    ProjectileSystem.HasTerrainSight(units, id, target, type));
                 movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
                 return;
             }

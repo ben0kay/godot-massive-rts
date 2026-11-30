@@ -8,6 +8,7 @@ script = ExtResource("1")
 Id = "rocket_tower_001"
 CreditValue = 1000
 DamageType = "Kinetic"
+ImpactDispersionRadius = 0.75
 DisplayName = "Broadside Artillery Tower"
 Width = 3
 Depth = 3

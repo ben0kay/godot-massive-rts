@@ -86,3 +86,7 @@ Twin Rocket, Light Artillery shell and Broadside warhead opt into a separate sof
 ### PROJ-SMOKE2 — Organic world-space smoke
 
 Supersedes the PROJ-SMOKE1 curved smoke ribbon (the existing bright faction ribbon is unchanged). Opted-in rounds deposit distance-spaced smoke billows along confirmed swept segments; each cloud independently expands, rotates, drifts with map wind and fades over 1.85 seconds, including after impact. Diameter follows the actual scaled projectile size, with a small readability floor. Shared 4096-instance circular MultiMesh, up to 512 new puffs queued per rendered frame; oldest slots are overwritten under load. Only newly emitted puffs are uploaded; the shader ages them using a pause-aware clock. No per-puff nodes or per-frame CPU particle updates. Existing `UseFlightSmoke` and launch-effect toggle remain the controls.
+
+### ARTILLERY2 — Impact dispersion
+
+Indirect weapons can set a per-unit or per-building `ImpactDispersionRadius`. Light Artillery uses 0.5 world units and Broadside Artillery Tower uses 0.75. The launch samples a deterministic XZ offset and resamples terrain height at the displaced destination. Other weapons default to zero, even when sharing the projectile resource.

@@ -1034,3 +1034,6 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Tier 1 projectile deaths | Source implemented.** Standard and Heavy projectile impacts skip Tier 1 cosmetic wrecks and use existing crumble and splat effects, including for splash kills. In-game validation pending.
 
 - **2026-11-29 | Shared tower wreck finish | Source implemented.** Destroyed defenses and Prefab Shelters use the same original armor shader and Hexagon charcoal tint as ground-unit wrecks, with their baked vertex-color masks. In-game visual validation pending.
+
+- **2026-11-29 | FOREST1 | Source implemented.** Reused compiled dense forest rectangles for direct ranged sight, beams and projectiles while keeping existing movement tiers, melee cover and indirect flight. Runtime validation pending.
+- **2026-11-29 | ARTILLERY2 | Source implemented.** Added deterministic per-shot impact dispersion for Light Artillery (0.5) and Broadside Artillery Tower (0.75). No separate Precision Artillery Tower definition found. Runtime validation pending.

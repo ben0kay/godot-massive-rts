@@ -185,7 +185,8 @@ internal partial class DreadnaughtCombat : Node3D
         foreach (var hull in hulls)
         {
             if (!units.IsCombatant(hull.Id) || units.LiveOrders?.SuppressWeapons(hull.Id) == true) continue;
-            if (units.Type[hull.Id] == RuntimeUnitCatalog.Dreadnaught) Contact(hull, grid, obstacles, movementObstacles ?? obstacles, padding);
+            if (units.Type[hull.Id] == RuntimeUnitCatalog.Dreadnaught) Contact(hull, grid, obstacles?.WithoutDenseForest, movementObstacles ?? obstacles, padding);
+            if (units.InDenseForest(units.Position[hull.Id])) continue;
             for (int slot = 0; slot < hull.Guns.Length; slot++)
                 StepGun(hull.Id, slot, ref hull.Guns[slot], grid, projectiles, obstacles, dt, padding, fireRate);
         }

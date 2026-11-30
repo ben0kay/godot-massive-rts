@@ -46,6 +46,7 @@ internal sealed class CommandBuildings
     public CommandStructure Citadel { get; }
     public ObstacleField MovementField => field;
     public ObstacleField CoverField { get; private set; }
+    internal ObstacleField CombatSight { get; private set; }
     public int ReservedWaveSlots { get; set; }
     public IReadOnlyList<CommandStructure> Structures => structures;
     public BatchRecipe Recipe(int id) => recipes[id];
@@ -400,9 +401,9 @@ internal sealed class CommandBuildings
 
     public bool HasDefenses => defenses?.ActiveCount > 0;
     public void StepDefenses(SpatialGrid grid, ProjectileSystem projectiles, float delta, int tick) =>
-        defenses?.Step(units, grid, CoverField, projectiles, delta, tick, 1f / 60f);
+        defenses?.Step(units, grid, CombatSight, projectiles, delta, tick, 1f / 60f);
     internal void FinishDefenseEffects(float delta) =>
-        defenses?.Step(units, null, CoverField, null, delta, -1, 1f / 60f);
+        defenses?.Step(units, null, CombatSight, null, delta, -1, 1f / 60f);
     public void AdvanceDefenseEffects(float delta) => defenseRenderer?.Advance(delta);
 
     public void AddHostileFabricator(Vector3 point) => AddStartingFabricator(point, Factions.Red);
@@ -442,7 +443,9 @@ internal sealed class CommandBuildings
         foreach (var structure in structures)
             if (!structure.Destroyed && structure is not CarbonExtractor) areas.Add(structure.Area);
         CoverField = areas.Count == 0 ? null : new ObstacleField(areas.ToArray(), movement.MapHalfWidth);
-        root.GetNodeOrNull<WorldPaint>("WorldPaint")?.SetUndergrowthBlockers(CoverField);
+        var paint = root.GetNodeOrNull<WorldPaint>("WorldPaint");
+        paint?.SetUndergrowthBlockers(CoverField);
+        CombatSight = ObstacleField.WithDenseForest(CoverField, paint?.DenseForestSight);
         areas.AddRange(movementWater);
         baseMovementField = areas.Count == 0 ? null : movementWater.Length == 0 && bridges.Length == 0
             ? CoverField : new ObstacleField(areas.ToArray(), movement.MapHalfWidth, bridges);
