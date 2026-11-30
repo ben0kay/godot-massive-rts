@@ -13,9 +13,11 @@ public partial class LevelEditor
     private void UndergrowthControls()
     {
         var presets = new OptionButton();
-        foreach (string name in UndergrowthMeshes.Presets) presets.AddItem(name);
-        presets.Select(undergrowthPreset);
-        presets.ItemSelected += index => { EndPaint(); undergrowthPreset = (int)index; };
+        foreach (var item in SceneryCatalog.All)
+            if (item.UndergrowthPreset >= 0) presets.AddItem(item.Name, item.UndergrowthPreset);
+        presets.Select(presets.GetItemIndex(undergrowthPreset));
+        presets.ItemSelected += index => { EndPaint(); undergrowthPreset = presets.GetItemId((int)index); };
+        SciFiUI.StyleButton(presets, SciFiButtonStyle.Compact);
         context.AddChild(presets);
         Number(context, "Density (%)", undergrowthDensity, 0, 100).ValueChanged += value =>
             { EndPaint(); undergrowthDensity = (int)value; };

@@ -91,3 +91,13 @@ Use **Rock Rendering** and **Scenery LOD** under Benchmark **Rendering** or Test
 ### Tree appearance variants
 
 Procedural Forest settings include dead-tree and snow-covered-tree percentages. Fractions are saved in WorldPaintData; old maps retain climate-selected snow and no dead trees. Two bare silhouettes and two snowy pine silhouettes share variant-specific meshes, with populated spatial batches only. Dead trees retain forest gameplay, fading and crushing but omit leaf bursts and foliage sway. Set `MaxTreeLeanDegrees` (default 3, range 0–3) in `ForestBatchSettings.tres` before loading a map. Lean is seeded about the ground pivot and is purely visual. Bare branches use simplified geometry at distant tiers.
+
+### Forest families and oak foliage
+
+`DefaultForestFamily` selects the default species and `ForestFamilies` stores
+explicit cell overrides. Forest density remains in the existing regular and
+dense cell arrays. Procedural dead-tree selection applies only to unmarked
+cells. Oak crown colours use `OakAutumnCoverage`, `OakAutumnProgression` and
+`OakColourVariation` as normalized values. Crown and branch materials are
+shared across foliage colours. See the [scenery catalog](../SCENERY/README.md)
+for registration and render integration.

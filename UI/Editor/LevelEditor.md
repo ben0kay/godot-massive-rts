@@ -148,3 +148,17 @@ The Procedural Level window uses a local navy/cyan command-screen theme matching
 
 
 **PROC-UI2 — Shared sci-fi cosmetics:** The procedural generator uses [UI-FX1](../SciFi/README.md) for its glowing window, section and preview frames, collapsible headers, dropdowns, action buttons and all slider grabbers. The outer window and map preview use the animated presets; section frames remain static. The existing compact responsive layout, native controls, fixed action footer and seed/preview/generate logic remain unchanged. Tune the shared effects in `UI/SciFi/DefaultSciFiUIConfig.tres` and reopen the generator. Disable shader glow for static styling, animated highlights for static glow, or the master effects toggle to restore the prior local navy/cyan appearance.
+
+### Forest species and seasons
+
+The procedural Climate menu offers Temperate / Coniferous, Temperate /
+Deciduous and Snowy / Arctic. The Forest settings show autumn sliders and a
+colour swatch for deciduous maps, and the snow-covered tree slider for Arctic
+maps. The map preview samples the same seeded foliage palette as the runtime.
+
+Use Pine Forest, Oak Forest or Dead Forest in the Terrain palette. Painting
+existing forest with these brushes sets its species and preserves density.
+Choose Dense Forest to thicken woodland, with an optional explicit species.
+Enable Convert to regular forest in the Forest brush controls to thin it.
+The Forest tool's sidebar offers the same species and rectangle choices.
+Right-drag erases and Undo/Redo restores both density and species.

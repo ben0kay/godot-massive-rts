@@ -82,7 +82,7 @@ public partial class RuntimeEntityEditor : Control
         var toolbar = new HBoxContainer();
         body.AddChild(toolbar);
         toolbar.AddChild(UIButtonFactory.Create("Game Editor", ReturnToHub));
-        toolbar.AddChild(UIButtonFactory.Create("Edit Unit", ShowEditor));
+        toolbar.AddChild(UIButtonFactory.Create("Inspect Entities", ShowEditor));
         toolbar.AddChild(UIButtonFactory.Create("Test Battlefield", OpenTest, UIButtonStyle.Primary));
         saveButton = UIButtonFactory.Create("Save to Project", SaveCurrent);
         saveButton.Disabled = true;
@@ -94,6 +94,7 @@ public partial class RuntimeEntityEditor : Control
         body.AddChild(editScreen);
         editScreen.AddChild(MenuLayout.Label("Entity Editor"));
         BuildUnitPicker();
+        BuildSceneryPicker();
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 16);
         editScreen.AddChild(columns);
@@ -101,13 +102,15 @@ public partial class RuntimeEntityEditor : Control
         columns.AddChild(previewPanel);
         var (preview, world) = CreateViewport();
         previewPanel.AddChild(preview);
+        SciFiUI.AttachFrame(preview, SciFiFrameStyle.Preview, showFill: false, extendGlow: false);
+        SetupSceneryViewport(world);
         previewTags = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
         previewPanel.AddChild(previewTags);
         foreach (var group in UnitTagPresentation.Groups)
         foreach (var tag in group.Tags)
             previewTags.AddChild(TacticalHudStyle.Label(UnitTagPresentation.Label(tag), 13, group.Colour));
         previewPanel.AddChild(MenuLayout.Label("Drag to rotate · Scroll to zoom", muted: true));
-        var detection = new CheckButton { Text = "Radii" };
+        var detection = detectionToggle = new CheckButton { Text = "Radii" };
         previewPanel.AddChild(detection);
         detectionLabel = MenuLayout.Label("", muted: true);
         previewPanel.AddChild(detectionLabel);
@@ -570,6 +573,11 @@ public partial class RuntimeEntityEditor : Control
             yaw -= motion.Relative.X * 0.012f;
             pitch = Mathf.Clamp(pitch - motion.Relative.Y * 0.012f, -1.45f, 1.45f);
         }
+        else if (showScenery && input is InputEventMouseMotion pan && (pan.ButtonMask & MouseButtonMask.Middle) != 0)
+        {
+            float scale = previewCamera.Size / Mathf.Max(1f, previewCamera.GetViewport().GetVisibleRect().Size.Y);
+            sceneryPan += (-previewCamera.GlobalBasis.X * pan.Relative.X + previewCamera.GlobalBasis.Y * pan.Relative.Y) * scale;
+        }
         else if (input is InputEventMouseButton { Pressed: true } scroll &&
             scroll.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             zoom = Mathf.Clamp(zoom * (scroll.ButtonIndex == MouseButton.WheelUp ? 0.9f : 1.1f), 0.3f, 4f);
@@ -580,13 +588,15 @@ public partial class RuntimeEntityEditor : Control
 
     private void FramePreview()
     {
-        float extent = Mathf.Max(0.1f, model.Mesh.GetAabb().Size.Length());
-        if (model.Mesh == selectedMesh)
+        if (model.Mesh == null && !showScenery) return;
+        float extent = showScenery ? sceneryExtent : Mathf.Max(.1f, model.Mesh.GetAabb().Size.Length());
+        if (!showScenery && model.Mesh == selectedMesh)
             extent = Mathf.Max(extent, Mathf.Max(detectionRadius, attackRadius) * 1.6f);
         previewCamera.Size = extent * 1.4f * zoom;
-        previewCamera.Position = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), -Mathf.Sin(pitch),
+        Vector3 target = showScenery ? sceneryTarget + sceneryPan : Vector3.Zero;
+        previewCamera.Position = target + new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), -Mathf.Sin(pitch),
             Mathf.Cos(yaw) * Mathf.Cos(pitch)) * (extent * 3f);
-        previewCamera.LookAt(Vector3.Zero);
+        previewCamera.LookAt(target);
         previewCamera.Far = Mathf.Max(100f, extent * 6f);
     }
 
@@ -600,7 +610,7 @@ public partial class RuntimeEntityEditor : Control
 
     private void OpenTest()
     {
-        if (current == null) return;
+        if (showScenery || current == null) return;
         BenchmarkArena next = null;
         try
         {
@@ -645,14 +655,14 @@ public partial class RuntimeEntityEditor : Control
 
     private void UpdateStatus()
     {
-        if (current == null) return;
+        if (showScenery || current == null) return;
         saveButton.Disabled = !current.Changed;
         status.Text = current.Changed ? $"Unsaved changes · {current.Path}" : current.Path;
     }
 
     private void SaveCurrent()
     {
-        if (current == null || !current.Changed) return;
+        if (showScenery || current == null || !current.Changed) return;
         var draft = current;
         try
         {

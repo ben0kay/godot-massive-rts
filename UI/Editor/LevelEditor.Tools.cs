@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Rubble = Godot.Collections.Dictionary<Godot.Vector2I, int>;
+using ForestFamilies = Godot.Collections.Dictionary<Godot.Vector2I, string>;
 using Cells = Godot.Collections.Array<Godot.Vector2I>;
 
 namespace MassiveRts;
@@ -18,10 +19,14 @@ public partial class LevelEditor
     private MeshInstance3D cursor;
     private WorldPaint paint;
     private int brushRadius = 2;
+    private string forestBrushFamily = SceneryCatalog.Pine, denseForestBrushFamily;
+    private ForestFamilies forestFamilies;
+    private bool forestRectangle, forestBrushRegularize;
+    private bool ForestBrush => tool is Tool.Forest or Tool.DenseForest;
     private GeothermalVent ventSelection;
     private float ventPlacementRadius = 7f;
     private Vector2I? previousCell;
-    private (Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone)? beforePaint;
+    private (Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone, ForestFamilies Families)? beforePaint;
     private bool denseForestRectangle;
     private byte zoneFaction, strokeZoneFaction;
     private HashSet<Vector2I> rocks, water, forest, denseForest, marsh, roads, deployment;
@@ -230,14 +235,40 @@ public partial class LevelEditor
             case Tool.Erase:
                 if (tool == Tool.Rubble) RubbleControls();
                 if (tool == Tool.Undergrowth) UndergrowthControls();
-                if (tool is Tool.Marsh or Tool.Road or Tool.DenseForest)
+                if (ForestBrush)
                 {
-                    var rectangle = new CheckBox { Text = "Rectangle fill", ButtonPressed = tool == Tool.DenseForest ? denseForestRectangle : tool == Tool.Road ? roadRectangle : marshRectangle };
+                    var familyPicker = new OptionButton();
+                    context.AddChild(familyPicker);
+                    if (tool == Tool.DenseForest) familyPicker.AddItem("Map default / existing species");
+                    foreach (var item in SceneryCatalog.ForestBrushes) familyPicker.AddItem(item.Name);
+                    string selectedFamily = tool == Tool.DenseForest ? denseForestBrushFamily : forestBrushFamily;
+                    int offset = tool == Tool.DenseForest ? 1 : 0;
+                    int selectedIndex = Array.FindIndex(SceneryCatalog.ForestBrushes, item => item.Id == selectedFamily);
+                    familyPicker.Select(Math.Max(0, selectedIndex + offset));
+                    familyPicker.ItemSelected += index =>
+                    {
+                        EndPaint();
+                        string family = index < offset ? null : SceneryCatalog.ForestBrushes[(int)index - offset].Id;
+                        if (tool == Tool.DenseForest) denseForestBrushFamily = family;
+                        else forestBrushFamily = family;
+                    };
+                    SciFiUI.StyleButton(familyPicker, SciFiButtonStyle.Compact);
+                    if (tool == Tool.Forest)
+                    {
+                        var regularize = new CheckBox { Text = "Convert to regular forest", ButtonPressed = forestBrushRegularize };
+                        context.AddChild(regularize);
+                        regularize.Toggled += enabled => { EndPaint(); forestBrushRegularize = enabled; };
+                    }
+                }
+                if (ForestBrush || tool is Tool.Marsh or Tool.Road)
+                {
+                    var rectangle = new CheckBox { Text = "Rectangle fill", ButtonPressed = tool == Tool.DenseForest ? denseForestRectangle : tool == Tool.Forest ? forestRectangle : tool == Tool.Road ? roadRectangle : marshRectangle };
                     context.AddChild(rectangle);
                     rectangle.Toggled += enabled =>
                     {
                         EndPaint();
                         if (tool == Tool.DenseForest) denseForestRectangle = enabled;
+                        else if (tool == Tool.Forest) forestRectangle = enabled;
                         else if (tool == Tool.Road) roadRectangle = enabled;
                         else marshRectangle = enabled;
                     };
@@ -488,7 +519,7 @@ public partial class LevelEditor
         if ((tool is Tool.Wall or Tool.FactionWall or Tool.Barricade) && HandleWallPaint(input)) return;
         if (tool == Tool.Bridge && HandleBridge(input)) return;
         if (tool == Tool.Trench && HandleTrench(input)) return;
-        if ((tool == Tool.Deployment && zoneRectangle || tool == Tool.DenseForest && denseForestRectangle || tool == Tool.Marsh && marshRectangle || tool == Tool.Rubble && rubbleRectangle || tool == Tool.Road && roadRectangle || tool == Tool.Undergrowth && undergrowthRectangle) && HandleSceneryRectangle(input)) return;
+        if ((tool == Tool.Deployment && zoneRectangle || tool == Tool.Forest && forestRectangle || tool == Tool.DenseForest && denseForestRectangle || tool == Tool.Marsh && marshRectangle || tool == Tool.Rubble && rubbleRectangle || tool == Tool.Road && roadRectangle || tool == Tool.Undergrowth && undergrowthRectangle) && HandleSceneryRectangle(input)) return;
         if (tool == Tool.Elevation && HandleElevation(input)) return;
         if (tool == Tool.TieredElevation && HandleTieredElevation(input)) return;
         if (tool == Tool.Cliff && HandleCliffPaint(input))
@@ -632,10 +663,11 @@ public partial class LevelEditor
     {
         EndPaint();
         strokeZoneFaction = map.AutoBattlerRules?.MultiFactionDeployment == true ? zoneFaction : Factions.Blue;
-        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction));
+        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction), paint.Data.ForestFamilies);
         rocks = new(paint.Data.RockCells);
         water = new(paint.Data.WaterCells);
         forest = new(paint.Data.ForestCells);
+        forestFamilies = new(paint.Data.ForestFamilies);
         denseForest = new(paint.Data.DenseForestCells);
         marsh = new(paint.Data.MarshCells);
         roads = new(paint.Data.RoadCells);
@@ -664,9 +696,11 @@ public partial class LevelEditor
                 if (x * x + z * z >= brushRadius * brushRadius || !paint.Contains(next)) continue;
                 if (tool == Tool.Erase || (erase && tool == Tool.Rock)) changed |= rocks.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Water)) changed |= water.Remove(next);
-                if (tool == Tool.Erase || (erase && tool == Tool.Forest)) changed |= forest.Remove(next);
+                if (tool == Tool.Erase) changed |= forest.Remove(next);
                 if (tool == Tool.Erase || ((tool is Tool.Rock or Tool.Water) && !erase)) changed |= denseForest.Remove(next);
-                if (tool == Tool.DenseForest) changed |= PaintDenseForest(next, erase);
+                if (ForestBrush) changed |= PaintForestCell(next, erase, tool == Tool.DenseForest);
+                if (tool == Tool.Erase || ((tool is Tool.Rock or Tool.Water) && !erase))
+                    changed |= forestFamilies.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Marsh)) changed |= marsh.Remove(next);
                 if (tool == Tool.Erase || (erase && tool == Tool.Deployment)) changed |= deployment.Remove(next);
                 if (tool is Tool.Road or Tool.Erase) changed |= PaintRoadCell(next, erase || tool == Tool.Erase);
@@ -682,7 +716,6 @@ public partial class LevelEditor
                 }
                 if (tool == Tool.Rock) { changed |= forest.Remove(next); changed |= water.Remove(next); changed |= rocks.Add(next); }
                 if (tool == Tool.Water) { changed |= forest.Remove(next); changed |= rocks.Remove(next); changed |= water.Add(next); }
-                if (tool == Tool.Forest) { changed |= rocks.Remove(next); changed |= water.Remove(next); changed |= denseForest.Remove(next); changed |= forest.Add(next); }
                 if (tool == Tool.Deployment) changed |= PaintDeploymentCell(next, erase: false);
             }
         }
@@ -766,13 +799,34 @@ public partial class LevelEditor
     private bool PaintRoadCell(Vector2I cell, bool erase) =>
         erase ? roads.Remove(cell) : !rocks.Contains(cell) && !water.Contains(cell) && roads.Add(cell);
 
-    private bool PaintDenseForest(Vector2I cell, bool erase)
+    private bool PaintForestCell(Vector2I cell, bool erase, bool denseBrush)
     {
-        if (erase) return denseForest.Remove(cell);
-        bool changed = rocks.Remove(cell);
-        changed |= water.Remove(cell);
-        changed |= forest.Remove(cell);
-        return denseForest.Add(cell) || changed;
+        if (erase)
+        {
+            bool removed = denseForest.Remove(cell);
+            if (!denseBrush) removed |= forest.Remove(cell);
+            if (removed) forestFamilies.Remove(cell);
+            return removed;
+        }
+        bool changed = rocks.Remove(cell) | water.Remove(cell);
+        if (denseBrush)
+        {
+            changed |= forest.Remove(cell);
+            changed |= denseForest.Add(cell);
+        }
+        else
+        {
+            if (forestBrushRegularize) changed |= denseForest.Remove(cell);
+            if (!denseForest.Contains(cell)) changed |= forest.Add(cell);
+        }
+
+        string family = denseBrush ? denseForestBrushFamily : forestBrushFamily;
+        if (family != null && (!forestFamilies.TryGetValue(cell, out string previous) || previous != family))
+        {
+            forestFamilies[cell] = family;
+            changed = true;
+        }
+        return changed;
     }
 
     private bool PaintDeploymentCell(Vector2I cell, bool erase)
@@ -792,7 +846,7 @@ public partial class LevelEditor
             var cell = new Vector2I(x, z);
             if (!paint.Contains(cell)) continue;
             if (tool == Tool.Deployment) paintPreviewPending |= PaintDeploymentCell(cell, erase);
-            else if (tool == Tool.DenseForest) paintPreviewPending |= PaintDenseForest(cell, erase);
+            else if (ForestBrush) paintPreviewPending |= PaintForestCell(cell, erase, tool == Tool.DenseForest);
             else if (tool == Tool.Undergrowth) paintPreviewPending |= PaintUndergrowth(cell, erase);
             else if (tool == Tool.Rubble) paintPreviewPending |= PaintRubbleCell(cell, erase);
             else if (tool == Tool.Road) paintPreviewPending |= PaintRoadCell(cell, erase);
@@ -815,15 +869,15 @@ public partial class LevelEditor
         {
             beforePaint = null;
             previousCell = null;
-            SetPaint(previous, strokeZoneFaction, refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth);
+            SetPaint(previous, strokeZoneFaction, refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth, forestBrush: ForestBrush);
             SetStatus("Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted.");
             return;
         }
         paintChanged = true;
         var rubbleSnapshot = new Rubble();
         foreach (var entry in rubble) rubbleSnapshot.Add(entry.Key, entry.Value);
-        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(denseForest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment)), strokeZoneFaction,
-            refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth);
+        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(denseForest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment), new ForestFamilies(forestFamilies)), strokeZoneFaction,
+            refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth, forestBrush: ForestBrush);
     }
 
     private static Cells Sorted(HashSet<Vector2I> cells) => new(cells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X));
@@ -839,14 +893,16 @@ public partial class LevelEditor
         beforePaint = null;
         previousCell = null;
         if (!paintChanged) return;
-        (Cells, Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction));
+        (Cells, Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells, ForestFamilies) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction), paint.Data.ForestFamilies);
         bool refreshLayout = tool is Tool.Deployment or Tool.Erase or Tool.Rubble;
         bool undergrowthOnly = tool == Tool.Undergrowth;
         byte faction = strokeZoneFaction;
-        Remember(() => SetPaint(previous, faction, refreshLayout, undergrowthOnly), () => SetPaint(next, faction, refreshLayout, undergrowthOnly));
+        bool forestBrush = ForestBrush;
+        Remember(() => SetPaint(previous, faction, refreshLayout, undergrowthOnly, forestBrush),
+            () => SetPaint(next, faction, refreshLayout, undergrowthOnly, forestBrush));
     }
 
-    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone) cells, byte faction, bool refreshLayout = true, bool undergrowthOnly = false)
+    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone, ForestFamilies Families) cells, byte faction, bool refreshLayout = true, bool undergrowthOnly = false, bool forestBrush = false)
     {
         if (undergrowthOnly)
         {
@@ -854,6 +910,16 @@ public partial class LevelEditor
             paint.RebuildUndergrowth();
             return;
         }
+        if (forestBrush && paint.Data.RockCells.SequenceEqual(cells.Rocks) &&
+            paint.Data.WaterCells.SequenceEqual(cells.Water))
+        {
+            paint.Data.ForestCells = cells.Forest;
+            paint.Data.DenseForestCells = cells.DenseForest;
+            paint.Data.ForestFamilies = cells.Families;
+            paint.RebuildForest();
+            return;
+        }
+        paint.Data.ForestFamilies = cells.Families;
         if (paint.Data.UndergrowthCells != cells.Undergrowth) paint.Data.UndergrowthCells = cells.Undergrowth;
         paint.Data.RockCells = cells.Rocks;
         paint.Data.WaterCells = cells.Water;

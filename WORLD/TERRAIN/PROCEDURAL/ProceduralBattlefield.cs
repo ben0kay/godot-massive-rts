@@ -18,7 +18,8 @@ internal static class ProceduralBattlefield
         int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
-        CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f);
+        CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
+        string ForestFamily = SceneryCatalog.Pine, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -46,7 +47,15 @@ internal static class ProceduralBattlefield
         bool river = settings.Preset == Layout.RiverDivide;
         var random = new Random(settings.Seed);
         float phase = (float)random.NextDouble() * Mathf.Tau;
-        var paint = new WorldPaintData { ResourceLocalToScene = true, DeadTreeFraction = settings.DeadTrees, SnowTreeFraction = settings.SnowTrees };
+        bool snowy = CommandSandbox.IsSnowy(settings.BaseTerrain);
+        string family = snowy ? SceneryCatalog.Pine : settings.ForestFamily;
+        var autumn = new OakFoliage(settings.AutumnCoverage, settings.AutumnProgression, settings.AutumnVariation);
+        var paint = new WorldPaintData
+        {
+            ResourceLocalToScene = true, DefaultForestFamily = family, DeadTreeFraction = settings.DeadTrees,
+            SnowTreeFraction = snowy ? settings.SnowTrees : 0f, OakAutumnCoverage = autumn.Coverage,
+            OakAutumnProgression = autumn.Progression, OakColourVariation = autumn.Variation
+        };
 
         float RiverCenterAt(float x) =>
             riverCenter + swing * Mathf.Sin((x / size + 0.5f) * 9.6f + phase);
@@ -237,7 +246,6 @@ internal static class ProceduralBattlefield
         // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
-        bool snowy = CommandSandbox.IsSnowy(settings.BaseTerrain);
         float snowCoverage = Mathf.Clamp(settings.SnowCoverage, 0f, 1f);
         var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
         for (int z = 0; z < pixels; z++)
@@ -260,6 +268,18 @@ internal static class ProceduralBattlefield
                 color = substrate.Lerp(new Color("#d4dfe5"), cover).Darkened(Mathf.Clamp(-height / 100f, 0f, .12f));
                 if (forest.Contains(cell)) color = new Color("#78908a");
                 if (denseForest.Contains(cell)) color = new Color("#4c6867");
+            }
+            if (forest.Contains(cell))
+            {
+                uint treeSeed = ForestCover.CellSeed(cell);
+                int variant = ForestCover.ResolveVariant(family, false, treeSeed,
+                    Mathf.Clamp(settings.DeadTrees, 0f, 1f),
+                    snowy ? (settings.SnowTrees < 0f ? 1f : Mathf.Clamp(settings.SnowTrees, 0f, 1f)) : 0f);
+                if (variant >= SceneryCatalog.LegacyTreeCount && SceneryCatalog.CustomTree(variant).SeasonalFoliage)
+                    color = autumn.Sample(treeSeed).Darkened(denseForest.Contains(cell) ? .19f : .08f);
+                else if (variant is 1 or 2) color = new Color("#705541");
+                else if (variant is 5 or 6) color = new Color("#a5a69c");
+                else if (snowy && variant == 0) color = new Color("#28543d");
             }
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");

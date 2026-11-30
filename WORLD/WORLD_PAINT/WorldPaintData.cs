@@ -36,6 +36,38 @@ public partial class WorldPaintData : Resource
         set { forestCells = value ?? new Cells(); EmitChanged(); }
     }
 
+    private string defaultForestFamily = SceneryCatalog.Pine;
+    [Export] public string DefaultForestFamily
+    {
+        get => defaultForestFamily;
+        set { defaultForestFamily = string.IsNullOrEmpty(value) ? SceneryCatalog.Pine : value; EmitChanged(); }
+    }
+    private Godot.Collections.Dictionary<Vector2I, string> forestFamilies = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> ForestFamilies
+    {
+        get => forestFamilies;
+        set { forestFamilies = value ?? new(); EmitChanged(); }
+    }
+
+    private float oakAutumnCoverage = .5f, oakAutumnProgression = .5f, oakColourVariation = .65f;
+    [Export(PropertyHint.Range, "0,1,0.01")] public float OakAutumnCoverage
+    {
+        get => oakAutumnCoverage;
+        set { oakAutumnCoverage = value; EmitChanged(); }
+    }
+
+    [Export(PropertyHint.Range, "0,1,0.01")] public float OakAutumnProgression
+    {
+        get => oakAutumnProgression;
+        set { oakAutumnProgression = value; EmitChanged(); }
+    }
+
+    [Export(PropertyHint.Range, "0,1,0.01")] public float OakColourVariation
+    {
+        get => oakColourVariation;
+        set { oakColourVariation = value; EmitChanged(); }
+    }
+
     [Export(PropertyHint.Range, "0,1,0.01")] public float DeadTreeFraction { get; set; }
     // Negative preserves climate-selected snow for existing maps.
     [Export(PropertyHint.Range, "-1,1,0.01")] public float SnowTreeFraction { get; set; } = -1f;

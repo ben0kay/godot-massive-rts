@@ -11,3 +11,11 @@ Open `UI/Editor/GameEditor.tscn` and press **F6** in Godot .NET.
 The first pass covers units. The existing entity plugin still provides the defense and projectile resource tools.
 
 The Level Editor's **Test Clash** DEBUG panel includes a live **Smooth Motion** toggle. It starts enabled and controls the shared soldier pose interpolation setting without changing the simulation tick rate; normal Missions and Skirmishes retain their default settings.
+
+### Inspect scenery
+
+Choose **Scenery** in the Entity Editor to browse catalog geometry by
+category. Tree and rock previews offer full, simplified and distant meshes.
+Preview controls include rotation, scale, tree lean and applicable snow or
+foliage controls. Drag to orbit, middle-drag to pan and scroll to zoom.
+Scenery controls affect only the preview.

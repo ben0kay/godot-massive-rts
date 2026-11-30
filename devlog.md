@@ -1199,3 +1199,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Forest visuals: Added deterministic 0–3 degree whole-tree lean around the ground pivot, preserving collision and existing fall transforms. Awaiting owner validation.
 
 - 2026-11-30 — FOREST: Added seeded bare/snowy tree variants, saved procedural proportions, variant-aware batching and configurable global lean. Source implemented; awaiting owner validation.
+
+- 2026-11-30 — SCENERY-CATALOG1 through ENTITY-SCENERY1. Registered shared scenery definitions, saved forest families and autumn foliage, added batched oak geometry across LOD tiers, integrated climate-driven generation and species painting, and added Entity Editor scenery inspection. Godot .NET build and focused headless checks passed.

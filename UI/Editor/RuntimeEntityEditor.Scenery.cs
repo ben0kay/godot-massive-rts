@@ -1,0 +1,242 @@
+// Inspects catalog scenery in the existing Entity Editor viewport using the production meshes.
+using System;
+using System.Linq;
+using Godot;
+
+namespace MassiveRts;
+
+public partial class RuntimeEntityEditor
+{
+    private bool showScenery;
+    private OptionButton sceneryCategory, sceneryChoice;
+    private CheckButton detectionToggle;
+    private SceneryDefinition[] sceneryItems;
+    private MultiMeshInstance3D sceneryMesh, sceneryTrunk;
+    private DirectionalLight3D sceneryLight;
+    private float sceneryExtent = 4f;
+    private Vector3 sceneryTarget, sceneryPan;
+
+    private void BuildSceneryPicker()
+    {
+        var selector = new OptionButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        selector.AddItem("Units");
+        selector.AddItem("Scenery");
+        SciFiUI.StyleButton(selector, SciFiButtonStyle.Compact);
+        editScreen.AddChild(selector);
+        editScreen.MoveChild(selector, unitChoice.GetIndex());
+        var pickers = new HBoxContainer { Visible = false };
+        editScreen.AddChild(pickers);
+        sceneryCategory = new OptionButton();
+        sceneryChoice = new OptionButton();
+        foreach (var category in Enum.GetValues<SceneryCategory>())
+            sceneryCategory.AddItem(category == SceneryCategory.RuinsAndRubble ? "Ruins & Rubble" : category.ToString(), (int)category);
+        sceneryCategory.Select(0);
+        pickers.AddChild(sceneryCategory);
+        pickers.AddChild(sceneryChoice);
+        SciFiUI.StyleButton(sceneryCategory, SciFiButtonStyle.Compact);
+        SciFiUI.StyleButton(sceneryChoice, SciFiButtonStyle.Compact);
+        sceneryCategory.ItemSelected += _ => PopulateScenery();
+        sceneryChoice.ItemSelected += _ => SelectScenery();
+        selector.ItemSelected += index =>
+        {
+            showScenery = index == 1;
+            unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = !showScenery;
+            pickers.Visible = sceneryLight.Visible = showScenery;
+            sceneryMesh.Visible = sceneryTrunk.Visible = false;
+            if (showScenery)
+            {
+                saveButton.Disabled = true;
+                status.Text = "Scenery preview";
+                detectionRing.Hide();
+                attackRing.Hide();
+                previewTags.Hide();
+                PopulateScenery();
+            }
+            else
+            {
+                sceneryMesh.Multimesh = sceneryTrunk.Multimesh = null;
+                int indexOfUnit = drafts.IndexOf(current);
+                if (indexOfUnit >= 0) SelectUnit(indexOfUnit);
+                else ClearSceneryFields();
+            }
+        };
+    }
+
+    private void SetupSceneryViewport(SubViewport world)
+    {
+        sceneryMesh = new MultiMeshInstance3D();
+        sceneryTrunk = new MultiMeshInstance3D();
+        sceneryLight = new DirectionalLight3D { RotationDegrees = new Vector3(-55, -35, 0),
+            LightEnergy = 2.1f, Visible = false };
+        world.AddChild(sceneryMesh);
+        world.AddChild(sceneryTrunk);
+        world.AddChild(sceneryLight);
+    }
+
+    private void PopulateScenery()
+    {
+        var category = (SceneryCategory)sceneryCategory.GetSelectedId();
+        sceneryItems = SceneryCatalog.All.Where(item => item.Category == category &&
+            (item.MeshProvider != null || item.LegacyTreeVariant >= 0)).ToArray();
+        sceneryChoice.Clear();
+        foreach (var item in sceneryItems) sceneryChoice.AddItem(item.Name);
+        sceneryChoice.Disabled = sceneryItems.Length == 0;
+        if (sceneryItems.Length != 0) sceneryChoice.Select(0);
+        SelectScenery();
+    }
+
+    private void ClearSceneryFields()
+    {
+        foreach (var child in fields.GetChildren())
+        {
+            fields.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    private void SelectScenery()
+    {
+        ClearSceneryFields();
+        sceneryMesh.Multimesh = sceneryTrunk.Multimesh = null;
+        sceneryMesh.Hide();
+        sceneryTrunk.Hide();
+        if (sceneryChoice.Selected < 0)
+        {
+            fields.AddChild(MenuLayout.Label("No previewable assets in this category.", muted: true));
+            return;
+        }
+
+        var item = sceneryItems[sceneryChoice.Selected];
+        bool tree = item.Placement == SceneryPlacement.ForestCell;
+        bool hasLod = tree || item.Placement == SceneryPlacement.RockCell;
+        fields.AddChild(MenuLayout.Label(item.Description, muted: true));
+        var info = MenuLayout.Label("", muted: true);
+        fields.AddChild(info);
+        var lod = new OptionButton { Visible = hasLod };
+        foreach (string label in new[] { "Full detail", "Simplified", "Distant" }) lod.AddItem(label);
+        lod.Select(0);
+        fields.AddChild(lod);
+        SciFiUI.StyleButton(lod, SciFiButtonStyle.Compact);
+
+        CheckButton snow = null;
+        if (item.LegacyTreeVariant >= 0)
+        {
+            snow = new CheckButton { Text = "Snow cover", ButtonPressed = item.Snow };
+            fields.AddChild(snow);
+        }
+        var rotation = Slider("Rotation", 0, 360, 0);
+        var scale = Slider("Scale", .5, 2, 1, .05);
+        HSlider lean = tree ? Slider("Tree lean", 0, ForestBatchSettings.TreeLeanDegrees, 0, .1) : null;
+        SpinBox seed = null;
+        OptionButton foliage = null;
+        if (item.SeasonalFoliage)
+        {
+            foliage = new OptionButton();
+            foreach (string label in new[] { "Green", "Yellow", "Amber", "Orange", "Red", "Autumn mixture" })
+                foliage.AddItem(label);
+            foliage.Select(0);
+            fields.AddChild(foliage);
+            SciFiUI.StyleButton(foliage, SciFiButtonStyle.Compact);
+            fields.AddChild(MenuLayout.Label("Foliage seed"));
+            seed = Number(fields, 0, 0, 99999, 1);
+            foliage.ItemSelected += _ => ApplyPose();
+            seed.ValueChanged += _ => ApplyPose();
+        }
+
+        fields.AddChild(UIButtonFactory.CreateSciFi("Reset preview", () =>
+        {
+            yaw = .6f; pitch = -.45f; zoom = 1f; sceneryPan = Vector3.Zero;
+            lod.Select(0);
+            snow?.SetPressedNoSignal(item.Snow);
+            rotation.SetValueNoSignal(0);
+            scale.SetValueNoSignal(1);
+            lean?.SetValueNoSignal(0);
+            seed?.SetValueNoSignal(0);
+            foliage?.Select(0);
+            RefreshGeometry();
+        }, SciFiButtonStyle.Compact));
+        lod.ItemSelected += _ => RefreshGeometry();
+        if (snow != null) snow.Toggled += _ => RefreshGeometry();
+        rotation.ValueChanged += _ => ApplyPose();
+        scale.ValueChanged += _ => ApplyPose();
+        if (lean != null) lean.ValueChanged += _ => ApplyPose();
+        sceneryPan = Vector3.Zero;
+        zoom = 1f;
+        RefreshGeometry();
+
+        HSlider Slider(string label, double min, double max, double initial, double step = 1)
+        {
+            fields.AddChild(MenuLayout.Label(label));
+            var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = initial };
+            fields.AddChild(slider);
+            SciFiUI.StyleSlider(slider);
+            return slider;
+        }
+
+        void RefreshGeometry()
+        {
+            int variant = item.LegacyTreeVariant >= 0 ? item.LegacyTreeVariant : SceneryCatalog.CustomVariant(item.Id);
+            if (snow != null && snow.ButtonPressed != item.Snow)
+                variant = variant switch { 0 => 3, 1 => 5, 2 => 6, 5 => 1, 6 => 2, _ => 0 };
+            Mesh mesh = tree ? ForestCover.VariantMesh(variant, lod.Selected) : item.MeshProvider(lod.Selected);
+            sceneryMesh.Multimesh = MakeInstance(mesh);
+            sceneryTrunk.Multimesh = tree && lod.Selected == 0 ? MakeInstance(ForestCover.TrunkMesh) : null;
+            sceneryMesh.Show();
+            sceneryTrunk.Visible = sceneryTrunk.Multimesh != null;
+            int triangles = 0, surfaces = 0;
+            var materials = new System.Collections.Generic.HashSet<Material>();
+            foreach (var part in new[] { mesh, sceneryTrunk.Multimesh?.Mesh })
+            {
+                if (part == null) continue;
+                surfaces += part.GetSurfaceCount();
+                for (int i = 0; i < part.GetSurfaceCount(); i++)
+                {
+                    if (part.SurfaceGetMaterial(i) is { } material) materials.Add(material);
+                    var arrays = part.SurfaceGetArrays(i);
+                    var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    triangles += (indices.Length != 0 ? indices.Length :
+                        arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length) / 3;
+                }
+            }
+            string placement = item.Placement switch
+            {
+                SceneryPlacement.ForestCell => "Forest cell",
+                SceneryPlacement.RockCell => "Rock cell",
+                _ => "Undergrowth cell"
+            };
+            info.Text = $"{item.Id} · {item.Category}\n{placement} · {(hasLod ? "Full / simplified / distant" : "Full")}\n" +
+                $"{surfaces} surfaces · {materials.Count} materials · {triangles:N0} triangles\nBatched in battle";
+            ApplyPose();
+        }
+
+        void ApplyPose()
+        {
+            Color tint = Colors.White;
+            if (foliage != null)
+                tint = foliage.Selected switch
+                {
+                    1 => OakFoliage.Yellow, 2 => OakFoliage.Amber, 3 => OakFoliage.Orange, 4 => OakFoliage.Red,
+                    5 => new OakFoliage(1f, .5f, .65f).Sample((uint)seed.Value), _ => OakFoliage.Green
+                };
+            float size = (float)scale.Value;
+            var tilt = new Basis(Vector3.Back, Mathf.DegToRad((float)(lean?.Value ?? 0)));
+            var basis = tilt * new Basis(Vector3.Up, Mathf.DegToRad((float)rotation.Value)) * Basis.FromScale(Vector3.One * size);
+            var crown = new Transform3D(basis, tree ? basis * Vector3.Up * 1.42f : Vector3.Zero);
+            sceneryMesh.Multimesh.SetInstanceTransform(0, crown);
+            sceneryMesh.Multimesh.SetInstanceColor(0, tint);
+            sceneryTrunk.Multimesh?.SetInstanceTransform(0,
+                new Transform3D(basis.Scaled(new Vector3(1, 1.3f, 1)), basis * Vector3.Up * .65f));
+            var bounds = sceneryMesh.Multimesh.Mesh.GetAabb();
+            sceneryTarget = crown * (bounds.Position + bounds.Size * .5f);
+            if (tree) sceneryTarget.Y *= .65f;
+            sceneryExtent = Mathf.Max(1f, bounds.Size.Length() * size) + (tree ? size : 0f);
+            FramePreview();
+        }
+    }
+
+    private static MultiMesh MakeInstance(Mesh mesh) => new()
+    {
+        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+        UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = 1
+    };
+}

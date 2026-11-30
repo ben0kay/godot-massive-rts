@@ -285,8 +285,7 @@ public partial class WorldPaint : Node3D
         }
         var level = GetParent() as CommandSandbox;
         Forest.SetClimate(level?.SnowyClimate == true, level?.SnowCoverage ?? .85f);
-        Forest.Rebuild(cells, dense, Surface, GridEdge, blocked, data?.DeadTreeFraction ?? 0f,
-            data?.SnowTreeFraction ?? -1f);
+        Forest.Rebuild(cells, dense, Surface, GridEdge, blocked, data);
     }
 
     internal HashSet<Vector2I> CollectMarshCells()

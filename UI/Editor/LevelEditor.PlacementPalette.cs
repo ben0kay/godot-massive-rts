@@ -1,5 +1,6 @@
 // Connects the AutoBattler authoring palette to existing Level Editor tools.
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -162,8 +163,7 @@ public partial class LevelEditor
                     if (i >= units.Length) aircraftCards.Add(card);
                 }, tierFor: i => (i < units.Length ? units[i] : aircraft[i - units.Length]).SizeTier),
             BuildDefenses(),
-            ToolPage(new[] { "Rocks", "Forest", "Dense Forest", "Undergrowth", "Water", "Marsh", "Road", "Organic Elevation", "Tiered Elevation", "Bridge", "Industrial Walls", "Cliff Painter", "Geothermal Vent", "Trench" },
-                new[] { Tool.Rock, Tool.Forest, Tool.DenseForest, Tool.Undergrowth, Tool.Water, Tool.Marsh, Tool.Road, Tool.Elevation, Tool.TieredElevation, Tool.Bridge, Tool.Wall, Tool.Cliff, Tool.Vent, Tool.Trench }),
+            BuildTerrain(),
             ToolPage(new[] { "Destroyed Building" }, new[] { Tool.Ruin }),
             ToolPage(new[] { "Deployment Zones", "Deployment Line", "Opening Camera" },
                 new[] { Tool.Deployment, Tool.DeploymentLine, Tool.Camera }),
@@ -171,6 +171,32 @@ public partial class LevelEditor
         };
         BuildZonePaintBar(picker);
         ShowPalettePage(0);
+
+        Control BuildTerrain()
+        {
+            var brushes = SceneryCatalog.All.Where(item => item.Brush != null &&
+                item.Placement is SceneryPlacement.ForestCell or SceneryPlacement.RockCell).ToArray();
+            var other = new (string Name, Tool Tool)[]
+            {
+                ("Dense Forest", Tool.DenseForest), ("Undergrowth", Tool.Undergrowth),
+                ("Water", Tool.Water), ("Marsh", Tool.Marsh), ("Road", Tool.Road), ("Organic Elevation", Tool.Elevation),
+                ("Tiered Elevation", Tool.TieredElevation), ("Bridge", Tool.Bridge), ("Industrial Walls", Tool.Wall),
+                ("Cliff Painter", Tool.Cliff), ("Geothermal Vent", Tool.Vent), ("Trench", Tool.Trench)
+            };
+            int count = brushes.Length + other.Length;
+            return placementPalette.BuildCards(picker, count, count, i => i < brushes.Length ? brushes[i].Brush :
+                other[i - brushes.Length].Name, _ => null, null, i =>
+                {
+                    if (i >= brushes.Length) PickPaletteTool(other[i - brushes.Length].Tool);
+                    else if (brushes[i].Placement == SceneryPlacement.RockCell) PickPaletteTool(Tool.Rock);
+                    else
+                    {
+                        EndPaint();
+                        forestBrushFamily = brushes[i].Id;
+                        PickPaletteTool(Tool.Forest);
+                    }
+                }, paletteTools, selectFirst: false);
+        }
 
         Control BuildDefenses()
         {
