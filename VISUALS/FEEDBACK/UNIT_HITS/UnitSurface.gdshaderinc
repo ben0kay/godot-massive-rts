@@ -2,6 +2,7 @@
 uniform bool show_fracture = true;
 uniform bool use_two_tone_armor = false;
 uniform bool wreck_finish = false;
+uniform bool structure_wreck_masks = false;
 uniform bool infantry_attack = false;
 uniform bool infantry_walk = false;
 uniform bool square_heavy = false;
@@ -213,6 +214,20 @@ global uniform vec3 battlefield_surface_light;
 #endif
 
 void fragment() {
+    // Tower meshes store the same three armor weights in vertex RGB.
+    if (structure_wreck_masks) {
+        vec3 tint = armor_tint.rgb;
+        vec3 armor = unit_armor_albedo(tint, vec2(1.0, COLOR.r))
+                   + unit_armor_albedo(tint, vec2(2.0, COLOR.g))
+                   + unit_armor_albedo(tint, vec2(3.0, COLOR.b));
+        if (shield_reactor_surface(UV)) armor = tint * 0.65;
+        ALBEDO = armor;
+#ifndef BATTLEFIELD_LIT
+        ALBEDO *= battlefield_surface_light;
+#endif
+        EMISSION = vec3(0.0);
+        return;
+    }
     // Screen-door coverage preserves the opaque depth path and avoids sorting unit batches.
     if (concealment > 0.0) {
         float pattern = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));

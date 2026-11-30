@@ -1,4 +1,4 @@
-// Caches the charcoal material for structure wrecks.
+// Caches the shared armor shader configured for destroyed structure meshes.
 using Godot;
 
 namespace MassiveRts;
@@ -6,12 +6,12 @@ namespace MassiveRts;
 internal static class WreckMaterials
 {
     private static ShaderMaterial structure;
-    internal static ShaderMaterial Structure => structure ??= Create(true);
+    internal static ShaderMaterial Structure => structure ??= CreateStructure();
 
-    private static ShaderMaterial Create(bool structureMasks)
+    private static ShaderMaterial CreateStructure()
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/WreckArmor.gdshader") };
-        material.SetShaderParameter("structure_masks", structureMasks);
+        var material = FacetedSoldierMeshes.CreatePreviewArmor(FacetedSoldierMeshes.WreckTint, twoToneArmor: false, wreck: true);
+        material.SetShaderParameter("structure_wreck_masks", true);
         return material;
     }
 }

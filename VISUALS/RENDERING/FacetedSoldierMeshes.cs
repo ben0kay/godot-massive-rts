@@ -60,7 +60,7 @@ public static class FacetedSoldierMeshes
     internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint) =>
         CreateStaticUnitMesh(unit, tint, wreck: false);
 
-    private static readonly Color WreckTint = new("#343940");
+    internal static readonly Color WreckTint = new("#343940");
     private static ShaderMaterial maskedWreckArmor;
     private static StandardMaterial3D legacyWreckArmor;
 
@@ -104,7 +104,7 @@ public static class FacetedSoldierMeshes
             unit, includeIndependent: true, twoToneArmor: twoToneArmor, enhancedTank: visuals.UseEnhancedTankMesh);
     }
 
-    private static ShaderMaterial CreatePreviewArmor(Color tint, bool twoToneArmor, bool wreck)
+    internal static ShaderMaterial CreatePreviewArmor(Color tint, bool twoToneArmor, bool wreck)
     {
         var armor = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCracks.gdshader") };
         armor.SetShaderParameter("show_fracture", false);
