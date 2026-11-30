@@ -1177,3 +1177,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Raised the Dreadnaught's authored body height 50%, rebuilt the tracked hull into three stepped armor tiers, strengthened turret housings, aligned weapon heights, and fixed deployment to use its full static five-weapon mesh. Width/length, size multiplier and raw combat stats unchanged; height collision follows the taller body. Source reviewed; Godot visual/build validation pending.
 
 - 2026-11-30 — Fixed ground splats and crumble fragments ignoring night exposure; both now use the shared battlefield surface lighting multiplier, with the splat shader extracted to GroundSplat.gdshader. Existing fades, batches and budgets unchanged. Source reviewed; owner Godot visual validation pending.
+
+- 2026-11-30 — Skirmish briefing UI: Opted the existing pre-deployment panels, faction rosters, purchase rows/sliders and Back/Deploy buttons into UI-FX1. Preserved faction tints, layout, budget/transfer logic and other menus' default styles. Source reviewed; Godot build/visual validation pending.

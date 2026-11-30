@@ -53,6 +53,7 @@ public partial class LevelBriefing : Control
         if (skirmish)
             preview.AddThemeStyleboxOverride("panel", BriefingBox(new Color("071725"), BriefingCyan, 12, 18));
         columns.AddChild(preview);
+        if (skirmish) AttachBriefingFrame(preview, SciFiFrameStyle.Preview, BriefingCyan, extendGlow: true);
         var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         columns.AddChild(scroll);
@@ -100,7 +101,7 @@ public partial class LevelBriefing : Control
         {
             if (skirmish)
             {
-                var notes = BriefingPanel(details, BriefingCyan);
+                var notes = BriefingPanel(details, BriefingCyan, sciFi: true);
                 notes.AddChild(TacticalHudStyle.Label("MISSION NOTES", 14, BriefingMuted));
                 AddLabel(notes, Level.Description, 16);
             }
@@ -127,8 +128,8 @@ public partial class LevelBriefing : Control
         deploy = UIButtonFactory.Create(skirmish ? "DEPLOY  »" : "DEPLOY", Deploy, UIButtonStyle.Primary);
         if (skirmish)
         {
-            StyleBriefingButton(back, primary: false);
-            StyleBriefingButton(deploy, primary: true);
+            StyleBriefingButton(back, primary: false, sciFi: true);
+            StyleBriefingButton(deploy, primary: true, sciFi: true);
         }
         actions.AddChild(back);
         if (skirmish) actions.AddChild(BriefingRail());
@@ -172,7 +173,7 @@ public partial class LevelBriefing : Control
     {
         Color blue = Factions.Color(Factions.Blue);
         Color red = Factions.Color(Factions.Red);
-        var objective = BriefingPanel(details, BriefingCyan);
+        var objective = BriefingPanel(details, BriefingCyan, sciFi: true);
         objective.AddChild(TacticalHudStyle.Label("◎  PRIMARY OBJECTIVE", 15, BriefingCyan));
         var objectiveText = AddLabel(objective, ObjectiveText(Campaign.Id), 19);
         objectiveText.AddThemeColorOverride("font_color", TacticalHudStyle.Text);
@@ -182,8 +183,8 @@ public partial class LevelBriefing : Control
         redEstimatedStrength = redForces.Strength;
         var units = catalog.Definitions.Where(unit => unit != null).ToArray();
         AddRoster(details, "RED STARTING FORCES", red, redForces.Entries
-            .Where(entry => entry.Unit != null).Select(entry => (entry.Unit, entry.Starting)));
-        AddOtherEnemyRosters(details, AuthoredGroundGroups(map));
+            .Where(entry => entry.Unit != null).Select(entry => (entry.Unit, entry.Starting)), sciFi: true);
+        AddOtherEnemyRosters(details, AuthoredGroundGroups(map), sciFi: true);
         long reserve = redForces.Entries.Sum(entry => entry.Reserve);
         if (reserve > 0) AddLabel(details, $"Red reinforcements  {reserve:N0} · {redForces.ReserveStrength:N0} estimated strength", 14);
         int defenses = redForces.Defenses;
@@ -192,18 +193,18 @@ public partial class LevelBriefing : Control
 
         if (budgetMode)
         {
-            (blueRosterGrid, blueRosterTotal, blueRosterEmpty) = BuildRoster(details, "BLUE STARTING FORCES", blue);
+            (blueRosterGrid, blueRosterTotal, blueRosterEmpty) = BuildRoster(details, "BLUE STARTING FORCES", blue, sciFi: true);
             blueRosterScroll = details.GetParent<ScrollContainer>();
         }
 
         var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         if (!budgetMode) AddRoster(details, "YOUR PRESET ARMY", blue, units
             .Where(unit => allowed.Length == 0 || allowed.Contains(unit.Id))
-            .Select(unit => (unit, rules.SkirmishArmy.TryGetValue(unit.Id, out int count) ? (long)count : 0L)));
+            .Select(unit => (unit, rules.SkirmishArmy.TryGetValue(unit.Id, out int count) ? (long)count : 0L)), sciFi: true);
 
         if (CampaignCatalog.BattleType(Campaign.Id) == "Clash")
         {
-            var support = BriefingPanel(details, BriefingCyan);
+            var support = BriefingPanel(details, BriefingCyan, sciFi: true);
             support.AddChild(TacticalHudStyle.Label("✚  SUPPORT ABILITIES", 15, BriefingCyan));
             support.AddChild(TacticalHudStyle.Label("EDITOR TEST CLASH", 12, BriefingMuted));
             var abilities = new HFlowContainer();
@@ -221,7 +222,7 @@ public partial class LevelBriefing : Control
         armyTransferOverlay = new Control { MouseFilter = MouseFilterEnum.Ignore, ZIndex = 20 };
         AddChild(armyTransferOverlay);
         armyTransferOverlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var builder = BriefingPanel(columns, BriefingCyan);
+        var builder = BriefingPanel(columns, BriefingCyan, sciFi: true, extendGlow: true);
         builder.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
         builder.GetParent<Control>().SizeFlagsStretchRatio = 1.45f;
         builder.AddChild(TacticalHudStyle.Label("BUILD BLUE ARMY", 16, BriefingCyan));
@@ -285,12 +286,12 @@ public partial class LevelBriefing : Control
         foreach (var offer in armyBudget.Offers)
         {
             var (icon, slider, count, cost, unitPrice) = AddArmyOfferRow(list, offer.Unit, offer.Unit.DisplayName,
-                offer.Unit.Role, offer.Price, offer.Unavailable, armyBudget.Maximum(offer));
+                offer.Unit.Role, offer.Price, offer.Unavailable, armyBudget.Maximum(offer), sciFi: true);
             if (slider == null) continue;
             priceColumn.Add(unitPrice);
             quantityColumn.Add(count);
             costColumn.Add(cost);
-            var (tile, rosterIcon, rosterCount) = AddRosterChip(blueRosterGrid, offer.Unit, 0, Factions.Color(Factions.Blue));
+            var (tile, rosterIcon, rosterCount) = AddRosterChip(blueRosterGrid, offer.Unit, 0, Factions.Color(Factions.Blue), sciFi: true);
             tile.Hide();
             int committedQuantity = armyBudget.Quantity(offer.Unit.Id);
             bool dragging = false;
@@ -347,12 +348,13 @@ public partial class LevelBriefing : Control
     // and purchase semantics; the slider track retains its original range.
     internal static (UnitPlacementBar.UnitSilhouette Icon, HSlider Slider, Label Count, Label Cost, Label Price)
         AddArmyOfferRow(Container list, UnitDefinition unit, string displayName, string role,
-            int price, string unavailable, int maximum)
+            int price, string unavailable, int maximum, bool sciFi = false)
     {
         var creditGreen = new Color("79e4a6");
         var card = new PanelContainer();
         card.AddThemeStyleboxOverride("panel", BriefingBox(new Color("101f2c"), BriefingMuted.Darkened(.35f), 5, 6));
         list.AddChild(card);
+        if (sciFi) AttachBriefingFrame(card, SciFiFrameStyle.Minimal, BriefingCyan);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         card.AddChild(row);
@@ -379,6 +381,7 @@ public partial class LevelBriefing : Control
             TooltipText = $"Each unit costs {price:N0} Credits. The remaining budget limits how many you can add." };
         slider.Editable = maximum > 0;
         row.AddChild(slider);
+        if (sciFi) SciFiUI.StyleSlider(slider);
         var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);
         count.CustomMinimumSize = new Vector2(44, 0);
         row.AddChild(count);
@@ -394,13 +397,14 @@ public partial class LevelBriefing : Control
         chip.AddThemeStyleboxOverride("panel", BriefingBox(new Color("102b3d"), BriefingCyan.Darkened(.35f), 7, 8));
         chip.AddChild(TacticalHudStyle.Label(title, 14, TacticalHudStyle.Text));
         parent.AddChild(chip);
+        AttachBriefingFrame(chip, SciFiFrameStyle.Card, BriefingCyan);
     }
 
     internal static CommandUnitPlacement[] AuthoredGroundGroups(CommandSandbox map) =>
         map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
             .Where(group => group.Unit != null).ToArray() ?? Array.Empty<CommandUnitPlacement>();
 
-    private static void AddOtherEnemyRosters(Container parent, CommandUnitPlacement[] groups)
+    private static void AddOtherEnemyRosters(Container parent, CommandUnitPlacement[] groups, bool sciFi = false)
     {
         foreach (byte faction in Factions.DisplayOrder)
         {
@@ -408,26 +412,26 @@ public partial class LevelBriefing : Control
             var roster = groups.Where(group => (byte)group.Faction == faction).GroupBy(group => group.Unit.Id)
                 .Select(entry => (entry.First().Unit, entry.Sum(group => (long)group.SoldierCount))).ToArray();
             if (roster.Length > 0)
-                AddRoster(parent, $"{Factions.Name(faction).ToUpperInvariant()} STARTING FORCES", Factions.Color(faction), roster);
+                AddRoster(parent, $"{Factions.Name(faction).ToUpperInvariant()} STARTING FORCES", Factions.Color(faction), roster, sciFi: sciFi);
         }
     }
 
     private static void AddRoster(Container parent, string title, Color color,
-        IEnumerable<(UnitDefinition Unit, long Count)> roster)
+        IEnumerable<(UnitDefinition Unit, long Count)> roster, bool sciFi = false)
     {
         var entries = roster.Where(entry => entry.Count > 0).ToArray();
-        var (grid, total, empty) = BuildRoster(parent, title, color);
+        var (grid, total, empty) = BuildRoster(parent, title, color, sciFi: sciFi);
         total.Text = entries.Sum(entry => entry.Count).ToString("N0");
         empty.Visible = entries.Length == 0;
         grid.Visible = entries.Length > 0;
-        foreach (var (unit, count) in entries) AddRosterChip(grid, unit, count, color);
+        foreach (var (unit, count) in entries) AddRosterChip(grid, unit, count, color, sciFi: sciFi);
     }
 
     // =========================================================
     // Shared enemy, preset and live purchased-army roster treatment.
-    internal static (HFlowContainer Grid, Label Total, Label Empty) BuildRoster(Container parent, string title, Color color, bool scrollRoster = false)
+    internal static (HFlowContainer Grid, Label Total, Label Empty) BuildRoster(Container parent, string title, Color color, bool scrollRoster = false, bool sciFi = false)
     {
-        var panel = BriefingPanel(parent, color);
+        var panel = BriefingPanel(parent, color, sciFi: sciFi);
         var heading = new HBoxContainer();
         heading.AddThemeConstantOverride("separation", 8);
         panel.AddChild(heading);
@@ -461,12 +465,18 @@ public partial class LevelBriefing : Control
     }
 
     internal static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
-        HFlowContainer grid, UnitDefinition unit, long count, Color color, bool detailed = false)
+        HFlowContainer grid, UnitDefinition unit, long count, Color color, bool detailed = false, bool sciFi = false)
     {
         var normal = BriefingBox(BriefingInk.Lerp(color, .12f), color.Darkened(.36f), 4, 7);
         var hover = BriefingBox(BriefingInk.Lerp(color, .25f), color.Lightened(.3f), 4, 7);
         var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
             CustomMinimumSize = detailed ? new Vector2(176, 46) : new Vector2(100, 38) };
+        // Preserve the faction-specific fill and hover feedback beneath the shared edge.
+        if (sciFi && SciFiUIConfig.Current.EnableSciFiEffects)
+        {
+            PrepareBriefingFrameBox(normal, SciFiFrameStyle.Card);
+            PrepareBriefingFrameBox(hover, SciFiFrameStyle.Card);
+        }
         tile.AddThemeStyleboxOverride("panel", normal);
         tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
         tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
@@ -495,6 +505,8 @@ public partial class LevelBriefing : Control
         }
         else row.AddChild(quantity);
         grid.AddChild(tile);
+        if (sciFi && SciFiUIConfig.Current.EnableSciFiEffects)
+            SciFiUI.AttachFrame(tile, SciFiFrameStyle.Card, color, showFill: false, extendGlow: false);
         return (tile, icon, quantity);
     }
 
@@ -567,7 +579,40 @@ public partial class LevelBriefing : Control
         return box;
     }
 
-    internal static VBoxContainer BriefingPanel(Container parent, Color accent)
+    // The shared glow owns the edge. Keep the local navy/faction-tinted fill
+    // and explicit content margins; match the shared chamfer on all corners.
+    private static void PrepareBriefingFrameBox(StyleBoxFlat box, SciFiFrameStyle preset)
+    {
+        float scale = preset switch
+        {
+            SciFiFrameStyle.Window => 1f,
+            SciFiFrameStyle.Header => .55f,
+            SciFiFrameStyle.Preview => .85f,
+            SciFiFrameStyle.Card => .6f,
+            SciFiFrameStyle.Minimal => .35f,
+            _ => .8f
+        };
+        box.SetCornerRadiusAll(Mathf.RoundToInt(SciFiUIConfig.Current.CornerChamfer * scale));
+        box.BorderColor = Colors.Transparent;
+    }
+
+    private static void AttachBriefingFrame(PanelContainer host, SciFiFrameStyle preset, Color accent, bool extendGlow = false)
+    {
+        if (!SciFiUIConfig.Current.EnableSciFiEffects) return;
+        if (host.GetThemeStylebox("panel") is StyleBoxFlat original)
+        {
+            var fill = (StyleBoxFlat)original.Duplicate();
+            PrepareBriefingFrameBox(fill, preset);
+            host.AddThemeStyleboxOverride("panel", fill);
+        }
+        // Cyan chrome inherits the shared default; faction-specific panels keep
+        // explicit accents. Dense lists use in-bounds glow to respect clipping.
+        Color? overrideAccent = accent == BriefingCyan ? null : accent;
+        SciFiUI.AttachFrame(host, preset, accent: overrideAccent, showFill: false, extendGlow: extendGlow);
+    }
+
+    internal static VBoxContainer BriefingPanel(Container parent, Color accent, bool sciFi = false,
+        SciFiFrameStyle preset = SciFiFrameStyle.Panel, bool extendGlow = false)
     {
         var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         frame.AddThemeStyleboxOverride("panel", BriefingBox(BriefingInk.Lerp(accent, .065f), accent, 10, 12));
@@ -575,12 +620,13 @@ public partial class LevelBriefing : Control
         contents.AddThemeConstantOverride("separation", 6);
         frame.AddChild(contents);
         parent.AddChild(frame);
+        if (sciFi) AttachBriefingFrame(frame, preset, accent, extendGlow);
         return contents;
     }
 
     private void BuildBriefingHeader(Container parent)
     {
-        var header = BriefingPanel(parent, BriefingCyan);
+        var header = BriefingPanel(parent, BriefingCyan, sciFi: true, preset: SciFiFrameStyle.Window, extendGlow: true);
         var title = new HBoxContainer();
         title.AddThemeConstantOverride("separation", 16);
         header.AddChild(title);
@@ -611,7 +657,7 @@ public partial class LevelBriefing : Control
 
     private static void BuildMapLegend(Container parent, CommandSandbox map, AutoBattlerRules rules)
     {
-        var footer = BriefingPanel(parent, BriefingCyan.Darkened(.35f));
+        var footer = BriefingPanel(parent, BriefingCyan.Darkened(.35f), sciFi: true, preset: SciFiFrameStyle.Header);
         var legend = new HFlowContainer();
         legend.AddThemeConstantOverride("h_separation", 14);
         legend.AddThemeConstantOverride("v_separation", 4);
@@ -626,7 +672,7 @@ public partial class LevelBriefing : Control
                     Factions.Color(faction).Lightened(.35f)));
     }
 
-    internal static void StyleBriefingButton(Button button, bool primary)
+    internal static void StyleBriefingButton(Button button, bool primary, bool sciFi = false)
     {
         var accent = primary ? BriefingCyan : BriefingMuted;
         var fill = primary ? new Color("10465b") : new Color("112536");
@@ -650,6 +696,8 @@ public partial class LevelBriefing : Control
         button.AddThemeStyleboxOverride("pressed", pressed);
         button.AddThemeStyleboxOverride("hover_pressed", pressed);
         button.AddThemeStyleboxOverride("focus", focus);
+        if (sciFi)
+            SciFiUI.StyleButton(button, primary ? SciFiButtonStyle.Primary : SciFiButtonStyle.Secondary);
     }
 
     internal static string ObjectiveText(string campaignId) => CampaignCatalog.BattleType(campaignId) switch
