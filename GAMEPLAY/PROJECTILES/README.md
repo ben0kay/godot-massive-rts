@@ -94,3 +94,9 @@ Indirect weapons can set a per-unit or per-building `ImpactDispersionRadius`. Li
 ### LIGHT-TANK2 — Light Tank autocannon
 
 The existing LightTankShell resource path now holds a compact faction-tinted ballistic round (0.08 × 0.08 × 0.26 world units, speed 120, radius 1.6, edge fraction 0.35, Standard dome weight). It retains direct collision, impact effects and ground glow. `LaunchEffectScale` (default 1) scales the shared tracer width, sampled duration and muzzle flash; Light Tank uses 0.40. Other projectiles retain their previous launch visuals. No flight-smoke wake is enabled for the autocannon.
+
+## PROJ-COLLISION1 height-aware ground hits
+
+In the **Projectiles** group of `BenchmarkConfig`, `UseHeightAwareProjectileCollision` defaults to on and `ProjectileVerticalTolerance` defaults to 0.05 world units. Shared travelling shots sweep a vertical cylinder around each candidate's runtime ground position. Its radius is the greater of `ProjectileHitRadius` and the compiled footprint. Its vertical bounds run from the unit's base to its compiled height, with the configured tolerance added at both ends.
+
+The first overlap between the height and horizontal sweep intervals determines the contact. Short units can be overflown, while taller or elevated enemies can intercept a shot. Targeting tags do not affect physical interception. Turn the option off to compare the original spherical collision. The query retains the existing terrain, obstacle, barricade and shield impact ordering.

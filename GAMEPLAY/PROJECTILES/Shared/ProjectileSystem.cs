@@ -405,7 +405,8 @@ public sealed class ProjectileSystem
                 }
                 float contactFraction = wallHit;
                 int victim = wallHit > 0f
-                    ? grid.FirstProjectileHit(units, sourceFaction[i], Position[i], segment, config.ProjectileHitRadius, movementPadding, out contactFraction, wallHit)
+                    ? grid.FirstProjectileHit(units, sourceFaction[i], Position[i], segment, config.ProjectileHitRadius, movementPadding, out contactFraction, wallHit,
+                        config.UseHeightAwareProjectileCollision ? config.ProjectileVerticalTolerance : null)
                     : -1;
                 if (barricade is { } lightWall && barricadeHit <= wallHit && barricadeHit < domeHit &&
                     (victim < 0 || barricadeHit <= contactFraction))
@@ -486,7 +487,8 @@ public sealed class ProjectileSystem
             : (from.Y + segment.Y <= 0f && segment.Y < 0f ? Mathf.Clamp(-from.Y / segment.Y, 0f, 1f) : float.PositiveInfinity);
         hit = Mathf.Min(hit, groundHit);
         int directVictim = grid.FirstProjectileHit(units, sourceFaction[index], from, segment, config.ProjectileHitRadius,
-            movementPadding, out float firstHit, hit);
+            movementPadding, out float firstHit, hit,
+            config.UseHeightAwareProjectileCollision ? config.ProjectileVerticalTolerance : null);
         hit = firstHit;
         if (barricade is { } wallCell && barricadeHit <= hit && barricadeHit < domeHit)
         {

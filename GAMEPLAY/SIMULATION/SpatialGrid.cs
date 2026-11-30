@@ -460,10 +460,17 @@ public sealed class SpatialGrid
     }
 
     // Search pre-movement cells padded by the maximum distance a soldier moved this tick.
-    public int FirstProjectileHit(UnitState units, int sourceFaction, Vector3 from, Vector3 segment, float radius, float movementPadding, out float fraction, float before = float.PositiveInfinity)
+    public int FirstProjectileHit(UnitState units, int sourceFaction, Vector3 from, Vector3 segment,
+        float radius, float movementPadding, out float fraction, float before = float.PositiveInfinity,
+        float? verticalTolerance = null)
     {
         float padding = Mathf.Max(radius, units.MaxFootprint) + movementPadding;
+        bool heightAware = verticalTolerance.HasValue;
+        float tolerance = verticalTolerance.GetValueOrDefault();
         float lengthSquared = segment.LengthSquared();
+        double horizontalLengthSquared = (double)segment.X * segment.X + (double)segment.Z * segment.Z;
+        double endY = (double)from.Y + segment.Y;
+        double lowY = Math.Min(from.Y, endY), highY = Math.Max(from.Y, endY);
         fraction = before;
         int hit = -1;
         var candidates = GetSegmentCandidates(from, segment, padding, sourceFaction);
@@ -473,22 +480,62 @@ public sealed class SpatialGrid
             if (!units.IsCombatant(id)) continue;
             ref readonly UnitStats type = ref units.Catalog[units.Type[id]];
             float hitRadius = Mathf.Max(radius, type.Footprint);
-            Vector3 relative = units.Position[id] + Vector3.Up * (type.Height * 0.5f) - from;
-            float outside = relative.LengthSquared() - hitRadius * hitRadius;
-            float entry = 0;
-            if (outside > 0)
+            Vector3 position = units.Position[id];
+            float entry;
+            if (heightAware)
             {
-                float projection = relative.Dot(segment);
-                float discriminant = projection * projection - lengthSquared * outside;
-                if (lengthSquared <= 0 || projection <= 0 || discriminant < 0) continue;
-                entry = (projection - Mathf.Sqrt(discriminant)) / lengthSquared;
-                if (entry > 1) continue;
+                double bottom = (double)position.Y - tolerance;
+                double top = (double)position.Y + type.Height + tolerance;
+                if (lowY > top || highY < bottom) continue;
+                entry = CylinderEntry(from, segment, position, hitRadius, bottom, top, horizontalLengthSquared, fraction);
+            }
+            else
+            {
+                Vector3 relative = position + Vector3.Up * (type.Height * 0.5f) - from;
+                float outside = relative.LengthSquared() - hitRadius * hitRadius;
+                entry = 0f;
+                if (outside > 0f)
+                {
+                    float projection = relative.Dot(segment);
+                    float discriminant = projection * projection - lengthSquared * outside;
+                    if (lengthSquared <= 0f || projection <= 0f || discriminant < 0f) continue;
+                    entry = (projection - Mathf.Sqrt(discriminant)) / lengthSquared;
+                    if (entry > 1f) continue;
+                }
             }
             if (entry >= fraction) continue;
             fraction = entry;
             hit = id;
-            if (entry == 0) return hit;
+            if (entry == 0f) return hit;
         }
         return hit;
+    }
+
+    // Intersect the height slab and horizontal circle intervals within the remaining sweep.
+    private static float CylinderEntry(Vector3 from, Vector3 segment, Vector3 center, float radius,
+        double bottom, double top, double horizontalLengthSquared, float before)
+    {
+        double enter = 0d, exit = Math.Min(1d, before);
+        if (segment.Y != 0f)
+        {
+            double a = (bottom - from.Y) / segment.Y, b = (top - from.Y) / segment.Y;
+            enter = Math.Max(enter, Math.Min(a, b));
+            exit = Math.Min(exit, Math.Max(a, b));
+            if (enter > exit) return float.PositiveInfinity;
+        }
+
+        double x = (double)center.X - from.X, z = (double)center.Z - from.Z;
+        double radiusSquared = (double)radius * radius;
+        if (horizontalLengthSquared == 0d)
+            return x * x + z * z <= radiusSquared ? (float)enter : float.PositiveInfinity;
+
+        double projection = x * segment.X + z * segment.Z;
+        double cross = x * segment.Z - z * segment.X;
+        double discriminant = horizontalLengthSquared * radiusSquared - cross * cross;
+        if (discriminant < 0d) return float.PositiveInfinity;
+        double extent = Math.Sqrt(discriminant);
+        enter = Math.Max(enter, (projection - extent) / horizontalLengthSquared);
+        exit = Math.Min(exit, (projection + extent) / horizontalLengthSquared);
+        return enter <= exit ? (float)enter : float.PositiveInfinity;
     }
 }

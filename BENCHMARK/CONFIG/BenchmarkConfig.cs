@@ -70,6 +70,8 @@ public partial class BenchmarkConfig : Resource
     [Export] public int MaxProjectiles { get; set; } = 30000;
     [Export] public float ProjectileLifetime { get; set; } = 4f;
     [Export] public float ProjectileHitRadius { get; set; } = 0.8f;
+    [Export] public bool UseHeightAwareProjectileCollision { get; set; } = true;
+    [Export(PropertyHint.Range, "0,0.5,0.01")] public float ProjectileVerticalTolerance { get; set; } = 0.05f;
 }
 public enum BenchmarkMode { RenderingOnly, Movement, Melee, Ranged }
 public enum Deployment { OpposingLines, DenseClusters, DistributedBattlefield, LayeredRanks, CavalryPincer, WedgeVsShield, Encirclement, ThreeWayClash, MixedRoster }
