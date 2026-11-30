@@ -21,7 +21,8 @@ internal sealed class CosmeticWrecks
 
     private sealed class Batch
     {
-        internal MultiMesh Mesh;
+        internal MultiMesh Mesh, Shadows;
+        internal Vector2 ShadowRadius;
         internal readonly List<LinkedListNode<Wreck>> Slots = new();
     }
 
@@ -47,11 +48,11 @@ internal sealed class CosmeticWrecks
         float lifetime = float.IsFinite(definition.VisualWreckLifetime)
             ? Mathf.Clamp(definition.VisualWreckLifetime, 1f, 120f) : 30f;
         node.Value = new Wreck(type, batch.Slots.Count, ground, catalog[type].Height, burial,
-            lifetime, yaw + Mathf.Lerp(-.25f, .25f, variation), Mathf.Lerp(-.22f, .22f, variation));
+            lifetime, yaw + Mathf.Lerp(-.25f, .25f, variation), Mathf.Lerp(-.4363f, .4363f, variation));
         active.AddLast(node);
         batch.Slots.Add(node);
         Write(batch, node.Value);
-        batch.Mesh.VisibleInstanceCount = batch.Slots.Count;
+        batch.Mesh.VisibleInstanceCount = batch.Shadows.VisibleInstanceCount = batch.Slots.Count;
     }
 
     // =========================================================
@@ -84,9 +85,12 @@ internal sealed class CosmeticWrecks
         float settle = progress * (2f - progress);
         float sinkStart = SinkStart(wreck);
         float sink = Mathf.Clamp((wreck.Age - sinkStart) / (wreck.Lifetime - sinkStart), 0f, 1f);
-        float height = Mathf.Lerp(.38f, .5f - wreck.Burial, settle) - sink * .66f;
+        float height = Mathf.Lerp(.38f, .5f - wreck.Burial, settle) - sink * (1.1f + Mathf.Max(batch.ShadowRadius.X, batch.ShadowRadius.Y) / Mathf.Max(.01f, wreck.Height) * .44f);
         var basis = new Basis(Vector3.Up, wreck.Yaw) * new Basis(Vector3.Forward, wreck.Tilt * (.5f + settle * .5f));
         batch.Mesh.SetInstanceTransform(wreck.Slot, new Transform3D(basis, wreck.Ground + Vector3.Up * (height * wreck.Height)));
+        float shadowScale = 1f - sink;
+        var shadowBasis = new Basis(Vector3.Up, wreck.Yaw) * Basis.FromScale(new Vector3(batch.ShadowRadius.X * shadowScale, 1f, batch.ShadowRadius.Y * shadowScale));
+        batch.Shadows.SetInstanceTransform(wreck.Slot, new Transform3D(shadowBasis, wreck.Ground + Vector3.Up * .025f));
     }
 
     private void Remove(LinkedListNode<Wreck> node)
@@ -102,7 +106,7 @@ internal sealed class CosmeticWrecks
             Write(batch, moved.Value);
         }
         batch.Slots.RemoveAt(last);
-        batch.Mesh.VisibleInstanceCount = last;
+        batch.Mesh.VisibleInstanceCount = batch.Shadows.VisibleInstanceCount = last;
         active.Remove(node);
         free.Push(node);
     }
@@ -116,6 +120,14 @@ internal sealed class CosmeticWrecks
             InstanceCount = Capacity, VisibleInstanceCount = 0
         };
         parent.AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        return new Batch { Mesh = mesh };
+        var shadows = new MultiMesh
+        {
+            Mesh = GroundShadowMeshes.Soldier(.38f), TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            InstanceCount = Capacity, VisibleInstanceCount = 0
+        };
+        parent.AddChild(new MultiMeshInstance3D { Multimesh = shadows, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var outline = catalog[type].Outline;
+        return new Batch { Mesh = mesh, Shadows = shadows,
+            ShadowRadius = new Vector2(outline.RadiusX * 1.12f, outline.RadiusZ * 1.12f) };
     }
 }
