@@ -56,9 +56,7 @@ public partial class FrontMenu : Control
             case MenuScreen.Boot: BuildBoot(); break;
             case MenuScreen.Main: BuildMain(); break;
             case MenuScreen.Campaign:
-                AddButton("Conquest", () => MenuNavigation.Open(this, MenuNavigation.Conquest), UIButtonStyle.Primary).GrabFocus();
-                AddButton("Missions", () => MenuNavigation.OpenHeadquarters(this), UIButtonStyle.Primary);
-                AddButton("Back", Back);
+                Callable.From(() => Run(() => MenuNavigation.OpenHeadquarters(this))).CallDeferred();
                 break;
             case MenuScreen.FortressDefense: BuildCampaign(); break;
             case MenuScreen.Skirmishes: BuildSkirmishes(); break;
@@ -156,13 +154,29 @@ public partial class FrontMenu : Control
 
     private void BuildMain()
     {
-        AddButton("Campaign", () => MenuNavigation.Open(this, MenuNavigation.Campaign), UIButtonStyle.Primary).GrabFocus();
-        AddButton("Skirmishes", () => MenuNavigation.OpenMode(this, MenuScreen.Skirmishes));
-        AddButton("Fortress Defense", () => MenuNavigation.OpenMode(this, MenuScreen.FortressDefense));
+        AddMode("Campaign", "Authored missions and permanent army progression", () => MenuNavigation.OpenHeadquarters(this)).GrabFocus();
+        AddMode("Conquest", "Territorial warfare", () => MenuNavigation.Open(this, MenuNavigation.Conquest));
+        AddMode("Skirmishes", "Instant Action · Standalone battles", () => MenuNavigation.OpenMode(this, MenuScreen.Skirmishes));
+        content.AddChild(new HSeparator());
         AddButton("Options", () => MenuNavigation.Open(this, MenuNavigation.Options));
         AddButton("Switch Profile", Back);
         AddButton("About", () => MenuNavigation.OpenMode(this, MenuScreen.About));
-        AddButton("Exit Game", () => GetTree().Quit(), UIButtonStyle.Danger);
+        AddButton("Exit", () => GetTree().Quit(), UIButtonStyle.Danger);
+        content.AddChild(new HSeparator());
+        AddButton("Fortress Defense", () => MenuNavigation.OpenMode(this, MenuScreen.FortressDefense));
+
+        Button AddMode(string title, string subtitle, Action open)
+        {
+            var mode = new VBoxContainer();
+            mode.AddThemeConstantOverride("separation", 3);
+            content.AddChild(mode);
+            var button = UIButtonFactory.Create(title, () => Run(open), UIButtonStyle.Primary);
+            mode.AddChild(button);
+            var label = MenuLayout.Label(subtitle, muted: true);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            mode.AddChild(label);
+            return button;
+        }
     }
 
     private void BuildSkirmishes()

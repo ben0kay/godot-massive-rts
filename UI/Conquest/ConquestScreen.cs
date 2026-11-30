@@ -213,7 +213,7 @@ public partial class ConquestScreen : Control
         }
     }
 
-    private void Back() => Run(() => MenuNavigation.Open(this, MenuNavigation.Campaign));
+    private void Back() => Run(() => MenuNavigation.Open(this, MenuNavigation.Main));
 
     private void SelectTerritory(string id)
     {

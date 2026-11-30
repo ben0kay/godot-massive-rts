@@ -35,9 +35,11 @@ Profile → Campaign (Headquarters) → choose mission → briefing → deploy o
 
 Campaign is the only fixed mission progression. The owner authors the sequence, map, enemy composition, objectives and scripted conditions; players choose their permanent army investment and deployment, not global difficulty or a Skirmish-style allowance. Custom objectives may supplement or replace baseline Clash/Offense/Defense conditions when explicitly implemented. Conquest is a separate configurable sandbox, not a campaign chapter.
 
-### Campaign landing page — proposed first UI pass (CAMPAIGN-MENU1)
+### Campaign landing page — CAMPAIGN-MENU1
 
 Open the existing Headquarters directly from Main. Title it **Campaign**, with a compact profile/credit/owned-army summary, an ordered mission list grouped by authored chapters if metadata exists, and a selected-mission detail panel (name, map preview if cheap, description, primary objective, status and briefing button). Highlight the next available mission using existing progress rules. Keep completed missions replayable; do not pretend sequential unlocks or rewards are implemented where they are still planned. Retain functional Recruitment as a tab; Research and Army Overview may be added as existing functionality becomes available, not fake working controls. Back/Escape returns to Main. First UI pass is navigation/presentation only; no save migration, new maps, objectives, research or economy implementation.
+
+The first UI pass is source implemented. The current catalogue has no authored chapter metadata, so the mission list follows MissionSequence directly.
 
 Headquarters is the central home for:
 - **Missions:** ordered campaign chapters, mission names, battle type, completed/available/locked state, next mission and replay.

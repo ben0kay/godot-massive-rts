@@ -14,7 +14,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     private AutoBattlerRecruitment recruitment;
     private Label summary, status;
     private Button levelsTab, recruitmentTab;
-    private Control levelsPage;
+    private Control levelsPage, recruitmentScroll;
     private AutoBattlerRecruitmentPage recruitmentPage;
 
     public override void _Ready()
@@ -33,7 +33,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         body.AddThemeConstantOverride("separation", config.Spacing);
         margin.AddChild(body);
 
-        var title = MenuLayout.Label("Missions Headquarters");
+        var title = MenuLayout.Label("Campaign");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
         body.AddChild(title);
         summary = MenuLayout.Label("", muted: true);
@@ -53,20 +53,13 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             tabs.AddChild(tab);
         }
 
-        var scroll = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            FollowFocus = true
-        };
-        body.AddChild(scroll);
-        var pages = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scroll.AddChild(pages);
+        var pages = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(pages);
 
         status = MenuLayout.Label("", muted: true);
         body.AddChild(status);
         status.Hide();
-        var back = UIButtonFactory.Create("Back to Campaign", Back);
+        var back = UIButtonFactory.Create("Back to Main", Back);
         body.AddChild(back);
         back.GrabFocus();
 
@@ -82,7 +75,15 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
                 (campaignId, levelId) => Run(() => LevelLauncher.Brief(this, campaignId, levelId)));
             recruitmentPage = new AutoBattlerRecruitmentPage(recruitment, Recruit);
             pages.AddChild(levelsPage);
-            pages.AddChild(recruitmentPage);
+            var scroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true
+            };
+            recruitmentScroll = scroll;
+            pages.AddChild(scroll);
+            recruitmentPage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            scroll.AddChild(recruitmentPage);
             Refresh();
             levelsTab.Disabled = recruitmentTab.Disabled = false;
             SelectPage(OpenRecruitment);
@@ -94,7 +95,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     private void SelectPage(bool recruit)
     {
         levelsPage.Visible = !recruit;
-        recruitmentPage.Visible = recruit;
+        recruitmentScroll.Visible = recruit;
         levelsTab.SetPressedNoSignal(!recruit);
         recruitmentTab.SetPressedNoSignal(recruit);
     }
@@ -121,7 +122,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         Back();
     }
 
-    private void Back() => Run(() => MenuNavigation.Open(this, MenuNavigation.Campaign));
+    private void Back() => Run(() => MenuNavigation.Open(this, MenuNavigation.Main));
 
     private void Run(Action action)
     {

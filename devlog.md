@@ -1061,3 +1061,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Deployment zone painter.** Moved faction, split toggle and brush controls to the bottom Setup palette. Added rectangle paint and erase using the existing preview and undo pipeline.
 
 - 2026-11-29 — RANGE1 — Added single-selected ground-unit weapon radius fill/rim to the existing live tactical and Fortress Defense selection overlays, using current range modifiers and mounted weapon reach; no combat changes. Source review only; owner visual validation pending.
+
+- **2026-11-29 | CAMPAIGN-MENU1 | Source implemented.** Main opens Campaign Headquarters, Conquest and Skirmishes directly. Headquarters uses the ordered mission list and a selected-mission preview with existing recruitment and availability rules. Fortress Defense retains direct secondary Main access. Build and in-game navigation validation pending.

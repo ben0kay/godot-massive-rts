@@ -1,6 +1,6 @@
 # End Goal — Godot Massive RTS
 
-**Design direction updated 2026-11-29.** Campaign, Conquest and Skirmishes are the three primary player-facing modes. Existing playable scenes and menus are the starting point; the new menu hierarchy is planned, not yet implemented.
+**Design direction updated 2026-11-29.** Campaign, Conquest and Skirmishes are the three primary player-facing modes. CAMPAIGN-MENU1 implements the new menu hierarchy.
 
 ## Vision
 
@@ -13,7 +13,7 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 | **Profile → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
 | **Profile → Campaign** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence. |
 | **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored baseline Credits with player-selected difficulty/budget, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
-| **Fortress Defense (secondary access proposed)** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
+| **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
 
 After profile selection, the main menu should show **Campaign**, **Conquest**, **Skirmishes**, then Options, Switch Profile, About and Exit. Campaign opens its Headquarters directly; there is no intermediate Campaign/Missions/Conquest selector. Fortress Defense remains playable and separate from short Defense. Its proposed secondary home is a clearly labelled entry within Skirmishes; confirm its final placement before removing the existing access. Preserve all existing saves and level identifiers.
 

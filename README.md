@@ -37,7 +37,7 @@ See the [Level Editor guide](UI/Editor/LevelEditor.md), [level authoring guide](
 
 ## Game modes
 
-The intended player-facing Main menu has three primary modes: Campaign (fixed authored missions), Conquest (customizable territory sandbox) and Skirmishes (standalone customizable battles). Current menus still use the previous Campaign submenu until CAMPAIGN-MENU1. See [end goal](endgoal.md).
+The profile Main menu opens Campaign Headquarters, the Conquest strategic map, and the Skirmishes selector directly. Fortress Defense is available as a secondary Main menu entry. See [end goal](endgoal.md).
 
 | Mode | Intended experience | Current development state |
 | --- | --- | --- |

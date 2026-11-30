@@ -72,7 +72,7 @@ public partial class LevelBriefing : Control
                 mapTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 mapHeader.AddChild(mapTitle);
                 mapHeader.AddChild(TacticalHudStyle.Label("TOP-DOWN RECON", 12, BriefingMuted));
-                BuildMapPreview(mapPanel, map, square: true);
+                BuildMapPreview(mapPanel, map, Campaign, Level, square: true);
                 BuildMapLegend(mapPanel, map, rules);
                 bool budgetMode = rules.SkirmishMode == AutoBattlerRules.ArmySelectionMode.CreditBudget;
                 AddSkirmishBriefing(details, map, rules, budgetMode);
@@ -80,7 +80,7 @@ public partial class LevelBriefing : Control
             }
             else
             {
-                BuildMapPreview(preview, map);
+                BuildMapPreview(preview, map, Campaign, Level);
                 AddForces(details, map);
             }
         }
@@ -139,7 +139,7 @@ public partial class LevelBriefing : Control
 
     // =========================================================
     // Render the authored scene once, without running the battle simulation.
-    private void BuildMapPreview(Control panel, CommandSandbox map, bool square = false)
+    internal static void BuildMapPreview(Control panel, CommandSandbox map, CampaignDefinition campaign, LevelDefinition level, bool square = false)
     {
         var frame = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             SizeFlagsVertical = SizeFlags.ExpandFill,
@@ -147,14 +147,14 @@ public partial class LevelBriefing : Control
         panel.AddChild(frame);
         var viewport = new SubViewport { Size = square ? new Vector2I(960, 960) : new Vector2I(960, 720), OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, GuiDisableInput = true };
-        AddChild(viewport);
+        frame.AddChild(viewport);
         map.AuthoringPreview = true;
-        map.LevelSettings = Level;
+        map.LevelSettings = level;
         viewport.AddChild(map);
         map.UpdateGroundBounds();
         try { map.GetNodeOrNull<WorldPaint>("WorldPaint")?.Compile(); }
         catch (InvalidOperationException error) { GD.PushWarning(error.Message); }
-        LevelLayoutPreview.Build(map, redOnly: CampaignCatalog.IsTactical(Campaign.Id), concealMines: true);
+        LevelLayoutPreview.Build(map, redOnly: CampaignCatalog.IsTactical(campaign.Id), concealMines: true);
 
         var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
             Size = map.MapSize * 1.08f, Far = 18000f };
@@ -172,7 +172,7 @@ public partial class LevelBriefing : Control
         Color red = Factions.Color(Factions.Red);
         var objective = BriefingPanel(details, BriefingCyan);
         objective.AddChild(TacticalHudStyle.Label("◎  PRIMARY OBJECTIVE", 15, BriefingCyan));
-        var objectiveText = AddLabel(objective, ObjectiveText(), 19);
+        var objectiveText = AddLabel(objective, ObjectiveText(Campaign.Id), 19);
         objectiveText.AddThemeColorOverride("font_color", TacticalHudStyle.Text);
 
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
@@ -611,7 +611,7 @@ public partial class LevelBriefing : Control
         button.AddThemeStyleboxOverride("focus", focus);
     }
 
-    private string ObjectiveText() => CampaignCatalog.BattleType(Campaign.Id) switch
+    internal static string ObjectiveText(string campaignId) => CampaignCatalog.BattleType(campaignId) switch
     {
         "Offense" => "Destroy the Red Citadel.",
         "Defense" => "Protect the Blue Citadel and repel the Red assault.",
@@ -644,7 +644,7 @@ public partial class LevelBriefing : Control
                     .Select(entry => (entry.First().Unit, entry.Sum(group => (long)group.SoldierCount))));
             AddOtherEnemyRosters(details, groups);
             AddLabel(details, "Objective", 22);
-            AddLabel(details, ObjectiveText(), 16);
+            AddLabel(details, ObjectiveText(Campaign.Id), 16);
             if (redDefenses > 0) AddLabel(details, "Deploy units that can attack structures to destroy Red defenses.", 16);
             AddLabel(details, "Owned army", 22);
             var allowed = rules.AllowedBlueUnitIds ?? Array.Empty<string>();
