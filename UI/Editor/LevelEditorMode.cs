@@ -10,7 +10,12 @@ internal sealed record LevelEditorMode(string CampaignId, string Folder, bool Is
 {
     internal LevelEditorSection Section => !IsAutoBattler ? LevelEditorSection.FortressDefense :
         CampaignCatalog.IsSkirmish(CampaignId) ? LevelEditorSection.Skirmishes : LevelEditorSection.Missions;
-    internal string SectionName => Section == LevelEditorSection.FortressDefense ? "Fortress Defense" : Section.ToString();
+    internal string SectionName => Section switch
+    {
+        LevelEditorSection.FortressDefense => "Fortress Defense",
+        LevelEditorSection.Missions => "Campaign",
+        _ => "Skirmishes"
+    };
 
     private const string Template = "res://BENCHMARK/RTS/CommandSandbox.tscn";
     public static readonly LevelEditorMode[] Supported =

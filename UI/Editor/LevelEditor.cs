@@ -88,7 +88,7 @@ public partial class LevelEditor : Node
         var sections = new HBoxContainer();
         start.AddChild(sections);
         var sectionGroup = new ButtonGroup();
-        string[] sectionNames = { "Skirmishes", "Missions", "Fortress Defense" };
+        string[] sectionNames = { "Skirmishes", "Campaign", "Fortress Defense" };
         authoringButtons = new Button[sectionNames.Length];
         for (int i = 0; i < sectionNames.Length; i++)
         {
@@ -236,14 +236,17 @@ public partial class LevelEditor : Node
                 }).ToArray();
             if (!supported.Any(entry => entry.Id == selectedCampaignId))
                 selectedCampaignId = supported.FirstOrDefault()?.Id;
+            if (authoringSection == LevelEditorSection.Missions &&
+                supported.Any(entry => entry.Id == AutoBattlerCampaignStore.CampaignId))
+                selectedCampaignId = AutoBattlerCampaignStore.CampaignId;
             foreach (Node child in campaignButtons.GetChildren())
             {
                 campaignButtons.RemoveChild(child);
                 child.QueueFree();
             }
-            campaignButtons.Visible = authoringSection != LevelEditorSection.FortressDefense;
+            campaignButtons.Visible = authoringSection == LevelEditorSection.Skirmishes;
             var tabs = new ButtonGroup();
-            foreach (var entry in supported)
+            foreach (var entry in campaignButtons.Visible ? supported : Array.Empty<CampaignDefinition>())
             {
                 string id = entry.Id;
                 var tab = Button(campaignButtons, entry.DisplayName, () =>
@@ -276,12 +279,17 @@ public partial class LevelEditor : Node
             startStatus.Text = "No supported campaigns are available.";
             return;
         }
-        LevelDefinition[] available = CampaignCatalog.OrderedLevels(selected);
+        var available = authoringSection == LevelEditorSection.Missions
+            ? catalog.OrderedMissions()
+            : CampaignCatalog.OrderedLevels(selected).Select(level => (Campaign: selected, Level: level)).ToArray();
+        var duplicateIds = available.GroupBy(entry => entry.Level.Id)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
         // Expand columns for larger campaigns so every saved level stays visible without scrolling.
         levelGrid.Columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(available.Length)), 3, 10);
-        foreach (var level in available)
+        foreach (var (owner, level) in available)
         {
-            var button = Button(levelGrid, level.Id, () => Open(level));
+            string label = duplicateIds.Contains(level.Id) ? $"{level.Id} · {owner.DisplayName}" : level.Id;
+            var button = Button(levelGrid, label, () => Open(level, owner.Id));
             button.TooltipText = level.MenuName == level.Id ? level.Id : $"{level.Id} · {level.MenuName}";
             button.CustomMinimumSize = new Vector2(0, 29);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -290,10 +298,11 @@ public partial class LevelEditor : Node
         startStatus.Text = available.Length == 0 ? "This campaign has no levels yet." : "";
     }
 
-    private void Open(LevelDefinition existing)
+    private void Open(LevelDefinition existing, string campaignId = null)
     {
-        if (selectedCampaignId == null) return;
-        var adapter = LevelEditorMode.Supported.Single(entry => entry.CampaignId == selectedCampaignId);
+        campaignId ??= selectedCampaignId;
+        if (campaignId == null) return;
+        var adapter = LevelEditorMode.Supported.Single(entry => entry.CampaignId == campaignId);
         if (dirty)
         {
             Confirm("Discard unsaved changes?", "Opening another map replaces this editing session.", () => OpenMap(adapter, existing));
