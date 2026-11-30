@@ -220,7 +220,7 @@ Use the optional `UseEnhancedDreadnaughtMesh` setting in UnitVisualConfig.tres (
 
 ### Circle and Square body swipe (MELEE-SWIPE1)
 
-The enhanced Circle and Square use a 35-degree total whole-body visual yaw sweep over their existing sword/hammer attack phase. Direction is chosen per attack using an independent cosmetic RNG; the existing arm animation remains intact. Apply the yaw only to the rendered MultiMesh basis and return to neutral at attack end. Do not rotate the authoritative combat facing or modify contact timing. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md).
+The enhanced Circle and Square use a 45-degree total whole-body visual yaw sweep over their existing sword/hammer attack phase. Direction is chosen per attack using an independent cosmetic RNG; the existing arm animation remains intact. Apply the yaw only to the rendered MultiMesh basis and return to neutral at attack end. Do not rotate the authoritative combat facing or modify contact timing. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md).
 
 ## Adding a live unit LOD mesh
 

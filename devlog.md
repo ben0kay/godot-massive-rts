@@ -1171,3 +1171,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UI-FX1: Added opt-in sci-fi frames, native button and slider styling, an Inspector config and a standalone showcase. Source reviewed; Godot .NET build and owner visual validation pending.
 
 - 2026-11-30 — PROC-UI2: Integrated the shared UI-FX1 glowing window, panel/preview frames, button states and slider grabbers into the procedural editor. Preserved generator logic, responsive layout and static fallback. Source reviewed; Godot visual/build validation pending.
+
+- 2026-11-30 — MELEE-SWIPE1 tuning: increased Circle/Square whole-body swipe from 35° to 45° total (±22.5°); timing, random direction, weapon animation and gameplay unchanged. Source review only.

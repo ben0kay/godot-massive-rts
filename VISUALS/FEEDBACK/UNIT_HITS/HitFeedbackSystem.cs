@@ -148,12 +148,12 @@ public sealed class HitFeedbackSystem
         ? Mathf.Clamp(1f - attackRemaining[id] / AttackDurationFor(type, recoilSeconds), 0f, 1f) : -1f;
 
     // =========================================================
-    // Wind up from rest, sweep 35 degrees across the target, then recover to the true facing.
+    // Wind up from rest, sweep 45 degrees across the target, then recover to the true facing.
     internal float BodySwipeYaw(int id, byte type)
     {
         float phase = AttackPhase(id, type);
         if (phase < 0f) return 0f;
-        const float halfArc = 0.30543262f; // 17.5 degrees, 35-degree total sweep.
+        const float halfArc = 0.39269908f; // 22.5 degrees, 45-degree total sweep.
         const float windup = .18f, contact = .50f;
         float angle = phase < windup ? -halfArc * Smooth(phase / windup)
             : phase < contact ? Mathf.Lerp(-halfArc, halfArc, Smooth((phase - windup) / (contact - windup)))

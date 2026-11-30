@@ -330,4 +330,4 @@ Additional relative reductions: Twin Rocket Launcher 1.0125 → 0.91125, Prism L
 
 ### MELEE-SWIPE1 — Circle and Square whole-body swipe
 
-Enhanced Circle and Square attack animation switches now also enable a randomized left/right 35-degree visual body sweep (17.5° each side) over the existing attack phase. The original arm animation, movement, damage, targeting and collision remain unchanged. Uses existing MultiMesh transforms and attack feedback; owner visual/FPS validation pending.
+Enhanced Circle and Square attack animation switches now also enable a randomized left/right 45-degree visual body sweep (22.5° each side) over the existing attack phase. The original arm animation, movement, damage, targeting and collision remain unchanged. Uses existing MultiMesh transforms and attack feedback; owner visual/FPS validation pending.
