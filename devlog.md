@@ -1010,3 +1010,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Test Clash time of day | Source implemented.** Added a live DEBUG day-to-night slider with independent light strengths and ambient fill (30% day and 6% night by default). Moved the compact panel above the camera controls. In-game layout and lighting validation pending.
 
 - 2026-11-29 — Increased Square Infantry cosmetic wreck lifetime from 30 to 90 seconds. Shared 1,024-wreck cap, oldest-first recycling, settlement, burial and sinking unchanged. Resource-only change; owner visual validation pending.
+
+- 2026-11-29 — Added a live Smooth Motion toggle to the Test Clash DEBUG panel, reusing the existing Benchmark interpolation setting and pose-history transition. Default remains enabled; ordinary battles and SIM60 unchanged. Source reviewed; owner runtime validation pending.

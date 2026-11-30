@@ -48,7 +48,7 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly HSlider cameraRotation = new() { MinValue = 0, MaxValue = 360, Step = 1, Value = 45,
 		SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 	private readonly Label cameraRotationValue = new() { Text = "45° (original diagonal)" };
-	public bool SmoothMotion => smoothMotion.ButtonPressed;
+	public bool SmoothMotion { get => smoothMotion.ButtonPressed; internal set => smoothMotion.ButtonPressed = value; }
 	internal event Action<bool, float, float, float> WeatherChanged;
 
 	private readonly OptionButton separationChoice = new();

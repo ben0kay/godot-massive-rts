@@ -82,6 +82,16 @@ public partial class BenchmarkArena
         classification.AddThemeFontSizeOverride("font_size", 13);
         sliders.AddChild(classification);
         classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
+        var smoothMotion = new CheckButton
+        {
+            Text = "Smooth Motion",
+            TooltipText = "Interpolate soldier positions and facing between simulation ticks. Disable to compare rendering CPU cost.",
+            ButtonPressed = panel.SmoothMotion,
+            FocusMode = Control.FocusModeEnum.None
+        };
+        smoothMotion.AddThemeFontSizeOverride("font_size", 13);
+        sliders.AddChild(smoothMotion);
+        smoothMotion.Toggled += enabled => panel.SmoothMotion = enabled;
 
         HSlider Slider(string label, float value, float maximum, string suffix, string tooltip, System.Action<float> update)
         {

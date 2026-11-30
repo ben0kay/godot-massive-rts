@@ -9,3 +9,5 @@ Open `UI/Editor/GameEditor.tscn` and press **F6** in Godot .NET.
 - **Save to Project** reviews and writes the selected unit's draft to its original `.tres`. The editor validates a staged resource before replacing the original and checks for external file changes. Save edits the working tree for review and commit in Git.
 
 The first pass covers units. The existing entity plugin still provides the defense and projectile resource tools.
+
+The Level Editor's **Test Clash** DEBUG panel includes a live **Smooth Motion** toggle. It starts enabled and controls the shared soldier pose interpolation setting without changing the simulation tick rate; normal Missions and Skirmishes retain their default settings.
