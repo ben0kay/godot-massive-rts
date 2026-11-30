@@ -1026,3 +1026,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Expanded shared deployment rectangle ghosts from a first-256 strip to up to 2,048 distributed slots, and added a centered live prospective unit count (approximate for sampled large rectangles). Placement rules and commit limits unchanged. Source reviewed; owner visual validation pending.
 
 - 2026-11-29 — PROJ-SMOKE2: Replaced the projectile-attached grey ribbon with independently drifting, expanding world-space smoke billows in one capped GPU-aged batch; retained faction light trails and projectile-size scaling. Source implemented; owner visual/FPS validation pending.
+
+- **2026-11-29 | Shared unit wreck finish | Source implemented.** Cosmetic and blocking ground-unit wrecks use the original unit armor shader and Hexagon charcoal tint, with powered surfaces disabled. Updated the visual authoring guide. In-game visual validation pending.

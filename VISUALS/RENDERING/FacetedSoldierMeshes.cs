@@ -60,8 +60,12 @@ public static class FacetedSoldierMeshes
     internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint) =>
         CreateStaticUnitMesh(unit, tint, wreck: false);
 
-    internal static Mesh CreateCosmeticWreck(UnitDefinition unit) =>
-        CreateStaticUnitMesh(unit, Colors.White, wreck: true);
+    private static readonly Color WreckTint = new("#343940");
+    private static ShaderMaterial maskedWreckArmor;
+    private static StandardMaterial3D legacyWreckArmor;
+
+    internal static Mesh CreateUnitWreck(UnitDefinition unit) =>
+        CreateStaticUnitMesh(unit, WreckTint, wreck: true);
 
     private static Mesh CreateStaticUnitMesh(UnitDefinition unit, Color tint, bool wreck)
     {
@@ -70,20 +74,23 @@ public static class FacetedSoldierMeshes
         UnitOutline outline = UnitOutline.FromDefinition(unit, size);
         bool twoToneArmor = UsesTwoToneArmor(unit.Id, outline, visuals);
         Material material;
-        var mount = wreck ? null : PrimaryMount(unit);
-        if (wreck) material = WreckMaterials.Unit;
+        var mount = PrimaryMount(unit);
+        if (wreck && mount == null)
+        {
+            material = twoToneArmor
+                ? (Material)(maskedWreckArmor ??= CreatePreviewArmor(WreckTint, true, wreck: true))
+                : (legacyWreckArmor ??= new StandardMaterial3D { AlbedoColor = WreckTint, VertexColorUseAsAlbedo = true,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded });
+        }
         else if (twoToneArmor || mount != null)
         {
-            var armor = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCracks.gdshader") };
-            armor.SetShaderParameter("show_fracture", false);
-            armor.SetShaderParameter("use_two_tone_armor", twoToneArmor);
+            var armor = CreatePreviewArmor(tint, twoToneArmor, wreck);
             if (mount != null)
             {
                 ConfigureTurret(armor, mount.Position * size, RoofMount(unit)?.Position * size);
                 armor.SetShaderParameter("turret_preview", true);
                 armor.SetShaderParameter("preview_turret_yaw", Mathf.DegToRad(mount.YawDegrees));
             }
-            armor.SetShaderParameter("armor_tint", tint);
             material = armor;
         }
         else
@@ -95,6 +102,16 @@ public static class FacetedSoldierMeshes
             visuals.UseEnhancedMeshes && unit.Id == RuntimeUnitCatalog.CircleId,
             visuals.UseEnhancedHexagonMesh && unit.Id == RuntimeUnitCatalog.HexagonId,
             unit, includeIndependent: true, twoToneArmor: twoToneArmor, enhancedTank: visuals.UseEnhancedTankMesh);
+    }
+
+    private static ShaderMaterial CreatePreviewArmor(Color tint, bool twoToneArmor, bool wreck)
+    {
+        var armor = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCracks.gdshader") };
+        armor.SetShaderParameter("show_fracture", false);
+        armor.SetShaderParameter("use_two_tone_armor", twoToneArmor);
+        armor.SetShaderParameter("armor_tint", tint);
+        armor.SetShaderParameter("wreck_finish", wreck);
+        return armor;
     }
 
     private static RocketMount PrimaryMount(UnitDefinition unit)

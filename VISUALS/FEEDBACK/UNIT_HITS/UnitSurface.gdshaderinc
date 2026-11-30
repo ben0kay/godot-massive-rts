@@ -1,6 +1,7 @@
 #include "res://VISUALS/RENDERING/UnitArmor.gdshaderinc"
 uniform bool show_fracture = true;
 uniform bool use_two_tone_armor = false;
+uniform bool wreck_finish = false;
 uniform bool infantry_attack = false;
 uniform bool infantry_walk = false;
 uniform bool square_heavy = false;
@@ -218,7 +219,12 @@ void fragment() {
         if (pattern < concealment) discard;
     }
     vec3 tint = COLOR.rgb * armor_tint.rgb;
-    ALBEDO = (use_two_tone_armor || UV.x > 8.5) ? unit_armor_albedo(tint, UV) : COLOR.rgb;
+    bool masked = use_two_tone_armor || UV.x > 8.5;
+    if (wreck_finish && shield_reactor_surface(UV)) {
+        ALBEDO = tint * 0.65;
+    } else {
+        ALBEDO = masked ? unit_armor_albedo(tint, UV) : (wreck_finish ? tint : COLOR.rgb);
+    }
     if (show_fracture && fracture >= 4.0 && fracture < 16.0 && upper_facet > 0.0) {
         float stage = floor(fracture / 4.0);
         float variant = mod(fracture, 4.0);
@@ -239,7 +245,7 @@ void fragment() {
     ALBEDO *= battlefield_surface_light;
     EMISSION = vec3(0.0);
 #endif
-    if (use_two_tone_armor || UV.x > 8.5) {
+    if (!wreck_finish && masked) {
         EMISSION += unit_armor_emission(tint, UV);
     }
 }

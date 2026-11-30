@@ -1,13 +1,11 @@
-// Caches the charcoal wreck material for each authored armor mask format.
+// Caches the charcoal material for structure wrecks.
 using Godot;
 
 namespace MassiveRts;
 
 internal static class WreckMaterials
 {
-    private static ShaderMaterial unit, structure;
-
-    internal static ShaderMaterial Unit => unit ??= Create(false);
+    private static ShaderMaterial structure;
     internal static ShaderMaterial Structure => structure ??= Create(true);
 
     private static ShaderMaterial Create(bool structureMasks)

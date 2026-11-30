@@ -240,7 +240,7 @@ internal sealed partial class WreckField : Node3D
     {
         var mesh = new MultiMesh
         {
-            Mesh = FacetedSoldierMeshes.CreatePlacementPreview(catalog.Definition(type), new Color("#343940")),
+            Mesh = FacetedSoldierMeshes.CreateUnitWreck(catalog.Definition(type)),
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             InstanceCount = Capacity, VisibleInstanceCount = 0
         };
