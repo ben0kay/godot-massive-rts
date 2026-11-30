@@ -43,3 +43,7 @@ The following are **not implemented or authorized by VISUALPASS1**. Each require
 - Subtle surface weathering and scratches: lightweight shared treatment, no per-unit texture generation.
 
 Keep faction identity and silhouette readable at isometric battle zoom. Avoid per-unit nodes, extra draw calls, unique material instances, dynamic lights and unbounded detail. Do not migrate the entire roster until the owner approves the experiment.
+
+## MELEE-SWIPE1 — Circle and Square body attack animation
+
+The enhanced Circle and Square now add a whole-body visual yaw sweep on each existing accepted attack, independently of the original sword/hammer arm animation. Wind up 17.5° to one side, sweep 35° to the other side and smoothly return to the actual facing over the existing 0.32 s Circle / 0.40 s Square attack animation. An independent cosmetic xorshift stream chooses the direction per attack; it never consumes combat RNG. Existing enhanced mesh and attack animation switches gate this behavior. The renderer changes only the existing instance basis: no new shader data, mesh batches or gameplay turn, range, timing, damage, targeting or collision changes. Owner visual/FPS validation pending.

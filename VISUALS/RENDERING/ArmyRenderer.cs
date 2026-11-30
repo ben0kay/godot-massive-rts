@@ -502,6 +502,18 @@ public partial class ArmyRenderer : Node3D
             float recovery = phase < 0f ? 1f : Mathf.Clamp(phase * Mathf.Max(.16f, recoilSeconds) / recoilSeconds, 0f, 1f);
             buffer[offset + 17] = turret.RecoilDistance * (1f - Mathf.SmoothStep(0f, 1f, recovery));
         }
+        // Circle/Square swing the whole rendered body; never write the offset into unit facing.
+        // Existing weapon motion, gait, lunge and hit feedback remain independent.
+        if ((animateCircleSword && type == RuntimeUnitCatalog.Circle) ||
+            (animateSquareAttack && type == RuntimeUnitCatalog.Square))
+        {
+            float swipe = units.HitFeedback?.BodySwipeYaw(id, type) ?? 0f;
+            if (swipe != 0f)
+            {
+                float c = Mathf.Cos(swipe), s = Mathf.Sin(swipe);
+                (cosine, sine) = (cosine * c - sine * s, sine * c + cosine * s);
+            }
+        }
         var x = new Vector3(cosine, 0f, -sine) * scale;
         var y = Vector3.Up * scale;
         var z = new Vector3(sine, 0f, cosine) * scale;

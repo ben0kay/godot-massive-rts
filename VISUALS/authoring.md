@@ -217,3 +217,7 @@ Enable **Leaves cosmetic wreck** under **Death & Wreckage** for pass-through rem
 ### Dreadnaught armored fortress
 
 Use the optional `UseEnhancedDreadnaughtMesh` setting in UnitVisualConfig.tres (default enabled in the shipped resource). Keep the pointed authoritative outline and existing independently aiming mount positions. The new shared hull mesh is primarily steel/charcoal, with wide continuous track belts, segmented side skirts, frontal faction panels and restrained trim. Four separate twin-minigun housings and one central long cannon use shared faceted weapon geometry in placement/wreck previews and live independently aimed meshes cached by faction and dimensions. The cannon's authored barrel length determines both the visible tip and actual launch point. No new combat nodes, guns, weapon timings or target selection paths. The old visual path is retained when the toggle is off. The existing Dreadnaught contact polygon and special fixed generic footprint remain distinct.
+
+### Circle and Square body swipe (MELEE-SWIPE1)
+
+The enhanced Circle and Square use a 35-degree total whole-body visual yaw sweep over their existing sword/hammer attack phase. Direction is chosen per attack using an independent cosmetic RNG; the existing arm animation remains intact. Apply the yaw only to the rendered MultiMesh basis and return to neutral at attack end. Do not rotate the authoritative combat facing or modify contact timing. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md).

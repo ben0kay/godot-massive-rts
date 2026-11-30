@@ -33,6 +33,9 @@ public sealed class HitFeedbackSystem
     internal bool IsHexagonStomp(int id) => hexagonStomp != null && attackRemaining[id] > 0f && hexagonStomp[id];
     internal bool ExtendCircleSword { get; set; }
     internal bool ExtendSquareAttack { get; set; }
+    // Visual-only direction, selected once per eligible attack without consuming combat RNG.
+    private bool[] reverseBodySwipe;
+    private uint bodySwipeRandom = 0xA341316Cu;
     private readonly float[] attackRemaining;
     private readonly int[] attackingIds;
     private int attackingCount;
@@ -78,6 +81,16 @@ public sealed class HitFeedbackSystem
         if (attackRemaining[id] <= 0f) attackingIds[attackingCount++] = id;
         attackRemaining[id] = AttackDurationFor(units.Type[id], units.Catalog.IndependentPrimary(units.Type[id])?.RecoilSeconds ?? 0f);
         if (hexagonStomp != null && units.Type[id] == RuntimeUnitCatalog.Hexagon) hexagonStomp[id] = stomp;
+        if ((ExtendCircleSword && units.Type[id] == RuntimeUnitCatalog.Circle) ||
+            (ExtendSquareAttack && units.Type[id] == RuntimeUnitCatalog.Square))
+        {
+            reverseBodySwipe ??= new bool[attackRemaining.Length];
+            // Independent xorshift stream: an approximately even choice for each actual attack.
+            bodySwipeRandom ^= bodySwipeRandom << 13;
+            bodySwipeRandom ^= bodySwipeRandom >> 17;
+            bodySwipeRandom ^= bodySwipeRandom << 5;
+            reverseBodySwipe[id] = (bodySwipeRandom & 1u) != 0u;
+        }
         return units.Dirty[id] = true;
     }
 
@@ -133,6 +146,20 @@ public sealed class HitFeedbackSystem
 
     internal float AttackPhase(int id, byte type, float recoilSeconds = 0f) => attackRemaining[id] > 0f
         ? Mathf.Clamp(1f - attackRemaining[id] / AttackDurationFor(type, recoilSeconds), 0f, 1f) : -1f;
+
+    // =========================================================
+    // Wind up from rest, sweep 35 degrees across the target, then recover to the true facing.
+    internal float BodySwipeYaw(int id, byte type)
+    {
+        float phase = AttackPhase(id, type);
+        if (phase < 0f) return 0f;
+        const float halfArc = 0.30543262f; // 17.5 degrees, 35-degree total sweep.
+        const float windup = .18f, contact = .50f;
+        float angle = phase < windup ? -halfArc * Smooth(phase / windup)
+            : phase < contact ? Mathf.Lerp(-halfArc, halfArc, Smooth((phase - windup) / (contact - windup)))
+            : halfArc * (1f - Smooth((phase - contact) / (1f - contact)));
+        return reverseBodySwipe != null && reverseBodySwipe[id] ? -angle : angle;
+    }
 
     public (float Flash, float Scale) Evaluate(int id, byte type = byte.MaxValue, bool pulseOnAttack = true, float recoilSeconds = 0f, float sizeTier = 1f,
         bool ranged = false)
