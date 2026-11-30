@@ -12,6 +12,9 @@ internal sealed partial class AirSquadronVisuals : Node3D
     private sealed class Batch
     {
         internal MultiMesh Mesh, Shadow;
+        internal MultiMeshInstance3D View;
+        internal Mesh Full;
+        internal Material FullMaterial;
         internal int Visible;
     }
 
@@ -21,19 +24,28 @@ internal sealed partial class AirSquadronVisuals : Node3D
     private readonly Vector3[] trailLeft, trailRight;
     private readonly int[] trailHeads, trailCounts;
     private float trailTimer;
+    private bool strategic;
+    private TerrainHeightField lastTerrain;
+    private readonly AirSquadron.Fighter[] liveFighters;
 
     internal AirSquadronVisuals(AirSquadron.Fighter[] fighters)
     {
+        liveFighters = fighters;
         int capacity = fighters.Length;
         var counts = new Dictionary<UnitDefinition, int>();
         foreach (var fighter in fighters) counts[fighter.Unit] = counts.GetValueOrDefault(fighter.Unit) + 1;
         var visualConfig = UnitVisualConfig.Load();
         foreach (var (unit, count) in counts)
+        {
+            var full = AircraftMesh(unit, visualConfig);
+            var material = AircraftMaterial(unit, visualConfig);
+            var mesh = MakeBatch(full, count, out var view, material: material);
             aircraft.Add(unit, new Batch
             {
-                Mesh = MakeBatch(AircraftMesh(unit, visualConfig), count, material: AircraftMaterial(unit, visualConfig)),
-                Shadow = MakeBatch(MakeWing(unit.CanBombGround, shadow: true), count, transparent: true)
+                Mesh = mesh, View = view, Full = full, FullMaterial = material,
+                Shadow = MakeBatch(MakeWing(unit.CanBombGround, shadow: true), count, out _, transparent: true)
             });
+        }
         int bomberCount = 0, vWingCount = 0;
         foreach (var (unit, count) in counts)
         {
@@ -59,14 +71,14 @@ internal sealed partial class AirSquadronVisuals : Node3D
         });
     }
 
-    private MultiMesh MakeBatch(Mesh mesh, int capacity, bool transparent = false, Material material = null)
+    private MultiMesh MakeBatch(Mesh mesh, int capacity, out MultiMeshInstance3D view, bool transparent = false, Material material = null)
     {
         var batch = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
             Mesh = mesh, InstanceCount = capacity
         };
-        AddChild(new MultiMeshInstance3D
+        view = new MultiMeshInstance3D
         {
             Multimesh = batch,
             MaterialOverride = material ?? new StandardMaterial3D
@@ -76,7 +88,8 @@ internal sealed partial class AirSquadronVisuals : Node3D
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+        };
+        AddChild(view);
         return batch;
     }
 
@@ -160,8 +173,25 @@ internal sealed partial class AirSquadronVisuals : Node3D
         }
     }
 
+    public override void _Process(double delta)
+    {
+        bool next = StrategicSymbols.Active(GetViewport());
+        if (next == strategic) return;
+        strategic = next;
+        if (strategic) exhaust?.SuspendRendering();
+        foreach (var (unit, batch) in aircraft)
+        {
+            batch.Mesh.Mesh = strategic ? StrategicSymbols.MeshFor(unit.CanBombGround
+                ? StrategicSymbols.Kind.Bomber : StrategicSymbols.Kind.Fighter) : batch.Full;
+            batch.View.MaterialOverride = strategic ? StrategicSymbols.Material : batch.FullMaterial;
+            batch.View.ExtraCullMargin = strategic ? 16f : 0f;
+        }
+        Sync(liveFighters, lastTerrain);
+    }
+
     internal void Sync(AirSquadron.Fighter[] fighters, TerrainHeightField terrain)
     {
+        lastTerrain = terrain;
         foreach (var batch in aircraft.Values) batch.Visible = 0;
         streaks.ClearSurfaces();
         bool drawing = false;
@@ -169,11 +199,16 @@ internal sealed partial class AirSquadronVisuals : Node3D
         {
             ref readonly var fighter = ref fighters[id];
             if (fighter.Health <= 0f && !fighter.Crashing) continue;
-            var basis = Pose(in fighter);
+            var basis = strategic ? new Basis(Vector3.Up, fighter.Heading) : Pose(in fighter);
             var position = fighter.Position;
             var batch = aircraft[fighter.Unit];
             batch.Mesh.SetInstanceTransform(batch.Visible, new Transform3D(basis, position));
             batch.Mesh.SetInstanceColor(batch.Visible, ArmyRenderer.FactionColor(fighter.Faction));
+            if (strategic)
+            {
+                batch.Visible++;
+                continue;
+            }
             float groundY = terrain?.At(position.X, position.Z) ?? 0f;
             var offset = GroundShadowMeshes.SceneryOffset(Mathf.Max(0f, position.Y - groundY));
             float shadowX = position.X + offset.X, shadowZ = position.Z + offset.Y;
@@ -216,8 +251,11 @@ internal sealed partial class AirSquadronVisuals : Node3D
         }
         if (drawing) streaks.SurfaceEnd();
         foreach (var batch in aircraft.Values)
-            batch.Mesh.VisibleInstanceCount = batch.Shadow.VisibleInstanceCount = batch.Visible;
-        exhaust?.Sync(fighters);
+        {
+            batch.Mesh.VisibleInstanceCount = batch.Visible;
+            batch.Shadow.VisibleInstanceCount = strategic ? 0 : batch.Visible;
+        }
+        if (!strategic) exhaust?.Sync(fighters);
 
         void Line(Vector3 start, Vector3 end, Color color, float startAlpha, float endAlpha)
         {

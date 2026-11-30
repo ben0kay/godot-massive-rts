@@ -27,6 +27,28 @@ public partial class IsometricCamera : Camera3D
 
     public float MaximumZoomSize { get; set; } = 2000f;
     public bool MapOverviewEnabled { get; set; }
+    internal bool StrategicZoomEnabled { get; set; }
+    internal float StrategicMapSize { get; set; }
+    internal bool StrategicOverhead { get; private set; }
+    internal float CurrentPitch { get; private set; }
+    internal bool StrategicIcons => StrategicOverhead && !FreeRoam && (StrategicViewSettings.Representation == StrategicRepresentation.Icons ||
+        StrategicViewSettings.Representation == StrategicRepresentation.Automatic && StrategicViewSettings.Current.EnableStrategicIcons);
+
+    private float StrategicBlend()
+    {
+        if (!StrategicZoomEnabled || TopDown || StrategicViewSettings.Camera == StrategicCameraMode.Angled) return 0f;
+        if (StrategicViewSettings.Camera == StrategicCameraMode.Overhead) return 1f;
+        if (!StrategicViewSettings.Current.EnableAutomaticOverhead) return 0f;
+        var viewport = GetViewport().GetVisibleRect().Size;
+        float aspect = viewport.Y > 0f ? viewport.X / viewport.Y : 1f;
+        float shortAxis = Mathf.Max(.1f, Mathf.Min(1f, (int)KeepAspect == 0 ? 1f / Mathf.Max(.1f, aspect) : aspect));
+        float framing = StrategicMapSize > 0f ? StrategicMapSize / shortAxis : MaximumZoomSize * .65f;
+        var settings = StrategicViewSettings.Current;
+        float endScale = Mathf.Max(.1f, settings.EndMapScale);
+        float end = Mathf.Clamp(framing * endScale, MinimumZoomSize + 2f, Mathf.Max(MinimumZoomSize + 2f, MaximumZoomSize));
+        float start = Mathf.Clamp(end * Mathf.Clamp(settings.StartMapScale / endScale, .05f, .96f), MinimumZoomSize, end - 1f);
+        return Mathf.SmoothStep(start, end, Size);
+    }
     public bool ArrowsAlwaysPan { get; set; }
     public bool TopDown { get; set; }
     public bool SuspendPanWhileEditingText { get; set; }
@@ -74,6 +96,7 @@ public partial class IsometricCamera : Camera3D
         velocity = Vector3.Zero;
         if (enabled)
         {
+            StrategicOverhead = false;
             float distance = Size * 0.5f / Mathf.Tan(Mathf.DegToRad(Fov * 0.5f));
             Position = focus + Basis.Z * distance;
             Projection = ProjectionType.Perspective;
@@ -204,30 +227,41 @@ public partial class IsometricCamera : Camera3D
         velocity = velocity.Lerp(desired, 1 - Mathf.Exp(-10 * dt)); focus += velocity * dt;
         float nextSize = Mathf.Lerp(Size, targetSize, 1 - Mathf.Exp(-10 * dt));
         if (Mathf.IsEqualApprox(nextSize, targetSize)) nextSize = targetSize;
+        // Compare both rays against the same horizontal plane, including the tilt change.
+        Reposition();
         if (zoomCursor is Vector2 cursor && nextSize != Size)
         {
-            // Orthographic rays are parallel. Compensate the zoom-induced ray shift
-            // on the XZ plane; this preserves the screen anchor at any terrain height
-            // without raycasting terrain or changing the camera's focus height.
-            Vector3 before = ProjectRayOrigin(cursor);
-            Vector3 direction = ProjectRayNormal(cursor);
+            Vector3 before = GroundAnchor(cursor);
             Size = nextSize;
-            Vector3 shift = before - ProjectRayOrigin(cursor);
-            if (Mathf.Abs(direction.Y) > .0001f)
-            {
-                shift -= direction * (shift.Y / direction.Y);
-                focus += new Vector3(shift.X, 0f, shift.Z);
-            }
+            Reposition();
+            focus += before - GroundAnchor(cursor);
+            Reposition();
         }
-        else Size = nextSize;
+        else if (nextSize != Size)
+        {
+            Size = nextSize;
+            Reposition();
+        }
         if (Size == targetSize) zoomCursor = null;
-        Reposition();
     }
+
+    private Vector3 GroundAnchor(Vector2 cursor)
+    {
+        Vector3 origin = ProjectRayOrigin(cursor);
+        Vector3 direction = ProjectRayNormal(cursor);
+        return origin + direction * ((focus.Y - origin.Y) / direction.Y);
+    }
+
     private void Reposition()
     {
-        // Move the camera back at overview scales so the near side of the map stays in front of it.
+        float blend = StrategicBlend();
         float distanceScale = MapOverviewEnabled ? Mathf.Max(1f, Size / 1500f) : 1f;
-        Position = focus + (TopDown ? Vector3.Up * orbitOffset.Length() : orbitOffset) * distanceScale;
-        LookAt(focus, TopDown ? -screenBack : Vector3.Up);
+        CurrentPitch = TopDown ? 90f : Mathf.Lerp(tiltDegrees, 90f, blend);
+        StrategicOverhead = StrategicZoomEnabled && !TopDown && (StrategicOverhead ? blend >= .975f : blend >= .999f);
+        float radians = Mathf.DegToRad(CurrentPitch);
+        Vector3 offset = blend == 0f && !TopDown ? orbitOffset :
+            orbitOffset.Length() * (screenBack * Mathf.Cos(radians) + Vector3.Up * Mathf.Sin(radians));
+        Position = focus + offset * distanceScale;
+        LookAt(focus, -screenBack);
     }
 }

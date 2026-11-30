@@ -167,7 +167,8 @@ public partial class CommandSandbox : Node3D
         TreeExiting += BattlefieldLighting.Reset;
         float halfWidth = MapSize * 0.5f;
         UpdateGroundBounds();
-        var camera = new IsometricCamera { MaximumZoomSize = halfWidth * 3f, MapOverviewEnabled = true };
+        var camera = new IsometricCamera { MaximumZoomSize = halfWidth * 3f, MapOverviewEnabled = true,
+            StrategicZoomEnabled = true, StrategicMapSize = MapSize };
         AddChild(camera);
         camera.MakeCurrent();
         FrameOpening(camera);

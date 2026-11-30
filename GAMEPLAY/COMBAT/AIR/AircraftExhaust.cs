@@ -86,6 +86,14 @@ internal sealed class AircraftExhaust
         }
     }
 
+    // Keep aging existing smoke, but keep both decorative batches out of the overhead pass.
+    internal void SuspendRendering()
+    {
+        if (flames != null) flames.VisibleInstanceCount = 0;
+        if (smoke != null) smoke.VisibleInstanceCount = 0;
+        smokeDirty = true;
+    }
+
     internal void Sync(AirSquadron.Fighter[] fighters)
     {
         if (flames!=null)

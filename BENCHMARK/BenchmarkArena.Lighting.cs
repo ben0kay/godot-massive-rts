@@ -108,6 +108,7 @@ public partial class BenchmarkArena
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);
         BenchmarkPanel.AddUnitLodControls(rendering);
+        BenchmarkPanel.AddStrategicViewControls(rendering);
         var classification = new CheckButton
         {
             Text = "Damage types", TooltipText = "Toggle the damage classification system.",

@@ -156,7 +156,8 @@ public partial class BenchmarkArena : Node3D
         flatGround = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(5000, 5000),
             Material = benchmarkGround } };
         AddChild(flatGround);
-        camera = new IsometricCamera(); AddChild(camera); camera.Current = true;
+        camera = new IsometricCamera { StrategicZoomEnabled = true, MapOverviewEnabled = true };
+        AddChild(camera); camera.Current = true;
         var authoredBuildings = GD.Load<BuildingCatalog>(BuildingCatalogPath);
         if (HasCitadelObjective)
         {
@@ -801,6 +802,7 @@ public partial class BenchmarkArena : Node3D
         if (!spawning && offenseCitadel != null && !offenseBattleEnded) TryFinishOffense();
         if (!paused) weather.Advance((float)delta);
         weather.Lightning.Advance((float)delta, paused);
+        camera.StrategicMapSize = BattleBoundary * 2f;
         units?.Forest?.UpdateVisibility(units, (float)delta);
         if (obstacles != null) obstacles.ProfileQueries = panel.ProfileObstacles;
         if (navigation != null)
@@ -1332,7 +1334,7 @@ public partial class BenchmarkArena : Node3D
         string forestStats = units?.ForestCrushing is { } forest
             ? $"Forest · {forest.Pending:N0} queued · {forest.Cleared:N0} cleared · {forest.Falling:N0} falling · {forest.Fallen:N0} fallen · {forest.Refreshes:N0} refreshes\n"
             : "";
-        panel.CpuMetrics.Text = (armyRenderer?.MeshLodStats ?? "") + (armyRenderer?.EffectLodStats ?? "") + shieldStats + (autoBattlerForest?.RenderStats ?? "") + (autoBattlerPaint?.SceneryStats ?? "") + forestStats +
+        panel.CpuMetrics.Text = $"Strategic view · pitch {camera.CurrentPitch:F1}° · zoom {camera.Size:F0} · {(camera.StrategicIcons ? "icons" : camera.StrategicOverhead ? "overhead 3D" : "3D")} · {armyRenderer?.StrategicIconCount ?? 0:N0} ground icons\n" + (armyRenderer?.MeshLodStats ?? "") + (armyRenderer?.EffectLodStats ?? "") + shieldStats + (autoBattlerForest?.RenderStats ?? "") + (autoBattlerPaint?.SceneryStats ?? "") + forestStats +
             $"Simulation rate  {achievedRate:F1} / {1f / Config.TickSeconds:F0} Hz\nSimulation / tick  {costPerTick}\nWorst tick  {worstTickMs:F2} ms\nSeparation / tick  {separationPerTick}\n" +
             $"Ticks / frame  {measuredTicks / divisor:F2} · peak {maxTicksInFrame}\nSkipped ticks  {skippedSteps:N0}\n\n" +
             $"CPU time / rendered frame (ms)\nSimulation  {simulationMs / divisor:F3}\nMovement  {movementMs / divisor:F3}\n" +

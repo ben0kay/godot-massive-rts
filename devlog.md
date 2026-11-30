@@ -1165,3 +1165,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UNIT-LOD1: Added type-wide adaptive unit mesh LOD and standard Tank reference meshes. Owner visual and FPS validation pending.
 
 - 2026-11-30 — UNIT-LOD2: Added independent adaptive cosmetic quality and opted Standard Tank casing emission into Reduced/Minimal suppression. Owner validation pending.
+
+- 2026-11-30 — STRATEGIC-VIEW1/2: Added reversible automatic overhead tilt and batched strategic battlefield symbols. Owner visual and performance validation pending.

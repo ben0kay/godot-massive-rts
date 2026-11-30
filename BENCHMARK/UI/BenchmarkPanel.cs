@@ -432,6 +432,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		AddForestRenderingControls(renderingControls, () => GetPaint?.Invoke()?.Forest);
 		AddSceneryRenderingControls(renderingControls, GetPaint);
 		AddUnitLodControls(renderingControls);
+		AddStrategicViewControls(renderingControls);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
@@ -632,6 +633,33 @@ public partial class BenchmarkPanel : CanvasLayer
 	// =========================================================
 	// Left sections have colored headers and an inset body; right diagnostics stay unchanged.
 	// =========================================================
+	internal static void AddStrategicViewControls(VBoxContainer parent)
+	{
+		var section = Section(parent, "Strategic View", false, out _);
+		var camera = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+		foreach (var name in new[] { "Automatic", "Force Angled", "Force Overhead" }) camera.AddItem(name);
+		Field(section, "Camera", camera);
+		camera.ItemSelected += index => StrategicViewSettings.Camera = (StrategicCameraMode)index;
+		var representation = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+		foreach (var name in new[] { "Automatic", "Force 3D", "Force Icons" }) representation.AddItem(name);
+		Field(section, "Representation", representation);
+		representation.ItemSelected += index => StrategicViewSettings.Representation = (StrategicRepresentation)index;
+		var start = LabeledSlider(section, "Tilt starts (% of map)", 200, StrategicViewSettings.Current.StartMapScale * 100f, 1, "%");
+		var end = LabeledSlider(section, "Overhead (% of map)", 200, StrategicViewSettings.Current.EndMapScale * 100f, 1, "%");
+		start.MinValue = end.MinValue = 10;
+		start.ValueChanged += value => StrategicViewSettings.Current.StartMapScale = (float)value / 100f;
+		end.ValueChanged += value => StrategicViewSettings.Current.EndMapScale = (float)value / 100f;
+		void Refresh()
+		{
+			camera.Select((int)StrategicViewSettings.Camera);
+			representation.Select((int)StrategicViewSettings.Representation);
+			start.SetValueNoSignal(StrategicViewSettings.Current.StartMapScale * 100f);
+			end.SetValueNoSignal(StrategicViewSettings.Current.EndMapScale * 100f);
+		}
+		section.VisibilityChanged += () => { if (section.IsVisibleInTree()) Refresh(); };
+		Refresh();
+	}
+
 	internal static void AddUnitLodControls(VBoxContainer parent)
 	{
 		var section = Section(parent, "Unit Mesh LOD", false, out _);

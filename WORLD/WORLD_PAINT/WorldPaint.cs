@@ -452,6 +452,8 @@ public partial class WorldPaint : Node3D
 
     // =========================================================
     // Use the viewport camera's actual smoothed size, including manual overhead views.
+    private bool strategicScenery;
+
     private void UpdateSceneryLod()
     {
         if (Forest == null && rockGroups.Count == 0) return;
@@ -462,11 +464,14 @@ public partial class WorldPaint : Node3D
         var treeTier = settings.Select(SceneryLodSettings.Trees, Forest?.Tier ?? SceneryTier.Full,
             pixelsPerUnit * settings.TreeReferenceSize, overhead);
         var nextRock = settings.Select(SceneryLodSettings.Rocks, rockTier, pixelsPerUnit * settings.RockReferenceSize, false);
-        bool treesChanged = Forest != null && Forest.Tier != treeTier;
+        bool strategic = camera is IsometricCamera { StrategicIcons: true };
+        if (strategic) treeTier = nextRock = SceneryTier.Flat;
+        bool treesChanged = Forest != null && (Forest.Tier != treeTier || strategic != strategicScenery);
+        strategicScenery = strategic;
         bool rocksChanged = rockGroups.Count != 0 && rockTier != nextRock;
         if (!treesChanged && !rocksChanged) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (treesChanged) Forest.SetTier(treeTier);
+        if (treesChanged) Forest.SetTier(treeTier, strategic);
         if (rocksChanged)
         {
             rockTier = nextRock;

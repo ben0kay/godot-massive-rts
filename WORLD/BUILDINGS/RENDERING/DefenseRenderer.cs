@@ -132,6 +132,49 @@ public partial class DefenseRenderer : Node3D
         return surface.Commit();
     }
 
+    private readonly System.Collections.Generic.List<MultiMeshInstance3D> modelViews = new();
+    private readonly Transform3D[] strategicPoses = new Transform3D[DeploymentLayout.MaxBuildings];
+    private readonly Color[] strategicColors = new Color[DeploymentLayout.MaxBuildings];
+    private MultiMesh strategicMarkers;
+    private MultiMeshInstance3D strategicView;
+    private bool strategic;
+    private int markerCount;
+
+    public override void _Process(double delta)
+    {
+        bool next = StrategicSymbols.Active(GetViewport());
+        if (strategic == next) return;
+        strategic = next;
+        foreach (var view in modelViews) view.Visible = !strategic;
+        if (strategic && strategicMarkers == null)
+        {
+            strategicMarkers = new MultiMesh
+            {
+                Mesh = StrategicSymbols.MeshFor(StrategicSymbols.Kind.Structure),
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
+                InstanceCount = strategicPoses.Length, VisibleInstanceCount = 0
+            };
+            strategicView = new MultiMeshInstance3D
+            {
+                Multimesh = strategicMarkers, ExtraCullMargin = 16f,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            AddChild(strategicView);
+        }
+        if (strategicView == null) return;
+        strategicView.Visible = strategic;
+        if (!strategic) return;
+        for (int i = 0; i < markerCount; i++) WriteStrategicMarker(i);
+        strategicMarkers.VisibleInstanceCount = markerCount;
+    }
+
+    private void WriteStrategicMarker(int index)
+    {
+        var transform = strategicPoses[index];
+        strategicMarkers.SetInstanceTransform(index, transform.Basis.X == Vector3.Zero ? Hidden : transform);
+        strategicMarkers.SetInstanceColor(index, strategicColors[index]);
+    }
+
     private MultiMesh Batch(Mesh mesh, int capacity, Material material = null, bool useCustomData = false)
     {
         var batch = new MultiMesh
@@ -139,10 +182,14 @@ public partial class DefenseRenderer : Node3D
             Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
             UseCustomData = useCustomData, InstanceCount = capacity
         };
-        AddChild(new MultiMeshInstance3D
+        bool model = mesh != BeamMesh && mesh != BeamGlowMesh && mesh != FlashMesh;
+        var view = new MultiMeshInstance3D
         {
-            Multimesh = batch, MaterialOverride = material ?? LitTowerMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+            Multimesh = batch, MaterialOverride = material ?? LitTowerMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = !strategic || !model
+        };
+        if (model) modelViews.Add(view);
+        AddChild(view);
         return batch;
     }
 
@@ -150,6 +197,9 @@ public partial class DefenseRenderer : Node3D
     public void Initialize(IReadOnlyList<BuildingPlacement> placements, RuntimeBuildingCatalog catalog, float height, bool battle, TerrainHeightField terrain = null)
     {
         InitializeBatches();
+        markerCount = 0;
+        System.Array.Fill(strategicPoses, Hidden);
+        if (strategicMarkers != null) strategicMarkers.VisibleInstanceCount = 0;
         liveGroundFlashes = 0;
         beamGround?.Clear();
         if (groundFlashes != null) groundFlashes.VisibleInstanceCount = 0;
@@ -180,7 +230,7 @@ public partial class DefenseRenderer : Node3D
                 catalog[placement.Type].ProjectileType >= 0, catalog[placement.Type].ShieldEmitter.Enabled,
                 catalog[placement.Type].ShieldEmitter.Radius, catalog[placement.Type].Id == PrefabShelterMeshes.Id,
                 catalog[placement.Type].Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id),
-                mine: catalog[placement.Type].ProximityMine, concealMine: battle);
+                mine: catalog[placement.Type].ProximityMine, concealMine: battle, objective: catalog[placement.Type].Id == "citadel");
         }
         if (battle)
         {
@@ -206,7 +256,21 @@ public partial class DefenseRenderer : Node3D
 
     internal void ShowTower(int index, ObstacleRectangle area, byte faction, float height, float ground = 0f,
         bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, bool minigun = false, int antiAir = 0,
-        bool mine = false, bool concealMine = false)
+        bool mine = false, bool concealMine = false, bool objective = false)
+    {
+        ShowTowerModel(index, area, faction, height, ground, rocket, shield, shieldRadius, shelter, minigun, antiAir, mine, concealMine);
+        if (mine) return;
+        strategicPoses[index] = new Transform3D(objective ? Basis.Identity.Scaled(Vector3.One * 1.65f) : Basis.Identity,
+            Pivot(area, height) + Vector3.Up * ground);
+        strategicColors[index] = ArmyRenderer.FactionColor(faction).Lightened(.25f);
+        markerCount = Mathf.Max(markerCount, index + 1);
+        if (!strategic || strategicMarkers == null) return;
+        WriteStrategicMarker(index);
+        strategicMarkers.VisibleInstanceCount = markerCount;
+    }
+
+    private void ShowTowerModel(int index, ObstacleRectangle area, byte faction, float height, float ground,
+        bool rocket, bool shield, float shieldRadius, bool shelter, bool minigun, int antiAir, bool mine, bool concealMine)
     {
         crackStages[index] = 0;
         railChargeSteps[index] = 16;
@@ -533,6 +597,8 @@ public partial class DefenseRenderer : Node3D
 
     internal void HideTower(int index)
     {
+        strategicPoses[index] = Hidden;
+        if (strategic && strategicMarkers != null) WriteStrategicMarker(index);
         mineMarkers?.SetInstanceTransform(index, Hidden);
         var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
         HideShelter(index);

@@ -70,15 +70,17 @@ internal sealed class ForestCover
 
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
     private readonly Mesh trunkMesh, crownMesh, shadowMesh;
-    private Mesh simplifiedCrown, flatCrown;
+    private Mesh simplifiedCrown, flatCrown, overheadCrown;
+    private bool overhead;
     internal SceneryTier Tier { get; private set; }
     internal int ActiveTreeBatches => batches.Count * (Tier == SceneryTier.Full ? 3 : 1);
 
     // =========================================================
     // Share the existing instance buffers, animation state and winter material at all tiers.
-    internal void SetTier(SceneryTier tier)
+    internal void SetTier(SceneryTier tier, bool strategic = false)
     {
-        if (Tier == tier) return;
+        if (Tier == tier && overhead == strategic) return;
+        overhead = strategic;
         Tier = tier;
         foreach (var batch in batches.Values) ApplyTier(batch);
     }
@@ -90,9 +92,33 @@ internal sealed class ForestCover
         batch.Crowns.Multimesh.Mesh = Tier switch
         {
             SceneryTier.Simplified => simplifiedCrown ??= PineCrown(crownMaterial, simplified: true),
-            SceneryTier.Flat => flatCrown ??= FlatPine(crownMaterial),
+            SceneryTier.Flat => overhead ? (overheadCrown ??= OverheadPine(crownMaterial)) : (flatCrown ??= FlatPine(crownMaterial)),
             _ => crownMesh
         };
+    }
+
+    private static Mesh OverheadPine(Material material)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        for (int edge = 0; edge < 6; edge++)
+        {
+            surface.SetNormal(Vector3.Up);
+            surface.SetColor(Colors.White);
+            surface.SetUV(new Vector2(1f, .5f));
+            surface.AddVertex(Vector3.Up * .1f);
+            Rim(edge);
+            Rim(edge + 1);
+        }
+        return surface.Commit();
+
+        void Rim(int edge)
+        {
+            float angle = edge * Mathf.Tau / 6f;
+            surface.SetUV(new Vector2(0f, edge / 6f));
+            surface.AddVertex(new Vector3(Mathf.Cos(angle), .1f, Mathf.Sin(angle)) * CrownRadius);
+        }
     }
 
     private static Mesh FlatPine(Material material)

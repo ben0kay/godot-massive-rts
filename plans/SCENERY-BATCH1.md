@@ -284,7 +284,7 @@ Commit and push to main.
 
 Adaptive batching reduces unnecessary off-screen submissions; LOD reduces visible geometry complexity. Measure each milestone independently. No performance gains are guaranteed until profiled on representative maps.
 
-## STRATEGIC-VIEW — Automatic strategic zoom (owner-approved direction, planned)
+## STRATEGIC-VIEW — Automatic strategic zoom
 
 The owner wants the same real-time battle to transition from the normal angled 3D view to a massive, effectively 2D overhead tactical map at extreme zoom out. Zooming back in restores the angled 3D battlefield automatically. The strategic view is not a separate scene, minimap, game mode or auto-resolve system.
 
@@ -300,7 +300,7 @@ Both camera and render transitions must reverse naturally when zooming back in. 
 
 ### STRATEGIC-VIEW1 — Automatic top-down camera transition
 
-**Status:** Planned; implement only when explicitly requested. This camera-only pass can be tested without waiting for LOD or icon assets.
+**Status:** Source implemented; awaiting owner validation. Force 3D isolates the camera pass for testing.
 
 Read AGENTS.md and its mandatory documents. Inspect VISUALS/CAMERA/IsometricCamera.cs, existing camera configuration, map framing, projection/picking, tactical selection overlays and movement commands, Level Editor camera controls, Benchmark and playable battlefield camera initialization.
 
@@ -319,7 +319,7 @@ Acceptance: scroll out/in repeatedly on small and large maps, confirm smooth rev
 
 ### STRATEGIC-VIEW2 — Batched strategic icon and scenery presentation
 
-**Status:** Planned; depends on STRATEGIC-VIEW1's stable presentation state. Implement independently of adaptive batching and intermediate 3D LOD where practical; reuse those systems when available.
+**Status:** Source implemented for ground armies, aircraft, painted forests and rocks, and tower/objective batches; awaiting owner validation. Existing terrain, essential effects and reserve entry clipping remain in place.
 
 At the strategic zoom threshold, replace the detailed 3D visual representation rather than merely drawing icons on top of it.
 

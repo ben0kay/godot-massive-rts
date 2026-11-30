@@ -17,6 +17,36 @@ public partial class ArmyRenderer : Node3D
     private Mesh shadowMesh;
     private Mesh[] batchShapes;
     private Mesh[] activeBatchShapes;
+    private bool strategic;
+    internal int StrategicIconCount => strategic ? InstanceCount : 0;
+
+    private Mesh DisplayMesh(int type) => strategic
+        ? StrategicSymbols.MeshFor(StrategicSymbols.For(units.Catalog[type])) : activeBatchShapes[type];
+
+    // Swap only the mesh and material on the existing packed batches.
+    private void UpdateStrategicView()
+    {
+        if (batches == null) return;
+        // Reserve-entry batches keep their authored clipping material until entry completes.
+        bool next = batchMaterialOverride == null && StrategicSymbols.Active(GetViewport());
+        if (strategic == next) return;
+        strategic = next;
+        for (int batch = 0; batch < batches.Length; batch++)
+        {
+            if (batches[batch] == null) continue;
+            batches[batch].Mesh = DisplayMesh(batch % typeCount);
+            ApplyBatchLighting(batch);
+            if (shadowBatches?[batch] is not { } shadow) continue;
+            shadow.Visible = shadowsEnabled && !strategic;
+            if (!shadow.Visible) continue;
+            for (int slot = 0; slot < counts[batch]; slot++)
+            {
+                Vector3 position = GroundPose(members[batch][slot]);
+                WriteShadow(batch, slot, position, units.InDenseForest(position));
+            }
+            UploadShadows(batch);
+        }
+    }
     private readonly System.Collections.Generic.List<MeshLod> meshLods = new();
     private UnitVisualConfig lodConfig;
     private UnitEffectLod effectLod;
@@ -63,7 +93,11 @@ public partial class ArmyRenderer : Node3D
     }
 
     // Changing a MultiMesh's mesh preserves its allocated instance data and format.
-    public override void _Process(double delta) => UpdateVisualLod();
+    public override void _Process(double delta)
+    {
+        UpdateStrategicView();
+        UpdateVisualLod();
+    }
 
     private void UpdateVisualLod()
     {
@@ -79,6 +113,7 @@ public partial class ArmyRenderer : Node3D
             entry.Effective = effective;
             Mesh mesh = entry.Assets.Resolve(effective, batchShapes[entry.Type]);
             activeBatchShapes[entry.Type] = mesh;
+            if (strategic) continue;
             for (int batch = entry.Type; batch < batches.Length; batch += typeCount)
                 if (batches[batch] != null) batches[batch].Mesh = mesh;
         }
@@ -235,9 +270,10 @@ public partial class ArmyRenderer : Node3D
             if (UnitLodMeshes.For(state.Catalog[type], shapes[type]) is { } assets)
                 meshLods.Add(new MeshLod { Type = type, Assets = assets });
         effectLod = units.EffectLod ??= new UnitEffectLod(state.Catalog, visuals);
-        SetProcess(meshLods.Count != 0 || effectLod.HasRules);
-        UpdateVisualLod();
         batchMaterialOverride = materialOverride;
+        SetProcess(true);
+        UpdateStrategicView();
+        UpdateVisualLod();
         ConfigureGroundAuras();
         for (int b = 0; b < batchCount; b++)
             if (capacities[b] > 0) AllocateBatch(b, capacities[b]);
@@ -255,7 +291,7 @@ public partial class ArmyRenderer : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true, UseCustomData = batchStrides[batch] == InfantryWalkStride,
-                Mesh = activeBatchShapes[batch % typeCount]
+                Mesh = DisplayMesh(batch % typeCount)
             };
             batches[batch] = mesh;
             changedSlots[batch] = new int[SparseUpdateLimit];
@@ -298,8 +334,10 @@ public partial class ArmyRenderer : Node3D
     private void ApplyBatchLighting(int batch)
     {
         var view = unitViews[batch];
-        view.MaterialOverride = lightingMaterials?[batch % typeCount] ?? batchMaterialOverride;
-        view.CastShadow = castUnitShadows ? GeometryInstance3D.ShadowCastingSetting.On :
+        view.MaterialOverride = strategic ? StrategicSymbols.GroundMaterial(batchStrides[batch] == InfantryWalkStride)
+            : lightingMaterials?[batch % typeCount] ?? batchMaterialOverride;
+        view.ExtraCullMargin = strategic ? 16f : 0f;
+        view.CastShadow = castUnitShadows && !strategic ? GeometryInstance3D.ShadowCastingSetting.On :
             GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
@@ -309,7 +347,7 @@ public partial class ArmyRenderer : Node3D
         var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = shadowMesh };
         shadowBatches[batch] = new MultiMeshInstance3D
         {
-            Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = !strategic
         };
         AddChild(shadowBatches[batch]);
     }
@@ -509,7 +547,7 @@ public partial class ArmyRenderer : Node3D
         Vector3 position = GroundPose(id);
         Vector3 ground = position;
         bool concealed = units.InDenseForest(position);
-        if (shadowsEnabled) WriteShadow(batch, slot, position, concealed);
+        if (shadowsEnabled && !strategic) WriteShadow(batch, slot, position, concealed);
         int stride = batchStrides[batch];
         int offset = slot * stride;
         float[] buffer = buffers[batch];
@@ -690,7 +728,7 @@ public partial class ArmyRenderer : Node3D
             }
         }
         if (mesh.VisibleInstanceCount != visible) mesh.VisibleInstanceCount = visible;
-        if (shadowsEnabled && (changed > 0 || shadowBatches[batch].Multimesh.VisibleInstanceCount != visible))
+        if (shadowsEnabled && !strategic && (changed > 0 || shadowBatches[batch].Multimesh.VisibleInstanceCount != visible))
             UploadShadows(batch, changed);
         changeCounts[batch] = 0;
     }
