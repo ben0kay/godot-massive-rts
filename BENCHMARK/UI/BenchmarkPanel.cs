@@ -471,10 +471,10 @@ public partial class BenchmarkPanel : CanvasLayer
 
 		var display = Section(column, "Display and controls", false, out _);
 		display.AddChild(smoothMotion);
-        var classification = new CheckButton { Text = "Damage classification system",
-            ButtonPressed = DamageRules.DamageClassificationEnabled };
-        display.AddChild(classification);
-        classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
+		var classification = new CheckButton { Text = "Damage classification system",
+			ButtonPressed = DamageRules.DamageClassificationEnabled };
+		display.AddChild(classification);
+		classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
 		display.AddChild(DeathEffects);
 		var splatLifetime = LabeledSlider(display, "Splat lifetime", 60, InitialSplatLifetime, 0.1, " s", min: 1);
 		var splatFade = LabeledSlider(display, "Splat fade duration", Math.Min(10, splatLifetime.Value),
