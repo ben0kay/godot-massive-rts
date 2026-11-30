@@ -9,6 +9,7 @@ CreditPrice = 28
 DamageType = "Melee"
 BattleRating = 230
 DisplayName = "H Breacher"
+Tags = 82
 Role = "Twin-ram melee siege"
 Shape = 7
 Width = 0.91

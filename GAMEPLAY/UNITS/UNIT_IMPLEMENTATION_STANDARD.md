@@ -77,9 +77,9 @@ Create a PascalCase file in DEFINITIONS/ with a unique stable snake_case Id, hum
 
 ### Unit tags
 
-Use **Unit Tags** in the in-game Entity Editor to assign independent checkboxes to a ground or aircraft definition, then choose **Save to Project**. Assigned tags appear under the mesh preview in category colours. Unit Class contains Infantry, Vehicle, Tank and Aircraft. Combat Style contains Melee and Ranged. Utility contains Fighter and Support.
+Use **Unit Tags** in the in-game Entity Editor to assign independent checkboxes to a ground or aircraft definition, then choose **Save to Project**. Assigned tags appear under the mesh preview in category colours. Unit Class contains Infantry, Vehicle, Tank and Aircraft. Combat Style contains Melee and Ranged. Utility contains Fighter, Support and Anti-Air.
 
-`UnitDefinition.Tags` serializes the shared `UnitTags` bitmask. Each bit has a stable value. Preserve existing bit assignments when extending the vocabulary. Categories organize the editor. For example, Vehicle and Tank can both be checked. Assignments are explicit and independent of SizeTier, weapon eligibility and role text. Empty tags are valid. UNIT-TAGS1 seeds only Light Tank with Vehicle, Tank, Ranged and Fighter.
+`UnitDefinition.Tags` serializes the shared `UnitTags` bitmask. Each bit has a stable value. Preserve existing bit assignments when extending the vocabulary. Categories organize the editor. For example, Vehicle and Tank can both be checked. Assignments are explicit and independent of SizeTier, weapon eligibility and role text. Empty tags remain valid for legacy/custom definitions, but assign appropriate tags to every newly authored unit. All 24 stock definitions are now classified. Every tank must explicitly carry both Vehicle and Tank; non-tank ground vehicles carry Vehicle only, and aircraft carry Aircraft rather than Vehicle. Anti-Air (`AntiAir`, bit 8) marks explicitly designated anti-air specialists; the ground Interceptor carries Infantry, Melee, Ranged, Fighter and Anti-Air. Mixed-weapon units may have both combat style tags. Noncombat Workers have no combat style. Support specialists need not be tagged Fighter merely because they can attack. Tier remains independent. Tags are classification metadata, not automatic weapon permissions or new combat behavior. Adding a tag requires an unused stable enum bit and an entry in `UI/GameplayHUD/UnitTagPresentation.cs`; keep the shared editor and targeting UI in sync.
 
 Use `RuntimeUnitCatalog.HasTag`, `HasAnyTags` or `HasAllTags` with a compiled type index. Ground simulation can use its existing numeric `UnitState.Type` directly. Outside combat loops, `TryResolveTagType` also resolves authored aircraft IDs to the shared tag index. Tag type indices are runtime handles. Persist stable unit IDs or the authored bitmask as appropriate.
 
@@ -228,7 +228,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 ## 9. AI delivery checklist
 
 - [ ] Read the mandatory guides and live nearest reference unit.
-- [ ] Confirm role, scope, tier, proposed stats, target categories and modes.
+- [ ] Confirm role, scope, tier, proposed stats, target categories and modes; assign the appropriate shared Unit Tags and verify their intended effects on tag-based targeting and damage rules.
 - [ ] Author resource and append stable registration; preserve old IDs/indices.
 - [ ] Use the shared rating calculator, review specialist assumptions, round and save the final BattleRating; report the comparison with nearby units.
 - [ ] Where purchasing is authorized, choose an individual Credit price, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.

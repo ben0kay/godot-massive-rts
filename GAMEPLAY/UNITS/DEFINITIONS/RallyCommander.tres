@@ -8,6 +8,7 @@ Id = "rally_commander"
 CreditPrice = 500
 DamageType = "Melee"
 DisplayName = "Rally Commander"
+Tags = 145
 Role = "Armoured melee leader with a timed rally pulse"
 BattleRating = 800
 Shape = 4

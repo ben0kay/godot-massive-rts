@@ -12,6 +12,7 @@ AimSpreadDegrees = 3.0
 ForestDeflectionChance = 0.5
 BattleRating = 80
 DisplayName = "Archer"
+Tags = 97
 Role = "Fragile ranged infantry"
 Shape = 2
 Height = 0.4125

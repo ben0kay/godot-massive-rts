@@ -9,6 +9,7 @@ CreditPrice = 55
 DamageType = "Melee"
 BattleRating = 800
 DisplayName = "Elite Infantry"
+Tags = 81
 Role = "Large slow armoured infantry"
 Shape = 4
 Width = 1.6

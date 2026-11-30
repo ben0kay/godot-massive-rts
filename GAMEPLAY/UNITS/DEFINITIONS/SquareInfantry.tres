@@ -12,6 +12,7 @@ CreditPrice = 15
 DamageType = "Melee"
 BattleRating = 240
 DisplayName = "Strong Infantry"
+Tags = 81
 Role = "Hard-hitting armoured melee"
 Shape = 1
 Height = 0.4125

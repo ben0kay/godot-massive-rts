@@ -9,6 +9,7 @@ Id = "v_wing"
 CreditPrice = 150
 DamageType = "Energy"
 DisplayName = "V-wing"
+Tags = 104
 Role = "Air interceptor"
 SizeTier = 1.0
 AircraftIcon = ExtResource("2")

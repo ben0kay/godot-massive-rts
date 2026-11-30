@@ -8,6 +8,7 @@ Id = "mobile_generator"
 CreditPrice = 180
 DamageType = "Melee"
 DisplayName = "Mobile Generator"
+Tags = 146
 Role = "Slow melee support that charges nearby allied shields"
 BattleRating = 290
 Shape = 5

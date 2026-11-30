@@ -10,6 +10,7 @@ CreditPrice = 26
 DamageType = "Energy"
 BattleRating = 180
 DisplayName = "Marksman"
+Tags = 97
 Role = "Slow, durable long-range laser infantry"
 Shape = 8
 Height = 0.4125

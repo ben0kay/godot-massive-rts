@@ -9,6 +9,7 @@ CreditPrice = 125
 DamageType = "Melee"
 BattleRating = 2200
 DisplayName = "Siege Infantry"
+Tags = 81
 Role = "Heavy melee infantry with a ground stomp"
 Shape = 5
 Width = 1.6

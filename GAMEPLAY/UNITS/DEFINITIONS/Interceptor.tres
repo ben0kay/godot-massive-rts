@@ -9,6 +9,7 @@ CreditPrice = 30
 DamageType = "Melee"
 BattleRating = 280
 DisplayName = "Interceptor"
+Tags = 369
 Role = "Armoured melee with a guided anti-air launcher"
 Shape = 1
 Height = 0.4125

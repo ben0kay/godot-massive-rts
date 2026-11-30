@@ -40,6 +40,7 @@ Id = "tank"
 CreditPrice = 1000
 DamageType = "Kinetic"
 DisplayName = "Tank"
+Tags = 102
 Role = "Heavy direct-fire armor"
 BattleRating = 5600
 Shape = 15

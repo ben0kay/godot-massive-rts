@@ -8,6 +8,7 @@ Id = "prism_lance"
 CreditPrice = 120
 DamageType = "Energy"
 DisplayName = "Prism Lance"
+Tags = 98
 Role = "Long-range unit with a charged piercing beam"
 BattleRating = 350
 Shape = 13

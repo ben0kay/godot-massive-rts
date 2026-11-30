@@ -10,6 +10,7 @@ Id = "heavy_bomber"
 CreditPrice = 500
 DamageType = "Kinetic"
 DisplayName = "Heavy Bomber"
+Tags = 104
 Role = "Ground-attack aircraft"
 SizeTier = 2.0
 AircraftIcon = ExtResource("2")

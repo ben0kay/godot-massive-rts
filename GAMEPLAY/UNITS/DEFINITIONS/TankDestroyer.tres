@@ -26,6 +26,7 @@ Id = "tank_destroyer"
 CreditPrice = 1400
 DamageType = "Kinetic"
 DisplayName = "Tank Destroyer"
+Tags = 102
 Role = "Long-range direct-fire armor"
 BattleRating = 7400
 Shape = 15

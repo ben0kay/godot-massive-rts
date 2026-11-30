@@ -105,7 +105,7 @@ public partial class RuntimeEntityEditor : Control
         previewPanel.AddChild(previewTags);
         foreach (var group in UnitTagPresentation.Groups)
         foreach (var tag in group.Tags)
-            previewTags.AddChild(TacticalHudStyle.Label(tag.ToString(), 13, group.Colour));
+            previewTags.AddChild(TacticalHudStyle.Label(UnitTagPresentation.Label(tag), 13, group.Colour));
         previewPanel.AddChild(MenuLayout.Label("Drag to rotate · Scroll to zoom", muted: true));
         var detection = new CheckButton { Text = "Radii" };
         previewPanel.AddChild(detection);
@@ -263,7 +263,7 @@ public partial class RuntimeEntityEditor : Control
             fields.AddChild(choices);
             foreach (var tag in group.Tags)
             {
-                var check = new CheckBox { Text = tag.ToString(), ButtonPressed = (current.Unit.Tags & tag) != 0 };
+                var check = new CheckBox { Text = UnitTagPresentation.Label(tag), ButtonPressed = (current.Unit.Tags & tag) != 0 };
                 choices.AddChild(check);
                 check.Toggled += enabled =>
                 {

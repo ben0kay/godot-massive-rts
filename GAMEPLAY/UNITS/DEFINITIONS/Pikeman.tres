@@ -9,6 +9,7 @@ CreditPrice = 15
 DamageType = "Melee"
 BattleRating = 250
 DisplayName = "Pikeman"
+Tags = 81
 Role = "Armoured melee that stops charges and counters mounted units"
 Shape = 10
 Height = 0.4125

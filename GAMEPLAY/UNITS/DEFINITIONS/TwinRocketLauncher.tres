@@ -25,6 +25,7 @@ Id = "twin_rocket_launcher"
 CreditPrice = 100
 DamageType = "Kinetic"
 DisplayName = "Twin Rocket Launcher"
+Tags = 98
 Role = "Medium-range indirect splash fire"
 BattleRating = 240
 Shape = 12

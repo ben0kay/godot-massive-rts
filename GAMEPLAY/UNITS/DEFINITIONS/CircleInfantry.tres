@@ -9,6 +9,7 @@ CreditPrice = 5
 DamageType = "Melee"
 BattleRating = 100
 DisplayName = "Basic Infantry"
+Tags = 81
 Role = "General-purpose melee"
 Height = 0.4125
 TurnDegreesPerSecond = 240.0

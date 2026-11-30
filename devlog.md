@@ -1109,3 +1109,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — FOREST-CRUSH1 and FOREST-CRUSH2. Added bounded forest clearing from ground movement, tree falls, and batched terrain updates. Dense crushing defaults off with a separate Tier 7 threshold and preserves Tier 2+ blocking while disabled. Source implemented, awaiting owner validation.
 
 - 2026-11-30 — UNIT-TAGS2. Added multi-tag Prioritize and Only Target modes, a wider live selection panel with mixed tag states, and accepted-action tracking for changes. Source implemented, awaiting owner validation.
+
+- 2026-11-30 — UNIT-TAGS-ROSTER1. Added Anti-Air as a stable utility tag, exposed it through shared Entity Editor and tactical targeting presentation, and classified all 24 stock units (Light Tank unchanged). Ground Interceptor is the initial Anti-Air specialist. Updated the unit authoring standard. Source reviewed; Godot build and gameplay validation pending.

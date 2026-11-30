@@ -155,7 +155,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             parent.AddChild(grid);
             foreach (var tag in group.Tags)
             {
-                var button = TacticalHudStyle.Button(tag.ToString(), "", () =>
+                var button = TacticalHudStyle.Button(UnitTagPresentation.Label(tag), "", () =>
                 {
                     var all = exclusion ? shownTags?.ExcludedAll : shownTags?.SelectedAll;
                     apply(tag, exclusion, ((all ?? UnitTags.None) & tag) == 0);
@@ -205,11 +205,11 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             UnitTags any = exclusion ? excludedAny : selectedAny;
             bool active = (all & tag) != 0, mixed = !active && (any & tag) != 0;
             Color tint = exclusion ? colour.Lerp(new Color("ff8a83"), .7f) : colour;
-            PaintTagButton(button, tag.ToString(), tint, active, mixed, exclusion ? "×" : "✓");
+            PaintTagButton(button, UnitTagPresentation.Label(tag), tint, active, mixed, exclusion ? "×" : "✓");
             button.TooltipText = mixed ? $"Apply {tag} to all selected units." :
                 exclusion ? $"Toggle automatic exclusion of {tag}." : $"Toggle {tag} as a target tag.";
         }
-        string tags = selectedAny == UnitTags.None ? "None" : selectedAny.ToString();
+        string tags = selectedAny == UnitTags.None ? "None" : UnitTagPresentation.Label(selectedAny);
         string mixedSummary = selectedAny != selectedAll ? " (mixed)" : "";
         string modeSummary = modes == 3 ? " · Mixed modes" : "";
         TacticalHudStyle.Set(tagSummary, $"Selected: {tags}{mixedSummary}{modeSummary}");

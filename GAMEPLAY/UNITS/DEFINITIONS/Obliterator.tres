@@ -9,6 +9,7 @@ Id = "obliterator"
 CreditPrice = 55
 DamageType = "Melee"
 DisplayName = "Obliterator"
+Tags = 81
 Role = "Fast single-target assault unit"
 BattleRating = 700
 Shape = 14

@@ -9,6 +9,7 @@ CreditPrice = 30
 DamageType = "None"
 BattleRating = 30
 DisplayName = "Worker"
+Tags = 130
 Role = "Noncombat utility drone"
 Shape = 9
 Width = 0.7

@@ -11,6 +11,7 @@ DamageType = "Kinetic"
 BattleRating = 1600
 ImpactDispersionRadius = 0.5
 DisplayName = "Light Artillery"
+Tags = 98
 Role = "Long-range indirect explosive fire"
 Shape = 6
 Width = 1.92
