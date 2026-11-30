@@ -8,6 +8,14 @@ public partial class UnitVisualConfig : Resource
 {
     internal const string DefaultPath = "res://GAMEPLAY/UNITS/UnitVisualConfig.tres";
 
+    [ExportGroup("Adaptive Unit Meshes")]
+    [Export] public bool EnableAdaptiveUnitMeshLOD { get; set; } = true;
+    [Export] public float MeshFullExitPixels { get; set; } = 32f;
+    [Export] public float MeshFullEnterPixels { get; set; } = 38f;
+    [Export] public float MeshMinimalEnterPixels { get; set; } = 12f;
+    [Export] public float MeshMinimalExitPixels { get; set; } = 15f;
+
+    [ExportGroup("")]
     [Export] public bool UseEnhancedMeshes { get; set; }
     [Export] public bool UseCircleRobotMesh { get; set; }
     [Export] public bool AnimateCircleSword { get; set; }

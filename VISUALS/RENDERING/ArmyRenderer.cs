@@ -16,6 +16,70 @@ public partial class ArmyRenderer : Node3D
     private float[][] shadowBuffers;
     private Mesh shadowMesh;
     private Mesh[] batchShapes;
+    private Mesh[] activeBatchShapes;
+    private readonly System.Collections.Generic.List<MeshLod> meshLods = new();
+    private UnitVisualConfig lodConfig;
+    private UnitLodThresholds meshThresholds;
+    private float lodPixelsPerUnit = float.NaN;
+
+    private sealed class MeshLod
+    {
+        internal int Type;
+        internal UnitLodMeshes.Assets Assets;
+        internal UnitLodTier Requested, Effective;
+    }
+
+    internal string MeshLodStats
+    {
+        get
+        {
+            var stats = new System.Text.StringBuilder();
+            stats.Append($"Unit mesh LOD · {UnitLodPolicy.MeshOverride} · {lodPixelsPerUnit:F2} px/unit · {meshLods.Count} opted-in types\n");
+            stats.Append($"Thresholds · full {meshThresholds.FullExit:F0}/{meshThresholds.FullEnter:F0} px · minimal {meshThresholds.MinimalEnter:F0}/{meshThresholds.MinimalExit:F0} px\n");
+            int full = InstanceCount, reduced = 0, minimal = 0;
+            foreach (var entry in meshLods)
+            {
+                int live = 0;
+                for (int batch = entry.Type; batch < counts.Length; batch += typeCount) live += counts[batch];
+                if (entry.Effective != UnitLodTier.Full) full -= live;
+                if (entry.Effective == UnitLodTier.Reduced) reduced += live;
+                if (entry.Effective == UnitLodTier.Minimal) minimal += live;
+                stats.Append($"Triangles / mesh · LOD0 {TriangleCount(batchShapes[entry.Type]):N0} · LOD1 {TriangleCount(entry.Assets.Reduced):N0} · LOD2 {TriangleCount(entry.Assets.Minimal):N0}\n");
+                stats.Append($"{units.Catalog[entry.Type].Id} · {lodPixelsPerUnit * entry.Assets.ReferenceSize:F1} px · requested {entry.Requested} · effective {entry.Effective} · {live:N0} instances\n");
+            }
+            stats.Append($"Live instances · LOD0 {full:N0} · LOD1 {reduced:N0} · LOD2 {minimal:N0}\n");
+            return stats.ToString();
+        }
+    }
+
+    // =========================================================
+    private static int TriangleCount(Mesh mesh)
+    {
+        if (mesh is not ArrayMesh array || array.GetSurfaceCount() != 1) return 0;
+        int indices = array.SurfaceGetArrayIndexLen(0);
+        return (indices > 0 ? indices : array.SurfaceGetArrayLen(0)) / 3;
+    }
+
+    // Changing a MultiMesh's mesh preserves its allocated instance data and format.
+    public override void _Process(double delta) => UpdateVisualLod();
+
+    private void UpdateVisualLod()
+    {
+        if (lodConfig == null || meshLods.Count == 0) return;
+        lodPixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
+        foreach (var entry in meshLods)
+        {
+            entry.Requested = meshThresholds.Select(entry.Requested, UnitLodPolicy.MeshOverride,
+                lodConfig.EnableAdaptiveUnitMeshLOD, lodPixelsPerUnit * entry.Assets.ReferenceSize);
+            var effective = entry.Assets.Effective(entry.Requested);
+            if (entry.Effective == effective) continue;
+            entry.Effective = effective;
+            Mesh mesh = entry.Assets.Resolve(effective, batchShapes[entry.Type]);
+            activeBatchShapes[entry.Type] = mesh;
+            for (int batch = entry.Type; batch < batches.Length; batch += typeCount)
+                if (batches[batch] != null) batches[batch].Mesh = mesh;
+        }
+    }
     private Material batchMaterialOverride;
     private Material[] lightingMaterials;
     private MultiMeshInstance3D[] unitViews;
@@ -159,6 +223,16 @@ public partial class ArmyRenderer : Node3D
         var capacities = new int[batchCount];
         for (int i = 0; i < state.Count; i++) capacities[Batch(i)]++;
         batchShapes = shapes;
+        activeBatchShapes = (Mesh[])shapes.Clone();
+        lodConfig = visuals;
+        meshThresholds = UnitLodThresholds.Ordered(visuals.MeshFullExitPixels, visuals.MeshFullEnterPixels,
+            visuals.MeshMinimalEnterPixels, visuals.MeshMinimalExitPixels);
+        meshLods.Clear();
+        for (int type = 0; type < typeCount; type++)
+            if (UnitLodMeshes.For(state.Catalog[type], shapes[type]) is { } assets)
+                meshLods.Add(new MeshLod { Type = type, Assets = assets });
+        SetProcess(meshLods.Count != 0);
+        UpdateVisualLod();
         batchMaterialOverride = materialOverride;
         ConfigureGroundAuras();
         for (int b = 0; b < batchCount; b++)
@@ -177,7 +251,7 @@ public partial class ArmyRenderer : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true, UseCustomData = batchStrides[batch] == InfantryWalkStride,
-                Mesh = batchShapes[batch % typeCount]
+                Mesh = activeBatchShapes[batch % typeCount]
             };
             batches[batch] = mesh;
             changedSlots[batch] = new int[SparseUpdateLimit];

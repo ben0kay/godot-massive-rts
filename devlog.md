@@ -1161,3 +1161,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Procedural editor UI: Restyled the dialog with a local navy/cyan briefing palette, compact inline fields and readouts, two settings columns at desktop widths, scalable preview and pinned action footer. Generation logic unchanged; source reviewed, Godot visual/layout validation pending.
 
 - 2026-11-30 — MELEE-SWIPE1 — Added per-attack randomized 35° whole-body visual yaw sweeps for enhanced Circle and Square using existing attack feedback and MultiMesh transforms; preserved arm animations and combat state. Source review only; owner visual/FPS validation pending.
+
+- 2026-11-30 — UNIT-LOD1: Added type-wide adaptive unit mesh LOD and standard Tank reference meshes. Owner visual and FPS validation pending.

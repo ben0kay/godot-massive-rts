@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+EnableAdaptiveUnitMeshLOD = true
 UseEnhancedMeshes = true
 UseCircleRobotMesh = true
 AnimateCircleSword = true

@@ -1,6 +1,6 @@
 # UNIT-LOD1 — Shared adaptive unit mesh LOD foundation
 
-**Status:** Planned — implementation requires an explicit owner request.
+**Status:** Source implemented — awaiting owner visual and performance validation.
 **Owner scope:** Codex builds the reusable infrastructure and authors reduced meshes for the standard Tier 4 Tank (stable ID `tank`, Tank.tres) ONLY. Regular ChatGPT will author other units in separate, individually approved visual passes. Do not convert the full roster. This is not permission to implement UNIT-LOD2, UNIT-BATCH1 or strategic icons.
 
 ## 1. Mandatory reading and integration points

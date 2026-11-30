@@ -694,6 +694,43 @@ public static class FacetedSoldierMeshes
     // =========================================================
     // Tracked siege chassis with a central armored turret and long cannon.
     // =========================================================
+    // Reduced live Tank meshes reuse the canonical armor material and turret tags.
+    internal static Mesh CreateTankLod(UnitStats type, Material material, bool minimal)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        const float diagonal = .70710678f;
+        float x = type.Outline.RadiusX * diagonal, z = type.Outline.RadiusZ * diagonal;
+        float h = type.Height;
+
+        void Block(float px, float py, float pz, float width, float height, float length, Color mask, int turretPart = 0)
+        {
+            AppendPrism(surface, 4, width * x * diagonal, length * z * diagonal, height * h,
+                Mathf.Pi * .25f, new Vector3(px * x, py * h, pz * z), mask,
+                sideShade: SoldierSideShade, armorMask: true, turretPart: turretPart);
+        }
+
+        Vector2[] hull = { new(-.64f, -1f), new(.64f, -1f), new(1f, -.52f),
+            new(1f, 1f), new(-1f, 1f), new(-1f, -.52f) };
+        if (minimal)
+        {
+            Block(0f, -.19f, .10f, 1.97f, .61f, 1.74f, new Color(.72f, 0f, 0f));
+        }
+        else
+        {
+            AppendPrism(surface, hull.Length, x * .82f, z * .80f, h * .59f, 0f,
+                new Vector3(0f, -.115f * h, .095f * z), new Color(.89f, 0f, 0f),
+                sideShade: SoldierSideShade, visualOutline: hull, armorMask: true);
+            for (int side = -1; side <= 1; side += 2)
+                Block(side * .77f, -.31f, .10f, .43f, .37f, 1.74f, new Color(.42f, 0f, 0f));
+            Block(0f, .17f, -.39f, 1.08f, .09f, .46f, new Color(0f, .82f, 0f));
+        }
+        Block(0f, .32f, .17f, .96f, .39f, .81f, new Color(.74f, .22f, 0f), turretPart: 1);
+        Block(0f, .34f, -.56f, .23f, .17f, 1.20f, new Color(.94f, 0f, 0f), turretPart: 2);
+        return surface.Commit();
+    }
+
     // Faceted assault tank. Keep original track centers, rest muzzle and
     // recoil tags. All detail is baked into the existing masked surface.
     private static void AppendSleekTank(SurfaceTool surface, UnitOutline outline, float height, bool integratedTurret)

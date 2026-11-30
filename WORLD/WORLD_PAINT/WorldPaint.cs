@@ -456,12 +456,7 @@ public partial class WorldPaint : Node3D
     {
         if (Forest == null && rockGroups.Count == 0) return;
         var camera = GetViewport().GetCamera3D();
-        bool orthographic = camera != null && camera.Projection == Camera3D.ProjectionType.Orthogonal && camera.Size > 0f;
-        var size = GetViewport().GetVisibleRect().Size;
-        // Camera3D's KEEP_WIDTH value selects the horizontal axis for orthographic Size.
-        const int KeepWidth = 0;
-        pixelsPerUnit = orthographic
-            ? ((int)camera.KeepAspect == KeepWidth ? size.X : size.Y) / camera.Size : float.NaN;
+        pixelsPerUnit = OrthographicScale.PixelsPerUnit(GetViewport(), camera);
         bool overhead = camera != null && Mathf.Abs(camera.GlobalTransform.Basis.Z.Normalized().Y) > .94f;
         var settings = SceneryLodSettings.Current;
         var treeTier = settings.Select(SceneryLodSettings.Trees, Forest?.Tier ?? SceneryTier.Full,

@@ -431,6 +431,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		var renderingControls = Section(column, "Rendering", false, out _);
 		AddForestRenderingControls(renderingControls, () => GetPaint?.Invoke()?.Forest);
 		AddSceneryRenderingControls(renderingControls, GetPaint);
+		AddUnitLodControls(renderingControls);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
@@ -631,6 +632,27 @@ public partial class BenchmarkPanel : CanvasLayer
 	// =========================================================
 	// Left sections have colored headers and an inset body; right diagnostics stay unchanged.
 	// =========================================================
+	internal static void AddUnitLodControls(VBoxContainer parent)
+	{
+		var section = Section(parent, "Unit Mesh LOD", false, out _);
+		AddUnitLodChoice(section, "Mesh tier", new[] { "Automatic", "Force LOD0", "Force LOD1", "Force LOD2" },
+			() => UnitLodPolicy.MeshOverride, mode => UnitLodPolicy.MeshOverride = mode);
+	}
+
+	private static void AddUnitLodChoice(VBoxContainer section, string label, string[] names,
+		System.Func<UnitLodOverride> current, System.Action<UnitLodOverride> change)
+	{
+		var choice = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+		foreach (var name in names) choice.AddItem(name);
+		choice.Select((int)current());
+		Field(section, label, choice);
+		choice.ItemSelected += value => change((UnitLodOverride)value);
+		section.VisibilityChanged += () =>
+		{
+			if (section.IsVisibleInTree()) choice.Select((int)current());
+		};
+	}
+
 	internal static void AddSceneryRenderingControls(VBoxContainer parent, System.Func<WorldPaint> getPaint)
 	{
 		var rocks = Section(parent, "Rock Rendering", false, out _);

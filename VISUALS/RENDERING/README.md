@@ -51,3 +51,7 @@ Darkness ranges from 0% (existing daylight) through 25% (late afternoon), 50% (d
 Tune the endpoints in `DefaultBattlefieldNight.tres`. At 100%, the starting settings use 30% of baseline sun strength, 25% of baseline ambient fill, a cool tint and 6% of baked surface light before tinting. The night setting also darkens the viewport background and increases the unit rim, dome edge, and laser effects.
 
 At night the same light provides a cooler directional key and stronger metal and water highlights. Existing ground-shadow batches gain opacity, with longer soldier shadows. Hexagon Infantry use a capped additive headlight batch that fades in as darkness increases. Projectile spill samples painted water height and keeps its existing batch limit.
+
+### Adaptive unit mesh LOD
+
+Only the standard Tank opts in. Live batches swap shared mesh references while retaining their packed buffers. See [unit LOD authoring](../authoring.md#adding-a-live-unit-lod-mesh) for registration and debug instructions.
