@@ -861,10 +861,14 @@ public static class FacetedSoldierMeshes
         Block(pivot + new Vector3(0,.08f,-.22f)*size,
             new Vector3(.54f,.24f,.18f)*size,Paint(.93f),1);
         float length = Mathf.Max(.05f,-muzzle.Z);
-        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.5f),
-            new Vector3(.22f*size,.20f*size,length),Steel(.97f),2);
-        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.22f),
-            new Vector3(.36f*size,.31f*size,length*.34f),Steel(.82f),2);
+        // Extend the recoiling tube back to the hull center as well as forward.
+        // Its front face remains at the authored muzzle; the fixed mantlet pivot is unchanged.
+        float rearExtension = .65f*size;
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,(rearExtension-length)*.5f),
+            new Vector3(.22f*size,.20f*size,length+rearExtension),Steel(.97f),2);
+        float sleeveFront = -length*.38f;
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,(rearExtension+sleeveFront)*.5f),
+            new Vector3(.36f*size,.49f*size,rearExtension-sleeveFront),Steel(.82f),2);
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.65f),
             new Vector3(.28f*size,.26f*size,length*.12f),Steel(.88f),2);
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length+.115f*size),
