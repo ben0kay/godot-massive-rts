@@ -50,8 +50,27 @@ public partial class LevelEditor
         int dialogHeight = Mathf.Max(1, Mathf.Min(880, (int)viewport.Y - 92));
         bool wide = dialogWidth >= 1120;
         dialog.Theme = ProceduralTheme();
+        // Keep the compact local typography and native edit/menu styles. UI-FX1
+        // adds the shared effects only to the controls that opt in below.
+        var cosmetics = SciFiUIConfig.Current;
+        content.Theme = dialog.Theme;
+        SciFiUI.ApplyTheme(content, cosmetics);
+        if (cosmetics.EnableSciFiEffects)
+        {
+            // The native dialog owns its title/close button. Draw the glowing
+            // window shell inside it, with room for the frame and its halo.
+            SciFiUI.AttachFrame(content, SciFiFrameStyle.Window, config: cosmetics, showFill: false, extendGlow: false);
+            var inset = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            foreach (string edge in new[] { "left", "right", "top", "bottom" })
+                inset.AddThemeConstantOverride("margin_" + edge, 10);
+            content.AddChild(inset);
+            content = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            inset.AddChild(content);
+        }
         content.AddThemeConstantOverride("separation", 10);
-        var titleBar = ProceduralPanel(content, new Color("102b40"), ProceduralAccent, 8, 12);
+        var titleBar = ProceduralPanel(content, new Color("102b40"), ProceduralAccent, 8, 12, SciFiFrameStyle.Header);
         var titleRow = new HBoxContainer();
         titleBar.AddChild(titleRow);
         var title = Heading(titleRow, "//  PROCEDURAL LEVEL", 21);
@@ -99,6 +118,8 @@ public partial class LevelEditor
             header.AddThemeColorOverride("font_color", ProceduralAccent);
             header.AddThemeStyleboxOverride("normal", ProceduralBox(new Color("12354c"), ProceduralAccent.Darkened(.56f), 5, 5));
             panel.AddChild(header);
+            SciFiUI.StyleButton(header, SciFiButtonStyle.Compact, config: cosmetics);
+            header.AddThemeColorOverride("font_color", ProceduralAccent);
             var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = expanded };
             fields.AddThemeConstantOverride("separation", 4);
             panel.AddChild(fields);
@@ -181,6 +202,7 @@ public partial class LevelEditor
         var randomize = Button(seedRow, "↻", () => seed.Value = Random.Shared.Next());
         randomize.CustomMinimumSize = new Vector2(30, 0);
         randomize.TooltipText = "Randomize seed";
+        SciFiUI.StyleButton(randomize, SciFiButtonStyle.Compact, config: cosmetics);
         var size = CompactNumber(general, "Map size (W × D)", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4,
             "Width and depth share the same value; maps are square.");
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
@@ -210,6 +232,7 @@ public partial class LevelEditor
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = hint };
             slider.CustomMinimumSize = new Vector2(42, 24);
             row.AddChild(slider);
+            SciFiUI.StyleSlider(slider, config: cosmetics);
             var valueBox = new PanelContainer { CustomMinimumSize = new Vector2(44, 0), TooltipText = hint };
             valueBox.AddThemeStyleboxOverride("panel", ProceduralBox(new Color("081522"), ProceduralAccent.Darkened(.65f), 3, 3));
             row.AddChild(valueBox);
@@ -242,6 +265,7 @@ public partial class LevelEditor
         var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6,
             Scrollable = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         cliffRow.AddChild(cliffDensity);
+        SciFiUI.StyleSlider(cliffDensity, config: cosmetics);
         var cliffLabel = Heading(cliffRow, "6", 13);
         cliffLabel.CustomMinimumSize = new Vector2(44, 0);
         cliffLabel.HorizontalAlignment = HorizontalAlignment.Center;
@@ -256,8 +280,8 @@ public partial class LevelEditor
         var previewTitle = Heading(previewPanel, "TACTICAL MAP  /  PREVIEW", 15);
         previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var mapFrame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        mapFrame.AddThemeStyleboxOverride("panel", ProceduralBox(new Color("050f19"), ProceduralAccent.Darkened(.40f), 5, 6));
         previewPanel.AddChild(mapFrame);
+        StyleProceduralPanel(mapFrame, new Color("050f19"), ProceduralAccent.Darkened(.40f), 8, 6, SciFiFrameStyle.Preview);
         // Ignore the texture's intrinsic size: fit a square preview into the
         // remaining space instead of pushing the footer below the viewport.
         var image = new TextureRect
@@ -284,7 +308,7 @@ public partial class LevelEditor
         message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         ProceduralBattlefield.Candidate candidate = null;
-        var footer = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 6, 8);
+        var footer = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 6, 8, SciFiFrameStyle.Header);
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 8);
         footer.AddChild(buttons);
@@ -308,6 +332,13 @@ public partial class LevelEditor
             button.AddThemeStyleboxOverride("pressed", ProceduralBox(fill.Darkened(.15f), accent, 6, 8));
             button.AddThemeStyleboxOverride("disabled", ProceduralBox(new Color("142331"), accent.Darkened(.65f), 6, 8));
         }
+        // Apply shared state glow after the original factory and local styles.
+        SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
+        SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
+        SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees })
+            SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
+
         // Footer is a sibling of the body, never part of either scroll area.
         foreach (var button in new[] { previewButton, generateButton, cancelButton })
         {
@@ -426,7 +457,8 @@ public partial class LevelEditor
     // =========================================================
     // Local navy/cyan treatment matching LevelBriefing. Do not change the global
     // theme or style boxes used by the rest of the editor.
-    private static readonly Color ProceduralAccent = new("35cde9");
+    private static Color ProceduralAccent => SciFiUIConfig.Current.EnableSciFiEffects
+        ? SciFiUIConfig.Current.BorderColor : new Color("35cde9");
 
     private static StyleBoxFlat ProceduralBox(Color fill, Color edge, int padding, int bevel)
     {
@@ -437,15 +469,38 @@ public partial class LevelEditor
         return box;
     }
 
-    private static VBoxContainer ProceduralPanel(Control parent, Color fill, Color edge, int padding, int bevel)
+    private static VBoxContainer ProceduralPanel(Control parent, Color fill, Color edge, int padding, int bevel,
+        SciFiFrameStyle preset = SciFiFrameStyle.Panel)
     {
         var panel = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        panel.AddThemeStyleboxOverride("panel", ProceduralBox(fill, edge, padding, bevel));
         parent.AddChild(panel);
+        StyleProceduralPanel(panel, fill, edge, padding, bevel, preset);
         var stack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         stack.AddThemeConstantOverride("separation", 5);
         panel.AddChild(stack);
         return stack;
+    }
+
+    // Leave the existing navy style intact when UI-FX1 is disabled. Otherwise
+    // retain its layout margins but let the shared frame own the entire surface,
+    // so an opaque rectangular StyleBox cannot hide the shader's chamfers.
+    private static void StyleProceduralPanel(PanelContainer panel, Color fill, Color edge, int padding, int bevel, SciFiFrameStyle preset)
+    {
+        var cosmetics = SciFiUIConfig.Current;
+        if (!cosmetics.EnableSciFiEffects)
+        {
+            panel.AddThemeStyleboxOverride("panel", ProceduralBox(fill, edge, padding, bevel));
+            return;
+        }
+        var layout = new StyleBoxEmpty
+        {
+            ContentMarginLeft = padding, ContentMarginRight = padding,
+            ContentMarginTop = padding, ContentMarginBottom = padding
+        };
+        panel.AddThemeStyleboxOverride("panel", layout);
+        // The settings scroll clips outside its bounds by design. Keep section
+        // glow inside the panel, while the prominent map can use its full halo.
+        SciFiUI.AttachFrame(panel, preset, config: cosmetics, extendGlow: preset == SciFiFrameStyle.Preview);
     }
 
     private static Theme ProceduralTheme()
