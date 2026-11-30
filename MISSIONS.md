@@ -6,34 +6,45 @@
 
 ## 1. Identity and boundaries
 
-Campaign (the authored Missions mode, formerly Campaign → Missions) is a fixed, loosely story-driven series of authored tactical battles in which the player builds one permanent Blue military force. Begin with basic infantry and small engagements; expand into much larger combined-arms battles, sieges and defenses as the player recruits soldiers and invests in technology. The player chooses between quantity, quality, specialized equipment and saving for later.
+Campaign is a fixed, loosely story-driven series of authored tactical battles in which the player builds one permanent Blue military force. **Campaign** is the game mode; **missions** are the individual operations within it, not a separate mode. Retain the filename MISSIONS.md and existing internal IDs/milestone names for compatibility. Begin with basic infantry and small engagements; expand into much larger combined-arms battles, sieges and defenses as the player recruits soldiers and invests in technology. The player chooses between quantity, quality, specialized equipment and saving for later.
 
 | Mode | Economy and army | Progression |
 | --- | --- | --- |
-| Campaign | One persistent Credit balance, permanently owned army and researched technology. Restore all owned soldiers after battle. | One ordered storyline mixing Clash, Offense and Defense. |
+| Campaign | One persistent Credit balance, permanently owned army and researched technology. Restore all owned soldiers after battle. | One ordered storyline mixing Clash, Offense, Defense and custom objectives, with authored per-mission deployment limits. |
 | Skirmishes / Instant Action | Each preset battlefield has its own authored baseline Credit budget; planned difficulty choices modify the temporary Blue allowance. Purchase a temporary army using the existing Skirmish purchase system and base unit stats. | Standalone scenarios; no Missions unlocks, banked Credits, owned troops or research carry over. |
 | Conquest | Independent strategic economy, territory control, armies, infrastructure, research when implemented and persistent battle consequences. | Turn-based territorial war with auto-resolve or tactical encounters. |
 | Fortress Defense | Separate in-match Carbon economy, workers, production and progressive waves. | Dedicated base-defense experience. |
 
 The owner is considering removing fixed-roster scenarios from ordinary Skirmishes and placing them in a separate Daily Challenge mode. This is a **possible future change**, not an instruction to remove existing fixed-roster support, create Daily Challenge, or change Skirmish saves or gameplay now.
 
-## 2. Settled Missions rules
+## 2. Settled Campaign rules
 
-- One profile-local campaign army and bank of Credits across all Missions battle types. No fresh level-specific allowance and no reset of purchased research between levels.
+- One profile-local Campaign army and bank of Credits across every mission. No fresh level-specific spending currency or reset of purchased research between levels. A mission's deployment allowance limits the force committed, not permanent ownership or Credits.
 - Permanent ownership: once a unit is purchased, it remains available for subsequent missions. Casualties, damaged health, battle expenditure of temporary abilities, defeat, retry and withdrawal do not remove owned units or charge replenishment fees. Battle-only spawned or granted assets do not become permanent recruits unless an explicit one-time campaign grant is authored and implemented.
 - The same Credits pay for permanent recruits and research, including new unit unlocks, improvements to existing units and ability unlocks/upgrades. Unspent Credits carry forward without expiry. No second research currency.
-- Deploy all owned units or any subset. No arbitrary unit count, Battle Rating, supply cap or mission budget ceiling. Legal Blue deployment space, terrain, footprints, actual simulation capacity and explicit special scenario rules remain valid constraints; never silently truncate the army.
+- Permanent army ownership and mission deployment are separate. Many missions should have an author-defined deployment limit tailored to the enemy faction, force composition, objective, terrain and intended difficulty. The player chooses an eligible subset of owned units within that limit; unrestricted missions may still permit the whole army. No global ownership cap is introduced. Legal deployment areas, footprints and simulation capacity still apply; never silently truncate a force.
 - The normal player prepares and paints formations, then uses existing autonomous tactical combat and supported opening orders/abilities. The owner additionally wants optional in-battle selection and tactical group commands in Missions (see Sections 7.2–7.3), reusing Fortress Defense controls where practical. Units still fight autonomously when not explicitly ordered; no requirement for intensive individual-unit micromanagement.
 - The owner authors maps, Red formations and reserves, terrain, defenses, objectives and Blue deployment areas. Do not automatically overwrite, generate or rebalance existing authored maps.
 - Retain stable profile, campaign, level, unit and research identities. Skirmishes, Conquest, Fortress Defense and Benchmark remain isolated.
+
+### Permanent roster and mission deployment allowances — owner direction
+
+The permanent roster can grow continually across the Campaign, even when the next operation calls for a much smaller force. Recruitment spends banked Credits once to add units permanently. Selecting, placing, reserving or fighting with those units does not spend Credits again. Units not committed remain in the permanent roster; deployed casualties are restored after the mission under the existing permanent-ownership policy.
+
+- **Core authoring rule:** each mission can specify a maximum deployed troop count or unrestricted deployment. Limited operations are a regular part of the Campaign, not exceptional side missions; their frequency and limits are authored individually. Choose limits in relation to the authored enemy faction(s), composition, objectives and intended challenge, not the player's current roster or an automatic enemy-scaling formula.
+- **Future optional extensions:** a Battle Rating ceiling, eligible unit types/tiers, or a mission-provided roster for highly curated operations. These are distinct from Credits and are not required for the initial count-limit implementation. A temporary granted force must not silently become permanently owned.
+- **Proposed enforcement contract:** count committed owned ground units, aircraft and player reserves against the same authored troop cap; do not let reserves or separate placement tools bypass it. Mission-provided assets and supported in-battle spawns need an explicit authoring policy. Show owned, committed, remaining allowance and eligibility before and during deployment. Validate at placement, reserve allocation and battle launch; retry restores the same valid deployment. Do not alter the saved roster or charge Credits when changing the selected force.
+- Preserve unrestricted behavior for legacy missions with no authored limit. Existing authored opposition and objectives remain fixed. An author-facing estimator may recommend a cap but never silently apply one. No universal cap, automatic difficulty scaling or required ratio of limited/unrestricted missions.
+
+Illustrative example: a player earns 500 Credits, purchases additional units and permanently expands their roster. If they own 200 troops but the next operation allows 30, they choose up to 30 from eligible owned troops. The other 170 remain available, and all 200 are still owned after battle. A later large offensive may allow the entire army. The value of recruitment is both larger available forces and a broader choice of specialists for restricted missions.
 
 Existing new-profile behavior is 500 Credits, no purchased soldiers and Circle Infantry, Square Infantry and Triangle Archer available for recruitment. Preserve that baseline until the owner explicitly chooses a starter army or different starting balance. A guided tutorial or a one-time permanent starter grant is an open onboarding option; do not silently add free units to established saves.
 
 ## 3. Player journey and story
 
-Profile → Campaign (Headquarters) → choose mission → briefing → deploy owned army → fight → results → Headquarters or next unlocked mission.
+Profile → Campaign (Headquarters) → choose mission → briefing → select and deploy an eligible detachment of the owned army within the mission allowance → fight → results → Headquarters or next unlocked mission.
 
-Campaign is the only fixed mission progression. The owner authors the sequence, map, enemy composition, objectives and scripted conditions; players choose their permanent army investment and deployment, not global difficulty or a Skirmish-style allowance. Custom objectives may supplement or replace baseline Clash/Offense/Defense conditions when explicitly implemented. Conquest is a separate configurable sandbox, not a campaign chapter.
+Campaign is the only fixed mission progression. The owner authors the sequence, map, enemy composition, objectives and scripted conditions; players choose their permanent army investment and eligible deployment within author-defined mission allowances, not global difficulty or a Skirmish-style purchase budget. Custom objectives may supplement or replace baseline Clash/Offense/Defense conditions when explicitly implemented. Conquest is a separate configurable sandbox, not a campaign chapter.
 
 ### Campaign landing page — CAMPAIGN-MENU1
 
@@ -47,7 +58,7 @@ Headquarters is the central home for:
 - **Research:** connected technology tree with prerequisites, purchases and clear effects.
 - **Army overview:** permanent roster, base/effective stats and estimated combat strength, with an understandable distinction between owned and deployed troops.
 
-Briefing shows the story context, map preview, objective, known enemy forces, available roster, terrain and expected reward. Deployment uses existing painting, rectangle, reserves, legal zone and opening-order systems. Repositioning units before battle consumes no additional Credits. A mission may grant temporary authored friendly structures (such as a Citadel), distinct from the permanent roster.
+Briefing shows the story context, map preview, objective, known enemy forces, available roster, mission-specific deployment allowance/restrictions, terrain and expected reward. Deployment uses existing painting, rectangle, reserves, legal zone and opening-order systems. Repositioning units before battle consumes no additional Credits. A mission may grant temporary authored friendly structures (such as a Citadel), distinct from the permanent roster.
 
 Results should explain victory/defeat, deployed forces, survivors, casualties, objective outcome, new Credits, updated balance, and next mission unlock. The player can return to Headquarters to spend or save Credits, retry or continue.
 
@@ -84,11 +95,11 @@ For a survival bonus, count original deployed Blue troops (including committed r
 
 Persist reward claim, completion, best bonus and new balance atomically; update UI only after save succeeds. Purchases likewise validate current balance, availability, amount, prerequisites and stable IDs before saving. Previously migrated completions must not get duplicate base payouts.
 
-Balance example (illustrative, not finalized prices or actual maps): a player who earns 1,500 Credits can spend 1,500 on recruits, invest part in a permanent upgrade, spend it all on research, or bank it toward a vehicle unlock. They bring every previously owned soldier into later missions regardless of earlier casualties. An army-focused player may field many more units than a technology-focused player.
+Balance example (illustrative, not finalized prices or actual maps): a player who earns 1,500 Credits can spend 1,500 on recruits, invest part in a permanent upgrade, spend it all on research, or bank it toward a vehicle unlock. Every previously owned soldier remains available regardless of earlier casualties, but the number committed depends on each mission's allowance. An army-focused player may field more units in unrestricted battles and choose from more specialists in capped operations; a technology-focused player may field a smaller, stronger detachment.
 
 ### Difficulty and economy safety
 
-Target an increasing overall challenge and sense of scale, not strictly more enemies in every level. Vary composition, Battle Rating, objectives, terrain, chokepoints, reinforcement timing, counters and defenses. Give smaller specialized engagements room in the story without imposing arbitrary caps on normal deployment. Do not secretly scale enemy armies to match purchases; authored enemy forces should remain predictable.
+Target an increasing overall challenge and sense of scale, not strictly more enemies in every level. Vary composition, Battle Rating, objectives, terrain, chokepoints, reinforcement timing, counters and defenses. Use authored deployment limits routinely to curate force size and composition, including small operations, balanced engagements and large open battles. Limits should be clearly communicated and justified by the scenario rather than monotonically increasing or scaling to the player's purchases. Do not secretly scale enemy armies to match purchases; authored enemy forces should remain predictable.
 
 A fixed income campaign plus permanent purchases can create a soft-lock if players make poor investments. Before choosing a solution, test reasonable recruitment-heavy, research-heavy, balanced and saving strategies. Potential remedies include affordable useful early upgrades, clearly communicated unlock costs, optional replay improvement rewards, or an explicit recovery/respec/refund policy. Unlimited farming, free refunds and guaranteed rescue grants are not approved defaults. Avoid expensive technology prerequisites that leave a player unable to field a viable army.
 
@@ -123,7 +134,7 @@ Extend the existing in-game Level Editor rather than making a separate map edito
 - Map dimensions, terrain, obstacles, forests, elevation, rivers, crossings, Red formations/defenses and reinforcement staging.
 - Legal Blue deployment zones and scenario-provided friendly structures where applicable; no need to paint the player's permanent army.
 - First-clear reward, optional maximum survival bonus and optional recommended strength/intelligence metadata.
-- Optional explicitly authored tutorial guidance or special roster restrictions only if needed, visibly communicated; normal missions allow the full owned roster.
+- Deployment rules: maximum owned troops committed or unrestricted, chosen for the opposing faction(s), force composition and mission objective; optional future unit eligibility, Battle Rating limits or provided rosters. Clearly communicate restrictions in Headquarters, briefing and deployment. Optional tutorial guidance.
 
 Keep this metadata independent of Skirmish's existing per-level Credit Budget / Fixed Roster settings. Never read a Skirmish budget as a Mission starting balance or overwrite the player's permanent army when entering a mission. Preserve existing level assets, IDs, registration, mode-specific save destinations and unrestricted editor playtest behavior. Authoring tools should allow one to reorder mixed mission types without migrating or losing progress.
 
@@ -133,7 +144,7 @@ Set the level's **Mission Dialogue Path** to a sequence resource to enable typew
 
 ### Mission balance estimator (proposed)
 
-Build on the existing Skirmish budget estimator and shared Battle Rating calculation where useful, but adapt it to a cumulative campaign. Display enemy strength, roster/structure cost estimate, expected earnings before this mission (starting Credits plus prior first-clear rewards and optional survival bonus ranges), example player investment mixes and suggested reward ranges. Distinguish raw counts from combat power and account for objective/terrain factors qualitatively unless measured. Estimates are advisory; never cap deployment, auto-modify Red forces or silently adjust rewards. Keep actual player balances separate from authoring reference estimates.
+Build on the existing Skirmish budget estimator and shared Battle Rating calculation where useful, but adapt it to a cumulative campaign. Display enemy strength, roster/structure cost estimate, expected earnings before this mission (starting Credits plus prior first-clear rewards and optional survival bonus ranges), example player investment mixes and suggested reward ranges. Distinguish raw counts from combat power and account for objective/terrain factors qualitatively unless measured. Estimates are advisory; never automatically set a deployment cap, modify Red forces or silently adjust rewards. The author explicitly chooses the mission's allowance. Keep actual player balances separate from authoring reference estimates.
 
 ### 7.1 Custom objectives and Mission Event Editor — owner direction
 
@@ -245,6 +256,7 @@ These are independently authorized stages. They supersede the scope/order of the
 | --- | --- | --- |
 | MISSIONS1 — Unified campaign foundation | One ordered mixed-type mission sequence and shared Headquarters, persistent roster deployment across Clash/Offense/Defense, stable IDs and compatibility. | Source Implemented / Awaiting Owner Validation |
 | MISSIONS2 — Credits, rewards and progression | First-clear and optional incremental survival rewards, results, banked Credits, true sequential unlocks and safe replays. Reuses unfinished CAMPAIGN2. | Planned |
+| CAMPAIGN-DEPLOY1 — Mission deployment allowances | Author unrestricted or capped troop deployment per mission; enforce the cap across owned ground units, aircraft and reserves, with briefing/painter feedback, launch validation and legacy compatibility. | Planned |
 | MISSIONS3 — Research tree | Persistent Credit-funded unit unlocks, stat modifiers and supported ability unlocks/upgrades; efficient player-only runtime application. Reuses and expands CAMPAIGN3-A. | Planned |
 | MISSIONS4 — Mission authoring and balance | Editor metadata, chapter/order, story/rewards, cumulative economy estimator and authoring workflows. Reuses CAMPAIGN3-B as applicable. | Planned |
 | MISSIONS5 — Tutorial and narrative | Guided first missions, gradual mechanic introduction, story briefings/chapter presentation and owner-authored content. | Planned |
@@ -260,6 +272,8 @@ These are independently authorized stages. They supersede the scope/order of the
 The Headquarters lists registered missions from the three existing Missions catalogs. To set a cross-type storyline order, edit `MissionSequence` in `LEVELS/Catalog/DefaultCampaignCatalog.tres` with entries such as `Campaign001/Level001` and `CampaignDefense/Level001` once those levels exist. Entries omitted from the list follow by authored level Order, using catalog order for ties. The current catalog contains six Clash maps. Defense and Offense appear once missions of those types are registered through the existing editor workflow. The first enabled mission and existing Level001 entries are available to ordinary profiles. The debug profile can open any enabled mission. Completion display uses the original campaign/level pair and only reads legacy permanent-roster completions for Clash.
 
 **MISSIONS2:** use genuine objective victory to atomically pay once and unlock the next mixed-type mission. Retry, replay, defeat and reload cannot duplicate Credits or consume ownership. Expose minimum editable reward values needed for this stage even if full editor UX waits for MISSIONS4. Verify a profile can finish Clash, progress to Defense/Offense, bank Credits and spend them after returning.
+
+**CAMPAIGN-DEPLOY1:** inspect existing AutoBattlerRules, roster deployment and reserve/aircraft paths. Add an authored per-mission unrestricted/count-limit setting and a common validation/accounting path. Show the allowance at authoring, briefing and deployment; verify placing, erasing, reserving, retrying and launching cannot exceed it, and that ownership/Credits never change when committing troops. Legacy missions with no cap remain unrestricted. Keep editor sandbox playtests distinct from validation of real Campaign limits. Scope Battle Rating and other optional restrictions separately. This is a proposed core milestone, not implementation authorization.
 
 **MISSIONS3:** build a data-driven research catalogue and connected UI, unlock recruitable units, apply a representative permanent stat upgrade and supported ability research. Keep effects limited to the Mission player and confirm retries/reserves use correct effective stats. Scope larger new ability mechanics separately. Test locked prerequisites, insufficient Credits, persistence, and no stat leakage to other modes.
 
@@ -280,7 +294,7 @@ These are proposed milestone names/order; they are not implementation authorizat
 - Keep existing 500-Credit/no-soldier start, or a one-time permanent tutorial starter force and revised starting balance?
 - Mission count, story, chapters, exact enemy compositions, rewards, survival bonus and progression curve.
 - Research tree topology, exact unit unlock order, ability effects/charges/cooldowns, costs, stat stacking and any recovery policy for poor spending.
-- Whether special missions may deliberately grant temporary units or restrict deployment; no normal deployment cap.
+- Exact authored troop caps, frequency of restricted vs unrestricted operations, eligible unit restrictions and whether later missions use Battle Rating or temporary grants. Mission-specific limits and permanent army growth are settled direction, not open decisions.
 - Whether fixed-roster Skirmishes are eventually replaced by a separate Daily Challenge. This is outside Missions and remains optional.
 - How and when shared research definitions are reused by Conquest, without sharing player ownership or changing that roadmap.
 - Exact custom objective combination/failure rules, bonus reward policy, wave/target references and optional objective types beyond the initial artillery destruction and timed survival examples.

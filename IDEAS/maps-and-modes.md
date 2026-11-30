@@ -41,6 +41,6 @@ Start with roughly 30 varied Clash skirmishes using the standalone budget model 
 
 ## Progression and later modes
 
-Preserve the intended separation: Campaign is fixed authored Missions with a permanent roster, banked Credits, and research; Conquest is configurable territorial warfare with independent persistent state; Skirmishes are standalone adjustable-budget battles with optional fixed-roster challenges. Fortress Defense remains a separate longer wave experience with proposed secondary access from Skirmishes. See endgoal.md for details. Do not introduce new modes or alter progression as part of individual terrain tasks.
+Preserve the intended separation: Campaign is a fixed authored sequence of missions with a permanent growing roster, banked Credits and research. Authored mission deployment caps allow curated detachments alongside unrestricted mass battles; Conquest is configurable territorial warfare with independent persistent state; Skirmishes are standalone adjustable-budget battles with optional fixed-roster challenges. Fortress Defense remains a separate longer wave experience with proposed secondary access from Skirmishes. See endgoal.md for details. Do not introduce new modes or alter progression as part of individual terrain tasks.
 
 For Conquest's strategic map, persistent territory base layouts, destruction and phased implementation, see the dedicated [Conquest design](../CONQUEST.md).

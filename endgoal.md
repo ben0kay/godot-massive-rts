@@ -11,7 +11,7 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 | Menu path | Core loop | Army and progression |
 | --- | --- | --- |
 | **Profile → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
-| **Profile → Campaign** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence. |
+| **Profile → Campaign** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence; authored deployment allowances per mission. |
 | **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored baseline Credits with player-selected difficulty/budget, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
 | **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
 
@@ -53,15 +53,15 @@ Unlocking an advanced unit should not automatically make it cheap or easy to mas
 
 ## Campaign — authored missions
 
-See [MISSIONS.md](MISSIONS.md) for the authoritative persistent army campaign design and staged implementation roadmap. A single fixed, story-driven progression mixes authored Clash, Offense, Defense and mission-specific objectives/events. The author controls map, enemies, objectives and difficulty; no global player-selectable budget or automatic scaling in Campaign.
+See [MISSIONS.md](MISSIONS.md) for the authoritative persistent army campaign design and staged implementation roadmap. A single fixed, story-driven progression mixes authored Clash, Offense, Defense and mission-specific objectives/events. The author controls map, enemies, objectives and difficulty; no global player-selectable purchase budget or automatic scaling in Campaign. Owning troops and deploying them are separate: many missions have authored troop caps appropriate to the enemy faction, composition and objective; unrestricted large battles remain available.
 
 1. Start at Headquarters with the profile's permanent roster, banked Credits and purchased research. The existing 500-Credit/no-soldier start remains the baseline pending a tutorial decision.
 2. Spend the same Credits on permanently owned recruits, research that unlocks new units, upgrades to existing units, or ability unlocks/improvements. Save unused Credits for later.
-3. Preview the authored terrain, enemy forces and objective, then deploy any or all owned troops in legal Blue areas. Mission-provided scenario assets are distinct from the permanent army.
+3. Preview the authored terrain, enemy forces and objective, then choose and deploy eligible owned troops within the mission's authored allowance and legal Blue areas. Uncommitted troops remain owned; deployment does not spend Credits. Mission-provided scenario assets are distinct from the permanent army.
 4. Fight through the shared tactical simulation. Restore all purchased troops after any result; no permanent casualties or replenishment tax.
 5. Earn first-clear victory Credits (with optional incremental best-survival rewards), unlock the next mission and return to Headquarters. Keep Credits, recruitment and research across all missions.
 
-Escalate through larger and more challenging battles, using terrain, objectives, counters and new technologies as well as army size. Keep authored Red formations and story under owner control. Research definitions may be shared with Conquest later; balances, ownership and purchased IDs remain independent. Skirmishes never inherit this persistent progression.
+Grow the permanent army across the Campaign while varying deployed scale: small curated operations, capped battles and unrestricted mass offensives can coexist. Use terrain, objectives, counters and new technologies as well as army size. Campaign is the mode; missions are its individual operations. Keep authored Red formations and story under owner control. Research definitions may be shared with Conquest later; balances, ownership and purchased IDs remain independent. Skirmishes never inherit this persistent progression.
 
 ## Standalone Skirmishes
 
