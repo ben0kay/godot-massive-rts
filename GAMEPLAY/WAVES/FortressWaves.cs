@@ -177,10 +177,10 @@ internal sealed class FortressWaves
                     obstacles: idleField, shockwaves: impactRings, structureCombat: structures, commands: movement);
                 if (engageStructures) AttackStructures(delta, idleField, Factions.Blue);
             }
-            bool towerTargets = buildings.HasDefenses && units.FactionAlive[Factions.Red] > 0;
+            bool towerTargets = buildings.HasMines || buildings.HasDefenses && units.FactionAlive[Factions.Red] > 0;
             if (Projectiles.Count > 0 || towerTargets) RebuildGrid();
             units.StepWeaponEffects(delta, impactRings);
-            if (towerTargets) buildings.StepDefenses(grid, Projectiles, delta, tick);
+            if (towerTargets) buildings.StepDefenses(grid, Projectiles, delta, tick, impactRings);
             else buildings.FinishDefenseEffects(delta);
             if (Projectiles.Count > 0) Projectiles.Step(units, grid, combat, delta, SeparationPadding, idleField, impactRings);
             if (Countdown > 0 && !Defeat)
@@ -198,7 +198,7 @@ internal sealed class FortressWaves
         TryRelease(delta);
         var field = buildings.CombatSight;
         units.StepWeaponEffects(delta, impactRings);
-        if (buildings.HasDefenses) buildings.StepDefenses(grid, Projectiles, delta, tick);
+        if (buildings.HasDefenses) buildings.StepDefenses(grid, Projectiles, delta, tick, impactRings);
         AcquireDefenderTargets(field);
         for (int i = 0; i < enemyCount; i++)
         {

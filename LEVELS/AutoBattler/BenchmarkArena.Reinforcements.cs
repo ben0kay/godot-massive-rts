@@ -85,7 +85,7 @@ public partial class BenchmarkArena
     {
         error = null;
         var entryField = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater)
-            .Concat(autoBattlerDefenses.Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
+            .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
         var authored = new List<(Vector3 Local, byte Type)>(paintedRedReserveCount);
         foreach (var group in RedReserveFormation.Groups(autoBattlerPlaytestMap))
         {
@@ -193,7 +193,7 @@ public partial class BenchmarkArena
         if (limit <= 0f) return null;
         float center = (float.IsFinite(offset) ? Mathf.Clamp(offset, -100f, 100f) : 0f) * 0.01f * limit;
         var entryField = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater)
-            .Concat(autoBattlerDefenses.Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
+            .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
         int acrossSlots = Mathf.FloorToInt(2f * limit / stride) + 1;
         int next = 0, groupIndex = 0, remaining = groups[0].Count;
         int preferredDepth = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(count) * 0.5f));

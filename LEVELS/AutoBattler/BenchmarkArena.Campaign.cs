@@ -250,7 +250,7 @@ public partial class BenchmarkArena
             return (owned - deployed - reserved, $"{(IsBudgetSkirmish ? "Purchased" : CampaignCatalog.IsSkirmish(battleCampaignId) ? "Preset" : "Owned")} {owned:N0}  ·  Deployed {deployed:N0}  ·  Reserve {reserved:N0}");
         }, layout.StrengthOf(Factions.Blue), campaignRedStrength, blueReserveCount,
             (IsOffense ? "Destroy the Red Citadel\n" : IsDefense ? "Protect the Blue Citadel\n" : "") +
-            $"Red starting defenses: {autoBattlerDefenses.Count(defense => defense.Faction == Factions.Red):N0}" +
+            $"Red starting defenses: {autoBattlerDefenses.Count(defense => defense.Faction == Factions.Red && !buildings[defense.Type].ProximityMine):N0}" +
             (AuthoredRedReserve > 0 ? $"\nRed reinforcements: {AuthoredRedReserve:N0}" : "") +
             (BlueAircraftCount + RedAircraftCount > 0 ? $"\nAircraft: Blue {BlueAircraftCount} · Red {RedAircraftCount}" : ""),
             CampaignStartError());

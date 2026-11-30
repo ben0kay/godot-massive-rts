@@ -1049,3 +1049,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Tactical enemy factions | Source implemented.** Added ground-unit faction painting, per-faction briefing rosters, and multi-faction deployment and battle accounting for Skirmishes and Missions. Budget estimates still use Red. Build and in-game validation pending.
 
 - 2026-11-29 — LIGHT-TANK1: Added Tier 3.5 Light Tank at 83% standard Tank scale with distinct swept faction armor, single independently aimed recoiling cannon, smaller shell, 800 HP/135 damage/2.25 authored speed, 3600 rating and 650 Credit Skirmish offer. Existing Tank and mode-specific unlock/production rosters unchanged; source reviewed, owner Godot checks pending.
+
+- 2026-11-29 — MINE1 — Added authored concealed faction proximity mines to Defenses, with fixed-step single-use delayed radial damage, batched dirt markers, existing impact/scorch effects, and exclusion from navigation, targeting, minimap and victory requirements. Reused existing defense caps; detector/clearance and in-battle construction deferred. Source review only; Godot build and owner gameplay/visual validation pending.

@@ -46,6 +46,11 @@ public partial class BuildingDefinition : Resource
     // Presentation only; guided missiles and continuous beams do not eject shells.
     [Export] public bool EjectShellCasings { get; set; }
     [Export(PropertyHint.Range, "0.1,3,0.05")] public float ShellCasingScale { get; set; } = 0.4f;
+    [ExportGroup("Proximity mine")]
+    [Export] public bool ProximityMine { get; set; }
+    [Export(PropertyHint.Range, "0.05,5,0.05")] public float MineActivationDelay { get; set; } = 0.5f;
+    [Export(PropertyHint.Range, "0.1,10,0.1")] public float MineBlastRadius { get; set; } = 2.5f;
+    [Export(PropertyHint.Range, "0,1,0.05")] public float MineEdgeDamageFraction { get; set; } = 0.3f;
     [ExportGroup("Guided anti-air")]
     // Zero magazine disables AA. One round is a slow heavy interceptor.
     [Export(PropertyHint.Range, "0,12,1")] public int AirMissileMagazine { get; set; }

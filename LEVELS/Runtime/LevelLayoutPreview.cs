@@ -8,7 +8,7 @@ internal static class LevelLayoutPreview
 {
     // =========================================================
     public static Node3D Build(CommandSandbox level, bool redOnly = false, string formationContainer = "StartingUnits", bool decorationsOnly = false,
-        bool holographicDeployment = false)
+        bool holographicDeployment = false, bool concealMines = false)
     {
         var preview = new Node3D { Name = "LayoutPreview" };
         level.AddChild(preview, false, Node.InternalMode.Back);
@@ -18,7 +18,7 @@ internal static class LevelLayoutPreview
         if (!decorationsOnly)
         {
             var batches = new PlacementBatches(preview);
-            batches.Refresh(level, redOnly, formationContainer);
+            batches.Refresh(level, redOnly, formationContainer, concealMines);
         }
         if (staging) return preview;
 
@@ -94,7 +94,7 @@ internal static class LevelLayoutPreview
 
         internal PlacementBatches(Node3D root) => this.root = root;
 
-        internal void Refresh(CommandSandbox level, bool redOnly, string formationContainer)
+        internal void Refresh(CommandSandbox level, bool redOnly, string formationContainer, bool concealMines = false)
         {
             bool staging = formationContainer == RedReserveFormation.ContainerName;
             var terrain = staging ? null : level.GetNodeOrNull<CommandTerrain>("Terrain");
@@ -154,7 +154,7 @@ internal static class LevelLayoutPreview
                     var emitter = ShieldEmitterStats.Compile(definition.ShieldEmitterEnabled, definition.ShieldRadius,
                         definition.ShieldCapacity, definition.ShieldRegenerationPerSecond, definition.ShieldDecayPerSecond);
                     defenses.ShowTower(index++, area, tower.Faction, CommandLaserPlacement.BaseHeight, ground,
-                        definition.Projectile != null, emitter.Enabled, emitter.Radius, definition.Id == PrefabShelterMeshes.Id, definition.Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(definition.Id));
+                        definition.Projectile != null, emitter.Enabled, emitter.Radius, definition.Id == PrefabShelterMeshes.Id, definition.Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(definition.Id), mine: definition.ProximityMine, concealMine: concealMines);
                 }
         }
     }

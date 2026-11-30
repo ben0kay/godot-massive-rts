@@ -435,7 +435,7 @@ public partial class BenchmarkArena : Node3D
     }
 
     private string DeploymentCount() => autoBattlerPlaytestMap != null
-        ? $"Blue: {painter.Layout.Placements.Count:N0} deployed · No roster cap\nEnemy forces: {autoBattlerEnemies.Length:N0} units · {autoBattlerDefenses.Count} defenses"
+        ? $"Blue: {painter.Layout.Placements.Count:N0} deployed · No roster cap\nEnemy forces: {autoBattlerEnemies.Length:N0} units · {autoBattlerDefenses.Count(defense => !buildings[defense.Type].ProximityMine)} defenses"
         : $"Painted {painter.Layout.Placements.Count:N0} • " +
         $"{painter.Layout.Obstacles.Field?.RectangleCount ?? 0} wall rectangles • {painter.Layout.Defenses.Count} defenses";
 
@@ -1110,7 +1110,7 @@ public partial class BenchmarkArena : Node3D
             units.HitFeedback?.Advance(units, dt);
             units.RangedRecoil?.Advance(units, dt);
             units.StepWeaponEffects(dt, shockwaves);
-            defenseSystem?.Step(units, grid, BattleSight, projectiles, dt, acquisitionStep, targetingStepSeconds);
+            defenseSystem?.Step(units, grid, BattleSight, projectiles, dt, acquisitionStep, targetingStepSeconds, shockwaves);
             combatMs += Elapsed(start);
         }
         SeparationMode separationMode = panel.Separation;

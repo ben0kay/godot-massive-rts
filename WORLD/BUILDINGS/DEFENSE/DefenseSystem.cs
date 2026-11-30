@@ -17,7 +17,8 @@ internal sealed class DefenseSystem
         public float Yaw, Cooldown, BeamRemaining, BeamSlope, LeftRecoil, RightRecoil;
         public byte NextRocketMuzzle;
         public int AirAmmo, AirSocket;
-        public float AirCooldown, BaseHeight;
+        public float AirCooldown, BaseHeight, MineRemaining;
+        public bool MineTriggered, MineSpent;
     }
 
     private readonly Tower[] towers;
@@ -25,6 +26,9 @@ internal sealed class DefenseSystem
     private readonly StructureHealth[] structures;
     private readonly ObstacleField staticWalls;
     private readonly bool[] removed;
+    private readonly bool reusableSlots;
+    private int activeMines;
+    internal bool HasMines => activeMines > 0;
     public IReadOnlyList<StructureHealth> Structures => structures;
     public int ActiveCount { get; private set; }
 
@@ -40,6 +44,7 @@ internal sealed class DefenseSystem
     public DefenseSystem(DefenseRenderer renderer, int capacity)
     {
         this.renderer = renderer;
+        reusableSlots = true;
         structures = new StructureHealth[capacity];
         towers = new Tower[capacity];
         removed = new bool[capacity];
@@ -52,10 +57,18 @@ internal sealed class DefenseSystem
         towers[slot] = CreateTower(structure, stats, height, ground);
         renderer.ShowTower(slot, structure.Area, structure.Faction, height, ground, stats.ProjectileType >= 0, stats.ShieldEmitter.Enabled,
             stats.ShieldEmitter.Radius, stats.Id == PrefabShelterMeshes.Id, stats.Id == TwinMinigunTowerMeshes.Id,
-            AntiAirTowerMeshes.Variant(stats.Id));
+            AntiAirTowerMeshes.Variant(stats.Id), mine: stats.ProximityMine, concealMine: true);
         renderer.SetAirAmmo(slot, stats.AirDefense.Magazine, 0);
         ActiveCount++;
+        if (stats.ProximityMine) activeMines++;
         if (units != null) RegisterDome(units, slot);
+    }
+
+    // Authored mines reserve a renderer slot but never enter the attackable building list.
+    internal void AddMine(ObstacleRectangle area, byte faction, BuildingStats stats, float height, float ground)
+    {
+        var slot = new StructureHealth(area, faction, stats.Health, stats.Resistances, inert: true);
+        AddTower(slot, stats, height, ground);
     }
 
     internal void RegisterStructureDomes(UnitState units)
@@ -96,7 +109,8 @@ internal sealed class DefenseSystem
             var placement = placements[i];
             var area = placement.Footprint(catalog);
             var stats = catalog[placement.Type];
-            structures[i] = new StructureHealth(area, placement.Faction, stats.Health, stats.Resistances) { IsTower = true };
+            structures[i] = new StructureHealth(area, placement.Faction, stats.Health, stats.Resistances, inert: stats.ProximityMine) { IsTower = !stats.ProximityMine };
+            if (stats.ProximityMine) { removed[i] = true; activeMines++; }
             float ground = terrain?.FootprintHeight(area.Min, area.Max, out _) ?? 0f;
             towers[i] = CreateTower(structures[i], stats, height, ground);
             renderer.SetAirAmmo(i, stats.AirDefense.Magazine, 0);
@@ -143,13 +157,18 @@ internal sealed class DefenseSystem
 
     // =========================================================
     // Run before soldiers move so range queries use the positions indexed this tick.
-    public void Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, ProjectileSystem projectiles, float dt, int acquisitionStep, float acquisitionSeconds)
+    public void Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, ProjectileSystem projectiles, float dt, int acquisitionStep, float acquisitionSeconds, ShockwaveRenderer effects = null)
     {
         int refreshInterval = Mathf.Max(1, Mathf.RoundToInt(0.2f / acquisitionSeconds));
         for (int i = 0; i < towers.Length; i++)
         {
             ref Tower tower = ref towers[i];
             TowerWeapon weapon = tower.Stats.Weapon;
+            if (weapon == TowerWeapon.ProximityMine)
+            {
+                if (!tower.MineSpent && grid != null) StepMine(i, ref tower, units, grid, dt, effects);
+                continue;
+            }
             if (structures[i] is not { Destroyed: false } structure) continue;
             renderer.SetDamageCracks(i, structure.Health / structure.MaxHealth, tower.Stats.ShieldEmitter.Enabled);
             if (weapon == TowerWeapon.None || weapon == TowerWeapon.AntiAir) continue;
@@ -249,6 +268,45 @@ internal sealed class DefenseSystem
             TraceBeam(i, in tower, units, grid, obstacles, firingSeconds);
             tower.BeamRemaining -= firingSeconds;
             if (tower.BeamRemaining <= 0f) renderer.HideBeam(i);
+        }
+    }
+
+    // =========================================================
+    // Mines use the current ground grid, not target acquisition or physics bodies.
+    private void StepMine(int index, ref Tower mine, UnitState units, SpatialGrid grid, float dt, ShockwaveRenderer effects)
+    {
+        Vector3 center = units.OnTerrain(mine.Pivot - Vector3.Up * (mine.BaseHeight + 0.25f));
+        if (!mine.MineTriggered)
+        {
+            float radius = mine.Stats.MaximumRange;
+            var candidates = grid.GetCandidates(center, radius, mine.Faction);
+            while (candidates.MoveNext())
+            {
+                int id = candidates.Current;
+                if (units.Health[id] <= 0f || units.Faction[id] == mine.Faction || units.IsAirborne(id) ||
+                    ObstacleField.Xz(units.Position[id] - center).LengthSquared() > radius * radius) continue;
+                mine.MineTriggered = true;
+                mine.MineRemaining = mine.Stats.MineActivationDelay;
+                break;
+            }
+            return;
+        }
+        mine.MineRemaining -= dt;
+        if (mine.MineRemaining > 0.00001f) return;
+        mine.MineSpent = true;
+        activeMines--;
+        float blast = mine.Stats.MineBlastRadius;
+        AreaDamage.Radial(units, grid, mine.Faction, center, blast, mine.Stats.Damage,
+            mine.Stats.MineEdgeDamageFraction, 0f, damageType: mine.Stats.DamageType, extras: mine.Stats.Extras);
+        effects?.Emit(center, blast, center + Vector3.Up * 0.3f, mine.Faction);
+        effects?.EmitScorch(center, blast, units.Grounding?.Field);
+        renderer.HideTower(index);
+        // Mines never leave a blocking wreck or invalidate the navigation graph.
+        if (reusableSlots)
+        {
+            structures[index] = null;
+            towers[index] = default;
+            ActiveCount--;
         }
     }
 

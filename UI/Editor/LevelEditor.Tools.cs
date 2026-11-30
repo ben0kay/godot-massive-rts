@@ -299,7 +299,7 @@ public partial class LevelEditor
                 DeploymentLineTools();
                 break;
             case Tool.Defense:
-                Heading(context, "Click the map to place this defense.", 15);
+                Heading(context, SelectedDefense.ProximityMine ? "Click or drag to paint concealed mines." : "Click the map to place this defense.", 15);
                 if (!mode.IsAutoBattler) Choice(context, "Faction", new[] { "Blue", "Red" }, redTower ? 1 : 0, index => redTower = index == 1);
                 break;
             case Tool.Soldiers:
@@ -435,6 +435,9 @@ public partial class LevelEditor
     }
 
     // =========================================================
+    private Vector2I? lastMinePaintCell;
+    private bool minePaintActive;
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (map == null || !map.Visible || runningTest != null) return;
@@ -506,6 +509,14 @@ public partial class LevelEditor
             if (WorldPoint(motion.Position, out var point))
             {
                 ShowCursor(point);
+                if (minePaintActive && tool == Tool.Defense && SelectedDefense.ProximityMine &&
+                    (motion.ButtonMask & MouseButtonMask.Left) != 0 && lastMinePaintCell != Cell(point))
+                {
+                    lastMinePaintCell = Cell(point);
+                    try { Place(point); }
+                    catch (Exception error) { GD.PushError($"Mine placement failed: {error}"); SetStatus(error.Message); }
+                    GetViewport().SetInputAsHandled();
+                }
                 if (beforePaint != null) PaintTo(Cell(point), (motion.ButtonMask & MouseButtonMask.Right) != 0);
             }
             else { cursor.Hide(); previousCell = null; }
@@ -513,6 +524,8 @@ public partial class LevelEditor
         if (input is not InputEventMouseButton mouse || mouse.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return;
         if (!mouse.Pressed)
         {
+            minePaintActive = false;
+            lastMinePaintCell = null;
             EndPaint();
             return;
         }
@@ -530,7 +543,12 @@ public partial class LevelEditor
         }
         else if (mouse.ButtonIndex == MouseButton.Left)
         {
-            try { Place(hit); }
+            try
+            {
+                Place(hit);
+                minePaintActive = tool == Tool.Defense && SelectedDefense.ProximityMine;
+                lastMinePaintCell = minePaintActive ? Cell(hit) : null;
+            }
             catch (Exception error)
             {
                 GD.PushError($"Map placement failed: {error}");
@@ -544,6 +562,7 @@ public partial class LevelEditor
     public override void _Process(double delta)
     {
         UpdateElevation(delta);
+        if (minePaintActive && !Input.IsMouseButtonPressed(MouseButton.Left)) { minePaintActive = false; lastMinePaintCell = null; }
         if (sceneryRectangleStart.HasValue && !Input.IsMouseButtonPressed(sceneryRectangleButton)) CancelSceneryRectangle();
         if (aircraftStroke != null && !Input.IsMouseButtonPressed(aircraftStrokeButton)) EndAircraftStroke();
         if (bridgeStart.HasValue && !Input.IsMouseButtonPressed(MouseButton.Left)) CancelBridge();

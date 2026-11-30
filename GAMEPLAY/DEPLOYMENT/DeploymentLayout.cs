@@ -152,9 +152,13 @@ public sealed class DeploymentLayout
         if (defenses.Count == 0) { CollisionField = Obstacles.Field; return; }
         var walls = Obstacles.Field;
         int count = walls?.RectangleCount ?? 0;
-        var rectangles = new ObstacleRectangle[count + defenses.Count];
+        int solids = 0;
+        foreach (var defense in defenses) if (!buildings[defense.Type].ProximityMine) solids++;
+        if (solids == 0) { CollisionField = walls; return; }
+        var rectangles = new ObstacleRectangle[count + solids];
         if (walls != null) walls.Rectangles.CopyTo(rectangles);
-        for (int i = 0; i < defenses.Count; i++) rectangles[count + i] = defenses[i].Footprint(buildings);
+        foreach (var defense in defenses)
+            if (!buildings[defense.Type].ProximityMine) rectangles[count++] = defense.Footprint(buildings);
         CollisionField = new ObstacleField(rectangles);
     }
 

@@ -393,6 +393,11 @@ internal sealed class CommandBuildings
             defenseRenderer.Initialize(Array.Empty<BuildingPlacement>(), defenseCatalog, TowerBaseHeight, battle: true);
             defenses = new DefenseSystem(defenseRenderer, LaserTowerLimit);
         }
+        if (stats.ProximityMine)
+        {
+            defenses.AddMine(area, faction, stats, TowerBaseHeight, height);
+            return;
+        }
         var tower = new CommandStructure(area, stats.Health, faction, definition,
             units.Catalog.DamageRules, readyView: new Node3D { Name = stats.AirDefense.Enabled ? stats.Id : stats.Id == TwinMinigunTowerMeshes.Id ? "TwinMinigunTower" : stats.ShieldEmitter.Enabled ? "ShieldGenerator" : stats.ProjectileType >= 0 ? "RocketTower" : "RailgunTower" }, groundHeight: height) { IsTower = true };
         defenses.AddTower(tower, stats, TowerBaseHeight, height, units);
@@ -400,8 +405,9 @@ internal sealed class CommandBuildings
     }
 
     public bool HasDefenses => defenses?.ActiveCount > 0;
-    public void StepDefenses(SpatialGrid grid, ProjectileSystem projectiles, float delta, int tick) =>
-        defenses?.Step(units, grid, CombatSight, projectiles, delta, tick, 1f / 60f);
+    internal bool HasMines => defenses?.HasMines == true;
+    public void StepDefenses(SpatialGrid grid, ProjectileSystem projectiles, float delta, int tick, ShockwaveRenderer effects = null) =>
+        defenses?.Step(units, grid, CombatSight, projectiles, delta, tick, 1f / 60f, effects);
     internal void FinishDefenseEffects(float delta) =>
         defenses?.Step(units, null, CombatSight, null, delta, -1, 1f / 60f);
     public void AdvanceDefenseEffects(float delta) => defenseRenderer?.Advance(delta);

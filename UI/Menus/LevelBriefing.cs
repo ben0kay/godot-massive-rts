@@ -154,7 +154,7 @@ public partial class LevelBriefing : Control
         map.UpdateGroundBounds();
         try { map.GetNodeOrNull<WorldPaint>("WorldPaint")?.Compile(); }
         catch (InvalidOperationException error) { GD.PushWarning(error.Message); }
-        LevelLayoutPreview.Build(map, redOnly: CampaignCatalog.IsTactical(Campaign.Id));
+        LevelLayoutPreview.Build(map, redOnly: CampaignCatalog.IsTactical(Campaign.Id), concealMines: true);
 
         var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
             Size = map.MapSize * 1.08f, Far = 18000f };
@@ -627,7 +627,7 @@ public partial class LevelBriefing : Control
         if (!CampaignCatalog.IsTactical(Campaign.Id))
             AddLabel(details, $"Starting units: {Count(CommandUnitPlacement.Team.Red):N0}", 16);
         var defenses = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
-            .ToArray() ?? Array.Empty<CommandLaserPlacement>();
+            .Where(defense => !defense.EffectiveDefinition.ProximityMine).ToArray() ?? Array.Empty<CommandLaserPlacement>();
         int redDefenses = defenses.Count(defense => defense.Red);
         if (redDefenses > 0) AddLabel(details, $"Starting defenses: {redDefenses:N0}", 16);
         if (map.AutoBattlerRules == null)

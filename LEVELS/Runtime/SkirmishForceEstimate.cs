@@ -50,7 +50,7 @@ internal sealed class SkirmishForceEstimate
         }
         Entries = entries.ToArray();
         DefenseDefinitions = map.GetNodeOrNull<Node3D>("StartingDefenses")?.GetChildren().OfType<CommandLaserPlacement>()
-            .Where(defense => defense.Red).Select(defense => defense.EffectiveDefinition).ToArray()
+            .Where(defense => defense.Red && !defense.EffectiveDefinition.ProximityMine).Select(defense => defense.EffectiveDefinition).ToArray()
             ?? Array.Empty<BuildingDefinition>();
     }
 

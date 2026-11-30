@@ -84,6 +84,7 @@ public partial class DefenseRenderer : Node3D
     private ShieldFieldDomeRenderer shieldDomes;
     private bool showShieldDomes = true;
     private static Mesh shieldTowerMesh;
+    private MultiMesh mineMarkers;
     private static readonly Transform3D Hidden = new(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
 
     // =========================================================
@@ -153,6 +154,7 @@ public partial class DefenseRenderer : Node3D
         beamGround?.Clear();
         if (groundFlashes != null) groundFlashes.VisibleInstanceCount = 0;
         shieldDomes?.Clear();
+        ResetMinigunBatch(mineMarkers);
         ResetMinigunBatch(minigunBase);
         ResetMinigunBatch(minigunHead);
         ResetMinigunBatch(minigunBarrels);
@@ -177,7 +179,8 @@ public partial class DefenseRenderer : Node3D
             ShowTower(i, area, placement.Faction, height, terrain?.FootprintHeight(area.Min, area.Max, out _) ?? 0f,
                 catalog[placement.Type].ProjectileType >= 0, catalog[placement.Type].ShieldEmitter.Enabled,
                 catalog[placement.Type].ShieldEmitter.Radius, catalog[placement.Type].Id == PrefabShelterMeshes.Id,
-                catalog[placement.Type].Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id));
+                catalog[placement.Type].Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id),
+                mine: catalog[placement.Type].ProximityMine, concealMine: battle);
         }
         if (battle)
         {
@@ -202,13 +205,21 @@ public partial class DefenseRenderer : Node3D
     }
 
     internal void ShowTower(int index, ObstacleRectangle area, byte faction, float height, float ground = 0f,
-        bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, bool minigun = false, int antiAir = 0)
+        bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, bool minigun = false, int antiAir = 0,
+        bool mine = false, bool concealMine = false)
     {
         crackStages[index] = 0;
         railChargeSteps[index] = 16;
         shelterSlots[index] = shelter;
         minigunSlots[index] = minigun;
         airSlots[index] = antiAir;
+        mineMarkers?.SetInstanceTransform(index, Hidden);
+        if (mine)
+        {
+            HideTower(index);
+            ShowMine(index, area, faction, ground, concealMine);
+            return;
+        }
         if (antiAir > 0)
         {
             HideTower(index);
@@ -494,8 +505,35 @@ public partial class DefenseRenderer : Node3D
         }
     }
 
+    // =========================================================
+    // Shared low-profile marker: colored in the authoring view, faint earth in play.
+    private void ShowMine(int index, ObstacleRectangle area, byte faction, float ground, bool concealed)
+    {
+        if (mineMarkers == null)
+        {
+            var material = new StandardMaterial3D
+            {
+                AlbedoColor = Colors.White, VertexColorUseAsAlbedo = true,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 1f
+            };
+            mineMarkers = Batch(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 0.5f,
+                Height = 0.025f, RadialSegments = 12, Rings = 0 }, DeploymentLayout.MaxBuildings, material);
+            for (int i = 0; i < mineMarkers.InstanceCount; i++) mineMarkers.SetInstanceTransform(i, Hidden);
+            mineMarkers.VisibleInstanceCount = 0;
+        }
+        Vector2 center = (area.Min + area.Max) * 0.5f;
+        float width = concealed ? 0.62f : 0.95f;
+        mineMarkers.SetInstanceTransform(index, new Transform3D(
+            Basis.Identity.Scaled(new Vector3(width, concealed ? 1f : 3f, width)),
+            new Vector3(center.X, ground + 0.035f, center.Y)));
+        mineMarkers.SetInstanceColor(index, concealed ? new Color(0.20f, 0.16f, 0.12f, 0.18f) : Factions.Color(faction));
+        mineMarkers.VisibleInstanceCount = Mathf.Max(mineMarkers.VisibleInstanceCount, index + 1);
+    }
+
     internal void HideTower(int index)
     {
+        mineMarkers?.SetInstanceTransform(index, Hidden);
         var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
         HideShelter(index);
         HideMinigun(index);

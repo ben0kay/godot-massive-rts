@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://WORLD/BUILDINGS/DEFINITIONS/BuildingDefinition.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+Id = "proximity_mine"
+DisplayName = "Proximity Mine"
+Width = 1
+Depth = 1
+Health = 1.0
+MinimumRange = 0.0
+MaximumRange = 1.1
+Damage = 120.0
+DamageType = "Kinetic"
+RequiresLineOfSight = false
+ProximityMine = true
+MineActivationDelay = 0.5
+MineBlastRadius = 2.5
+MineEdgeDamageFraction = 0.3
+CreditValue = 0

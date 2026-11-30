@@ -126,7 +126,7 @@ public partial class WorldPaint
         void Add(ObstacleRectangle area) => solids.Add(new Rect2(area.Min, area.Max - area.Min));
         if (map.GetNodeOrNull<Node3D>("StartingDefenses") is Node3D defenses)
             foreach (Node node in defenses.GetChildren())
-                if (node is CommandLaserPlacement tower) Add(tower.Footprint(tower.GlobalPosition));
+                if (node is CommandLaserPlacement tower && !tower.EffectiveDefinition.ProximityMine) Add(tower.Footprint(tower.GlobalPosition));
         foreach (var ruin in BuildingRuin.AuthoredOn(map)) solids.Add(ruin.BoundsAt(ruin.GlobalPosition));
         if (map.GetNodeOrNull<Node3D>("Citadel") is Node3D citadel && map.AutoBattlerRules == null)
             BlockMarker(citadel, 5f);

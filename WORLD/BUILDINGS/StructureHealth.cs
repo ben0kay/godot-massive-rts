@@ -15,12 +15,14 @@ internal class StructureHealth
     public bool Destroyed => Health <= 0f;
 
     public StructureHealth(ObstacleRectangle area, byte faction, float health,
-        DamageResistances resistances)
+        DamageResistances resistances, bool inert = false)
     {
         Area = area;
         Faction = faction;
         this.resistances = resistances;
-        Health = MaxHealth = float.IsFinite(health) && health > 0f ? health : 1000f;
+        MaxHealth = float.IsFinite(health) && health > 0f ? health : 1000f;
+        // Inert slots preserve authored defense indices without exposing traps as attackable structures.
+        Health = inert ? 0f : MaxHealth;
     }
 
     public void Damage(float amount, int damageType, float secondary = 0f, int secondaryType = 0)

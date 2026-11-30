@@ -65,7 +65,10 @@ public sealed class RuntimeBuildingCatalog
                     ? new BurningStats(Clamp(definition.BurnDamagePerSecond, 0f, 100000f, 2f),
                         Clamp(definition.BurnDuration, .05f, 60f, 3f), Clamp(definition.BurnTickInterval, .05f, 10f, .5f),
                         Clamp(definition.BurnChance, 0f, 1f, 1f)) : default, definition.DamageExtras?.Compile() ?? default,
-                Clamp(definition.ImpactDispersionRadius, 0f, 5f, 0f)));
+                Clamp(definition.ImpactDispersionRadius, 0f, 5f, 0f),
+                definition.ProximityMine, Clamp(definition.MineActivationDelay, 0.05f, 5f, 0.5f),
+                Clamp(definition.MineBlastRadius, 0.1f, 10f, 2.5f),
+                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f)));
         }
     }
 
@@ -73,7 +76,7 @@ public sealed class RuntimeBuildingCatalog
         float.IsFinite(value) ? Mathf.Clamp(value, min, max) : fallback;
 }
 
-internal enum TowerWeapon { None, DirectBeam, Projectile, AntiAir }
+internal enum TowerWeapon { None, DirectBeam, Projectile, AntiAir, ProximityMine }
 
 public readonly record struct AirDefenseStats(int Magazine, float ReloadSeconds, float VisualScale)
 {
@@ -84,9 +87,10 @@ public readonly record struct BurningStats(float DamagePerSecond, float Duration
 
 public readonly record struct BuildingStats(string Id, string Name, int Width, int Depth, float MinimumRange,
     float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, DamageResistances Resistances, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
-    bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default, WeaponHitExtras Extras = default, float ImpactDispersionRadius = 0f)
+    bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default, WeaponHitExtras Extras = default, float ImpactDispersionRadius = 0f,
+    bool ProximityMine = false, float MineActivationDelay = 0.5f, float MineBlastRadius = 2.5f, float MineEdgeDamageFraction = 0.3f)
 {
-    internal TowerWeapon Weapon => AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
+    internal TowerWeapon Weapon => ProximityMine ? TowerWeapon.ProximityMine : AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
         : ProjectileType >= 0 ? TowerWeapon.Projectile : TowerWeapon.DirectBeam;
 }
 
