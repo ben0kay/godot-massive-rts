@@ -114,3 +114,7 @@ Level Editor Test Clash shows a compact gold Blue Army Cost estimate at the top 
 ### Attempt medals
 
 Campaign, Skirmishes and Test Clash show universal medal slots before the Overview battle metrics. Hover a slot for its name, status and requirement. Slots wrap in the existing Overview scroll area. See the [medal catalog guide](../../MEDALS/README.md).
+
+### Selected combat target
+
+Selecting exactly one living controllable ground unit in a tactical battle displays a dashed red line, direction arrow and target ring to its currently acquired primary unit or structure target. It follows the existing target state even when pursuing a target outside firing range; it does not promise line of sight, alignment or a ready weapon. Dead/retreated targets, silent movement orders and bombardment positions do not display this indicator. An existing Focus line is reused when it points to the same target. Independent secondary mounts and aircraft targets are not shown. Multiple selection and deselection remove the indicator. Disable with `ShowSelectedCombatTarget` under Live tactical commands in `BENCHMARK/CONFIG/DefaultBenchmark.tres` (default true). No new acquisition queries or simulation processing.

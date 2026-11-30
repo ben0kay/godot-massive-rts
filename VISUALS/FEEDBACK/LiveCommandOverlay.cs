@@ -16,6 +16,7 @@ internal sealed partial class LiveCommandOverlay : Node2D
     private bool hadContent;
     private readonly SelectedUnitRange selectedRange = new();
     internal Func<float> SelectionSeparationGap { get; set; }
+    internal Func<int, StructureHealth> CurrentStructureTarget { get; set; }
     private Vector3 pingPoint;
     private ulong pingTime;
     private bool hasPing;
@@ -55,7 +56,11 @@ internal sealed partial class LiveCommandOverlay : Node2D
         if (!running || units.LiveOrders == null) return;
         if (selection.Count == 1)
             foreach (int id in selection)
-                if (units.LiveOrders.Controls(id)) selectedRange.Draw(this, camera, units, id, SelectionSeparationGap?.Invoke() ?? config.SeparationGap);
+                if (units.LiveOrders.Controls(id))
+                {
+                    selectedRange.Draw(this, camera, units, id, SelectionSeparationGap?.Invoke() ?? config.SeparationGap);
+                    if (config.ShowSelectedCombatTarget) DrawCombatTarget(id);
+                }
         if (drag.HasValue)
         {
             var rect = new Rect2(drag.Value, GetViewport().GetMousePosition() - drag.Value).Abs();
@@ -116,6 +121,47 @@ internal sealed partial class LiveCommandOverlay : Node2D
                 fontSize: size, modulate: Ink);
             drawn++;
         }
+    }
+
+    // =========================================================
+    // Show the selected unit's acquired primary target, not a new search or a firing prediction.
+    private void DrawCombatTarget(int id)
+    {
+        if (!units.IsCombatant(id) || units.LiveOrders.SuppressWeapons(id) || units.LiveOrders.Kind(id) == LiveOrder.Bombard) return;
+        Vector3 origin = units.Position[id] + Vector3.Up * (units.Catalog[units.Type[id]].Height * .55f);
+        Vector3 destination;
+        var structure = CurrentStructureTarget?.Invoke(id);
+        int target = units.Target[id];
+        if (structure?.Destroyed == false && structure.Faction != units.Faction[id])
+        {
+            Vector2 center = (structure.Area.Min + structure.Area.Max) * .5f;
+            destination = units.OnTerrain(new Vector3(center.X, 0, center.Y)) + Vector3.Up;
+        }
+        else
+        {
+            structure = null;
+            if (target < 0 || target >= units.Count || !units.IsCombatant(target) ||
+                units.Faction[target] == units.Faction[id]) return;
+            destination = units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * .55f);
+        }
+        // An explicit Focus order already draws a red line to the same target.
+        if (units.LiveOrders.IsFocus(id) &&
+            units.LiveOrders.Feedback(id, out var focus, out _, out var kind, out _) && kind == LiveOrder.Focus &&
+            (structure != null ? focus.Structure == structure : focus.Structure == null && focus.Target == target)) return;
+        if (camera.IsPositionBehind(origin) || camera.IsPositionBehind(destination)) return;
+        Vector2 from = camera.UnprojectPosition(origin), to = camera.UnprojectPosition(destination);
+        Color color = new(1f, .30f, .30f, .85f);
+        DrawDashedLine(from, to, new Color(color, .55f), 1.5f, 7f);
+        Vector2 delta = to - from;
+        if (delta.LengthSquared() > 100f)
+        {
+            Vector2 forward = delta.Normalized(), side = forward.Orthogonal();
+            Vector2 tip = to - forward * 8f;
+            DrawLine(tip - forward * 10f + side * 5f, tip, color, 2f, true);
+            DrawLine(tip - forward * 10f - side * 5f, tip, color, 2f, true);
+            DrawDirectionArrow(from, to, color, (Time.GetTicksMsec() % 1500UL) / 1500f);
+        }
+        DrawArc(to, 8f, 0f, Mathf.Tau, 20, color, 1.3f, true);
     }
 
     // =========================================================

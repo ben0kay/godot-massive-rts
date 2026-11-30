@@ -61,6 +61,7 @@ public partial class BenchmarkConfig : Resource
     [Export(PropertyHint.Range, "16,4096,16")] public int LiveCommandAssignments { get; set; } = 256;
     [Export(PropertyHint.Range, "8,180,1")] public float LiveFlankOffset { get; set; } = 28;
     [Export] public bool LiveCommandIcons { get; set; } = true;
+    [Export] public bool ShowSelectedCombatTarget { get; set; } = true;
     [Export(PropertyHint.Range, "16,512,1")] public int LiveCommandIconLimit { get; set; } = 128;
     [Export(PropertyHint.Range, "0.5,2,0.05")] public float LiveCommandIconScale { get; set; } = 1;
     [ExportGroup("Feedback")]

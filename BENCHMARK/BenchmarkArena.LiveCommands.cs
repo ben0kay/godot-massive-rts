@@ -100,6 +100,7 @@ public partial class BenchmarkArena
             () => (liveDrag, livePreviewRoutes, campaignBattleRunning));
         tacticalHud.AddChild(liveOverlay);
         liveOverlay.Gesture = DrawLiveGesture;
+        liveOverlay.CurrentStructureTarget = id => HasDefenseAttackers ? defenseCombat?.Target(id) : null;
         liveOverlay.SelectionSeparationGap = () => (this.panel.Separation != SeparationMode.Off || this.panel.StrongEnemySeparation) && units.Alive > 1
             ? Config.SeparationGap : 0f;
 
