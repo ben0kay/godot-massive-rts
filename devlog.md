@@ -1153,3 +1153,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Compact selection dock refinement: single-row portrait/name/HP/kills with thin separators, tighter text-width tag controls, smaller local panel margins and inline exclusion toggle. Shared live/deployment behavior unchanged. Source reviewed; owner visual validation pending.
 
 - 2026-11-30 — Reduced Twin Rocket Launcher, Prism Lance and Hexagon size multipliers by 10%, and Light Tank, Tank, Tank Destroyer, Siege Ram and Light Artillery by 20%. Existing mesh, footprint, size-derived combat dimensions and wreck scaling retained; projectile radius floor and vertical tolerance unchanged. Source/config reviewed; owner visual validation pending.
+
+- 2026-11-30 — SCENERY-LOD1: Fixed the invalid Camera3D enum reference in orthographic scenery scale calculation.
