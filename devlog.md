@@ -1037,3 +1037,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - **2026-11-29 | FOREST1 | Source implemented.** Reused compiled dense forest rectangles for direct ranged sight, beams and projectiles while keeping existing movement tiers, melee cover and indirect flight. Runtime validation pending.
 - **2026-11-29 | ARTILLERY2 | Source implemented.** Added deterministic per-shot impact dispersion for Light Artillery (0.5) and Broadside Artillery Tower (0.75). No separate Precision Artillery Tower definition found. Runtime validation pending.
+
+- 2026-11-29 — FOREST-VIS1 — Increased regular/dense pine horizontal visual scale by 11% and baseline height by 50%, tightened height variation, added stable subtle green tints, and updated canopy fade/overhang handling and shadow scale. Paint, navigation and combat rules unchanged; source review only, owner Godot visual/FPS validation pending.

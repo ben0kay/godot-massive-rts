@@ -7,7 +7,10 @@ namespace MassiveRts;
 internal sealed class ForestCover
 {
     private const float CrownRadius = 0.56f;
-    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared);
+    private const float PineWidthScale = 1.11f, PineHeightScale = 1.5f;
+    // Maximum canopy spill beyond a painted cell with the current width and jitter bounds.
+    private const float CanopyEdgeMargin = 0.20f;
+    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint);
     private const int TreesPerDenseCell = 4;
     private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
     private readonly List<Tree> treeInstances = new();
@@ -134,12 +137,14 @@ internal sealed class ForestCover
                 treeInstances.Add(AddTree(cell, unchecked(seed + (uint)i * 0xA511E9B3u), clustered, corner));
             }
         }
-        visibilityBounds = new Rect2I(min, max - min + Vector2I.One);
+        visibilityBounds = new Rect2I(min - Vector2I.One, max - min + Vector2I.One * 3);
 
         Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
         {
-            float height = 0.65f + (seed & 255) / 255f * 1.10f;
-            float width = 0.72f + ((seed >> 8) & 255) / 255f * 0.51f;
+            // Keep the old 1.2-unit mean trunk height, but narrow its variation around the taller baseline.
+            float baseHeight = 0.96f + (seed & 255) / 255f * 0.48f;
+            float height = baseHeight * PineHeightScale;
+            float width = (0.72f + ((seed >> 8) & 255) / 255f * 0.51f) * PineWidthScale;
             if (clustered) width *= .88f;
             Vector2 low = (Vector2)cell * cellSize;
             // Jitter only the tree visuals, not the forest cell or its gameplay effects.
@@ -151,14 +156,17 @@ internal sealed class ForestCover
             Vector2 offset = new((jitter & 0xFFFFu) / 65535f * 2f - 1f,
                 (jitter >> 16) / 65535f * 2f - 1f);
             Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (clustered ? corner + offset * .025f : offset * .15f) * cellSize;
-            // Vary the silhouette independently of the position hash. Keep the maximum
-            // crown radius unchanged so occupancy can still use the painted cell.
+            // Vary the silhouette independently of the position hash; the larger visual
+            // crown radius never changes the authoritative painted forest footprint.
             uint shape = unchecked(jitter * 0x9E3779B9u + 0x85EBCA6Bu);
             shape ^= shape >> 16;
             float yaw = (shape & 255u) / 255f * Mathf.Tau;
             float narrow = 0.84f + ((shape >> 8) & 255u) / 255f * 0.16f;
-            float crownHeight = (0.6f + height * 0.65f) *
-                (0.90f + ((shape >> 16) & 255u) / 255f * 0.24f);
+            float crownHeight = (0.6f + baseHeight * 0.65f) * PineHeightScale *
+                (0.94f + ((shape >> 16) & 255u) / 255f * 0.12f);
+            // Small cool/warm shifts on the shared pine material, stable per tree.
+            Color crownTint = new Color(0.87f, 0.97f, 1f).Lerp(new Color(1f, 0.96f, 0.84f),
+                (shape >> 24) / 255f);
             var crownBasis = new Basis(Vector3.Up, yaw) *
                 Basis.Identity.Scaled(new Vector3(width, crownHeight, width * narrow));
             float radius = CrownRadius * width;
@@ -166,8 +174,8 @@ internal sealed class ForestCover
             trunks.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
                 new Vector3(center.X, ground + height * 0.5f, center.Y)));
             crowns.SetInstanceTransform(index, new Transform3D(crownBasis,
-                new Vector3(center.X, ground + height + 0.25f, center.Y)));
-            Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f);
+                new Vector3(center.X, ground + height + 0.25f * PineHeightScale, center.Y)));
+            Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * PineHeightScale);
             Vector2 along = cast.Normalized();
             var shadowBasis = new Basis(new Vector3(along.X, 0f, along.Y) * (cast.Length() + radius * 0.55f),
                 Vector3.Up, new Vector3(-along.Y, 0f, along.X) * radius);
@@ -175,9 +183,9 @@ internal sealed class ForestCover
                 OnGround(center) - Vector3.Up * 0.025f));
             shadows.SetInstanceColor(index, Colors.White);
             trunks.SetInstanceColor(index, Colors.White);
-            crowns.SetInstanceColor(index, Colors.White);
+            crowns.SetInstanceColor(index, crownTint);
             crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
-            return new Tree(index++, center, radius * radius);
+            return new Tree(index++, center, radius * radius, crownTint);
         }
     }
 
@@ -299,7 +307,7 @@ internal sealed class ForestCover
         foreach (int index in faded)
         {
             trunks.SetInstanceColor(index, Colors.White);
-            crowns.SetInstanceColor(index, Colors.White);
+            crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
         }
         faded.Clear();
         timeUntilRefresh = 0f;
@@ -343,10 +351,22 @@ internal sealed class ForestCover
                 previousHeavyPositions[id] = position;
             }
             Vector2I cell = Cell(position);
-            // Look up the cluster from the unit’s current paint cell.
-            if (!visibilityBounds.HasPoint(cell) || !trees.TryGetValue(cell, out var cluster)) continue;
+            if (!visibilityBounds.HasPoint(cell)) continue;
             var direction = new Vector2(travel.X, travel.Z);
             var point = new Vector2(position.X, position.Z);
+            SampleCell(cell, direction, point);
+            // Fade larger crowns that overhang adjacent paint cells, without changing
+            // gameplay membership or triggering heavy-unit sway outside the current cell.
+            Vector2 local = point - (Vector2)cell * WorldPaint.CellSize;
+            int dx = local.X < CanopyEdgeMargin ? -1 : local.X > WorldPaint.CellSize - CanopyEdgeMargin ? 1 : 0;
+            int dz = local.Y < CanopyEdgeMargin ? -1 : local.Y > WorldPaint.CellSize - CanopyEdgeMargin ? 1 : 0;
+            if (dx != 0) SampleCell(cell + new Vector2I(dx, 0), Vector2.Zero, point);
+            if (dz != 0) SampleCell(cell + new Vector2I(0, dz), Vector2.Zero, point);
+            if (dx != 0 && dz != 0) SampleCell(cell + new Vector2I(dx, dz), Vector2.Zero, point);
+        }
+        void SampleCell(Vector2I cell, Vector2 direction, Vector2 point)
+        {
+            if (!trees.TryGetValue(cell, out var cluster)) return;
             for (int i = 0; i < cluster.Count; i++)
                 SampleTree(treeInstances[cluster.Start + i], direction, point);
         }
@@ -374,13 +394,14 @@ internal sealed class ForestCover
             if (!nearby.Contains(index))
             {
                 trunks.SetInstanceColor(index, Colors.White);
-                crowns.SetInstanceColor(index, Colors.White);
+                crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
             }
         foreach (int index in nearby)
             if (!faded.Contains(index))
             {
                 trunks.SetInstanceColor(index, Tint(0.48f));
-                crowns.SetInstanceColor(index, Tint(0.35f));
+                var tint = treeInstances[index].CrownTint;
+                crowns.SetInstanceColor(index, new Color(tint.R, tint.G, tint.B, 0.35f));
             }
         (faded, nearby) = (nearby, faded);
     }
