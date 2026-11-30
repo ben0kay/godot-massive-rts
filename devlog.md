@@ -1006,3 +1006,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — Fixed two unresolved Mathf calls in the damage-over-time scheduler using System.MathF.
 
 - **2026-11-29 | WRECK3 | Source implemented.** Square Infantry and destroyed defenses share a charcoal finish that preserves baked armor shading and disables active trim. Hexagon/Tank wrecks and navigation are unchanged. Shader resource smoke check passed in standard Godot headless mode. .NET build and in-game day/night comparison pending.
+
+- **2026-11-29 | Test Clash time of day | Source implemented.** Added a live DEBUG day-to-night slider with independent light strengths and ambient fill (30% day and 6% night by default). Moved the compact panel above the camera controls. In-game layout and lighting validation pending.

@@ -20,7 +20,8 @@ internal static class BattlefieldLighting
         RenderingServer.GlobalShaderParameterSet(AmbientFillParameter, fill);
 
     internal static void Apply(DirectionalLight3D sun, BattlefieldNightConfig night, float darkness,
-        float strength = DefaultSunPercent / 100f, float fill = DefaultFillPercent / 100f)
+        float strength = DefaultSunPercent / 100f, float fill = DefaultFillPercent / 100f,
+        float? nightStrength = null, float? nightFill = null)
     {
         Darkness = darkness;
         var tint = Colors.White.Lerp(night.MoonlightTint, darkness);
@@ -31,10 +32,10 @@ internal static class BattlefieldLighting
         RenderingServer.GlobalShaderParameterSet(DarknessParameter, darkness);
         if (sun != null)
         {
-            sun.LightEnergy = strength * Mathf.Lerp(1f, night.SunMultiplier, darkness);
+            sun.LightEnergy = Mathf.Lerp(strength, nightStrength ?? strength * night.SunMultiplier, darkness);
             sun.LightColor = tint;
         }
-        SetAmbientFill(fill * Mathf.Lerp(1f, night.AmbientMultiplier, darkness));
+        SetAmbientFill(Mathf.Lerp(fill, nightFill ?? fill * night.AmbientMultiplier, darkness));
         RenderingServer.GlobalShaderParameterSet(NightSurfaceParameter, new Vector3(tint.R, tint.G, tint.B) * surface);
     }
 
