@@ -1022,3 +1022,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Bomber target tracking | Source implemented.** Automatic bombers refresh their nearest ground target on approach and lead sampled target movement at release. Manual bomb orders retain their map point and drop pattern. Long-map playtest pending.
 
 - 2026-11-29 — Added cursor-anchored smooth orthographic wheel zoom in the shared IsometricCamera. Preserves XZ focus height, camera pan/rotation, zoom limits, UI scroll handling and perspective free-roam behavior. Source reviewed; owner in-game validation pending.
+
+- 2026-11-29 — Expanded shared deployment rectangle ghosts from a first-256 strip to up to 2,048 distributed slots, and added a centered live prospective unit count (approximate for sampled large rectangles). Placement rules and commit limits unchanged. Source reviewed; owner visual validation pending.

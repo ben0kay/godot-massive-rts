@@ -237,7 +237,7 @@ public partial class DeploymentPainter : Node3D
 
     private void UpdateBrushGhost()
     {
-        const int previewLimit = 256;
+        const int rectanglePreviewLimit = 2048;
         Color color = ArmyRenderer.FactionColor(BrushFaction).Lerp(Colors.White, 0.5f);
         color.A = 0.7f;
         float radius = catalog[BrushType].Footprint;
@@ -247,46 +247,66 @@ public partial class DeploymentPainter : Node3D
             !TryGround(GetViewport().GetMousePosition(), out var ground)) return;
 
         System.Collections.Generic.IEnumerable<Vector2I> slots;
+        long slotCount = 0;
+        bool showCount = fillSoldierRectangle && dragging && dragButton == MouseButton.Left;
         if (fillSoldierRectangle)
         {
             if (!TryCell(GetViewport().GetMousePosition(), out var end)) return;
             var cell = new ObstacleRectangle(end.X, end.Y, 1, 1) { GridSize = Layout.GridSize };
             if (!cell.IsValid) return;
-            slots = SoldierRectangleSlots(dragging ? DragArea(end) : cell, radius,
-                dragging && dragButton == MouseButton.Left && Input.IsKeyPressed(Key.Ctrl));
+            try
+            {
+                slots = SoldierRectangleSlots(dragging ? DragArea(end) : cell, radius,
+                    dragging && dragButton == MouseButton.Left && Input.IsKeyPressed(Key.Ctrl),
+                    out slotCount, rectanglePreviewLimit);
+            }
+            catch (System.InvalidOperationException)
+            {
+                if (showCount) dimensions.SetPlacementCount("Rectangle too large");
+                return;
+            }
         }
         else
         {
             GetBrushGrid(ground, out var center, out int stride);
             slots = BrushSlots(center, stride, Mathf.Clamp(SoldierBrushSize, 1, 10));
         }
-        int remaining = previewLimit;
+        bool sampled = slotCount > rectanglePreviewLimit;
+        double weight = sampled ? (double)slotCount / rectanglePreviewLimit : 1d;
+        double accepted = 0d;
         bool budgetRectangle = fillSoldierRectangle && RemainingPlacementCapacity != null;
-        var (unitsLeft, slotsLeft) = budgetRectangle
+        var (availableUnits, availableSlots) = budgetRectangle
             ? RemainingPlacementCapacity(BrushType) : (long.MaxValue, long.MaxValue);
+        double unitsLeft = availableUnits, slotsLeft = availableSlots;
         var placementError = budgetRectangle ? PreviewPlacementError : PlacementError;
         try
         {
             foreach (var slot in slots)
             {
-                if (remaining-- == 0) break;
                 var placement = new SoldierPlacement(slot.X, slot.Y, BrushFaction, BrushType, Layout.GridSize);
                 if (!Layout.CanPaint(placement) || PaintRestriction?.Invoke(placement) == false ||
                     placementError?.Invoke(placement) != null) continue;
                 bool occupied = budgetRectangle && Layout.TryGet(slot, out _);
-                bool blocked = unitsLeft <= 0 || (!occupied && slotsLeft <= 0);
+                double allowed = System.Math.Min(weight, unitsLeft);
+                if (!occupied) allowed = System.Math.Min(allowed, slotsLeft);
+                bool blocked = allowed <= 0;
                 Vector3 point = placement.Position();
                 point.Y = (previewTerrain?.At(point.X, point.Z) ?? 0f) + 0.05f;
                 dimensions.AddBrushGhost(point, blocked);
                 if (blocked) continue;
-                unitsLeft--;
-                if (!occupied) slotsLeft--;
+                accepted += allowed;
+                unitsLeft -= allowed;
+                if (!occupied) slotsLeft -= allowed;
             }
         }
         catch (System.InvalidOperationException)
         {
             // Oversized rectangles are rejected by the same slot generator on commit.
+            if (showCount) dimensions.SetPlacementCount("Rectangle too large");
+            return;
         }
+        if (showCount)
+            dimensions.SetPlacementCount($"{(sampled ? "~" : "")}{System.Math.Round(accepted):N0} units");
     }
 
     private void HandleDefenseInput(InputEvent input)
@@ -388,7 +408,11 @@ public partial class DeploymentPainter : Node3D
     }
 
     private System.Collections.Generic.IEnumerable<Vector2I> SoldierRectangleSlots(
-        ObstacleRectangle area, float radius, bool evenlySpaced)
+        ObstacleRectangle area, float radius, bool evenlySpaced) =>
+        SoldierRectangleSlots(area, radius, evenlySpaced, out _, int.MaxValue);
+
+    private System.Collections.Generic.IEnumerable<Vector2I> SoldierRectangleSlots(
+        ObstacleRectangle area, float radius, bool evenlySpaced, out long count, int sampleLimit)
     {
         long limit = long.MaxValue;
         if (evenlySpaced && RemainingPlacementCapacity != null)
@@ -396,7 +420,7 @@ public partial class DeploymentPainter : Node3D
             var (units, slots) = RemainingPlacementCapacity(BrushType);
             limit = System.Math.Min(units, slots);
         }
-        return DeploymentLayout.RectangleSoldierSlots(area, SoldierBrushSpread, radius, evenlySpaced, limit);
+        return DeploymentLayout.RectangleSoldierSlots(area, SoldierBrushSpread, radius, evenlySpaced, limit, out count, sampleLimit);
     }
 
     private void EditSoldierRectangle(ObstacleRectangle area, Vector2I origin, bool erase, bool evenlySpaced)

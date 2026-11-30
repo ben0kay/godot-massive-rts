@@ -17,6 +17,7 @@ public partial class RectangleDimensions : Node2D
         brushOutline = outline;
         brushInk = color;
         brushPoints.Clear();
+        placementCount = null;
         Visible = camera != null;
         QueueRedraw();
     }
@@ -27,7 +28,12 @@ public partial class RectangleDimensions : Node2D
         Show();
     }
     private Vector2 min, max;
-    private string widthText, lengthText;
+    private string widthText, lengthText, placementCount;
+    internal void SetPlacementCount(string label)
+    {
+        placementCount = label;
+        QueueRedraw();
+    }
     private static readonly Color Ink = new(0.92f, 0.97f, 1f);
     private static readonly Color Backdrop = new(0.06f, 0.10f, 0.15f, 0.95f);
 
@@ -49,6 +55,7 @@ public partial class RectangleDimensions : Node2D
     public void Clear()
     {
         camera = null;
+        placementCount = null;
         brushPoints.Clear();
         Hide();
         SetProcess(false);
@@ -75,6 +82,17 @@ public partial class RectangleDimensions : Node2D
         Vector2 lengthEnd = camera.UnprojectPosition(length);
         DrawDimension(corner, widthEnd, lengthEnd - corner, widthText);
         DrawDimension(corner, lengthEnd, widthEnd - corner, lengthText);
+        if (placementCount != null)
+        {
+            Vector2 center = (widthEnd + lengthEnd) * .5f;
+            const int fontSize = 17;
+            Font font = ThemeDB.FallbackFont;
+            Vector2 size = font.GetStringSize(placementCount, fontSize: fontSize);
+            Vector2 box = size + new Vector2(16f, 8f);
+            DrawRect(new Rect2(center - box * .5f, box), Backdrop);
+            DrawString(font, center - size * .5f + Vector2.Down * font.GetAscent(fontSize),
+                placementCount, fontSize: fontSize, modulate: Ink);
+        }
     }
 
     private void DrawBlockedSlot(Vector3 center)

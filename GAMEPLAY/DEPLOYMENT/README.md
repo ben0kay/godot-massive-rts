@@ -18,7 +18,7 @@ During **Edit painted deployment**, a **Show placement grid** checkbox (on by de
 
 **Paint type → Filled rectangle** uses the same cell-snapped drag preview as obstacles. Left-drag and release to fill the selected area with the current soldier and faction at the chosen density. Right-drag to erase soldiers in the rectangle. A single fill can attempt up to 100,000 positions. **Brush** shows the stamp size control.
 
-Soldier and obstacle rectangle drags show live width and length in world units alongside the snapped preview.
+Soldier and obstacle rectangle drags show live width and length in world units alongside the snapped preview. Soldier fill drags also show the prospective accepted unit count at the center, respecting placement restrictions and available roster/capacity. Up to 2,048 slots are checked and drawn; larger rectangles use distributed sampling of actual candidate slots across the area and label the estimated count with ~. The placement operation still checks every slot on release.
 
 
 ### Target priority

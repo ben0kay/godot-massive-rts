@@ -52,7 +52,13 @@ public sealed class DeploymentLayout
 
     // =========================================================
     internal static IEnumerable<Vector2I> RectangleSoldierSlots(ObstacleRectangle area, float spread, float footprint,
-        bool evenlySpaced = false, long placementLimit = long.MaxValue)
+        bool evenlySpaced = false, long placementLimit = long.MaxValue) =>
+        RectangleSoldierSlots(area, spread, footprint, evenlySpaced, placementLimit, out _, int.MaxValue);
+
+    // Preview and commit share the same grid. Large previews sample the actual slots
+    // across the rectangle rather than taking only the first few rows.
+    internal static IEnumerable<Vector2I> RectangleSoldierSlots(ObstacleRectangle area, float spread, float footprint,
+        bool evenlySpaced, long placementLimit, out long slotCount, int sampleLimit)
     {
         int subdivisions = SoldierSubdivisions;
         float step = area.GridSize / subdivisions;
@@ -79,7 +85,8 @@ public sealed class DeploymentLayout
         long total = evenlySpaced ? System.Math.Min(capacity, placementLimit) : capacity;
         if (total > 100_000)
             throw new System.InvalidOperationException("Rectangle exceeds 100,000 placement positions. Use a smaller area or wider spacing.");
-        if (total <= 0) yield break;
+        slotCount = System.Math.Max(0, total);
+        if (total <= 0) return System.Array.Empty<Vector2I>();
 
         int rows = countZ;
         if (total < capacity)
@@ -90,11 +97,33 @@ public sealed class DeploymentLayout
             int preferredRows = Mathf.RoundToInt(Mathf.Sqrt((float)total * countZ / countX));
             rows = Mathf.Clamp(preferredRows, minimumRows, (int)System.Math.Min(countZ, total));
         }
-        for (int z = 0; z < rows; z++)
+        return Enumerate();
+
+        IEnumerable<Vector2I> Enumerate()
         {
-            int columns = (int)((z + 1L) * total / rows - z * total / rows);
-            for (int x = 0; x < columns; x++)
-                yield return new Vector2I(startX + Offset(x, columns, spanX), startZ + Offset(z, rows, spanZ));
+            int samples = (int)System.Math.Min(total, System.Math.Max(1, sampleLimit));
+            int sample = 0;
+            long next = SampleIndex(0);
+            for (int z = 0; z < rows && sample < samples; z++)
+            {
+                long first = z * total / rows, end = (z + 1L) * total / rows;
+                int columns = (int)(end - first);
+                while (sample < samples && next < end)
+                {
+                    int x = (int)(next - first);
+                    yield return new Vector2I(startX + Offset(x, columns, spanX), startZ + Offset(z, rows, spanZ));
+                    if (++sample < samples) next = SampleIndex(sample);
+                }
+            }
+
+            long SampleIndex(int index)
+            {
+                if (samples == total) return index;
+                long first = index * total / samples, end = (index + 1L) * total / samples;
+                // A deterministic offset within each stratum avoids column aliasing.
+                uint hash = unchecked((uint)(index + 1) * 2654435761u);
+                return first + (long)(hash % (uint)(end - first));
+            }
         }
 
         int Offset(int index, int count, int span) => !evenlySpaced ? index * stride :
