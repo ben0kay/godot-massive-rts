@@ -260,7 +260,7 @@ Do not claim performance improvements without measurements.
 
 Update the forest rendering documentation and relevant debug/performance documentation.
 
-Record the future SCENERY-BATCH2, SCENERY-LOD1 and UNIT-LOD1 milestones as planned, not authorized for implementation.
+Record the future SCENERY-BATCH2, SCENERY-LOD1, UNIT-LOD1, STRATEGIC-VIEW1 and STRATEGIC-VIEW2 milestones as planned, not authorized for implementation.
 
 Append SCENERY-BATCH1 to devlog.md upon implementation.
 
@@ -277,4 +277,77 @@ Commit and push to main.
 | SCENERY-LOD1 | Trees and rocks: existing full 3D geometry, simplified low-poly geometry, then flat billboard/impostor representations at extreme zoom. Use projected screen size for the orthographic camera; preserve all gameplay masks and collisions. |
 | UNIT-LOD1 | Simplified unit meshes and eventually flat faction-colored silhouettes at extreme zoom; reduce small cosmetic details without changing simulation, targeting, collision or unit counts. |
 
+| STRATEGIC-VIEW1 | Automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
+| STRATEGIC-VIEW2 | Replace expensive 3D rendering at strategic zoom with batched moving unit icons and flat scenery/structure representations. |
+
 Adaptive batching reduces unnecessary off-screen submissions; LOD reduces visible geometry complexity. Measure each milestone independently. No performance gains are guaranteed until profiled on representative maps.
+
+## STRATEGIC-VIEW — Automatic strategic zoom (owner-approved direction, planned)
+
+The owner wants the same real-time battle to transition from the normal angled 3D view to a massive, effectively 2D overhead tactical map at extreme zoom out. Zooming back in restores the angled 3D battlefield automatically. The strategic view is not a separate scene, minimap, game mode or auto-resolve system.
+
+### Intended zoom progression
+
+| Zoom | Camera | Rendering |
+| --- | --- | --- |
+| Close / normal | Existing angled orthographic camera | Existing detailed units, scenery, animations and effects. |
+| Distant | Smooth tilt toward vertical in the transition band | Existing 3D rendering, with simplified meshes/effects when separately implemented by the LOD milestones. |
+| Extreme / strategic | Fully vertical top-down orthographic camera | Batched faction-colored moving unit symbols; flat forest, rock and structure representations; simplified terrain and essential combat feedback. |
+
+Both camera and render transitions must reverse naturally when zooming back in. Preserve the battlefield, selection, camera focus, orders and real-time simulation throughout.
+
+### STRATEGIC-VIEW1 — Automatic top-down camera transition
+
+**Status:** Planned; implement only when explicitly requested. This camera-only pass can be tested without waiting for LOD or icon assets.
+
+Read AGENTS.md and its mandatory documents. Inspect VISUALS/CAMERA/IsometricCamera.cs, existing camera configuration, map framing, projection/picking, tactical selection overlays and movement commands, Level Editor camera controls, Benchmark and playable battlefield camera initialization.
+
+The current shared IsometricCamera already has orthographic zoom smoothing, cursor-centered zoom, orbit/pan, a TopDown option, overview framing and a separate FreeRoam mode. Reuse these contracts rather than introducing a second independent camera or changing the world coordinate system.
+
+- Add an optional automatic strategic-zoom mode for the normal battlefield camera. Enable automatic behavior by default for supported playable battlefield views once accepted; preserve explicit editor top-down/angled authoring controls and FreeRoam.
+- Define configurable zoom thresholds and transition band appropriate to map extent and orthographic viewport size. Exact thresholds are owner-tunable; no fixed world distance is approved. Small maps should not require zoom beyond their allowed range to reach a useful overview.
+- Smoothly interpolate the current normal isometric pitch toward 90 degrees downward as the camera zooms through the band, with the same continuous movement reversed on zoom in. The existing normal angle (approximately 45 degrees, where applicable) must be restored, not overwritten. Maintain yaw/orientation and a stable screen-up basis at vertical; avoid singular LookAt up vectors or flips.
+- Retain a coherent ground focus, screen-relative pan, zoom-at-cursor behavior, camera bounds, terrain/height projection and visible-map framing. Account for pitch changes when preserving cursor focus; existing zoom-only compensation may need adaptation.
+- Expose one shared camera presentation state (normal, transitioning, strategic or equivalent), with a stable threshold/hysteresis for future render switches. Do not use per-object camera distance as the strategic mode trigger.
+- Preserve selection, drag-box selection, picking, formation placement, movement, focus orders, deployment, minimap interaction and UI overlays. Confirm compatibility with both ground and aircraft selection where supported.
+- Add debug settings for Automatic, Force Angled and Force Strategic Top-down, plus transition threshold/band tuning and a readout of current camera pitch, zoom and effective mode. Overrides are presentation settings, not authored gameplay changes.
+- Keep the existing 3D scene fully rendered in this milestone. No sprite assets, icon batches, changes to effects or LOD implementation are required.
+
+Acceptance: scroll out/in repeatedly on small and large maps, confirm smooth reversible tilt, coherent cursor focus and pan, no vertical-camera singularities, functional selection/orders, no simulation resets, and correct behavior of manual editor camera/FreeRoam modes. Record any limitations. Camera transition alone is not a claim of improved GPU performance.
+
+### STRATEGIC-VIEW2 — Batched strategic icon and scenery presentation
+
+**Status:** Planned; depends on STRATEGIC-VIEW1's stable presentation state. Implement independently of adaptive batching and intermediate 3D LOD where practical; reuse those systems when available.
+
+At the strategic zoom threshold, replace the detailed 3D visual representation rather than merely drawing icons on top of it.
+
+| Component | Strategic representation |
+| --- | --- |
+| Ground units | Small faction-colored geometric symbols, readable by unit type or role (circle, triangle, square, armor silhouette, etc.). |
+| Aircraft | Directional aircraft symbols using actual position and heading. |
+| Forests | Flat canopy silhouettes, textures or region coverage; distinguish dense and regular forest. |
+| Rocks | Flat rocky terrain silhouettes based on actual painted areas. |
+| Buildings and objectives | Simplified structure and objective symbols, preserving ownership and state. |
+| Terrain and crossings | Readable top-down terrain, water, bridges, roads, cliffs, deployment areas and other gameplay-relevant features. |
+| Combat | Optional bounded simplified tracers, impact rings and essential selection/order feedback. |
+| Decorative effects | Suppress detailed shadows, debris, casings, cosmetic particles and other tiny details where safe. |
+
+Implementation requirements:
+
+- Keep the underlying 3D simulation and world XZ coordinates authoritative. Icons follow interpolated live unit positions, headings, faction, life state and supported selection state. Spawns, reinforcements, death, destruction and ownership changes update the corresponding visuals. Never reconstruct gameplay state from icons.
+- Preserve existing visibility, fog/concealment and hidden hazard rules. Do not reveal enemies, mines or intelligence that the player could not otherwise see.
+- Batch moving unit symbols using shared MultiMesh/instancing or an equivalently efficient renderer; no per-unit Control, Sprite3D, process callback or material. Reuse existing interpolation and compact unit state where practical. Static scenery should use cached chunk geometry or textures updated only when relevant map data changes.
+- Suppress detailed 3D render submissions while their strategic replacements are active. Avoid merely hiding behind opaque overlays, and avoid updating inactive visual buffers or emitting unnecessary cosmetic effects. Preserve authoritative damage, navigation, targeting, physics and effect lifecycles. Restore 3D rendering from current state when returning to normal view, not from stale snapshots.
+- Maintain normal selection and orders through world projection and the existing simulation identities. Do not use icon size as a collision hitbox. Use readable icon sizes and deterministic layering without hiding important objective markers.
+- Keep transition stable with hysteresis. Avoid repeated allocation/rebuilds at the threshold, dual full-detail rendering indefinitely, per-frame scenery scans, or excessive overdraw from transparent quads. If a brief crossfade is used, bound its cost.
+- Use the shared camera mode rather than implementing a second independent zoom controller. Intermediate low-poly LOD remains a separate optional optimization; do not require it merely to enter strategic view.
+- Add debug options for Automatic strategic representation, Force 3D and Force Icons (where camera mode supports them), plus lightweight diagnostics for active render tier, icon instance counts, active scenery batches and available rendering metrics. Integrate with SHIFT+F4 where appropriate.
+- Verify on identical paused and active battles at representative zoom levels and army sizes. Compare GPU utilization, FPS/frame time and available draw/primitive statistics; distinguish presentation savings from unchanged simulation costs. Do not claim measured gains unless actually measured.
+
+Acceptance: full real-time overhead view with moving symbols and flat scenery; no expensive detailed 3D submissions for replaced objects; smooth, reversible return to current 3D battlefield; correct selection, movement, combat, reinforcements, forest destruction and visibility across transitions; no new per-entity nodes; no saved-map migration.
+
+### Delivery and sequencing
+
+Keep SCENERY-BATCH1 scoped to adaptive forest batching. STRATEGIC-VIEW1 and STRATEGIC-VIEW2 are separate implementation passes, not requirements for completing SCENERY-BATCH1. The owner can choose their ordering relative to rock batching and intermediate LOD. Do not prematurely implement later milestones while working on an earlier one.
+
+When each strategic milestone is requested, inspect live source, update relevant camera/rendering/gameplay HUD documentation, append one concise devlog entry, follow minimal validation, and commit/push the authorized scope to main. Exact thresholds, icon artwork and debug layout are provisional design choices; report them for owner tuning.
