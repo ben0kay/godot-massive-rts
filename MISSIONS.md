@@ -52,7 +52,7 @@ Open the existing Headquarters directly from Main. Title it **Campaign**, with a
 
 The first UI pass is source implemented. The current catalogue has no authored chapter metadata, so the mission list follows MissionSequence directly. The owner wants the next development priority to be the full Headquarters home page, before new Campaign progression, research, deployment-limit or objective systems. See CAMPAIGN-HQ1 below.
 
-### CAMPAIGN-HQ1 — Headquarters home page (next priority)
+### CAMPAIGN-HQ1 — Headquarters home page
 
 Refine the existing Campaign screen, not the already-completed main menu routing. Reuse `AutoBattlerCampaignHeadquarters`, `AutoBattlerCampaignLevelPicker`, `AutoBattlerRecruitmentPage`, `MenuLayout`, `UIButtonFactory`, `UIMasterConfig` and the existing `LevelBriefing` map-preview and launch paths. This is a presentation milestone; no new reward, research, objective, deployment enforcement or save systems.
 
@@ -280,7 +280,7 @@ These are independently authorized stages. They supersede the scope/order of the
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | MISSIONS1 — Unified campaign foundation | One ordered mixed-type mission sequence and shared Headquarters, persistent roster deployment across Clash/Offense/Defense, stable IDs and compatibility. | Source Implemented / Awaiting Owner Validation |
-| CAMPAIGN-HQ1 — Headquarters home page | Refine the existing mission sidebar and central command briefing, top navigation, read-only unit roster and truthful future-system placeholders. Next priority before remaining Campaign systems. | Planned / owner requested priority |
+| CAMPAIGN-HQ1 — Headquarters home page | Refine the existing mission sidebar and central command briefing, top navigation, read-only unit roster and truthful future-system placeholders. Next priority before remaining Campaign systems. | Source implemented / awaiting owner validation |
 | MISSIONS2 — Credits, rewards and progression | First-clear and optional incremental survival rewards, results, banked Credits, true sequential unlocks and safe replays. Reuses unfinished CAMPAIGN2. | Planned |
 | CAMPAIGN-DEPLOY1 — Mission deployment allowances | Author unrestricted or capped troop deployment per mission; enforce the cap across owned ground units, aircraft and reserves, with briefing/painter feedback, launch validation and legacy compatibility. | Planned |
 | MISSIONS3 — Research tree | Persistent Credit-funded unit unlocks, stat modifiers and supported ability unlocks/upgrades; efficient player-only runtime application. Reuses and expands CAMPAIGN3-A. | Planned |

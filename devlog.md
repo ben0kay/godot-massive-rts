@@ -1063,3 +1063,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — RANGE1 — Added single-selected ground-unit weapon radius fill/rim to the existing live tactical and Fortress Defense selection overlays, using current range modifiers and mounted weapon reach; no combat changes. Source review only; owner visual validation pending.
 
 - **2026-11-29 | CAMPAIGN-MENU1 | Source implemented.** Main opens Campaign Headquarters, Conquest and Skirmishes directly. Headquarters uses the ordered mission list and a selected-mission preview with existing recruitment and availability rules. Fortress Defense retains direct secondary Main access. Build and in-game navigation validation pending.
+
+- **2026-11-29 | CAMPAIGN-HQ1 | Source implemented.** Refined the existing Headquarters with a persistent army summary, read-only owned roster, Recruitment and disabled Research tabs, and a command briefing with authored enemy counts. Existing mission routing and progression rules are preserved. Build and visual validation pending.

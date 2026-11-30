@@ -13,7 +13,10 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     private AutoBattlerCampaignState state;
     private AutoBattlerRecruitment recruitment;
     private Label summary, status;
-    private Button levelsTab, recruitmentTab;
+    private enum Page { Headquarters, Roster, Recruitment }
+    private Button levelsTab, rosterTab, recruitmentTab;
+    private Control rosterScroll;
+    private VBoxContainer rosterRows;
     private Control levelsPage, recruitmentScroll;
     private AutoBattlerRecruitmentPage recruitmentPage;
 
@@ -33,25 +36,35 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         body.AddThemeConstantOverride("separation", config.Spacing);
         margin.AddChild(body);
 
-        var title = MenuLayout.Label("Campaign");
+        var header = new PanelContainer();
+        header.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
+        body.AddChild(header);
+        var headerContent = new VBoxContainer();
+        header.AddChild(headerContent);
+        var title = MenuLayout.Label("Campaign HQ");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
-        body.AddChild(title);
+        headerContent.AddChild(title);
         summary = MenuLayout.Label("", muted: true);
-        body.AddChild(summary);
+        headerContent.AddChild(summary);
 
         var tabs = new HBoxContainer();
         tabs.AddThemeConstantOverride("separation", config.Spacing);
         body.AddChild(tabs);
-        levelsTab = UIButtonFactory.Create("Missions", () => SelectPage(false));
-        recruitmentTab = UIButtonFactory.Create("Recruitment", () => SelectPage(true));
+        levelsTab = UIButtonFactory.Create("Headquarters", () => SelectPage(Page.Headquarters), UIButtonStyle.Primary);
+        rosterTab = UIButtonFactory.Create("Unit Roster", () => SelectPage(Page.Roster));
+        recruitmentTab = UIButtonFactory.Create("Recruitment", () => SelectPage(Page.Recruitment));
         var tabGroup = new ButtonGroup();
-        foreach (var tab in new[] { levelsTab, recruitmentTab })
+        foreach (var tab in new[] { levelsTab, rosterTab, recruitmentTab })
         {
             tab.ToggleMode = true;
             tab.ButtonGroup = tabGroup;
             tab.Disabled = true;
             tabs.AddChild(tab);
         }
+
+        var researchTab = UIButtonFactory.Create("Research · Coming soon", () => { });
+        researchTab.Disabled = true;
+        tabs.AddChild(researchTab);
 
         var pages = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddChild(pages);
@@ -75,6 +88,8 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
                 (campaignId, levelId) => Run(() => LevelLauncher.Brief(this, campaignId, levelId)));
             recruitmentPage = new AutoBattlerRecruitmentPage(recruitment, Recruit);
             pages.AddChild(levelsPage);
+            rosterRows = MenuLayout.ScrollList(pages, expand: true);
+            rosterScroll = (Control)rosterRows.GetParent();
             var scroll = new ScrollContainer
             {
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -85,19 +100,52 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
             recruitmentPage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             scroll.AddChild(recruitmentPage);
             Refresh();
-            levelsTab.Disabled = recruitmentTab.Disabled = false;
-            SelectPage(OpenRecruitment);
+            levelsTab.Disabled = rosterTab.Disabled = recruitmentTab.Disabled = false;
+            SelectPage(OpenRecruitment ? Page.Recruitment : Page.Headquarters);
             (OpenRecruitment ? recruitmentTab : levelsTab).GrabFocus();
             if (recovered || legacyRecovered) Report("Recovered campaign data from the previous backup.");
         });
     }
 
-    private void SelectPage(bool recruit)
+    private void SelectPage(Page page)
     {
-        levelsPage.Visible = !recruit;
-        recruitmentScroll.Visible = recruit;
-        levelsTab.SetPressedNoSignal(!recruit);
-        recruitmentTab.SetPressedNoSignal(recruit);
+        levelsPage.Visible = page == Page.Headquarters;
+        rosterScroll.Visible = page == Page.Roster;
+        recruitmentScroll.Visible = page == Page.Recruitment;
+        levelsTab.SetPressedNoSignal(page == Page.Headquarters);
+        rosterTab.SetPressedNoSignal(page == Page.Roster);
+        recruitmentTab.SetPressedNoSignal(page == Page.Recruitment);
+    }
+
+    private void RefreshRoster()
+    {
+        foreach (Node child in rosterRows.GetChildren())
+        {
+            rosterRows.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var owned = state.OwnedUnits.Where(entry => entry.Value > 0)
+            .OrderBy(entry => recruitment.Name(entry.Key), StringComparer.OrdinalIgnoreCase).ToArray();
+        if (owned.Length == 0)
+        {
+            rosterRows.AddChild(MenuLayout.Label("No troops owned yet. Visit Recruitment to build your army.", muted: true));
+            return;
+        }
+
+        foreach (var entry in owned)
+        {
+            var panel = new PanelContainer();
+            panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
+            rosterRows.AddChild(panel);
+            var row = new VBoxContainer();
+            panel.AddChild(row);
+            var unit = recruitment.FindUnit(entry.Key);
+            row.AddChild(MenuLayout.Label($"{recruitment.Name(entry.Key)}  ·  {entry.Value:N0} owned"));
+            long strength = (long)entry.Value * recruitment.Rating(entry.Key);
+            if (unit != null)
+                row.AddChild(MenuLayout.Label($"Tier {unit.SizeTier:0.#}  ·  {unit.Health:0.#} HP  ·  {unit.Damage:0.#} damage  ·  {strength:N0} total strength", muted: true));
+        }
     }
 
     private void Recruit(string unitId, int quantity) => Run(() =>
@@ -113,6 +161,7 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         long rating = state.OwnedUnits.Sum(entry => (long)entry.Value * recruitment.Rating(entry.Key));
         summary.Text = $"{profile.Name}   ·   Credits {state.Credits:N0}   ·   Owned soldiers {owned:N0}   ·   Estimated strength {rating:N0}";
         recruitmentPage.Refresh(state);
+        RefreshRoster();
     }
 
     public override void _UnhandledInput(InputEvent input)

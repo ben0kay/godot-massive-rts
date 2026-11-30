@@ -385,7 +385,7 @@ public partial class LevelBriefing : Control
         parent.AddChild(chip);
     }
 
-    private static CommandUnitPlacement[] AuthoredGroundGroups(CommandSandbox map) =>
+    internal static CommandUnitPlacement[] AuthoredGroundGroups(CommandSandbox map) =>
         map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
             .Where(group => group.Unit != null).ToArray() ?? Array.Empty<CommandUnitPlacement>();
 

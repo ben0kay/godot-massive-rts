@@ -40,7 +40,9 @@ internal sealed class AutoBattlerRecruitment
     public int Rating(string unitId) => units.TryGetValue(unitId, out var unit)
         ? Math.Clamp(unit.BattleRating, 0, UnitDefinition.MaxBattleRating) : 0;
 
-    public string Name(string unitId) => units.TryGetValue(unitId, out var unit) ? unit.DisplayName : unitId;
+    internal UnitDefinition FindUnit(string unitId) => units.GetValueOrDefault(unitId);
+
+    public string Name(string unitId) => FindUnit(unitId)?.DisplayName ?? unitId;
 
     public bool TryQuote(AutoBattlerCampaignState state, string unitId, int quantity, out long cost, out string reason)
     {

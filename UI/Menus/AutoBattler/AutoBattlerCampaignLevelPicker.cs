@@ -14,13 +14,15 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         SizeFlagsVertical = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", config.Spacing);
 
-        var sidebar = new VBoxContainer { CustomMinimumSize = new Vector2(270, 0) };
+        var sidebar = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f };
         AddChild(sidebar);
+        sidebar.AddChild(MenuLayout.Label("Operations", muted: true));
         var list = MenuLayout.ScrollList(sidebar, expand: true);
         var panel = new PanelContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill
+            SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 3f
         };
         panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
         AddChild(panel);
@@ -28,19 +30,24 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
         var detail = new VBoxContainer();
         detail.AddThemeConstantOverride("separation", config.Spacing);
         panel.AddChild(detail);
+        detail.AddChild(MenuLayout.Label("Command Briefing", muted: true));
         var title = MenuLayout.Label("");
         title.AddThemeFontSizeOverride("font_size", config.HeadingSize);
         detail.AddChild(title);
         var status = MenuLayout.Label("", muted: true);
         detail.AddChild(status);
+        var message = MenuLayout.ScrollList(detail);
+        var messageScroll = (ScrollContainer)message.GetParent();
+        messageScroll.CustomMinimumSize = new Vector2(0, 88);
+        var description = MenuLayout.Label("");
+        message.AddChild(description);
+
         var preview = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         detail.AddChild(preview);
-        var text = MenuLayout.ScrollList(detail);
-        text.GetParent<ScrollContainer>().CustomMinimumSize = new Vector2(0, 102);
         var objective = MenuLayout.Label("");
-        text.AddChild(objective);
-        var description = MenuLayout.Label("", muted: true);
-        text.AddChild(description);
+        detail.AddChild(objective);
+        var intel = MenuLayout.Label("", muted: true);
+        detail.AddChild(intel);
         var missions = catalog.OrderedMissions();
         var first = missions.FirstOrDefault(entry => entry.Level.Enabled);
         var entries = missions.Select(entry =>
@@ -103,7 +110,8 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
             status.Text = $"Mission {index + 1:D2} · {CampaignCatalog.BattleType(entry.Campaign.Id)} · {entry.State}";
             objective.Text = LevelBriefing.ObjectiveText(entry.Campaign.Id);
             description.Text = entry.Level.Description ?? "";
-            description.Visible = !string.IsNullOrWhiteSpace(description.Text);
+            messageScroll.Visible = !string.IsNullOrWhiteSpace(description.Text);
+            intel.Hide();
             briefing.Disabled = !entry.Available;
 
             foreach (Node child in preview.GetChildren())
@@ -116,6 +124,13 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : HBoxContainer
                 var instance = GD.Load<PackedScene>(entry.Level.ScenePath)?.Instantiate();
                 if (instance is CommandSandbox map)
                 {
+                    var forces = LevelBriefing.AuthoredGroundGroups(map).Where(group => group.IsAuthoredEnemy)
+                        .GroupBy(group => group.Faction).OrderBy(group => group.Key)
+                        .Select(group => $"{Factions.Name((byte)group.Key)} {group.Sum(formation => (long)formation.SoldierCount):N0}");
+                    string contacts = string.Join(" · ", forces);
+                    intel.Text = $"Battlefield {map.MapSize:0} × {map.MapSize:0}" +
+                        (contacts.Length > 0 ? $"   ·   Authored enemy ground forces  {contacts}" : "");
+                    intel.Show();
                     LevelBriefing.BuildMapPreview(preview, map, entry.Campaign, entry.Level);
                     return;
                 }
