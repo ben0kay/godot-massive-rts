@@ -1,4 +1,4 @@
-// Retains opted-in heavy casualties and supplies their footprints to ground navigation.
+// Retains opted-in heavy casualties, independent crush footprints and optional navigation blockers.
 using System.Collections.Generic;
 using Godot;
 
@@ -27,6 +27,7 @@ internal sealed partial class WreckField : Node3D
     internal ShockwaveRenderer FireEffects { private get; set; }
     private TerrainHeightField terrain;
     private bool[] enabledTypes;
+    private bool unitCollision, unitCrushing;
     private CosmeticWrecks cosmetic;
     private MultiMesh[] meshes;
     private int[] meshCounts;
@@ -42,8 +43,10 @@ internal sealed partial class WreckField : Node3D
         {
             enabled[type] = catalog[type].SizeTier >= 3f && catalog.Definition(type).LeavesNavigationWreck;
         }
+        var settings = WreckConfig.Load();
         var wrecks = new WreckField
         {
+            unitCollision = settings.UnitWreckCollision, unitCrushing = settings.UnitWreckCrushing,
             catalog = catalog, enabledTypes = enabled, terrain = terrain,
             meshes = new MultiMesh[catalog.Count], meshCounts = new int[catalog.Count]
         };
@@ -81,7 +84,8 @@ internal sealed partial class WreckField : Node3D
             WorldBounds = new Rect2(ObstacleField.Xz(ground) - halfSize, halfSize * 2f),
             AllowInteriorEscape = true, WreckTier = stats.SizeTier
         };
-        changed = true;
+        // A cosmetic/ crush-only wreck must not invalidate the route graph.
+        if (unitCollision) changed = true;
 
         var mesh = meshes[type] ??= CreateBatch(type);
         int slot = meshCounts[type]++;
@@ -279,12 +283,13 @@ internal sealed partial class WreckField : Node3D
 
     internal void CrushAlong(Vector2 from, Vector2 to, in UnitStats mover)
     {
+        if ((!unitCrushing || wrecks.Count == 0) && husks.Count == 0) return;
         if (mover.SizeTier <= lowestTier || from == to) return;
         Vector2 start = from.Min(to), end = from.Max(to);
         if (!bounds.Grow(mover.Footprint).Intersects(new Rect2(start, end - start), true)) return;
 
-        bool crushed = false;
-        for (int i = wrecks.Count - 1; i >= 0; i--)
+        bool crushed = false, obstacleRemoved = false;
+        for (int i = unitCrushing ? wrecks.Count - 1 : -1; i >= 0; i--)
         {
             var wreck = wrecks[i];
             if (mover.SizeTier <= wreck.Area.WreckTier ||
@@ -306,6 +311,7 @@ internal sealed partial class WreckField : Node3D
             FireEffects?.ExtinguishWreck(wreck.FireHandle);
             wrecks.RemoveAt(i);
             crushed = true;
+            obstacleRemoved |= unitCollision;
         }
         if (mover.SizeTier > HuskTier)
             for (int i = husks.Count - 1; i >= 0; i--)
@@ -313,11 +319,15 @@ internal sealed partial class WreckField : Node3D
                 if (!ObstacleField.TouchesSweep(husks[i].Area, from, to, mover.Footprint)) continue;
                 RemoveHusk(i);
                 crushed = true;
+                obstacleRemoved = true;
             }
         if (!crushed) return;
         RecalculateBounds();
-        changed = true;
-        refreshDelay = 0f;
+        if (obstacleRemoved)
+        {
+            changed = true;
+            refreshDelay = 0f;
+        }
     }
 
     internal bool ConsumeObstacleChange(float delta)
@@ -348,13 +358,14 @@ internal sealed partial class WreckField : Node3D
     internal ObstacleField Combine(ObstacleField staticField, float boundary)
     {
         changed = false;
-        if (wrecks.Count + husks.Count + towerWrecks.Count == 0) return staticField;
+        int unitCount = unitCollision ? wrecks.Count : 0;
+        if (unitCount + husks.Count + towerWrecks.Count == 0) return staticField;
         int count = staticField?.RectangleCount ?? 0;
-        var rectangles = new ObstacleRectangle[count + wrecks.Count + husks.Count + towerWrecks.Count];
+        var rectangles = new ObstacleRectangle[count + unitCount + husks.Count + towerWrecks.Count];
         if (staticField != null) staticField.Rectangles.CopyTo(rectangles);
-        for (int i = 0; i < wrecks.Count; i++) rectangles[count + i] = wrecks[i].Area;
-        for (int i = 0; i < husks.Count; i++) rectangles[count + wrecks.Count + i] = husks[i].Area;
-        for (int i = 0; i < towerWrecks.Count; i++) rectangles[count + wrecks.Count + husks.Count + i] = towerWrecks[i];
+        for (int i = 0; i < unitCount; i++) rectangles[count + i] = wrecks[i].Area;
+        for (int i = 0; i < husks.Count; i++) rectangles[count + unitCount + i] = husks[i].Area;
+        for (int i = 0; i < towerWrecks.Count; i++) rectangles[count + unitCount + husks.Count + i] = towerWrecks[i];
         return new ObstacleField(rectangles, staticField?.Boundary ?? boundary, staticField?.Bridges);
     }
 }
