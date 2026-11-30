@@ -1077,3 +1077,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — WEATHER2: Added opt-in world-space cloud shadows to Benchmark and tactical Test, with live cloud tuning and day/night attenuation. Visual and FPS validation pending.
 
 - 2026-11-30 — Halved blocking unit wreck collision width and depth to leave more room on bridges and other chokepoints. Source reviewed. In-game validation pending.
+
+- 2026-11-30 — Dense forest: Lowered the inclusive ground movement blocking threshold from Tier 4 to Tier 2; Tier 1 and 1.5 retain access. Ordinary forest and existing sight rules unchanged. Source reviewed; owner Godot validation pending.

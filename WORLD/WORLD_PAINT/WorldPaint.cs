@@ -253,7 +253,7 @@ public partial class WorldPaint : Node3D
         cells.ExceptWith(data?.WaterCells ?? new Cells());
         if (cells.Count > MaxPaintedCells) { cells.Clear(); dense.Clear(); }
         DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxPaintedRectangles * 4)
-            ?.Select(area => area with { MinimumBlockingTier = 4f, AllowInteriorEscape = true }).ToArray()
+            ?.Select(area => area with { MinimumBlockingTier = 2f, AllowInteriorEscape = true }).ToArray()
             ?? Array.Empty<ObstacleRectangle>();
         DenseForestSight = ObstacleField.CreateDenseForestSight(DenseForestBlockers, MapHalfWidth);
         if (forestView == null)
