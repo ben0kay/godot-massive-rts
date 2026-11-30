@@ -121,4 +121,4 @@ Selecting exactly one living controllable ground unit in a tactical battle displ
 
 Deployment selection now reuses the live selection dock for ground-unit details, tier priority, tag modes, tag buttons and exclusions. It is anchored near the lower right above the deployment footer; the opening-order popup no longer contains the priority picker. Preparation is not a live command for Perfect Strategy. See [deployment](../../GAMEPLAY/DEPLOYMENT/README.md).
 
-The shared tactical selection dock uses compact 22px targeting controls, an inline tier picker and tag mode row, and one horizontal row per tag category (also in expanded exclusions). The portrait is 44px. Live and deployment targeting semantics are unchanged.
+The shared tactical selection dock uses compact 19px text-width targeting buttons, an inline tier picker and mode row, one horizontal row per tag category, and a shared summary/exclusion row. The single-unit header includes a 30px portrait, name, HP and kills separated by thin vertical dividers. Multi-selection and expanded exclusions remain supported. Live and deployment targeting semantics are unchanged.

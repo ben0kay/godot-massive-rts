@@ -8,7 +8,8 @@ namespace MassiveRts;
 internal sealed partial class TacticalSelectionDock : VBoxContainer
 {
     private readonly Dictionary<byte, Mesh> portraits = new();
-    private Label title, stats, combinedKills, strength, groupHealth, veterans;
+    private Label title, singleName, hpLabel, killsLabel, combinedKills, strength, groupHealth, veterans;
+    private HBoxContainer singleHeader;
     private ProgressBar healthBar;
     internal event Action<byte> FilterRequested;
     private long previousStrength = -1;
@@ -39,10 +40,18 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         var panel = TacticalHudStyle.Panel(this, TacticalHudStyle.Silver);
         panel.CustomMinimumSize = new Vector2(136, 0);
         priorityParent = panel;
+        if (panel.GetParent<PanelContainer>().GetThemeStylebox("panel") is StyleBoxFlat originalFrame)
+        {
+            var frame = (StyleBoxFlat)originalFrame.Duplicate();
+            frame.ContentMarginLeft = frame.ContentMarginRight = 6;
+            frame.ContentMarginTop = frame.ContentMarginBottom = 4;
+            panel.GetParent<PanelContainer>().AddThemeStyleboxOverride("panel", frame);
+        }
         title = TacticalHudStyle.Label("", 13, TacticalHudStyle.Text);
         panel.AddChild(title);
-        var detail = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddChild(detail);
+        singleHeader = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        singleHeader.AddThemeConstantOverride("separation", 4);
+        panel.AddChild(singleHeader);
         viewport = new SubViewport
         {
             Size = new Vector2I(144, 144), OwnWorld3D = true, TransparentBg = true,
@@ -53,13 +62,23 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         {
             Texture = viewport.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(44, 44), MouseFilter = MouseFilterEnum.Ignore
+            CustomMinimumSize = new Vector2(30, 30), MouseFilter = MouseFilterEnum.Ignore
         };
-        detail.AddChild(picture);
-        stats = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
-        detail.AddChild(stats);
+        singleHeader.AddChild(picture);
+        singleName = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
+        singleName.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        singleName.ClipText = true;
+        singleName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        singleName.MouseFilter = MouseFilterEnum.Pass;
+        singleHeader.AddChild(singleName);
+        singleHeader.AddChild(HeaderDivider());
+        hpLabel = TacticalHudStyle.Label("", 11, TacticalHudStyle.Silver);
+        singleHeader.AddChild(hpLabel);
+        singleHeader.AddChild(HeaderDivider());
+        killsLabel = TacticalHudStyle.Label("", 11, TacticalHudStyle.Silver);
+        singleHeader.AddChild(killsLabel);
         weaponDetail = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        weaponDetail.AddThemeConstantOverride("separation", 1);
+        weaponDetail.AddThemeConstantOverride("separation", 0);
         panel.AddChild(weaponDetail);
         groupDetail = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         groupDetail.AddThemeConstantOverride("separation", 4);
@@ -91,15 +110,14 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     internal void AddTargetPriority(RuntimeUnitCatalog catalog, Action<byte> apply,
         Action<TagTargetingMode> changeMode, Action<UnitTags, bool, bool> changeTag)
     {
-        var settings = new VBoxContainer { CustomMinimumSize = new Vector2(360, 0), MouseFilter = MouseFilterEnum.Ignore };
-        settings.AddThemeConstantOverride("separation", 2);
+        var settings = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0), MouseFilter = MouseFilterEnum.Ignore };
+        settings.AddThemeConstantOverride("separation", 1);
         priorityParent.AddChild(settings);
         var priorityRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         priorityRow.AddThemeConstantOverride("separation", 4);
         settings.AddChild(priorityRow);
-        priorityRow.AddChild(TacticalHudStyle.Label("TARGET PRIORITY", 10, TacticalHudStyle.Silver));
+        priorityRow.AddChild(TacticalHudStyle.Label("PRIORITY", 10, TacticalHudStyle.Silver));
         targetPriority = TargetPriorityPicker.Create(catalog);
-        targetPriority.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         CompactButton(targetPriority);
         priorityRow.AddChild(targetPriority);
         targetPriority.ItemSelected += index =>
@@ -111,7 +129,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         var modes = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         modes.AddThemeConstantOverride("separation", 3);
         settings.AddChild(modes);
-        modes.AddChild(TacticalHudStyle.Label("TAG TARGETING", 10, TacticalHudStyle.Silver));
+        modes.AddChild(TacticalHudStyle.Label("TAGS", 10, TacticalHudStyle.Silver));
         prioritizeMode = TacticalHudStyle.Button("Prioritize",
             "Prefer matching units, but attack other eligible enemies if necessary.",
             () => changeMode(TagTargetingMode.Prioritize));
@@ -121,7 +139,6 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         foreach (var button in new[] { prioritizeMode, onlyTargetMode })
         {
             CompactButton(button);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             modes.AddChild(button);
         }
         var clear = TacticalHudStyle.Button("Clear", "Clear selected target tags. Exclusions stay active.",
@@ -133,11 +150,15 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         tagSummary = TacticalHudStyle.Label("", 11, TacticalHudStyle.Silver);
         tagSummary.ClipText = true;
         tagSummary.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        settings.AddChild(tagSummary);
+        var footer = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        footer.AddThemeConstantOverride("separation", 3);
+        tagSummary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        footer.AddChild(tagSummary);
+        settings.AddChild(footer);
 
         var exclusions = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 104), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(0, 86), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             Visible = false
         };
         var expand = TacticalHudStyle.Button("▸ Exclude Tags",
@@ -145,7 +166,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             () => exclusions.Visible = !exclusions.Visible);
         CompactButton(expand);
         exclusions.VisibilityChanged += () => expand.Text = exclusions.Visible ? "▾ Exclude Tags" : "▸ Exclude Tags";
-        settings.AddChild(expand);
+        footer.AddChild(expand);
         settings.AddChild(exclusions);
         var exclusionSettings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         exclusionSettings.AddThemeConstantOverride("separation", 2);
@@ -165,8 +186,11 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", 3);
             parent.AddChild(row);
-            var heading = TacticalHudStyle.Label(group.Name.ToUpperInvariant(), 10, group.Colour);
-            heading.CustomMinimumSize = new Vector2(79, 0);
+            string shortName = group.Name switch { "Unit Class" => "CLASS", "Combat Style" => "STYLE", _ => group.Name.ToUpperInvariant() };
+            var heading = TacticalHudStyle.Label(shortName, 10, group.Colour);
+            heading.TooltipText = group.Name;
+            heading.MouseFilter = MouseFilterEnum.Pass;
+            heading.CustomMinimumSize = new Vector2(43, 0);
             heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(heading);
             foreach (var tag in group.Tags)
@@ -177,24 +201,32 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                     apply(tag, exclusion, ((all ?? UnitTags.None) & tag) == 0);
                 });
                 CompactButton(button);
-                button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 row.AddChild(button);
                 tagButtons.Add((button, tag, group.Colour, exclusion));
             }
         }
     }
 
+    private static Control HeaderDivider() => new ColorRect
+    {
+        Color = new Color(TacticalHudStyle.Silver, .55f),
+        CustomMinimumSize = new Vector2(1, 13),
+        SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        MouseFilter = MouseFilterEnum.Ignore
+    };
+
     // Local compact styling; do not alter the shared HUD button factory.
     private static void CompactButton(Button button)
     {
-        button.CustomMinimumSize = new Vector2(0, 22);
-        button.AddThemeFontSizeOverride("font_size", 11);
+        button.CustomMinimumSize = new Vector2(0, 19);
+        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        button.AddThemeFontSizeOverride("font_size", 10);
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
         {
             if (button.GetThemeStylebox(state) is not StyleBoxFlat original) continue;
             var box = (StyleBoxFlat)original.Duplicate();
-            box.ContentMarginLeft = box.ContentMarginRight = 3;
-            box.ContentMarginTop = box.ContentMarginBottom = 2;
+            box.ContentMarginLeft = box.ContentMarginRight = 2;
+            box.ContentMarginTop = box.ContentMarginBottom = 1;
             button.AddThemeStyleboxOverride(state, box);
         }
     }
@@ -207,9 +239,9 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         button.AddThemeColorOverride("font_hover_color", colour.Lightened(.2f));
         // Reserve a marker even when inactive, keeping row widths stable when toggled.
         button.Text = active ? $"{marker} {label}" : mixed ? $"◐ {label}" : $"  {label}";
-        button.AddThemeStyleboxOverride("normal", UIButtonFactory.Box(background, tint.Darkened(active ? .10f : .45f), 2));
-        button.AddThemeStyleboxOverride("hover", UIButtonFactory.Box(background.Lightened(.12f), colour, 2));
-        button.AddThemeStyleboxOverride("pressed", UIButtonFactory.Box(background.Lightened(.22f), colour, 2));
+        button.AddThemeStyleboxOverride("normal", UIButtonFactory.Box(background, tint.Darkened(active ? .10f : .45f), 1));
+        button.AddThemeStyleboxOverride("hover", UIButtonFactory.Box(background.Lightened(.12f), colour, 1));
+        button.AddThemeStyleboxOverride("pressed", UIButtonFactory.Box(background.Lightened(.22f), colour, 1));
     }
 
     private void RefreshTargeting<T>(IEnumerable<T> selected, Func<T, byte> priorityFor, Func<T, TagTargeting> tagsFor)
@@ -263,8 +295,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         if (targetPriority != null) RefreshTargeting(selected, units.TargetPriority, units.TagTargetingFor);
         if (selected.Count > 1)
         {
-            picture.Hide();
-            stats.Hide();
+            singleHeader.Hide();
+            title.Show();
             weaponDetail.Hide();
             groupDetail.Show();
             RefreshGroup(units.Catalog, selected, id => units.Type[id], id => units.KillCount(id),
@@ -288,8 +320,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         if (targetPriority != null) RefreshTargeting(selected, layout.TargetPriority, layout.TagTargetingFor);
         if (selected.Count > 1)
         {
-            picture.Hide();
-            stats.Hide();
+            singleHeader.Hide();
+            title.Show();
             weaponDetail.Hide();
             groupDetail.Show();
             RefreshGroup(catalog, selected, soldier => soldier.Type, _ => 0,
@@ -307,10 +339,12 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private void RefreshSingle(RuntimeUnitCatalog catalog, byte type, float health, long kills)
     {
         ref readonly var unit = ref catalog[type];
-        TacticalHudStyle.Set(title, unit.Name);
-        TacticalHudStyle.Set(stats, $"HP {Mathf.CeilToInt(health):N0} / {Mathf.CeilToInt(unit.Health):N0}\nKills {kills:N0}");
-        picture.Show();
-        stats.Show();
+        title.Hide();
+        TacticalHudStyle.Set(singleName, unit.Name);
+        singleName.TooltipText = unit.Name;
+        TacticalHudStyle.Set(hpLabel, $"HP {Mathf.CeilToInt(health):N0}/{Mathf.CeilToInt(unit.Health):N0}");
+        TacticalHudStyle.Set(killsLabel, $"Kills {kills:N0}");
+        singleHeader.Show();
         weaponDetail.Show();
         if (portraitType == type && detailClassificationEnabled == DamageRules.DamageClassificationEnabled) return;
         detailClassificationEnabled = DamageRules.DamageClassificationEnabled;
