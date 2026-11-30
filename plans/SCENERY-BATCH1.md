@@ -275,7 +275,9 @@ Commit and push to main.
 | SCENERY-BATCH1 | Adaptive forest batching and debug comparisons (this plan). |
 | [SCENERY-BATCH2](SCENERY-BATCH2.md) | Detailed adaptive painted-rock batching plan; other scenery types remain future work. |
 | [SCENERY-LOD1](SCENERY-LOD1.md) | Detailed automatic tree/rock LOD plan, including winter appearance, debug controls and strategic-view compatibility. |
-| UNIT-LOD1 | Simplified unit meshes and eventually flat faction-colored silhouettes at extreme zoom; reduce small cosmetic details without changing simulation, targeting, collision or unit counts. |
+| [UNIT-LOD1](UNIT-LOD1.md) | Shared automatic unit mesh LOD; Standard Tank-only example, other meshes authored in separate passes. |
+| [UNIT-LOD2](UNIT-LOD2.md) | Shared cosmetic quality policy; Standard Tank casing example only. |
+| [UNIT-BATCH1](UNIT-BATCH1.md) | Experimental opt-in spatial unit batching; Tank pilot, default disabled pending profiling. |
 
 | STRATEGIC-VIEW1 | Automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
 | STRATEGIC-VIEW2 | Replace expensive 3D rendering at strategic zoom with batched moving unit icons and flat scenery/structure representations. |
