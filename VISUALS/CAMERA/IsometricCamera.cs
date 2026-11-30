@@ -14,6 +14,7 @@ public partial class IsometricCamera : Camera3D
     internal Vector3 AudioFocus => focus;
     private Vector3 velocity;
     private float targetSize = 180;
+    private Vector2? zoomCursor;
     private float yawDegrees = 45f;
     private Vector3 screenRight, screenBack, orbitOffset;
     private const float FastPanMultiplier = 3f;
@@ -66,6 +67,7 @@ public partial class IsometricCamera : Camera3D
     {
         if (FreeRoam == enabled) return;
         FreeRoam = enabled;
+        zoomCursor = null;
         velocity = Vector3.Zero;
         if (enabled)
         {
@@ -114,9 +116,14 @@ public partial class IsometricCamera : Camera3D
         }
     }
     // =========================================================
-    public void Frame(float battlefieldSize) { targetSize = Mathf.Clamp(battlefieldSize, 30, Mathf.Min(1800f, MaximumZoomSize)); }
+    public void Frame(float battlefieldSize)
+    {
+        zoomCursor = null;
+        targetSize = Mathf.Clamp(battlefieldSize, 30, Mathf.Min(1800f, MaximumZoomSize));
+    }
     internal void PanTo(Vector3 point)
     {
+        zoomCursor = null;
         velocity = Vector3.Zero;
         if (FreeRoam) Position += point - focus;
         focus = point;
@@ -148,6 +155,7 @@ public partial class IsometricCamera : Camera3D
         if (MapOverviewEnabled && input is InputEventKey key && key.Pressed && !key.Echo && key.PhysicalKeycode == Key.Home)
         {
             focus = velocity = Vector3.Zero;
+            zoomCursor = null;
             targetSize = MaximumZoomSize;
             GetViewport().SetInputAsHandled();
         }
@@ -155,9 +163,14 @@ public partial class IsometricCamera : Camera3D
         {
             // UI can leave wheel events unhandled when a scroll container reaches its limit.
             if (GetViewport().GuiGetHoveredControl() != null) return;
-            targetSize = wheel.ButtonIndex == MouseButton.WheelUp
+            float nextSize = wheel.ButtonIndex == MouseButton.WheelUp
                 ? Mathf.Max(15, targetSize * 0.88f)
                 : Mathf.Min(MaximumZoomSize, targetSize / 0.88f);
+            if (nextSize != targetSize)
+            {
+                zoomCursor = wheel.Position;
+                targetSize = nextSize;
+            }
         }
     }
     // =========================================================
@@ -186,7 +199,26 @@ public partial class IsometricCamera : Camera3D
         float panSpeed = Size * (Input.IsPhysicalKeyPressed(Key.Shift) ? FastPanMultiplier : 1f);
         Vector3 desired = (screenRight * input.X + screenBack * input.Y).LimitLength() * panSpeed;
         velocity = velocity.Lerp(desired, 1 - Mathf.Exp(-10 * dt)); focus += velocity * dt;
-        Size = Mathf.Lerp(Size, targetSize, 1 - Mathf.Exp(-10 * dt)); Reposition();
+        float nextSize = Mathf.Lerp(Size, targetSize, 1 - Mathf.Exp(-10 * dt));
+        if (Mathf.IsEqualApprox(nextSize, targetSize)) nextSize = targetSize;
+        if (zoomCursor is Vector2 cursor && nextSize != Size)
+        {
+            // Orthographic rays are parallel. Compensate the zoom-induced ray shift
+            // on the XZ plane; this preserves the screen anchor at any terrain height
+            // without raycasting terrain or changing the camera's focus height.
+            Vector3 before = ProjectRayOrigin(cursor);
+            Vector3 direction = ProjectRayNormal(cursor);
+            Size = nextSize;
+            Vector3 shift = before - ProjectRayOrigin(cursor);
+            if (Mathf.Abs(direction.Y) > .0001f)
+            {
+                shift -= direction * (shift.Y / direction.Y);
+                focus += new Vector3(shift.X, 0f, shift.Z);
+            }
+        }
+        else Size = nextSize;
+        if (Size == targetSize) zoomCursor = null;
+        Reposition();
     }
     private void Reposition()
     {

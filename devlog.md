@@ -1020,3 +1020,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — PROJ-SMOKE1: Extended shared grey ballistic smoke wakes for Twin Rocket, Light Artillery and Broadside, with projectile-size-dependent width and a bounded fading wake after removal; existing coloured tracers retained. Source implemented; awaiting owner visual/FPS validation.
 
 - **2026-11-29 | Bomber target tracking | Source implemented.** Automatic bombers refresh their nearest ground target on approach and lead sampled target movement at release. Manual bomb orders retain their map point and drop pattern. Long-map playtest pending.
+
+- 2026-11-29 — Added cursor-anchored smooth orthographic wheel zoom in the shared IsometricCamera. Preserves XZ focus height, camera pan/rotation, zoom limits, UI scroll handling and perspective free-roam behavior. Source reviewed; owner in-game validation pending.
