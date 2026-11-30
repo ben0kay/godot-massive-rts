@@ -122,6 +122,15 @@ public partial class BenchmarkArena
         smoothMotion.AddThemeFontSizeOverride("font_size", 13);
         rendering.AddChild(smoothMotion);
         smoothMotion.Toggled += enabled => panel.SmoothMotion = enabled;
+        var damageNumbers = new CheckButton
+        {
+            Text = "Projectile Damage Numbers", ButtonPressed = panel.ProjectileDamageNumbers.ButtonPressed,
+            TooltipText = panel.ProjectileDamageNumbers.TooltipText, FocusMode = Control.FocusModeEnum.None
+        };
+        damageNumbers.AddThemeFontSizeOverride("font_size", 13);
+        rendering.AddChild(damageNumbers);
+        damageNumbers.Toggled += enabled => panel.ProjectileDamageNumbers.ButtonPressed = enabled;
+        panel.ProjectileDamageNumbers.Toggled += enabled => damageNumbers.SetPressedNoSignal(enabled);
 
         HSlider Slider(string label, float value, float maximum, string suffix, string tooltip, System.Action<float> update)
         {

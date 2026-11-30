@@ -62,3 +62,7 @@ hull, and separate Dreadnaught weapon models share its tilt and ground pivot.
 ## Battlefield fire and ground impacts
 
 [Battlefield fires](FIRE/README.md) covers burning wrecks, projectile impact fire, smoke, warm halos and the crater variant of the scorch batch.
+
+## DMG-NUM1 — Close-zoom projectile damage numbers
+
+BenchmarkArena (including shared tactical battles) owns one screen-space damage number overlay. Ordinary ProjectileSystem contacts, structure hits and projectile splash/dome bursts explicitly report actual immediate health lost after shields, resistance and secondary damage. No melee, standalone beams, DOT, separate aircraft/AA paths or fully absorbed hits. Hidden non-Blue dense-forest units do not reveal themselves through text. Red outlined 14 px labels rise and fade in 0.65 seconds, capped at 64 active / 16 accepted per rendered frame. Orthographic camera size must be 40 or below; perspective free roam is excluded. Offscreen hits and excess entries are dropped. Disable **Projectile Damage Numbers** in Benchmark's Rendering and memory section or tactical Test DEBUG → Rendering & Effects. Shared toggle defaults on, clears immediately when disabled, and the overlay clears on reset/deployment and when zoomed out. Pause freezes age. No per-hit nodes, new spatial queries or changes to combat resolution.

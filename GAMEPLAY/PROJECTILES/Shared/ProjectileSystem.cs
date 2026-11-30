@@ -24,6 +24,8 @@ public sealed class ProjectileSystem
     public int Count { get; private set; }
     public int Dropped { get; private set; }
     public bool Dirty { get; set; }
+    // Optional presentation sink; null outside close-zoom enabled battle frames.
+    internal System.Action<Vector3, float> DamageNumbers { get; set; }
     internal event System.Action<Vector3, int> ShotLaunched;
     internal event System.Action<Vector3, int> FlightSmokePuff;
     private float[] smokeDistance;
@@ -368,6 +370,8 @@ public sealed class ProjectileSystem
                     float before = structure.Health;
                     var extras = weaponExtras?[i] ?? default;
                     units.WeaponHit(structure, damage[i], damageTypes[i], extras, source: firingTowers?[i]);
+                    if (DamageNumbers != null && structure.Health < before)
+                        DamageNumbers(next, before - structure.Health);
                     Vector3 ground = next;
                     ground.Y = units.Grounding?.Field?.At(next.X, next.Z) ?? 0f;
                     var visual = catalog.ImpactVisuals(Type[i]);
@@ -438,6 +442,9 @@ public sealed class ProjectileSystem
                                 units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment), source: firingTowers?[i], skipTierOneWreck: true);
                             else units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), attacker: (attackers?[i] ?? 0) - 1, source: firingTowers?[i],
                                 skipTierOneWreck: weight != ProjectileWeight.Light);
+                            if (DamageNumbers != null && units.Health[victim] < before &&
+                                (units.Faction[victim] == Factions.Blue || !units.InDenseForest(units.Position[victim])))
+                                DamageNumbers(Position[i] + segment * Mathf.Clamp(contactFraction, 0f, 1f), before - units.Health[victim]);
                             if (rings != null)
                             {
                                 Vector3 contact = Position[i] + segment * Mathf.Clamp(contactFraction, 0f, 1f);
@@ -511,7 +518,7 @@ public sealed class ProjectileSystem
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
             skipTierOneWreck: catalog.DomeWeight(Type[index]) != ProjectileWeight.Light,
-            trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
+            trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index], damageNumbers: DamageNumbers);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         Vector3 burstOrigin = impact;
         impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
@@ -568,7 +575,7 @@ public sealed class ProjectileSystem
             protectedDomeCenter: dome.Center, protectedDomeRadius: dome.Radius,
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
             skipTierOneWreck: catalog.DomeWeight(Type[index]) != ProjectileWeight.Light,
-            trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
+            trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index], damageNumbers: DamageNumbers);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         if (catalog.ImpactVisuals(Type[index]).ShowExplosion)
             rings?.Emit(point, flight.ExplosionRadius, point, sourceFaction[index]);

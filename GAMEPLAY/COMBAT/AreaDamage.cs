@@ -67,10 +67,13 @@ public static class AreaDamage
     internal static int Radial(UnitState units, SpatialGrid grid, int sourceFaction, Vector3 impact,
         float radius, float damage, float edgeDamageFraction, float movementPadding, ObstacleField cover = null, int damageType = 0, bool melee = false,
         Vector3? protectedDomeCenter = null, float protectedDomeRadius = 0f,
-        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null, bool skipTierOneWreck = false)
+        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null, bool skipTierOneWreck = false,
+        System.Action<Vector3, float> damageNumbers = null)
     {
         if (!float.IsFinite(radius) || radius <= 0f || (damage <= 0f && !extras.HasContactPayload)) return 0;
         int kills = 0;
+        // Explicit projectile opt-in; other radial effects (including melee) are silent.
+        if (melee) damageNumbers = null;
         var feedback = heavyProjectile ? units.HitFeedback?.HeavyImpact : null;
         Vector2 flatImpact = heavyProjectile ? ProjectileSystem.FlatDeathImpulse(trajectory) : Vector2.Zero;
         float edge = Mathf.Clamp(edgeDamageFraction, 0f, 1f);
@@ -83,7 +86,8 @@ public static class AreaDamage
         while (candidates.MoveNext())
         {
             int id = candidates.Current;
-            if (units.Health[id] <= 0f) continue;
+            float before = units.Health[id];
+            if (before <= 0f) continue;
             if (protectedDomeCenter is { } center)
             {
                 Vector3 target = units.Position[id] + Vector3.Up * (units.Catalog[units.Type[id]].Height * 0.5f) - center;
@@ -109,7 +113,11 @@ public static class AreaDamage
                 units.WeaponHit(id, amount, damageType, extras, scale, melee, direction,
                     direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse, source, skipTierOneWreck);
             }
-            if (units.Health[id] <= 0f) kills++;
+            float after = units.Health[id];
+            if (damageNumbers != null && after < before &&
+                (units.Faction[id] == Factions.Blue || !units.InDenseForest(units.Position[id])))
+                damageNumbers(units.Position[id] + Vector3.Up * units.Catalog[units.Type[id]].Height, before - after);
+            if (after <= 0f) kills++;
         }
         return kills;
     }

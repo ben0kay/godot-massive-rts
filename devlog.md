@@ -1117,3 +1117,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — CAMPAIGN-HQ2: Combined owned roster and recruitment into Army, sharing Skirmish briefing roster chips and quantity slider rows. Compact wrapping cards, live shared Credit quote and atomic batch purchase; preserved locked offers, Disruptor inventory and save format. Source reviewed; owner Godot validation pending.
 
 - 2026-11-30 — PROJ-COLLISION1. Added configurable height-aware ground projectile sweeps with legacy sphere comparison. Source implemented, awaiting owner validation.
+
+- 2026-11-30 — DMG-NUM1: Added bounded close-zoom projectile health damage indicators with live Benchmark/Test debug toggle, explicit direct and splash reporting, and no melee/DOT reporting. Source reviewed; Godot build and owner visual/FPS checks pending.

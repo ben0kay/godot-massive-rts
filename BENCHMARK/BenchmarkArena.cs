@@ -56,6 +56,8 @@ public partial class BenchmarkArena : Node3D
     private byte[] voluntaryMovement;
     private AlliedYieldSettings alliedYieldSettings;
     private ProjectileSystem projectiles;
+    private DamageNumberRenderer damageNumberRenderer;
+    private System.Action<Vector3, float> damageNumberSink;
     private ArmyRenderer armyRenderer;
     private ProjectileRenderer projectileRenderer;
     private ShockwaveRenderer shockwaves;
@@ -269,6 +271,16 @@ public partial class BenchmarkArena : Node3D
         panel.PauseRequested += ToggleBattlePause;
         shockwaves = new ShockwaveRenderer();
         AddChild(shockwaves);
+        damageNumberRenderer = new DamageNumberRenderer { ZIndex = 21 };
+        AddChild(damageNumberRenderer);
+        damageNumberRenderer.Initialize(camera);
+        damageNumberSink = damageNumberRenderer.Emit;
+        panel.ProjectileDamageNumbers.Toggled += enabled =>
+        {
+            if (enabled) return;
+            if (projectiles != null) projectiles.DamageNumbers = null;
+            damageNumberRenderer.Clear();
+        };
         deathFeedback = new DeathFeedbackSystem(unitVisuals);
         deathRenderer = new DeathEffectRenderer();
         AddChild(deathRenderer);
@@ -323,6 +335,8 @@ public partial class BenchmarkArena : Node3D
         autoAttackIds = null;
         autoAttackCount = 0;
         shockwaves.Clear();
+        if (projectiles != null) projectiles.DamageNumbers = null;
+        damageNumberRenderer?.Clear();
         deathFeedback.Clear();
         deathRenderer.Sync(deathFeedback);
         towerInspection?.Clear();
@@ -763,6 +777,13 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     public override void _Process(double delta)
     {
+        // Decide once before SIM60 steps; no camera or string work at wide zoom.
+        if (damageNumberRenderer != null)
+        {
+            bool accept = damageNumberRenderer.BeginFrame((float)delta,
+                panel.ProjectileDamageNumbers.ButtonPressed, paused, !spawning && projectileRenderer != null);
+            if (projectiles != null) projectiles.DamageNumbers = accept ? damageNumberSink : null;
+        }
         AdvanceLiveCommandUi();
         if (!paused && !spawning && units?.Wrecks?.ConsumeObstacleChange((float)delta) == true)
         {

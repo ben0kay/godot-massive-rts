@@ -43,6 +43,12 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal float InitialSplatFade { get; init; } = 2f;
 	internal event Action<float, float> SplatTimingChanged;
 	public readonly CheckButton DeathEffects = new() { Text = "Death effects", ButtonPressed = true };
+	internal readonly CheckButton ProjectileDamageNumbers = new()
+	{
+		Text = "Projectile Damage Numbers", ButtonPressed = true,
+		TooltipText = "Show actual projectile health damage only at close orthographic zoom.",
+		FocusMode = Control.FocusModeEnum.None
+	};
 	public readonly HSlider PaintSpread = new() { MinValue = 0, MaxValue = 3, Step = 0.1, Value = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 	private readonly CheckButton smoothMotion = new() { Text = "Smooth soldier motion", ButtonPressed = true };
 	private readonly HSlider cameraRotation = new() { MinValue = 0, MaxValue = 360, Step = 1, Value = 45,
@@ -536,6 +542,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		obstacleDebug.AddChild(reuseWaypoints);
 		obstacleDebug.AddChild(ObstacleMetrics);
 		var rendering = Section(debug, "Rendering and memory", false, out _, true);
+		rendering.AddChild(ProjectileDamageNumbers);
 		rendering.AddChild(EngineMetrics);
 		unitBar = new UnitPlacementBar { Visible = false };
 		AddChild(unitBar);
