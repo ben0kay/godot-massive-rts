@@ -8,6 +8,7 @@ internal sealed partial class WreckField : Node3D
 {
     // The corner route graph has quadratic edge construction. Bound this first pass.
     internal const int Capacity = 32;
+    private const float UnitWreckCollisionScale = 0.32f;
     private const float SettleSeconds = 0.24f;
     private const float RefreshInterval = 0.15f;
     private readonly List<Wreck> wrecks = new(Capacity);
@@ -70,7 +71,8 @@ internal sealed partial class WreckField : Node3D
         if (!enabledTypes[type] || wrecks.Count + husks.Count >= Capacity) return false;
         ref readonly var stats = ref catalog[type];
         float yaw = Heading(facing, stats.Shape);
-        float x = stats.Outline.RadiusX * 0.64f, z = stats.Outline.RadiusZ * 0.64f;
+        float x = stats.Outline.RadiusX * UnitWreckCollisionScale;
+        float z = stats.Outline.RadiusZ * UnitWreckCollisionScale;
         float cosine = Mathf.Abs(Mathf.Cos(yaw)), sine = Mathf.Abs(Mathf.Sin(yaw));
         Vector2 halfSize = new(x * cosine + z * sine, x * sine + z * cosine);
         var area = new ObstacleRectangle
