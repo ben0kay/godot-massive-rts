@@ -1129,3 +1129,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — VISUALPASS1 — Tank Destroyer only: six-finish shared armor palette with fractional UV variants, wider/flatter casemate, preserved weapon anchors and gameplay footprint; added UNIT_VISUAL.md with future visual ideas deferred. Source review only; Godot build, visual and FPS validation pending.
 
 - 2026-11-30 — VISUALPASS1 vehicle color balance — Reassigned selected Light Tank and Tank Destroyer hull/skirt surfaces to gunmetal, retaining faction accents and existing geometry; documented metal-leaning armored vehicle art direction in unit/visual guides. Source review only; owner visual validation pending.
+
+- 2026-11-30 — VISUALPASS1 Tank Destroyer color redistribution — Neutral metal dominates the casemate, broad deck and gun housing, with localized primary and secondary faction accents; updated armored-vehicle art guidance. No geometry or gameplay changes; source review only, owner visual validation pending.

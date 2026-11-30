@@ -840,16 +840,17 @@ public static class FacetedSoldierMeshes
         // Wider, low casemate with broad shoulders; track centers and ground contact stay fixed.
         Plate(0,-.23f,.02f,.92f,.42f,.94f,Steel(.92f),hull);
         Plate(0,.015f,0,.89f,.24f,.93f,Steel(.94f),hull);
-        Plate(0,.155f,-.13f,.79f,.25f,.78f,Paint(.98f),roof);
-        Plate(0,.295f,-.10f,.67f,.09f,.60f,Paint(.96f),roof,variant: .125f);
-        Plate(0,.355f,.07f,.34f,.06f,.29f,Steel(.91f),roof);
+        // Metal-dominant casemate; faction paint is reserved for the smaller upper plate.
+        Plate(0,.155f,-.13f,.79f,.25f,.78f,Steel(.96f),roof);
+        Plate(0,.295f,-.10f,.67f,.09f,.60f,Steel(.91f),roof);
+        Plate(0,.355f,.07f,.34f,.06f,.29f,Paint(.98f),roof);
         for (int side = -1; side <= 1; side += 2)
         {
             Plate(side*.76f,-.31f,.02f,.24f,.38f,.96f,Steel(.92f),hull,variant: .125f);
             Plate(side*.76f,-.065f,.03f,.23f,.18f,.90f,Steel(.94f),hull);
             for (int segment = 0; segment < 3; segment++)
                 Plate(side*.76f,.045f,-.53f+segment*.51f,.22f,.11f,.235f,
-                    Paint(.96f),hull,variant: segment == 1 ? .125f : 0f);
+                    segment == 2 ? Steel(.91f) : Paint(.96f),hull,variant: segment == 1 ? .125f : 0f);
             Block(new Vector3(side*.51f*x,.29f*height,-.74f*z),
                 new Vector3(.20f*x,.065f*height,.08f*z),Trim(.92f));
             for (int vent = 0; vent < 3; vent++)
@@ -861,7 +862,7 @@ public static class FacetedSoldierMeshes
         Vector3 pivot = mount.Position*size, muzzle = mount.MuzzleOffset*size;
         Block(pivot, new Vector3(.76f,.46f,.56f)*size,Steel(.67f),1);
         Block(pivot + new Vector3(0,.08f,-.22f)*size,
-            new Vector3(.54f,.24f,.18f)*size,Paint(.93f),1);
+            new Vector3(.54f,.24f,.18f)*size,Steel(.93f),1);
         float length = Mathf.Max(.05f,-muzzle.Z);
         // Extend the recoiling tube back to the hull center as well as forward.
         // Its front face remains at the authored muzzle; the fixed mantlet pivot is unchanged.

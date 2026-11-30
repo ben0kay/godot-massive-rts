@@ -6,7 +6,7 @@
 
 ## 1. Shared art direction and faction identity
 
-Build original, futuristic low-poly military machines with readable hard-surface geometry for the orthographic isometric camera. The accepted Broadside is the primary reference; Railgun is the compact precision-weapon interpretation. Aim for a premium geometric model, not a photorealistic prop. Soldiers remain simpler and the battlefield must stay readable with thousands of them. Mobile units should retain more readily visible faction identity than static buildings; tanks and armored military vehicles should lean toward a slightly metal-dominant finish. The first Light Artillery pass was too metallic and the owner requested more faction paint for that unit.
+Build original, futuristic low-poly military machines with readable hard-surface geometry for the orthographic isometric camera. The accepted Broadside is the primary reference; Railgun is the compact precision-weapon interpretation. Aim for a premium geometric model, not a photorealistic prop. Soldiers remain simpler and the battlefield must stay readable with thousands of them. Mobile units should retain more readily visible faction identity than static buildings; tanks and armored military vehicles should use predominantly neutral metal with faction paint as an accent. The first Light Artillery pass was too metallic and the owner requested more faction paint for that unit.
 
 ### Color hierarchy
 
@@ -14,9 +14,9 @@ Build original, futuristic low-poly military machines with readable hard-surface
 | --- | ---: | ---: | ---: |
 | Defenses and faction buildings | ~70% | ~25% | ~5% |
 | Detailed mobile units (non-armored-vehicle baseline) | ~35% | ~60% | ~5% |
-| Tanks and armored military vehicles | ~50–60% | ~35–45% | ~5% |
+| Tanks and armored military vehicles | ~60–70% | ~25–35% | up to ~5% |
 
-These are approximate visual composition targets, not measured surface-area quotas or shader blending ratios. Aim for faction color dominance on infantry and appropriate non-armored units. Small infantry can be almost entirely faction-colored and need little or no metal or emission. Tanks and armored vehicles should instead show slightly more neutral metal than faction paint, with broad, readable faction accents visible at normal battle zoom. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md) for vehicle palette guidance. Unowned terrain and scenery follow the separate battlefield visual plan, not this faction color split.
+These are approximate visual composition targets, not measured surface-area quotas or shader blending ratios. Aim for faction color dominance on infantry and appropriate non-armored units. Small infantry can be almost entirely faction-colored and need little or no metal or emission. Tanks and armored vehicles should instead be predominantly neutral metal, with readable but localized faction accents visible at normal battle zoom. Primary faction paint should be more prominent than secondary darker paint; neither should dominate the vehicle overall. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md) for vehicle palette guidance. Unowned terrain and scenery follow the separate battlefield visual plan, not this faction color split.
 
 Use the shared palette from `GAMEPLAY/SIMULATION/FACTIONS/DefaultFactionCatalog.tres` through `Factions.Color` / `ArmyRenderer.FactionColor`. Current factions include Blue, Red, Green and Yellow. Never hardcode a color per mesh or assume only two factions; authored factions must work with the same geometry/materials.
 
