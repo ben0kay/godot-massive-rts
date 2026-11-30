@@ -8,20 +8,33 @@ internal sealed class BattlefieldWeather
     private readonly Camera3D camera;
     private MeshInstance3D overlay;
     private ShaderMaterial material;
-    private float driftOffset, cloudPhase;
+    private float driftOffset, cloudPhase, rainPhase;
     private Vector2 cloudOffset, cloudVelocity;
     private NoiseTexture2D cloudNoise;
     private ObstacleRectangle[] water;
     private bool waterMaskBound;
 
     internal readonly record struct FogSettings(bool Enabled, float Mist, float Drift, float Haze, bool RiverMist);
-    internal FogSettings Fog { get; private set; } = new(false, .45f, 2f, .25f, true);
+    internal FogSettings Fog { get; private set; } = StartingFog;
     internal event System.Action FogChanged;
 
     internal readonly record struct CloudSettings(bool Enabled, float Coverage, float Intensity, float Scale,
         float Softness, float Speed, float Direction, float Variation, int Seed);
-    internal CloudSettings Clouds { get; private set; } = new(false, .45f, .25f, 120f, .65f, 3f, 45f, .20f, 42);
+    internal CloudSettings Clouds { get; private set; } = StartingClouds;
     internal event System.Action CloudsChanged;
+
+    internal enum WeatherPreset { Clear, PartlyCloudy, Overcast, Misty, LightRain, HeavyRain, Custom }
+
+    internal readonly record struct RainSettings(bool Enabled, float Intensity, float Length, float Speed,
+        float Opacity, float WindInfluence, float Wetness);
+    private static readonly FogSettings StartingFog = new(false, .45f, 2f, .25f, true);
+    private static readonly CloudSettings StartingClouds = new(false, .45f, .25f, 120f, .65f, 3f, 45f, .20f, 42);
+    private static readonly RainSettings StartingRain = new(false, .35f, 14f, 1f, .35f, .35f, 0f);
+    internal RainSettings Rain { get; private set; } = StartingRain;
+    internal WeatherPreset Preset { get; private set; } = WeatherPreset.Clear;
+    internal event System.Action RainChanged, PresetChanged;
+    private float overcast;
+    private bool RainActive => Rain.Enabled && Rain.Intensity > 0f && Rain.Opacity > 0f;
 
     private bool FogActive => Fog.Enabled && (Fog.Mist > 0f || Fog.Haze > 0f);
     private bool CloudsActive => Clouds.Enabled && Clouds.Coverage > 0f && Clouds.Intensity > 0f;
@@ -41,20 +54,74 @@ internal sealed class BattlefieldWeather
         Fog = settings;
         RefreshPass();
         FogChanged?.Invoke();
+        MarkCustom();
     }
 
     internal void ConfigureClouds(CloudSettings settings)
     {
         if (Clouds == settings) return;
         Clouds = settings;
-        cloudVelocity = Vector2.Right.Rotated(Mathf.DegToRad(settings.Direction)) * settings.Speed;
+        UpdateCloudVelocity();
         RefreshPass();
         CloudsChanged?.Invoke();
+        MarkCustom();
     }
+
+    internal void ConfigureRain(RainSettings settings)
+    {
+        if (Rain == settings) return;
+        Rain = settings;
+        RefreshPass();
+        RainChanged?.Invoke();
+        MarkCustom();
+    }
+
+    private void MarkCustom()
+    {
+        if (Preset == WeatherPreset.Custom) return;
+        Preset = WeatherPreset.Custom;
+        PresetChanged?.Invoke();
+    }
+
+    internal void ApplyPreset(WeatherPreset preset)
+    {
+        if (preset == WeatherPreset.Custom)
+        {
+            MarkCustom();
+            return;
+        }
+
+        (Fog, Clouds, Rain, overcast) = preset switch
+        {
+            WeatherPreset.PartlyCloudy => (StartingFog, StartingClouds with { Enabled = true }, StartingRain, 0f),
+            WeatherPreset.Overcast => (StartingFog with { Enabled = true, Mist = 0f, Haze = .50f },
+                StartingClouds with { Enabled = true, Coverage = .80f, Intensity = .12f }, StartingRain, .12f),
+            WeatherPreset.Misty => (StartingFog with { Enabled = true, Mist = .80f, Haze = .55f },
+                StartingClouds, StartingRain, .03f),
+            WeatherPreset.LightRain => (StartingFog with { Enabled = true, Mist = .15f, Haze = .48f },
+                StartingClouds with { Enabled = true, Coverage = .82f, Intensity = .10f },
+                StartingRain with { Enabled = true, Wetness = .42f }, .12f),
+            WeatherPreset.HeavyRain => (StartingFog with { Enabled = true, Mist = .30f, Haze = .78f },
+                StartingClouds with { Enabled = true, Coverage = .92f, Intensity = .14f },
+                StartingRain with { Enabled = true, Intensity = .78f, Length = 22f, Speed = 1.35f,
+                    Opacity = .47f, WindInfluence = .60f, Wetness = .78f }, .22f),
+            _ => (StartingFog, StartingClouds, StartingRain, 0f)
+        };
+        Preset = preset;
+        UpdateCloudVelocity();
+        RefreshPass();
+        FogChanged?.Invoke();
+        CloudsChanged?.Invoke();
+        RainChanged?.Invoke();
+        PresetChanged?.Invoke();
+    }
+
+    private void UpdateCloudVelocity() =>
+        cloudVelocity = Vector2.Right.Rotated(Mathf.DegToRad(Clouds.Direction)) * Clouds.Speed;
 
     private void RefreshPass()
     {
-        if (!FogActive && !CloudsActive)
+        if (!FogActive && !CloudsActive && !RainActive && Rain.Wetness <= 0f && overcast <= 0f)
         {
             if (overlay != null) overlay.Hide();
             return;
@@ -87,7 +154,13 @@ internal sealed class BattlefieldWeather
         material.SetShaderParameter("river_mist", Fog.RiverMist);
         material.SetShaderParameter("clouds_enabled", CloudsActive);
         // Composite shadows before the usual transparent shields, beams and glows.
-        material.RenderPriority = CloudsActive ? -10 : 1;
+        material.RenderPriority = CloudsActive || RainActive || Rain.Wetness > 0f || overcast > 0f ? -10 : 1;
+        material.SetShaderParameter("rain_profile", new Vector4(RainActive ? Rain.Intensity : 0f,
+            Rain.Length, Rain.Opacity, Rain.WindInfluence));
+        material.SetShaderParameter("rain_wind", Vector2.Right.Rotated(Mathf.DegToRad(Clouds.Direction)));
+        material.SetShaderParameter("rain_phase", rainPhase);
+        material.SetShaderParameter("wetness", Rain.Wetness);
+        material.SetShaderParameter("overcast", overcast);
         if (CloudsActive) BindClouds();
         overlay.Show();
     }
@@ -162,6 +235,11 @@ internal sealed class BattlefieldWeather
         {
             driftOffset += delta * Fog.Drift;
             material.SetShaderParameter("drift_offset", driftOffset);
+        }
+        if (RainActive && Rain.Speed > 0f)
+        {
+            rainPhase = Mathf.PosMod(rainPhase + delta * Rain.Speed * 7f, 4096f);
+            material.SetShaderParameter("rain_phase", rainPhase);
         }
         if (!CloudsActive || (Clouds.Speed <= 0f && Clouds.Variation <= 0f)) return;
         cloudOffset += cloudVelocity * delta;

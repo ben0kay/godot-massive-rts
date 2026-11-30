@@ -3,6 +3,11 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_never, depth_test_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec4 rain_profile = vec4(0.0);
+uniform vec2 rain_wind = vec2(1.0, 0.0);
+uniform float rain_phase = 0.0;
+uniform float wetness = 0.0;
+uniform float overcast = 0.0;
 uniform bool fog_enabled = true;
 uniform bool clouds_enabled = false;
 global uniform float battlefield_darkness;
@@ -84,32 +89,79 @@ float atmosphere_at(vec3 world, float view_depth, mat4 inverse_view, mat4 invers
     return min(0.50, 1.0 - (1.0 - mist) * (1.0 - haze));
 }
 
+// Fixed screen tiles bound the work independently of map size and soldier count.
+float rain_layer(vec2 pixel, float phase, float length_px, float slant, vec2 tile_size, float density) {
+    vec2 grid = vec2(pixel.x - pixel.y * slant, pixel.y) / tile_size;
+    grid.y -= phase;
+    vec2 cell = floor(grid);
+    cell.y = mod(cell.y, 4096.0);
+    float seed = hash_cell(cell + vec2(17.0, 31.0));
+    if (seed >= density) return 0.0;
+    vec2 local = fract(grid) * tile_size;
+    float x = mix(2.0, tile_size.x - 2.0, hash_cell(cell + vec2(11.0, 2.0)));
+    float max_top = tile_size.y - length_px - 1.0;
+    float top = mix(1.0, max_top, hash_cell(cell + vec2(4.0, 21.0)));
+    float along = (local.y - top) / length_px;
+    float streak = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.73, 1.0, along));
+    return streak * (1.0 - smoothstep(0.18, 1.05, abs(local.x - x)));
+}
+
 void fragment() {
     bool cast_cloud_shadow = clouds_enabled && battlefield_darkness < 1.0;
-    if (!fog_enabled && !cast_cloud_shadow) discard;
-    float depth = texture(scene_depth, SCREEN_UV).r;
-    if (depth <= 0.000001) discard;
-
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-    vec3 ndc = vec3(SCREEN_UV, depth) * 2.0 - 1.0;
-#else
-    vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
-#endif
-    vec4 view_point = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-    vec3 view_position = view_point.xyz / view_point.w;
-    vec3 world = (INV_VIEW_MATRIX * vec4(view_position, 1.0)).xyz;
-
-    float shadow = 0.0;
-    if (cast_cloud_shadow) {
-        shadow = shadow_at(world.xz);
-    }
+    float shade = 0.0;
     float atmosphere = 0.0;
-    if (fog_enabled) {
-        atmosphere = atmosphere_at(world, -view_position.z, INV_VIEW_MATRIX, INV_PROJECTION_MATRIX);
+    float sheen = 0.0;
+    if (fog_enabled || cast_cloud_shadow || wetness > 0.0 || overcast > 0.0) {
+        float depth = texture(scene_depth, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+        vec3 ndc = vec3(SCREEN_UV, max(depth, 0.000001)) * 2.0 - 1.0;
+#else
+        vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, max(depth, 0.000001));
+#endif
+        vec4 view_point = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+        vec3 view_position = view_point.xyz / view_point.w;
+        vec3 world = (INV_VIEW_MATRIX * vec4(view_position, 1.0)).xyz;
+
+        float wet_surface = 0.0;
+        if (wetness > 0.0) {
+            vec3 surface = cross(dFdx(world), dFdy(world));
+            float facing_up = abs(surface.y) / max(length(surface), 0.000001);
+            wet_surface = wetness * smoothstep(0.62, 0.96, facing_up);
+            float variation = smoothstep(0.50, 0.82, noise_at(world.xz * 0.30));
+            sheen = wet_surface * variation * 0.07 * (1.0 - 0.75 * battlefield_darkness);
+        }
+        if (depth > 0.000001) {
+            float cloud = cast_cloud_shadow ? shadow_at(world.xz) : 0.0;
+            shade = 1.0 - (1.0 - cloud) * (1.0 - overcast * (1.0 - battlefield_darkness))
+                * (1.0 - wet_surface * 0.17);
+            if (fog_enabled) {
+                atmosphere = atmosphere_at(world, -view_position.z, INV_VIEW_MATRIX, INV_PROJECTION_MATRIX);
+            }
+        } else {
+            sheen = 0.0;
+        }
     }
 
-    // Equivalent to blending neutral shadow first, then fog over the shaded scene.
-    float opacity = atmosphere + shadow * (1.0 - atmosphere);
-    ALBEDO = vec3(0.69, 0.77, 0.82) * atmosphere / max(opacity, 0.0001);
+    float rain = 0.0;
+    if (rain_profile.x > 0.0) {
+        vec2 pixel = SCREEN_UV * VIEWPORT_SIZE;
+        float lateral_wind = dot(INV_VIEW_MATRIX[0].xz, rain_wind);
+        float slant = lateral_wind * rain_profile.w * 0.75;
+        float near_rain = rain_layer(pixel, rain_phase, rain_profile.y, slant, vec2(22.0, 48.0), rain_profile.x);
+        float far_rain = rain_layer(pixel + vec2(137.0, 77.0), rain_phase, rain_profile.y * 0.6,
+            slant * 0.7, vec2(17.0, 34.0), rain_profile.x);
+        rain = max(near_rain, far_rain * 0.55) * rain_profile.z;
+    }
+
+    float opacity = shade;
+    vec3 color = vec3(0.0);
+    color = mix(color, vec3(0.57, 0.65, 0.72), sheen);
+    opacity = mix(opacity, 1.0, sheen);
+    color = mix(color, vec3(0.69, 0.77, 0.82), atmosphere);
+    opacity = mix(opacity, 1.0, atmosphere);
+    color = mix(color, vec3(0.69, 0.79, 0.88), rain);
+    opacity = mix(opacity, 1.0, rain);
+    if (opacity <= 0.0001) discard;
+    ALBEDO = color / opacity;
     ALPHA = opacity;
 }

@@ -96,6 +96,69 @@ internal static class BattlefieldWeatherControls
         Read();
     }
 
+    internal static void AddPresets(VBoxContainer parent, BattlefieldWeather weather, System.Action resetLighting = null)
+    {
+        var row = new HBoxContainer();
+        parent.AddChild(row);
+        var choice = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        foreach (string label in new[] { "Clear", "Partly Cloudy", "Overcast", "Misty", "Light Rain", "Heavy Rain", "Custom" })
+            choice.AddItem(label);
+        row.AddChild(choice);
+        var reset = UIButtonFactory.Create("Reset Environment", () =>
+        {
+            weather.ApplyPreset(BattlefieldWeather.WeatherPreset.Clear);
+            resetLighting?.Invoke();
+        }, UIButtonStyle.Compact);
+        row.AddChild(reset);
+
+        void Read() => choice.Select((int)weather.Preset);
+        choice.ItemSelected += index => weather.ApplyPreset((BattlefieldWeather.WeatherPreset)index);
+        weather.PresetChanged += Read;
+        parent.TreeExiting += () => weather.PresetChanged -= Read;
+        Read();
+    }
+
+    internal static void AddRain(VBoxContainer parent, BattlefieldWeather weather)
+    {
+        var enabled = Toggle(parent, "Enable rain");
+        var intensity = Slider(parent, "Rain intensity", 0, 100, 1, "%");
+        var length = Slider(parent, "Streak length", 4, 36, 1, " px");
+        var speed = Slider(parent, "Fall speed", 0, 3, .05, "×");
+        var opacity = Slider(parent, "Rain opacity", 0, 100, 1, "%");
+        var wind = Slider(parent, "Wind influence", 0, 100, 1, "%");
+        var wetness = Slider(parent, "Ground wetness", 0, 100, 1, "%");
+        bool synchronizing = false;
+
+        void Read()
+        {
+            synchronizing = true;
+            var settings = weather.Rain;
+            enabled.SetPressedNoSignal(settings.Enabled);
+            intensity.Value = settings.Intensity * 100f;
+            length.Value = settings.Length;
+            speed.Value = settings.Speed;
+            opacity.Value = settings.Opacity * 100f;
+            wind.Value = settings.WindInfluence * 100f;
+            wetness.Value = settings.Wetness * 100f;
+            synchronizing = false;
+        }
+
+        void Write()
+        {
+            if (synchronizing) return;
+            weather.ConfigureRain(new(enabled.ButtonPressed, (float)intensity.Value / 100f,
+                (float)length.Value, (float)speed.Value, (float)opacity.Value / 100f,
+                (float)wind.Value / 100f, (float)wetness.Value / 100f));
+        }
+
+        enabled.Toggled += _ => Write();
+        foreach (var slider in new[] { intensity, length, speed, opacity, wind, wetness })
+            slider.ValueChanged += _ => Write();
+        weather.RainChanged += Read;
+        parent.TreeExiting += () => weather.RainChanged -= Read;
+        Read();
+    }
+
     private static CheckButton Toggle(VBoxContainer parent, string title)
     {
         var toggle = new CheckButton { Text = title, FocusMode = Control.FocusModeEnum.None };

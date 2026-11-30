@@ -93,11 +93,16 @@ public partial class BenchmarkArena
         box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
         sliders.MinimumSizeChanged += ResizeDebugPanel;
         scroll.VisibilityChanged += ResizeDebugPanel;
+        var startingLighting = new System.Collections.Generic.List<(HSlider Slider, double Value)>();
+        BattlefieldWeatherControls.AddPresets(sliders, weather, () =>
+        {
+            foreach (var (slider, value) in startingLighting) slider.Value = value;
+        });
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
         var lighting = BenchmarkPanel.Section(sliders, "Lighting & Time of Day", true, out _);
         BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(sliders, "Clouds", false, out _), weather);
         BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
-        AddWeatherPlaceholder(sliders, "Rain & Weather", "Rain controls are planned for WEATHER4.");
+        BattlefieldWeatherControls.AddRain(BenchmarkPanel.Section(sliders, "Rain & Weather", false, out _), weather);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
         var classification = new CheckButton
         {
@@ -144,6 +149,7 @@ public partial class BenchmarkArena
                 readout.Text = Readout(next);
                 update((float)next);
             };
+            startingLighting.Add((range, value));
             return range;
 
             string Readout(double amount) => $"{amount:0}{suffix}";
@@ -176,12 +182,6 @@ public partial class BenchmarkArena
             sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value));
             BattlefieldLighting.SetLightDirection(sun);
         });
-    }
-
-    private static void AddWeatherPlaceholder(VBoxContainer parent, string title, string message)
-    {
-        var section = BenchmarkPanel.Section(parent, title, false, out _);
-        section.AddChild(new Label { Text = message, AutowrapMode = TextServer.AutowrapMode.WordSmart });
     }
 
     private void ApplyDarknessDetection() =>

@@ -423,6 +423,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		}
 		var renderingControls = Section(column, "Rendering", false, out _);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
+		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
 		darknessSlider = LabeledSlider(lightingControls, "Darkness", 100, InitialDarkness, 1, "%");
 		darknessSlider.FocusMode = Control.FocusModeEnum.None;
@@ -473,6 +474,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		{
 			BattlefieldWeatherControls.AddFog(Section(renderingControls, "Fog and haze", false, out _), Weather);
 			BattlefieldWeatherControls.AddClouds(Section(renderingControls, "Clouds", false, out _), Weather);
+			BattlefieldWeatherControls.AddRain(Section(renderingControls, "Rain & Weather", false, out _), Weather);
 		}
 
 		var display = Section(column, "Display and controls", false, out _);
