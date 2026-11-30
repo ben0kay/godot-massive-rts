@@ -52,12 +52,12 @@ internal sealed class DamageOverTimeTargets
             var burn = active[i];
             if (Alive(burn, units, air))
             {
-                float elapsed = Mathf.Min(dt, burn.Remaining);
+                float elapsed = MathF.Min(dt, burn.Remaining);
                 burn.Remaining -= elapsed;
                 burn.Pending += elapsed;
                 while (burn.Pending >= burn.TickInterval || (burn.Remaining <= 0f && burn.Pending > 0f))
                 {
-                    float period = Mathf.Min(burn.Pending, burn.TickInterval);
+                    float period = MathF.Min(burn.Pending, burn.TickInterval);
                     burn.Pending -= period;
                     int type = (int)(burn.Kind == WeaponEffectKind.Burning ? WeaponDamageType.Thermal : WeaponDamageType.Corrosive);
                     float amount = burn.DamagePerSecond * period;
