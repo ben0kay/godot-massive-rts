@@ -115,7 +115,7 @@ internal sealed class CosmeticWrecks
     {
         var mesh = new MultiMesh
         {
-            Mesh = FacetedSoldierMeshes.CreatePlacementPreview(catalog.Definition(type), new Color("#343638"), wreckMaterial: true),
+            Mesh = FacetedSoldierMeshes.CreateCosmeticWreck(catalog.Definition(type)),
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             InstanceCount = Capacity, VisibleInstanceCount = 0
         };

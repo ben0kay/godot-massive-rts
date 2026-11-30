@@ -454,23 +454,6 @@ public partial class DefenseRenderer : Node3D
 
     // Capture the actual rendered pieces before hiding the live tower. The wreck
     // uses the baked face shades but no faction emissives, charge or reactor FX.
-    private static ShaderMaterial wreckArmor;
-    private static ShaderMaterial WreckArmor => wreckArmor ??= new ShaderMaterial
-    {
-        Shader = new Shader
-        {
-            Code = @"shader_type spatial;
-render_mode unshaded;
-varying vec3 mask;
-void vertex() { mask = COLOR.rgb; }
-void fragment() {
-    ALBEDO = vec3(0.21, 0.22, 0.23) * mask.r
-           + vec3(0.27, 0.26, 0.24) * mask.g
-           + vec3(0.35, 0.32, 0.28) * mask.b;
-}"
-        }
-    };
-
     internal Node3D CaptureTowerWreck(int index, Vector3 groundCenter, float height)
     {
         float sign = (index & 1) == 0 ? 1f : -1f;
@@ -505,7 +488,7 @@ void fragment() {
             pose.Origin -= groundCenter;
             wreck.AddChild(new MeshInstance3D
             {
-                Mesh = batch.Mesh, Transform = pose, MaterialOverride = WreckArmor,
+                Mesh = batch.Mesh, Transform = pose, MaterialOverride = WreckMaterials.Structure,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }

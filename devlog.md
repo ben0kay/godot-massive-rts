@@ -1004,3 +1004,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — DMG4 source integration. Retired Explosive classification with legacy ID compatibility, added live incoming effectiveness toggle, and separated projectile radial delivery, visuals, and explicit contact effects. Authored migration checks passed. Godot .NET validation pending.
 
 - 2026-11-29 — Fixed two unresolved Mathf calls in the damage-over-time scheduler using System.MathF.
+
+- **2026-11-29 | WRECK3 | Source implemented.** Square Infantry and destroyed defenses share a charcoal finish that preserves baked armor shading and disables active trim. Hexagon/Tank wrecks and navigation are unchanged. Shader resource smoke check passed in standard Godot headless mode. .NET build and in-game day/night comparison pending.

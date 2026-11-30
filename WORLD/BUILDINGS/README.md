@@ -74,7 +74,9 @@ Broadside Artillery alone enables `EjectShellCasings` by default, with `ShellCas
 
 ### Burnt building husks
 
-Destroyed authored defenses and Fortress Defense structures leave a low, charred, collapsed shared mesh and retain their former footprint for 30 seconds when the shared 32-wreck budget permits. Tier 4 and smaller units route around it; larger units can crush it like other heavy wrecks. Rubble prevents building over it until cleared. The usual explosion, smoke and scorch effects remain. Rubble is movement-only, not a live structure or projectile cover; underlying Carbon deposits remain solid. Owner visual/navigation validation pending.
+Destroyed defenses and Prefab Shelters retain their rendered mesh pieces in a tilted, compressed pose and block movement across their original footprint for the battle. They use the shared charcoal wreck shader with baked vertex-color armor masks and inactive trim.
+
+Command buildings use temporary movement-only husks that share the 32-wreck budget and last 30 seconds. Tier 4 and smaller units route around those husks and larger units can crush them. The usual explosion, smoke and scorch effects remain.
 
 ## Light Barricades
 

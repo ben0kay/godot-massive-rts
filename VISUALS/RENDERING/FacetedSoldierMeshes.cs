@@ -57,18 +57,22 @@ public static class FacetedSoldierMeshes
     }
 
     // =========================================================
-    // A narrow inset top ring creates a single, lightly shaded bevel around every silhouette.
-    // The shoulders retain the original outer footprint, and the bottoms remain at -height/2.
-    internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint, bool wreckMaterial = false)
+    internal static Mesh CreatePlacementPreview(UnitDefinition unit, Color tint) =>
+        CreateStaticUnitMesh(unit, tint, wreck: false);
+
+    internal static Mesh CreateCosmeticWreck(UnitDefinition unit) =>
+        CreateStaticUnitMesh(unit, Colors.White, wreck: true);
+
+    private static Mesh CreateStaticUnitMesh(UnitDefinition unit, Color tint, bool wreck)
     {
         float size = UnitOutline.EffectiveSize(unit);
         UnitVisualConfig visuals = UnitVisualConfig.Load();
         UnitOutline outline = UnitOutline.FromDefinition(unit, size);
         bool twoToneArmor = UsesTwoToneArmor(unit.Id, outline, visuals);
-        Material material = new StandardMaterial3D { AlbedoColor = tint, VertexColorUseAsAlbedo = true,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        var mount = PrimaryMount(unit);
-        if (!wreckMaterial && (twoToneArmor || mount != null))
+        Material material;
+        var mount = wreck ? null : PrimaryMount(unit);
+        if (wreck) material = WreckMaterials.Unit;
+        else if (twoToneArmor || mount != null)
         {
             var armor = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/FEEDBACK/UNIT_HITS/UnitCracks.gdshader") };
             armor.SetShaderParameter("show_fracture", false);
@@ -81,6 +85,11 @@ public static class FacetedSoldierMeshes
             }
             armor.SetShaderParameter("armor_tint", tint);
             material = armor;
+        }
+        else
+        {
+            material = new StandardMaterial3D { AlbedoColor = tint, VertexColorUseAsAlbedo = true,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         }
         return CreateUnitMesh(outline, Mathf.Max(0.01f, unit.Height) * size, material,
             visuals.UseEnhancedMeshes && unit.Id == RuntimeUnitCatalog.CircleId,
