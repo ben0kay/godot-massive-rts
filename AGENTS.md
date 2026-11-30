@@ -13,3 +13,7 @@ This requirement applies every time an AI agent is asked to read `AGENTS.md`, in
 If any of the three files cannot be accessed, report which file is unavailable and resolve access before continuing with the task.
 
 Apply the relevant guidance from all three documents. Read any additional feature documentation required by the task and check the current source before making implementation decisions.
+
+## Sci-fi UI cosmetics
+
+For glowing frames, buttons and sliders, read [UI/SciFi/README.md](UI/SciFi/README.md) and reuse the shared components and styling API.

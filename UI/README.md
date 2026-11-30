@@ -8,6 +8,10 @@ F5 opens the profile picker. Choose or create a commander to reach the main menu
 
 See [LEVELS](../LEVELS/README.md) for campaign authoring and [SYSTEMS](../SYSTEMS/README.md) for local saves. Open `BENCHMARK/BenchmarkArena.tscn` and use F6 for the standalone benchmark.
 
+## Reusable sci-fi menu cosmetics
+
+The [Sci-fi UI guide](SciFi/README.md) covers the opt-in frames, glowing buttons, illuminated sliders, and standalone showcase.
+
 ## FRONT1 — Campaign game modes
 
 Campaign shows **Open RTS** and **AutoBattler**, each with its own **Level 001**. Mode buttons follow the order in `LEVELS/Catalog/DefaultCampaignCatalog.tres`. A launched level returns to the level list for its own mode. See the [FRONT1 plan](CAMPAIGN_MODE_STRUCTURE_PLAN.md) for the compatibility mapping and owner checks.

@@ -20,6 +20,23 @@ internal static class UIButtonFactory
     }
 
     // =========================================================
+    // Keep the front-end factory workflow for menus that opt into the sci-fi styles.
+    public static Button CreateSciFi(string text, Action pressed, SciFiButtonStyle preset = SciFiButtonStyle.Secondary,
+        Color? accent = null, SciFiUIConfig config = null)
+    {
+        UIButtonStyle baseStyle = preset switch
+        {
+            SciFiButtonStyle.Primary => UIButtonStyle.Primary,
+            SciFiButtonStyle.Compact => UIButtonStyle.Compact,
+            SciFiButtonStyle.Danger => UIButtonStyle.Danger,
+            _ => UIButtonStyle.Secondary
+        };
+        Button button = Create(text, pressed, baseStyle);
+        SciFiUI.StyleButton(button, preset, accent, config);
+        return button;
+    }
+
+    // =========================================================
     // Reuse immutable style boxes across dynamic and authored buttons.
     public static void Apply(Button button, UIButtonStyle style = UIButtonStyle.Secondary)
     {
