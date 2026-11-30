@@ -50,6 +50,8 @@ Non-explosive swept unit contacts that actually reduce health emit a small metal
 
 ### Cosmetic shell casings
 
+Standard Tank (`tank`) casing emission honors the independent [unit effect LOD policy](../../VISUALS/authoring.md#opting-a-cosmetic-effect-into-unit-lod). Reduced and Minimal suppress new casings. The shared renderer continues normal expiry and accepts other emitters.
+
 `UnitDefinition` and `BuildingDefinition` expose `EjectShellCasings` and `ShellCasingScale` (default off, size 0.4×). Broadside Artillery initially opted in at 1×; Tank now opts in at 0.8×, with a dedicated hull-facing receiver-side port. Successful ordinary ground projectile shots and Dreadnaught minigun shots have reusable source-side ejection hooks; the latter uses its own turret mount. Ground projectile towers use receiver-side anchors and alternate sides with the fired barrel. Aircraft and guided AA are not connected to casing ejection. `ProjectileRenderer` owns a lazy shared `ShellCasingEffects` pool: 256 brass cases, cosmetic ballistic tumble, terrain bounce and settle, 4.5-second lifetime with final 1-second fade. No rigid bodies, gameplay collisions, additional targeting, or simulation RNG. Terrain is sampled only while airborne. Cases can visually cross structures; no permanent clutter.
 
 ## Light Barricade contact

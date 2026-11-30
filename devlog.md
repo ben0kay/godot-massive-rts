@@ -1163,3 +1163,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — MELEE-SWIPE1 — Added per-attack randomized 35° whole-body visual yaw sweeps for enhanced Circle and Square using existing attack feedback and MultiMesh transforms; preserved arm animations and combat state. Source review only; owner visual/FPS validation pending.
 
 - 2026-11-30 — UNIT-LOD1: Added type-wide adaptive unit mesh LOD and standard Tank reference meshes. Owner visual and FPS validation pending.
+
+- 2026-11-30 — UNIT-LOD2: Added independent adaptive cosmetic quality and opted Standard Tank casing emission into Reduced/Minimal suppression. Owner validation pending.

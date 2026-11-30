@@ -15,6 +15,13 @@ public partial class UnitVisualConfig : Resource
     [Export] public float MeshMinimalEnterPixels { get; set; } = 12f;
     [Export] public float MeshMinimalExitPixels { get; set; } = 15f;
 
+    [ExportGroup("Adaptive Unit Effects")]
+    [Export] public bool EnableAdaptiveUnitEffects { get; set; } = true;
+    [Export] public float EffectsFullExitPixels { get; set; } = 32f;
+    [Export] public float EffectsFullEnterPixels { get; set; } = 38f;
+    [Export] public float EffectsMinimalEnterPixels { get; set; } = 12f;
+    [Export] public float EffectsMinimalExitPixels { get; set; } = 15f;
+
     [ExportGroup("")]
     [Export] public bool UseEnhancedMeshes { get; set; }
     [Export] public bool UseCircleRobotMesh { get; set; }

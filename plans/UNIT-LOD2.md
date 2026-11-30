@@ -1,6 +1,6 @@
 # UNIT-LOD2 — Shared adaptive cosmetic effect policy
 
-**Status:** Planned — implementation requires explicit owner request.
+**Status:** Source implemented — awaiting owner visual and performance validation.
 **Scope:** Shared zoom-dependent effect policy and ONE reference integration: standard Tank (`tank`) cosmetic shell casing emission. Codex does not redesign the full suite of effects. Regular ChatGPT will opt other effects and types in one at a time. UNIT-LOD1 is recommended first for the shared camera scale; effect policy remains independent of mesh asset availability and mesh debug override.
 
 ## 1. Read and inspect

@@ -19,6 +19,8 @@ public partial class ArmyRenderer : Node3D
     private Mesh[] activeBatchShapes;
     private readonly System.Collections.Generic.List<MeshLod> meshLods = new();
     private UnitVisualConfig lodConfig;
+    private UnitEffectLod effectLod;
+    internal string EffectLodStats => effectLod?.Stats() ?? "";
     private UnitLodThresholds meshThresholds;
     private float lodPixelsPerUnit = float.NaN;
 
@@ -65,8 +67,9 @@ public partial class ArmyRenderer : Node3D
 
     private void UpdateVisualLod()
     {
-        if (lodConfig == null || meshLods.Count == 0) return;
+        if (lodConfig == null || (meshLods.Count == 0 && effectLod?.HasRules != true)) return;
         lodPixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
+        effectLod?.Update(lodPixelsPerUnit);
         foreach (var entry in meshLods)
         {
             entry.Requested = meshThresholds.Select(entry.Requested, UnitLodPolicy.MeshOverride,
@@ -231,7 +234,8 @@ public partial class ArmyRenderer : Node3D
         for (int type = 0; type < typeCount; type++)
             if (UnitLodMeshes.For(state.Catalog[type], shapes[type]) is { } assets)
                 meshLods.Add(new MeshLod { Type = type, Assets = assets });
-        SetProcess(meshLods.Count != 0);
+        effectLod = units.EffectLod ??= new UnitEffectLod(state.Catalog, visuals);
+        SetProcess(meshLods.Count != 0 || effectLod.HasRules);
         UpdateVisualLod();
         batchMaterialOverride = materialOverride;
         ConfigureGroundAuras();

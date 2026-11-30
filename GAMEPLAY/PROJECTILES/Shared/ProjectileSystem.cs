@@ -220,7 +220,8 @@ public sealed class ProjectileSystem
         }
         if (launched && !againstStructure)
             forestDeflection[slot] = Mathf.Clamp(definition.ForestDeflectionChance, 0f, 1f);
-        if (launched && (primary?.EjectCasings ?? definition.EjectShellCasings) && ShellCasingRequested != null)
+        if (launched && (primary?.EjectCasings ?? definition.EjectShellCasings) && ShellCasingRequested != null &&
+            units.EffectLod?.AllowsEmission(units.Type[shooter], UnitCosmeticEffect.ShellCasing) != false)
         {
             if (primary is PrimaryTurret mounted)
                 EmitShellCasing(turretPose * mounted.CasingPort,

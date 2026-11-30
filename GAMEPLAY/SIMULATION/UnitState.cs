@@ -88,6 +88,7 @@ public sealed class UnitState
     public int Count;
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();
+    internal UnitEffectLod EffectLod { get; set; }
     internal ForestCover Forest { get; set; }
     internal ForestCrushing ForestCrushing { get; set; }
     internal bool CircleUsesFacing { get; init; }
