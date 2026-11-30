@@ -418,7 +418,12 @@ internal sealed class ForestCover
             var foot = trunk.Origin - trunk.Basis.Y * .5f;
             Trunks(index).SetInstanceColor(slots[index].Index, Colors.White);
             Crowns(index).SetInstanceColor(slots[index].Index, treeInstances[index].CrownTint);
-            falling.Add(new FallingTree(index, trunk, crown, foot, axis, duration, now + i * .055f));
+            // Give each tree a stable visual-only heading offset, without consuming simulation RNG.
+            uint variation = unchecked((uint)cell.X * 73856093u ^ (uint)cell.Y * 19349663u ^ (uint)(i + 1) * 83492791u);
+            variation = unchecked((variation ^ (variation >> 16)) * 0x7feb352du);
+            float offset = Mathf.DegToRad((variation & 0xffffu) / 65535f * 10f - 5f);
+            var fallAxis = axis.Rotated(Vector3.Up, offset);
+            falling.Add(new FallingTree(index, trunk, crown, foot, fallAxis, duration, now + i * .055f));
             if (i == 0 && Tier == SceneryTier.Full) DropLeaves(crown.Origin);
         }
         return wasDense;
