@@ -1028,3 +1028,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — PROJ-SMOKE2: Replaced the projectile-attached grey ribbon with independently drifting, expanding world-space smoke billows in one capped GPU-aged batch; retained faction light trails and projectile-size scaling. Source implemented; owner visual/FPS validation pending.
 
 - **2026-11-29 | Shared unit wreck finish | Source implemented.** Cosmetic and blocking ground-unit wrecks use the original unit armor shader and Hexagon charcoal tint, with powered surfaces disabled. Updated the visual authoring guide. In-game visual validation pending.
+
+- 2026-11-29 — Added a subtle faction-tinted hex lattice to stationary Shield Generator domes using their existing shader and MultiMesh. Pattern fades at distant zoom; individual shells, shield mechanics and geometry unchanged. Source reviewed; owner shader/visual/FPS validation pending.
