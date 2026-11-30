@@ -140,6 +140,7 @@ Read [navigation](../NAVIGATION/README.md), [simulation](../SIMULATION/README.md
 | Desired behavior | Reuse |
 | --- | --- |
 | Ordinary melee | Style = Melee, Damage, Interval, Reach, MeleeFacingAngleDegrees; shared contact and facing checks |
+| Bonus damage against a unit tag | DamageBonusTargetTag + DamageBonusTargetMultiplier (Tank Destroyer). Evaluated per ground victim for direct and splash weapon hits before mitigation. |
 | Anti-specific-unit melee | MeleeBonusTargetId + MeleeBonusMultiplier (Pikeman) |
 | First strike against each enemy | FirstHitMultiplier, single-target melee only (Obliterator) |
 | Cleave | CleaveEnabled, CleaveExtraReach, CleaveAngleDegrees, CleaveSecondaryFraction, CleaveMaxAdditionalTargets (Pentagon, Hexagon) |

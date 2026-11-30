@@ -170,6 +170,16 @@ public sealed class UnitState
         bool melee = false, Vector2 direction = default, float heavyStrength = 0f, int attacker = -1,
         Vector2 deathImpulse = default, StructureHealth source = null, bool skipTierOneWreck = false)
     {
+        if ((uint)attacker < (uint)Count && (uint)target < (uint)Count)
+        {
+            ref readonly var conditional = ref Catalog[Type[attacker]];
+            var bonus = conditional.Conditional;
+            if (bonus.BonusTargetTag != UnitTags.None && Catalog.HasTag(Type[target], bonus.BonusTargetTag))
+            {
+                primary *= bonus.BonusTargetMultiplier;
+                scale *= bonus.BonusTargetMultiplier;
+            }
+        }
         if (!extras.Enabled)
         {
             Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse, skipTierOneWreck: skipTierOneWreck);

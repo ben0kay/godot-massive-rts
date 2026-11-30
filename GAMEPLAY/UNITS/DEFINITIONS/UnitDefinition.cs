@@ -124,6 +124,10 @@ public partial class UnitDefinition : Resource
     [Export] public string MeleeBonusTargetId { get; set; } = "";
     [Export(PropertyHint.Range, "1,10,0.05")] public float MeleeBonusMultiplier { get; set; } = 1f;
 
+    [ExportSubgroup("Tagged target bonus")]
+    [Export] public UnitTags DamageBonusTargetTag { get; set; }
+    [Export(PropertyHint.Range, "1,10,0.05")] public float DamageBonusTargetMultiplier { get; set; } = 1f;
+
     [ExportSubgroup("First hit")]
     [Export(PropertyHint.Range, "1,10,0.05")] public float FirstHitMultiplier { get; set; } = 1f;
 

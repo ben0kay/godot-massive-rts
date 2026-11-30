@@ -452,7 +452,8 @@ public sealed class RuntimeUnitCatalog
                 new ConditionalDamage(ConditionalDamage.FromLegacyPercent(d.UnitDamagePercent),
                     ConditionalDamage.FromLegacyPercent(d.StructureDamagePercent), Array.IndexOf(OrderedIds, d.MeleeBonusTargetId),
                     ClampStat(d.MeleeBonusMultiplier, 1f, 10f, 1f),
-                    combat && !ranged && !d.CleaveEnabled ? ClampStat(d.FirstHitMultiplier, 1f, 10f, 1f) : 1f),
+                    combat && !ranged && !d.CleaveEnabled ? ClampStat(d.FirstHitMultiplier, 1f, 10f, 1f) : 1f,
+                    d.DamageBonusTargetTag, ClampStat(d.DamageBonusTargetMultiplier, 1f, 10f, 1f)),
                 CompileSizeTier(d.SizeTier), prism,
                 ShieldEmitterStats.Compile(d.ShieldEmitterEnabled, d.ShieldRadius, d.ShieldCapacity,
                     d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond));

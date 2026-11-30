@@ -60,7 +60,8 @@ public readonly struct DamageResistances
 
 // Category, target and first-hit rules multiply only within their original attack scope.
 public readonly record struct ConditionalDamage(float Units, float Structures,
-    int MeleeBonusTarget, float MeleeBonusMultiplier, float FirstHitMultiplier)
+    int MeleeBonusTarget, float MeleeBonusMultiplier, float FirstHitMultiplier,
+    UnitTags BonusTargetTag = UnitTags.None, float BonusTargetMultiplier = 1f)
 {
     internal static float FromLegacyPercent(float value) =>
         float.IsFinite(value) && value >= 0f ? Mathf.Clamp(value, 0f, 1000f) * .01f : 1f;
