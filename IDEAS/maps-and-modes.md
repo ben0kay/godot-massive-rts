@@ -6,7 +6,8 @@ Procedural terrain generation and authoring tools now live in [level editor](lev
 
 ## Battle medals and replay challenges
 
-- **Status — Proposal; owner particularly interested.** Reward army design, efficient deployment and autonomous victory rather than rapid clicking. Display earned medals in the existing post-battle report and consider persistent best results per Skirmish, with medal previews in the level selector.
+- **Status — MEDALS1 source implemented.** Six battle-local medals appear in the tactical results Overview. See [MEDALS](../MEDALS/README.md) for their active requirements. Persistent collections remain a proposal.
+- **Design direction.** Reward army design, efficient deployment and autonomous victory rather than rapid clicking. Display earned medals in the existing post-battle report and consider persistent best results per Skirmish, with medal previews in the level selector.
 - **Illustrative medal criteria** (thresholds and names are provisional):
 
 | Medal | Example requirement |

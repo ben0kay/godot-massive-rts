@@ -28,6 +28,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private readonly VBoxContainer missionOverview, missionMetrics, missionUnitBreakdown;
     private readonly ScrollContainer missionOverviewScroll;
     private readonly MissionBattlefieldView missionBattlefield;
+    private BattleMedalsView battleMedals;
     private readonly Button battlefieldTab, overviewTab;
     private readonly Action refreshReserve;
     private readonly Dictionary<byte, (Button Button, Label Count)> roster = new();
@@ -403,6 +404,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         body.GetParent<Control>().Position = new Vector2(16, 16);
         body.GetParent<Control>().Show();
         result.Hide();
+        battleMedals?.Hide();
         retry.Hide();
         Report("Preparing both armies…");
     }
@@ -426,13 +428,21 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     // =========================================================
     internal void ShowMissionReport(string outcome, string reason, int seconds, int blueLosses, int enemyLosses,
         string detail, IReadOnlyList<(string Name, int Kills)> performers,
-        IReadOnlyList<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown, BattleCasualties.Report battlefield)
+        IReadOnlyList<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown, BattleCasualties.Report battlefield,
+        IReadOnlyList<MedalResult> medals, bool testResults)
     {
         bool victory = outcome == "Victory";
         missionOutcome.Text = outcome;
         missionOutcome.AddThemeColorOverride("font_color", Factions.Color(victory ? Factions.Blue : Factions.Red).Lightened(.35f));
         missionSummary.Text = reason;
         missionDetail.Text = detail;
+        if (battleMedals == null)
+        {
+            battleMedals = new BattleMedalsView();
+            missionOverview.AddChild(battleMedals);
+            missionOverview.MoveChild(battleMedals, 0);
+        }
+        battleMedals.ShowResults(medals, testResults);
         PopulateReportMetrics(seconds, blueLosses, enemyLosses);
         PopulateUnitBreakdown(unitBreakdown);
         foreach (Node child in missionPerformers.GetChildren())

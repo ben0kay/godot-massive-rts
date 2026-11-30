@@ -223,7 +223,11 @@ public partial class BenchmarkArena
                 added++;
             }
         }
-        if (added > 0) liveOverlay.Ping(target);
+        if (added > 0)
+        {
+            RecordAcceptedMedalCommand();
+            liveOverlay.Ping(target);
+        }
         RefreshLiveSelection($"Waypoint · {added:N0} ordered" +
             (excluded > 0 ? $" · {excluded:N0} blocked or route full" : ""));
     }
@@ -265,7 +269,11 @@ public partial class BenchmarkArena
             units.LiveOrders.Queue(id, kind, route, -1, null, slot - front);
             issued++;
         }
-        if (issued > 0) liveOverlay.Ping(units.OnTerrain(front));
+        if (issued > 0)
+        {
+            RecordAcceptedMedalCommand();
+            liveOverlay.Ping(units.OnTerrain(front));
+        }
         RefreshLiveSelection($"{issued:N0} formation orders · {gestureUnits.Length - issued:N0} blocked");
     }
 
@@ -288,7 +296,11 @@ public partial class BenchmarkArena
             units.LiveOrders.Queue(id, kind, route, -1, null, slot - front);
             count++;
         }
-        if (count > 0) liveOverlay.Ping(units.OnTerrain(point));
+        if (count > 0)
+        {
+            RecordAcceptedMedalCommand();
+            liveOverlay.Ping(units.OnTerrain(point));
+        }
         RefreshLiveSelection($"{kind} · {count:N0} ordered · {gestureUnits.Length - count:N0} blocked");
     }
 
@@ -344,7 +356,11 @@ public partial class BenchmarkArena
             units.LiveOrders.Queue(id, kind, route, -1, null, Vector3.Zero, stop);
             issued++;
         }
-        if (issued > 0) liveOverlay.Ping(units.OnTerrain(target));
+        if (issued > 0)
+        {
+            RecordAcceptedMedalCommand();
+            liveOverlay.Ping(units.OnTerrain(target));
+        }
         RefreshLiveSelection(issued == 0 && bombard ? "No selected weapon supports ground bombardment." :
             $"{kind} · {issued:N0} ordered · {ids.Length - issued:N0} excluded");
     }

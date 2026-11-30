@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MedalDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://MEDALS/CORE/MedalDefinition.cs" id="1"]
+[ext_resource type="Texture2D" path="res://MEDALS/DEFINITIONS/PerfectStrategy/Medal.svg" id="2"]
+[ext_resource type="Script" path="res://MEDALS/RULES/MedalThresholdRule.cs" id="3"]
+
+[sub_resource type="Resource" id="Rule"]
+script = ExtResource("3")
+Metric = 0
+Direction = 0
+Threshold = 0.00
+
+[resource]
+script = ExtResource("1")
+Id = "perfect_strategy"
+DisplayName = "Perfect Strategy"
+Description = "Win without issuing a live tactical command."
+Icon = ExtResource("2")
+DisplayOrder = 10
+Enabled = true
+RequiresVictory = true
+Rule = SubResource("Rule")

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MedalDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://MEDALS/CORE/MedalDefinition.cs" id="1"]
+[ext_resource type="Texture2D" path="res://MEDALS/DEFINITIONS/OverwhelmingVictory/Medal.svg" id="2"]
+[ext_resource type="Script" path="res://MEDALS/RULES/MedalThresholdRule.cs" id="3"]
+
+[sub_resource type="Resource" id="Rule"]
+script = ExtResource("3")
+Metric = 2
+Direction = 1
+Threshold = 0.80
+
+[resource]
+script = ExtResource("1")
+Id = "overwhelming_victory"
+DisplayName = "Overwhelming Victory"
+Description = "Win with at least 80% of the committed Blue force surviving."
+Icon = ExtResource("2")
+DisplayOrder = 30
+Enabled = true
+RequiresVictory = true
+Rule = SubResource("Rule")

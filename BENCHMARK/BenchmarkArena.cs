@@ -294,6 +294,8 @@ public partial class BenchmarkArena : Node3D
     {
         AudioManager.Instance?.StopOwnedBy(this);
         ResetSupport();
+        acceptedMedalCommands = 0;
+        medalBlueStartingRating = medalEnemyStartingRating = 0;
         generatedMixedRoster = false;
         armyBalanceHud?.Reset();
         tacticalHud?.Reset();
@@ -845,6 +847,7 @@ public partial class BenchmarkArena : Node3D
                 ShowAutoBattlerClock(true);
                 if (campaignHud != null)
                 {
+                    CaptureMedalStartingStrength();
                     campaignBattleRunning = true;
                     campaignHud.ShowBattle();
                     StartTacticalHud();

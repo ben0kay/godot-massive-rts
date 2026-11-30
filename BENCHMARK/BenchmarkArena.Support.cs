@@ -70,6 +70,7 @@ public partial class BenchmarkArena
             supportStatus.Text = "WAIT FOR AN ACTIVE SUPPORT CALL TO FINISH";
             return true;
         }
+        RecordAcceptedMedalCommand();
         selectedSupport = null;
         supportStatus.Text = "BLUE SUPPORT · UNLIMITED";
         return true;

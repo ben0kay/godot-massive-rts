@@ -39,8 +39,14 @@ public partial class BenchmarkArena
         liveSelectionDock = tacticalHud.AddSelectionDock(dock);
         if (priority) liveSelectionDock.AddTargetPriority(catalog, value =>
         {
+            bool changed = false;
             foreach (int id in liveSelection)
-                if (units.LiveOrders.Controls(id)) units.SetTargetPriority(id, value);
+            {
+                if (!units.LiveOrders.Controls(id) || units.TargetPriority(id) == value) continue;
+                units.SetTargetPriority(id, value);
+                changed = true;
+            }
+            if (changed) RecordAcceptedMedalCommand();
             RefreshLiveSelection();
         });
         liveSelectionDock.FilterRequested += type =>
@@ -418,6 +424,7 @@ public partial class BenchmarkArena
                 units.LiveOrders.Queue(id, kind, null, target, structure);
                 issued++;
             }
+        if (issued > 0) RecordAcceptedMedalCommand();
         if (issued > 0 && routes != null)
             liveOverlay.Ping(routes[0].Route.Points[^1]);
         CancelLivePreview();

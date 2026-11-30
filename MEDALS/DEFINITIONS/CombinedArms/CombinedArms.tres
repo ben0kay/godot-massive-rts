@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MedalDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://MEDALS/CORE/MedalDefinition.cs" id="1"]
+[ext_resource type="Texture2D" path="res://MEDALS/DEFINITIONS/CombinedArms/Medal.svg" id="2"]
+[ext_resource type="Script" path="res://MEDALS/RULES/MedalCompositionRule.cs" id="3"]
+
+[sub_resource type="Resource" id="Rule"]
+script = ExtResource("3")
+MinimumDistinctUnitTypes = 5
+MinimumUnitTypeFraction = 0.05
+
+[resource]
+script = ExtResource("1")
+Id = "combined_arms"
+DisplayName = "Combined Arms"
+Description = "Win with at least five committed unit types that each make up at least 5% of the force."
+Icon = ExtResource("2")
+DisplayOrder = 60
+Enabled = true
+RequiresVictory = true
+Rule = SubResource("Rule")

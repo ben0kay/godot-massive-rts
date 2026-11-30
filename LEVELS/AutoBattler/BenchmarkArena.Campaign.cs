@@ -22,7 +22,8 @@ public partial class BenchmarkArena
     private HashSet<string> allowedCampaignUnits;
     private HashSet<Vector2I> campaignZoneCells;
     private readonly Dictionary<Vector2I, List<SoldierPlacement>> campaignRedBuckets = new();
-    private int campaignInitialBlue;
+    private int campaignInitialBlue, acceptedMedalCommands;
+    private long medalBlueStartingRating, medalEnemyStartingRating;
     private long campaignRedStrength;
     private long autoBattlerElapsedTicks;
     private Label autoBattlerClock;
@@ -297,6 +298,47 @@ public partial class BenchmarkArena
             Mathf.Max(CampaignBattleTimeLimit, redWave.TimeToFinish + 15f) : CampaignBattleTimeLimit)) FinishCampaignBattle("Stalemate");
     }
 
+    // Capture ratings after deployment and before the first simulation step.
+    private void CaptureMedalStartingStrength()
+    {
+        acceptedMedalCommands = 0;
+        medalBlueStartingRating = units.ArmyStatistics[Factions.Blue].Strength
+            + (airSquadron?.ArmyStatistics(Factions.Blue).Strength ?? 0);
+        medalEnemyStartingRating = 0;
+        for (byte faction = 0; faction < Factions.Count; faction++)
+        {
+            if (faction == Factions.Blue) continue;
+            medalEnemyStartingRating += units.ArmyStatistics[faction].Strength
+                + (airSquadron?.ArmyStatistics(faction).Strength ?? 0);
+        }
+        AddReserves(blueWave);
+        AddReserves(redWave);
+
+        void AddReserves(ReserveWave wave)
+        {
+            if (wave == null) return;
+            foreach (var soldier in wave.Soldiers)
+            {
+                long rating = catalog.BattleRating(soldier.Type);
+                if (soldier.Faction == Factions.Blue) medalBlueStartingRating += rating;
+                else medalEnemyStartingRating += rating;
+            }
+        }
+    }
+
+    private void RecordAcceptedMedalCommand()
+    {
+        if (campaignBattleRunning) acceptedMedalCommands++;
+    }
+
+    private double MedalElapsedSeconds()
+    {
+        // Recover an exact tick rate when TickSeconds is its single-precision reciprocal.
+        double rate = Math.Round(1d / Config.TickSeconds);
+        return rate > 0d && (float)(1d / rate) == Config.TickSeconds
+            ? autoBattlerElapsedTicks / rate : AutoBattlerElapsedSeconds;
+    }
+
     private void FinishCampaignBattle(string result)
     {
         if (!campaignBattleRunning) return;
@@ -346,16 +388,23 @@ public partial class BenchmarkArena
         int seconds = (int)AutoBattlerElapsedSeconds;
         int Casualties(byte faction) => units.ArmyStatistics[faction].Casualties +
             (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
-        var performers = MissionTopPerformers(out var unitBreakdown);
+        var performers = MissionTopPerformers(out var unitBreakdown, out var composition);
+        int committed = composition.Values.Sum();
+        int blueCasualties = Casualties(Factions.Blue);
+        var medalStats = new BattleMedalStatistics(victory, MedalElapsedSeconds(), committed, blueCasualties,
+            units.FactionAlive[Factions.Blue] + units.Escaped[Factions.Blue] + (airSquadron?.Alive(Factions.Blue) ?? 0),
+            medalBlueStartingRating, medalEnemyStartingRating, composition, acceptedMedalCommands);
+        var medals = MedalEvaluator.Evaluate(medalStats);
         campaignHud.ShowMissionReport(skirmish ? result : victory ? "Victory" : "Defeat", reason, seconds,
-            Casualties(Factions.Blue), Enumerable.Range(1, Factions.Count - 1).Sum(faction => Casualties((byte)faction)),
-            detail, performers, unitBreakdown, battlefield);
+            blueCasualties, Enumerable.Range(1, Factions.Count - 1).Sum(faction => Casualties((byte)faction)),
+            detail, performers, unitBreakdown, battlefield, medals, IsEditorClashTest);
         missionDialogue?.EndAttempt(result == "Withdrawn" ? null : victory);
     }
 
     // =========================================================
     private List<(string Name, int Kills)> MissionTopPerformers(
-        out List<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown)
+        out List<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown,
+        out Dictionary<string, int> composition)
     {
         const int limit = 5;
         var top = new List<(string Name, int Kills)>(limit);
@@ -374,13 +423,19 @@ public partial class BenchmarkArena
             if (top.Count == limit) top.RemoveAt(limit - 1);
             top.Insert(rank, (catalog[units.Type[id]].Name, kills));
         }
+        composition = new Dictionary<string, int>(StringComparer.Ordinal);
         unitBreakdown = new List<(string Name, int Deployed, int Alive, long Kills)>();
         for (int type = 0; type < byType.Length; type++)
         {
             var tally = byType[type];
-            if (tally.Deployed > 0)
-                unitBreakdown.Add((catalog[type].Name, tally.Deployed, tally.Alive, tally.Kills));
+            if (tally.Deployed == 0) continue;
+            composition[catalog[type].Id] = tally.Deployed;
+            unitBreakdown.Add((catalog[type].Name, tally.Deployed, tally.Alive, tally.Kills));
         }
+        if (airSquadron != null)
+            foreach (var flight in aircraftFlights)
+                if (flight.Faction == Factions.Blue)
+                    composition[flight.Unit.Id] = composition.GetValueOrDefault(flight.Unit.Id) + flight.Count;
         return top;
     }
 

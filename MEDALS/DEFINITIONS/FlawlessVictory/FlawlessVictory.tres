@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MedalDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://MEDALS/CORE/MedalDefinition.cs" id="1"]
+[ext_resource type="Texture2D" path="res://MEDALS/DEFINITIONS/FlawlessVictory/Medal.svg" id="2"]
+[ext_resource type="Script" path="res://MEDALS/RULES/MedalThresholdRule.cs" id="3"]
+
+[sub_resource type="Resource" id="Rule"]
+script = ExtResource("3")
+Metric = 1
+Direction = 0
+Threshold = 0.00
+
+[resource]
+script = ExtResource("1")
+Id = "flawless_victory"
+DisplayName = "Flawless Victory"
+Description = "Win with a committed Blue force and zero Blue casualties."
+Icon = ExtResource("2")
+DisplayOrder = 20
+Enabled = true
+RequiresVictory = true
+Rule = SubResource("Rule")

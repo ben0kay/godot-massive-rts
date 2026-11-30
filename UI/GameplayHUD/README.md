@@ -108,3 +108,7 @@ AutoBattlerHud (Skirmishes, Missions and applicable editor playtests) uses a two
 The Battlefield Events feed sits at the bottom left, 8 pixels above Battle Overview. Existing minimum-size layout updates keep it stacked as event rows appear or expire and the overview expands or collapses. Event lifetime, filtering and update cadence are unchanged.
 
 Level Editor Test Clash shows a compact gold Blue Army Cost estimate at the top of the deployment dock. It sums authored CreditPrice values for painted Blue ground units, reserved reinforcements and actual Blue aircraft flights using cached counts; unconfigured prices are excluded and reported as unpriced units. It refreshes through the existing deployment status path, does not spend Credits or restrict the unlimited test roster, and is not shown in regular Skirmishes or Missions.
+
+### Attempt medals
+
+Campaign, Skirmishes and Test Clash show universal medal slots before the Overview battle metrics. Hover a slot for its name, status and requirement. Slots wrap in the existing Overview scroll area. See the [medal catalog guide](../../MEDALS/README.md).
