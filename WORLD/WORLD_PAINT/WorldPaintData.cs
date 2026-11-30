@@ -36,6 +36,10 @@ public partial class WorldPaintData : Resource
         set { forestCells = value ?? new Cells(); EmitChanged(); }
     }
 
+    [Export(PropertyHint.Range, "0,1,0.01")] public float DeadTreeFraction { get; set; }
+    // Negative preserves climate-selected snow for existing maps.
+    [Export(PropertyHint.Range, "-1,1,0.01")] public float SnowTreeFraction { get; set; } = -1f;
+
     [Export]
     public Cells DenseForestCells
     {

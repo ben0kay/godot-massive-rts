@@ -163,7 +163,7 @@ public partial class LevelEditor
         terrainRow.AddChild(baseTerrain);
         var snowFields = new VBoxContainer();
         climateFields.AddChild(snowFields);
-        var snow = Percentage(snowFields, "Snow coverage", "", "Approximate snow mask strength; tree snow is selected by climate.", initial: 85);
+        var snow = Percentage(snowFields, "Snow coverage", "", "Approximate ground snow mask strength.", initial: 85);
         void PopulateClimate(bool winter, CommandSandbox.BaseTerrainStyle preferred)
         {
             baseTerrain.Clear();
@@ -245,6 +245,9 @@ public partial class LevelEditor
             "Target total woodland coverage, including any dense forest.");
         var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
             "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
+        var deadTrees = Percentage(forestOptions, "Dead trees", " of trees", "Seeded proportion of bare trees.", initial: 0);
+        var snowTrees = Percentage(forestOptions, "Snow-covered trees", " of trees", "Snow on live and dead trees.", initial: initialWinter ? 100 : 0);
+        climate.ItemSelected += index => snowTrees.Value = index == 1 ? 100 : 0;
         var rockOptions = Section(sceneryForm, "Rock settings", expanded: wide);
         var rock = Percentage(rockOptions, "Outcrop density", "",
             "Controls the frequency of the original large and medium outcrops, not exact map coverage.");
@@ -371,7 +374,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, rock, rockNoise, rockFringe })
             slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
@@ -394,7 +397,7 @@ public partial class LevelEditor
                     (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
-                    (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f);
+                    (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f, (float)deadTrees.Value / 100f, (float)snowTrees.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

@@ -5,6 +5,7 @@ render_mode depth_prepass_alpha, ambient_light_disabled, shadows_disabled;
 uniform vec4 tree_color : source_color;
 uniform bool foliage = false;
 uniform bool snowy = false;
+uniform bool bare_snow = false;
 varying float opacity;
 
 void vertex() {
@@ -33,6 +34,7 @@ void fragment() {
         vec3 snow = vec3(0.83, 0.90, 0.95) * mix(0.78, 1.0, shade);
         ALBEDO = mix(pine, snow, cap);
     }
+    if (bare_snow) ALBEDO = mix(ALBEDO, vec3(0.83, 0.90, 0.95), smoothstep(0.42, 0.75, UV.x));
     EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
     ALPHA = opacity;
 }

@@ -12,7 +12,10 @@ public partial class ForestBatchSettings : Resource
     [Export(PropertyHint.Range, "0,1000000,1")] public int LargeChunkTreeLimit { get; set; } = 5000;
     [Export(PropertyHint.Range, "0,1000000,1")] public int MediumChunkTreeLimit { get; set; } = 15000;
 
+    [Export(PropertyHint.Range, "0,3,0.1")] public float MaxTreeLeanDegrees { get; set; } = 3f;
+
     private static ForestBatchSettings settings;
+    internal static float TreeLeanDegrees => Mathf.Clamp((settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new()).MaxTreeLeanDegrees, 0f, 3f);
     internal static ForestBatchStrategy Current { get; set; }
 
     internal static string Label(ForestBatchStrategy strategy) => strategy switch

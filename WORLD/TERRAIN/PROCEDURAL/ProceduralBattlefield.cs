@@ -18,7 +18,7 @@ internal static class ProceduralBattlefield
         int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
-        CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f);
+        CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -46,7 +46,7 @@ internal static class ProceduralBattlefield
         bool river = settings.Preset == Layout.RiverDivide;
         var random = new Random(settings.Seed);
         float phase = (float)random.NextDouble() * Mathf.Tau;
-        var paint = new WorldPaintData { ResourceLocalToScene = true };
+        var paint = new WorldPaintData { ResourceLocalToScene = true, DeadTreeFraction = settings.DeadTrees, SnowTreeFraction = settings.SnowTrees };
 
         float RiverCenterAt(float x) =>
             riverCenter + swing * Mathf.Sin((x / size + 0.5f) * 9.6f + phase);

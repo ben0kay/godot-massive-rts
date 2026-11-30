@@ -7,11 +7,12 @@ namespace MassiveRts;
 internal sealed class ForestCover
 {
     private const float CrownRadius = 0.56f;
-    private const float MaxTreeLeanDegrees = 3f;
+    private float deadFraction, snowFraction;
+    private bool winter;
     private const float PineWidthScale = 1.11f, PineHeightScale = 1.5f;
     // Maximum canopy spill beyond a painted cell with the current width and jitter bounds.
     private const float CanopyEdgeMargin = 0.20f;
-    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint, float Ground, Vector2I Cell);
+    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint, float Ground, Vector2I Cell, int Variant);
     private const int TreesPerDenseCell = 4;
     private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
     private readonly List<Tree> treeInstances = new();
@@ -64,6 +65,7 @@ internal sealed class ForestCover
     private sealed class TreeBatch
     {
         internal MultiMeshInstance3D Trunks, Crowns, Shadows;
+        internal int Variant;
         internal int Count;
         internal int NextSlot;
         internal Aabb Bounds;
@@ -71,7 +73,8 @@ internal sealed class ForestCover
 
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
     private readonly Mesh trunkMesh, crownMesh, shadowMesh;
-    private Mesh simplifiedCrown, flatCrown, overheadCrown;
+    private readonly Mesh[,] variantMeshes = new Mesh[7, 4];
+    private readonly ShaderMaterial[] variantMaterials = new ShaderMaterial[7];
     private bool overhead;
     internal SceneryTier Tier { get; private set; }
     internal int ActiveTreeBatches => batches.Count * (Tier == SceneryTier.Full ? 3 : 1);
@@ -90,12 +93,8 @@ internal sealed class ForestCover
     {
         bool full = Tier == SceneryTier.Full;
         batch.Trunks.Visible = batch.Shadows.Visible = full;
-        batch.Crowns.Multimesh.Mesh = Tier switch
-        {
-            SceneryTier.Simplified => simplifiedCrown ??= PineCrown(crownMaterial, simplified: true),
-            SceneryTier.Flat => overhead ? (overheadCrown ??= OverheadPine(crownMaterial)) : (flatCrown ??= FlatPine(crownMaterial)),
-            _ => crownMesh
-        };
+        int lod = full ? 0 : Tier == SceneryTier.Simplified ? 1 : overhead ? 3 : 2;
+        batch.Crowns.Multimesh.Mesh = VariantMesh(batch.Variant, lod);
     }
 
     private static Mesh OverheadPine(Material material)
@@ -147,7 +146,7 @@ internal sealed class ForestCover
         return surface.Commit();
     }
     private readonly ShaderMaterial crownMaterial, floorMaterial;
-    private Dictionary<Vector2I, TreeBatch> batches = new();
+    private Dictionary<Vector3I, TreeBatch> batches = new();
     private readonly List<TreeSlot> slots = new();
     private ForestBatchStrategy strategy;
     private int chunkSize, liveTrees;
@@ -189,6 +188,16 @@ internal sealed class ForestCover
             RadialSegments = 6, Rings = 0, Material = Material(new Color("#523322")) };
         crownMaterial = Material(new Color("#3b683d"), foliage: true);
         crownMesh = PineCrown(crownMaterial);
+        variantMaterials[0] = crownMaterial;
+        variantMeshes[0, 0] = crownMesh;
+        for (int i = 1; i < variantMaterials.Length; i++)
+        {
+            bool dead = IsDead(i);
+            var material = Material(dead ? new Color("#654b39") : new Color("#3b683d"), foliage: !dead);
+            material.SetShaderParameter("snowy", i >= 3);
+            material.SetShaderParameter("bare_snow", dead && i >= 3);
+            variantMaterials[i] = material;
+        }
         floorMaterial = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
         shadowMesh = GroundShadowMeshes.Pine();
 
@@ -204,14 +213,17 @@ internal sealed class ForestCover
     // One material per forest; also updates chunked floors through their shared reference.
     internal void SetClimate(bool snowy, float snowCoverage)
     {
-        crownMaterial.SetShaderParameter("snowy", snowy);
+        winter = snowy;
         floorMaterial.SetShaderParameter("snowy", snowy);
         floorMaterial.SetShaderParameter("snow_coverage", Mathf.Clamp(snowCoverage, 0f, 1f));
     }
 
     // Rebuild only when authored forest data changes or a fresh battlefield loads.
-    internal void Rebuild(HashSet<Vector2I> cells, HashSet<Vector2I> denseCells, TerrainHeightField surface, int gridEdge, HashSet<Vector2I> blocked)
+    internal void Rebuild(HashSet<Vector2I> cells, HashSet<Vector2I> denseCells, TerrainHeightField surface, int gridEdge, HashSet<Vector2I> blocked, float deadTrees = 0f, float snowTrees = -1f)
     {
+        deadFraction = Mathf.Clamp(deadTrees, 0f, 1f);
+        snowFraction = snowTrees < 0f ? (winter ? 1f : 0f) : Mathf.Clamp(snowTrees, 0f, 1f);
+        float maxLean = ForestBatchSettings.TreeLeanDegrees;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         ResetMotion();
         ReleaseBatches(batches);
@@ -262,8 +274,7 @@ internal sealed class ForestCover
         {
             min = new Vector2I(System.Math.Min(min.X, cell.X), System.Math.Min(min.Y, cell.Y));
             max = new Vector2I(System.Math.Max(max.X, cell.X), System.Math.Max(max.Y, cell.Y));
-            uint seed = unchecked(((uint)cell.X * 0x9E3779B9u) ^ ((uint)cell.Y * 0x85EBCA6Bu));
-            seed ^= seed >> 16;
+            uint seed = CellSeed(cell);
             bool clustered = dense.Contains(cell);
             int count = clustered ? TreesPerDenseCell : 1;
             trees.Add(cell, (index, count));
@@ -309,7 +320,8 @@ internal sealed class ForestCover
                 Basis.Identity.Scaled(new Vector3(width, crownHeight, width * narrow));
             float radius = CrownRadius * width;
             float ground = Ground(center);
-            var slot = AllocateSlot(Key(cell), center, ground);
+            int variant = Variant(seed);
+            var slot = AllocateSlot(Key(cell, variant), center, ground);
             slots.Add(slot);
             int local = slot.Index;
             var trunks = slot.Batch.Trunks.Multimesh;
@@ -319,7 +331,7 @@ internal sealed class ForestCover
             uint leanSeed = unchecked(shape * 0x7FEB352Du + 0x846CA68Bu);
             leanSeed ^= leanSeed >> 16;
             float leanHeading = (leanSeed & 0xffffu) / 65535f * Mathf.Tau;
-            float leanAngle = Mathf.DegToRad(MaxTreeLeanDegrees * (leanSeed >> 16) / 65535f);
+            float leanAngle = Mathf.DegToRad(maxLean * (leanSeed >> 16) / 65535f);
             var lean = new Basis(new Vector3(Mathf.Cos(leanHeading), 0f, Mathf.Sin(leanHeading)), leanAngle);
             var pivot = new Vector3(center.X, ground, center.Y);
             trunks.SetInstanceTransform(local, Rotate(new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
@@ -336,7 +348,7 @@ internal sealed class ForestCover
             trunks.SetInstanceColor(local, Colors.White);
             crowns.SetInstanceColor(local, crownTint);
             crowns.SetInstanceCustomData(local, new Color(0, 0, 0, 0));
-            return new Tree(index++, center, radius * radius, crownTint, ground, cell);
+            return new Tree(index++, center, radius * radius, crownTint, ground, cell, variant);
         }
     }
 
@@ -432,7 +444,7 @@ internal sealed class ForestCover
             float offset = Mathf.DegToRad((variation & 0xffffu) / 65535f * 10f - 5f);
             var fallAxis = axis.Rotated(Vector3.Up, offset);
             falling.Add(new FallingTree(index, trunk, crown, foot, fallAxis, duration, now + i * .055f));
-            if (i == 0 && Tier == SceneryTier.Full) DropLeaves(crown.Origin);
+            if (i == 0 && Tier == SceneryTier.Full && !IsDead(treeInstances[index].Variant)) DropLeaves(crown.Origin);
         }
         return wasDense;
     }
@@ -467,7 +479,7 @@ internal sealed class ForestCover
         if (denseChanged) BuildExits(forestGridEdge, exitBlockers);
     }
 
-    private static Mesh PineCrown(Material material, bool simplified = false)
+    private static Mesh PineCrown(Material material, bool simplified = false, bool alternate = false)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -475,7 +487,7 @@ internal sealed class ForestCover
         int sides = simplified ? 5 : 7;
         for (int tier = 0; tier < (simplified ? 1 : 3); tier++)
         {
-            float radius = CrownRadius * (1f - 0.23f * tier);
+            float radius = CrownRadius * (1f - (alternate ? 0.31f : 0.23f) * tier) * (alternate ? .85f : 1f);
             float bottom = -0.4f + 0.29f * tier;
             // Stagger branch whorls and vary the rim instead of using three perfect cones.
             float rotation = tier * 0.41f;
@@ -514,33 +526,74 @@ internal sealed class ForestCover
     private MultiMesh Crowns(int index) => slots[index].Batch.Crowns.Multimesh;
     private MultiMesh Shadows(int index) => slots[index].Batch.Shadows.Multimesh;
 
-    private Vector2I Key(Vector2I cell) => chunkSize == 0 ? Vector2I.Zero : new(
+    private static uint CellSeed(Vector2I cell)
+    {
+        uint seed = unchecked(((uint)cell.X * 0x9E3779B9u) ^ ((uint)cell.Y * 0x85EBCA6Bu));
+        return seed ^ (seed >> 16);
+    }
+
+    private static bool IsDead(int variant) => variant is 1 or 2 or 5 or 6;
+
+    private int Variant(uint seed)
+    {
+        uint h = unchecked((seed ^ 0xA53C91E7u) * 0x7FEB352Du);
+        h = unchecked((h ^ (h >> 16)) * 0x846CA68Bu);
+        h ^= h >> 16;
+        bool dead = (h & 0x7fffu) / 32768f < deadFraction;
+        bool snow = ((h >> 15) & 0x7fffu) / 32768f < snowFraction;
+        int style = (int)(h >> 31);
+        return dead ? (snow ? 5 : 1) + style : snow ? 3 + style : 0;
+    }
+
+    private Mesh VariantMesh(int variant, int lod)
+    {
+        if (variantMeshes[variant, lod] != null) return variantMeshes[variant, lod];
+        var material = variantMaterials[variant];
+        return variantMeshes[variant, lod] = IsDead(variant)
+            ? DeadTreeCrown.Build(material, variant is 2 or 6, lod)
+            : lod switch
+            {
+                1 => PineCrown(material, simplified: true, alternate: variant == 4),
+                2 => FlatPine(material),
+                3 => OverheadPine(material),
+                _ => PineCrown(material, alternate: variant == 4)
+            };
+    }
+
+    private Vector3I Key(Vector2I cell, int variant) => chunkSize == 0 ? new Vector3I(0, 0, variant) : new(
         Mathf.FloorToInt(cell.X * WorldPaint.CellSize / chunkSize),
-        Mathf.FloorToInt(cell.Y * WorldPaint.CellSize / chunkSize));
+        Mathf.FloorToInt(cell.Y * WorldPaint.CellSize / chunkSize), variant);
 
     private void CountBatches(HashSet<Vector2I> cells)
     {
         foreach (var cell in cells)
-            CountBatch(Key(cell), dense.Contains(cell) ? TreesPerDenseCell : 1);
+        {
+            uint seed = CellSeed(cell);
+            int count = dense.Contains(cell) ? TreesPerDenseCell : 1;
+            for (int i = 0; i < count; i++)
+                CountBatch(Key(cell, Variant(unchecked(seed + (uint)i * 0xA511E9B3u))), 1);
+        }
         CollapseSingleBatch();
     }
 
     private void CollapseSingleBatch()
     {
-        if (batches.Count == 1 && chunkSize != 0)
-        {
-            var single = System.Linq.Enumerable.Single(batches.Values);
-            batches.Clear();
-            batches.Add(Vector2I.Zero, single);
-            chunkSize = 0;
-        }
+        if (batches.Count == 0 || chunkSize == 0) return;
+        var first = System.Linq.Enumerable.First(batches.Keys);
+        foreach (var key in batches.Keys)
+            if (key.X != first.X || key.Y != first.Y) return;
+        var collapsed = new Dictionary<Vector3I, TreeBatch>();
+        foreach (var entry in batches)
+            collapsed.Add(new Vector3I(0, 0, entry.Key.Z), entry.Value);
+        batches = collapsed;
+        chunkSize = 0;
     }
 
-    private void CountBatch(Vector2I key, int count)
+    private void CountBatch(Vector3I key, int count)
     {
         if (!batches.TryGetValue(key, out var batch))
         {
-            batch = new TreeBatch();
+            batch = new TreeBatch { Variant = key.Z };
             batches.Add(key, batch);
         }
         batch.Count += count;
@@ -551,7 +604,7 @@ internal sealed class ForestCover
         foreach (var batch in batches.Values)
         {
             batch.Trunks = CreateBatch(parent, trunkMesh);
-            batch.Crowns = CreateBatch(parent, crownMesh, customData: true);
+            batch.Crowns = CreateBatch(parent, VariantMesh(batch.Variant, 0), customData: true);
             batch.Shadows = CreateBatch(parent, shadowMesh);
             batch.Trunks.Multimesh.InstanceCount = batch.Crowns.Multimesh.InstanceCount =
                 batch.Shadows.Multimesh.InstanceCount = batch.Count;
@@ -559,7 +612,7 @@ internal sealed class ForestCover
         }
     }
 
-    private TreeSlot AllocateSlot(Vector2I key, Vector2 center, float ground)
+    private TreeSlot AllocateSlot(Vector3I key, Vector2 center, float ground)
     {
         var batch = batches[key];
         // A four-unit envelope covers the tallest pine rotating around its foot,
@@ -578,7 +631,7 @@ internal sealed class ForestCover
         rebuildMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
 
-    private void ReleaseBatches(Dictionary<Vector2I, TreeBatch> oldBatches)
+    private void ReleaseBatches(Dictionary<Vector3I, TreeBatch> oldBatches)
     {
         foreach (var batch in oldBatches.Values)
         {
@@ -609,7 +662,7 @@ internal sealed class ForestCover
         var previous = batches;
         batches = new();
         foreach (var tree in treeInstances)
-            CountBatch(Key(tree.Cell), 1);
+            CountBatch(Key(tree.Cell, tree.Variant), 1);
         CollapseSingleBatch();
         if (chunkSize == previousChunkSize)
         {
@@ -620,7 +673,7 @@ internal sealed class ForestCover
         foreach (var tree in treeInstances)
         {
             var old = slots[tree.Index];
-            var slot = AllocateSlot(Key(tree.Cell), tree.Center, tree.Ground);
+            var slot = AllocateSlot(Key(tree.Cell, tree.Variant), tree.Center, tree.Ground);
             Copy(old.Batch.Trunks, slot.Batch.Trunks, old.Index, slot.Index);
             Copy(old.Batch.Crowns, slot.Batch.Crowns, old.Index, slot.Index);
             Copy(old.Batch.Shadows, slot.Batch.Shadows, old.Index, slot.Index);
@@ -786,7 +839,7 @@ internal sealed class ForestCover
         }
         void SampleTree(Tree tree, Vector2 direction, Vector2 point)
         {
-            if (direction.LengthSquared() > 0.0025f && movingTrees.Add(tree.Index))
+            if (!IsDead(tree.Variant) && direction.LengthSquared() > 0.0025f && movingTrees.Add(tree.Index))
             {
                 int slot = 0;
                 while (slot < swaying.Count && swaying[slot].Tree != tree.Index) slot++;

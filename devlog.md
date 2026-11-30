@@ -1197,3 +1197,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UI: Opted profile selection and main menu into shared sci-fi frames, theme and native button cosmetics; existing navigation retained. Source implemented; awaiting owner validation.
 
 - 2026-11-30 — Forest visuals: Added deterministic 0–3 degree whole-tree lean around the ground pivot, preserving collision and existing fall transforms. Awaiting owner validation.
+
+- 2026-11-30 — FOREST: Added seeded bare/snowy tree variants, saved procedural proportions, variant-aware batching and configurable global lean. Source implemented; awaiting owner validation.

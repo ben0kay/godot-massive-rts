@@ -8,3 +8,4 @@ EnableAdaptiveForestBatching = true
 MapWideTreeLimit = 1000
 LargeChunkTreeLimit = 5000
 MediumChunkTreeLimit = 15000
+MaxTreeLeanDegrees = 3.0
