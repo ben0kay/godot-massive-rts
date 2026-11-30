@@ -828,31 +828,33 @@ public static class FacetedSoldierMeshes
             new(1f,.62f), new(.70f,1f), new(-.70f,1f), new(-1f,.62f), new(-1f,-.48f) };
         Vector2[] roof = { new(-.46f,-1f), new(.46f,-1f), new(1f,-.25f),
             new(.80f,.76f), new(.56f,1f), new(-.56f,1f), new(-.80f,.76f), new(-1f,-.25f) };
-        void Plate(float px, float py, float pz, float rx, float h, float rz, Color mask, Vector2[] points) =>
+        // Fractional armor variants retain the existing integer material and turret tags.
+        void Plate(float px, float py, float pz, float rx, float h, float rz, Color mask, Vector2[] points, float variant = 0f) =>
             AppendPrism(surface, points.Length, rx*x, rz*z, h*height, 0f,
                 new Vector3(px*x, py*height, pz*z), mask, sideShade: SoldierSideShade,
-                armorMask: true, visualOutline: points);
-        void Block(Vector3 center, Vector3 dimensions, Color mask, int part = 0) =>
+                armorMask: true, visualOutline: points, armorVariant: variant);
+        void Block(Vector3 center, Vector3 dimensions, Color mask, int part = 0, float variant = 0f) =>
             AppendPrism(surface, 4, dimensions.X*diagonal, dimensions.Z*diagonal, dimensions.Y,
-                Mathf.Pi*.25f, center, mask, sideShade: SoldierSideShade, armorMask: true, turretPart: part);
+                Mathf.Pi*.25f, center, mask, sideShade: SoldierSideShade, armorMask: true, turretPart: part, armorVariant: variant);
 
-        Plate(0,-.23f,.02f,.86f,.42f,.90f,Steel(.83f),hull);
-        Plate(0,.035f,0,.79f,.28f,.89f,Paint(.94f),hull);
-        Plate(0,.21f,-.18f,.68f,.32f,.65f,Paint(.98f),roof);
-        Plate(0,.375f,-.12f,.50f,.12f,.48f,Steel(.91f),roof);
-        Plate(0,.44f,.06f,.30f,.06f,.25f,Paint(.91f),roof);
+        // Wider, low casemate with broad shoulders; track centers and ground contact stay fixed.
+        Plate(0,-.23f,.02f,.92f,.42f,.94f,Steel(.92f),hull);
+        Plate(0,.015f,0,.89f,.24f,.93f,Paint(.98f),hull);
+        Plate(0,.155f,-.13f,.79f,.25f,.78f,Paint(.98f),roof);
+        Plate(0,.295f,-.10f,.67f,.09f,.60f,Paint(.96f),roof,variant: .125f);
+        Plate(0,.355f,.07f,.34f,.06f,.29f,Steel(.91f),roof);
         for (int side = -1; side <= 1; side += 2)
         {
-            Plate(side*.76f,-.31f,.02f,.24f,.38f,.96f,Steel(.39f),hull);
-            Plate(side*.76f,-.065f,.03f,.23f,.18f,.90f,Steel(.85f),hull);
+            Plate(side*.76f,-.31f,.02f,.24f,.38f,.96f,Steel(.92f),hull,variant: .125f);
+            Plate(side*.76f,-.065f,.03f,.23f,.18f,.90f,Steel(.94f),hull);
             for (int segment = 0; segment < 3; segment++)
                 Plate(side*.76f,.045f,-.53f+segment*.51f,.22f,.11f,.235f,
-                    segment == 1 ? Steel(.92f) : Paint(.92f),hull);
-            Block(new Vector3(side*.51f*x,.18f*height,-.74f*z),
+                    Paint(.96f),hull,variant: segment == 1 ? .125f : 0f);
+            Block(new Vector3(side*.51f*x,.29f*height,-.74f*z),
                 new Vector3(.20f*x,.065f*height,.08f*z),Trim(.92f));
             for (int vent = 0; vent < 3; vent++)
-                Block(new Vector3(side*.36f*x,.18f*height,(.51f+vent*.12f)*z),
-                    new Vector3(.24f*x,.04f*height,.045f*z),Steel(.42f));
+                Block(new Vector3(side*.36f*x,.155f*height,(.51f+vent*.12f)*z),
+                    new Vector3(.24f*x,.04f*height,.045f*z),Steel(.92f),variant: .125f);
         }
         if (mount == null) return;
         float size = UnitOutline.EffectiveSize(unit);
@@ -870,11 +872,11 @@ public static class FacetedSoldierMeshes
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,(rearExtension+sleeveFront)*.5f),
             new Vector3(.36f*size,.49f*size,rearExtension-sleeveFront),Steel(.82f),2);
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.65f),
-            new Vector3(.28f*size,.26f*size,length*.12f),Steel(.88f),2);
+            new Vector3(.28f*size,.26f*size,length*.12f),Steel(.94f),2,variant: .25f);
         Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length+.115f*size),
-            new Vector3(.40f,.32f,.23f)*size,Steel(.58f),2);
+            new Vector3(.40f,.32f,.23f)*size,Steel(.85f),2,variant: .25f);
         Block(pivot + mount.CasingPortOffset*size,
-            new Vector3(.10f,.09f,.18f)*size,Steel(.31f),1);
+            new Vector3(.10f,.09f,.18f)*size,Steel(.92f),1,variant: .125f);
     }
 
     private static void AppendTank(SurfaceTool surface, UnitOutline outline, float height, bool integratedTurret)
@@ -1570,7 +1572,7 @@ public static class FacetedSoldierMeshes
         UnitOutline? customOutline = null, float sideShade = 1f, bool rimmedCap = false,
         float yaw = 0f, float topCapBrightness = 1f, float pitch = 0f, bool armorMask = false,
         Vector2[] visualOutline = null, bool swingPart = false, bool walkPart = false, int turretPart = 0,
-        Basis? orientation = null)
+        Basis? orientation = null, float armorVariant = 0f)
     {
         // Mount orientation or artillery pitch is baked once, never per soldier.
         bool rotated = orientation.HasValue || pitch != 0f;
@@ -1578,9 +1580,9 @@ public static class FacetedSoldierMeshes
         Vector3 Point(Vector3 p) => rotated ? center + tilt * (p - center) : p;
         Vector3 Normal(Vector3 n) => rotated ? tilt * n : n;
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Color color) =>
-            AddTriangle(surface, Point(a), Point(b), Point(c), Normal(normal), color, armorMask, swingPart, walkPart, turretPart);
+            AddTriangle(surface, Point(a), Point(b), Point(c), Normal(normal), color, armorMask, swingPart, walkPart, turretPart, armorVariant);
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Color color) =>
-            AddQuad(surface, Point(a), Point(b), Point(c), Point(d), Normal(normal), color, armorMask, swingPart, walkPart, turretPart);
+            AddQuad(surface, Point(a), Point(b), Point(c), Point(d), Normal(normal), color, armorMask, swingPart, walkPart, turretPart, armorVariant);
         float half = height * 0.5f;
         float bevelRise = Mathf.Min(height * 0.16f, Mathf.Min(radiusX, radiusZ) * 0.15f);
         float insetDistance = Mathf.Min(radiusX, radiusZ) * TopInsetFraction;
@@ -1690,21 +1692,21 @@ public static class FacetedSoldierMeshes
     }
 
     private static void AddQuad(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-        Vector3 normal, Color tint, bool armorMask = false, bool swingPart = false, bool walkPart = false, int turretPart = 0)
+        Vector3 normal, Color tint, bool armorMask = false, bool swingPart = false, bool walkPart = false, int turretPart = 0, float armorVariant = 0f)
     {
-        AddTriangle(surface, a, b, c, normal, tint, armorMask, swingPart, walkPart, turretPart);
-        AddTriangle(surface, a, c, d, normal, tint, armorMask, swingPart, walkPart, turretPart);
+        AddTriangle(surface, a, b, c, normal, tint, armorMask, swingPart, walkPart, turretPart, armorVariant);
+        AddTriangle(surface, a, c, d, normal, tint, armorMask, swingPart, walkPart, turretPart, armorVariant);
     }
 
     private static void AddTriangle(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c,
-        Vector3 normal, Color tint, bool armorMask = false, bool swingPart = false, bool walkPart = false, int turretPart = 0)
+        Vector3 normal, Color tint, bool armorMask = false, bool swingPart = false, bool walkPart = false, int turretPart = 0, float armorVariant = 0f)
     {
         surface.SetNormal(normal);
         if (armorMask)
         {
             // Store material kind + baked face brightness in UV; COLOR remains
             // white so the existing instance RGB and fracture alpha survive.
-            float kind = tint.R > 0f ? 1f : tint.G > 0f ? 2f : 3f;
+            float kind = (tint.R > 0f ? 1f : tint.G > 0f ? 2f : 3f) + armorVariant;
             // Negative kinds mark the arm; +4 marks boots. Material stays the same.
             float taggedKind = turretPart > 0 ? 4f + turretPart * 4f + kind : swingPart ? -kind : walkPart ? kind + 4f : kind;
             surface.SetUV(new Vector2(taggedKind, Mathf.Max(tint.R, Mathf.Max(tint.G, tint.B))));

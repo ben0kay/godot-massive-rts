@@ -1,0 +1,39 @@
+# Unit Visual — Material Palette and Visual Roadmap
+
+**VISUALPASS1 — source implemented for Tank Destroyer only; owner visual/FPS validation pending.**
+
+Read [Unit Implementation Standard](UNIT_IMPLEMENTATION_STANDARD.md) and [Faction Visual Authoring Guide](../../VISUALS/authoring.md) alongside this document. This is a unit-specific visual roadmap, not approval to redesign other units or structures.
+
+## Six-color palette
+
+| Finish | Blue example / reference | Intended use |
+| --- | --- | --- |
+| Primary faction paint | #1F73FF | Main hull and large armor plates |
+| Secondary faction paint | #19458C | Darker faction-derived armor plates |
+| Dark charcoal | #11151A | Tracks, vents and dark mechanisms |
+| Gunmetal | #414954 | Mechanical housings and chassis; current shared gunmetal base #1F2630 retained for compatibility |
+| Exposed steel | #87929E | Existing barrel collars and exposed metal |
+| Emissive accent | #88C9FF | Existing small faction-powered trim |
+
+These swatches describe the intended visual hierarchy, not guaranteed screen colors. Existing shared lighting, baked face brightness and color-space conversion affect the result. Both faction paints and emissive trim derive from the shared faction palette (Blue, Red, Green, Yellow and custom factions); neutral finishes remain neutral.
+
+## VISUALPASS1 — Tank Destroyer
+
+- Apply the six finishes only to the existing `tank_destroyer` mesh: primary hull, darker upper deck and selected skirt plates, charcoal tracks/vents, gunmetal chassis and barrel, exposed steel collars and existing emissive strips.
+- Broaden the low fixed casemate and hull shoulders, flatten the upper silhouette, and retain the long narrow-traverse cannon. Preserve the existing track centers and grounding, authored footprint, muzzle, traverse/recoil tags and gameplay definition.
+- Use the existing cached single-surface mesh and MultiMesh batches. The unit UV material code uses fractional offsets .125 for charcoal or secondary paint and .25 for exposed steel, inside existing material bands. Existing integer masks and animation tags remain unchanged. No additional instance data or material per vehicle.
+- Shared lit/unlit, preview and reinforcement shaders consume the same armor classification. Preserve white damage flashes, fractures and the standard charcoal wreck finish.
+- Owner checks: compare Tank Destroyer versus regular Tank at normal zoom; inspect all factions, editor preview, muzzle alignment, recoil, wrecks and dense placements. No measured FPS claim.
+
+## Future visual ideas — documented only
+
+The following are **not implemented or authorized by VISUALPASS1**. Each requires separate approval and should be introduced incrementally on selected units.
+
+- Angular two-tone armor panel patterns: deliberate geometric paint patterns across plates, beyond simple color assignment to existing panels.
+- Subtle metallic bevel highlights: additional localized highlights to emphasize exposed edges.
+- Recessed mechanical detailing: selective deeper vents, channels and mechanical gaps.
+- Small white identification markings: readable unit/vehicle identifiers.
+- Restrained yellow or orange hazard markings: localized functional warning accents.
+- Subtle surface weathering and scratches: lightweight shared treatment, no per-unit texture generation.
+
+Keep faction identity and silhouette readable at isometric battle zoom. Avoid per-unit nodes, extra draw calls, unique material instances, dynamic lights and unbounded detail. Do not migrate the entire roster until the owner approves the experiment.

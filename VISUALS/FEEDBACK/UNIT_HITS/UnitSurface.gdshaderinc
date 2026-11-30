@@ -238,7 +238,8 @@ void fragment() {
         if (wreck_finish && shield_reactor_surface(UV)) {
             ALBEDO = tint * 0.65;
         } else {
-            ALBEDO = masked ? unit_armor_albedo(tint, UV) : (wreck_finish ? tint : COLOR.rgb);
+            vec2 armor_mask = wreck_finish ? vec2(sign(UV.x) * floor(abs(UV.x)), UV.y) : UV;
+            ALBEDO = masked ? unit_armor_albedo(tint, armor_mask) : (wreck_finish ? tint : COLOR.rgb);
         }
         if (show_fracture && fracture >= 4.0 && fracture < 16.0 && upper_facet > 0.0) {
             float stage = floor(fracture / 4.0);
