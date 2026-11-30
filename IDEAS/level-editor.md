@@ -42,6 +42,8 @@ Manual undergrowth painter (Grassland/Rocky/Marsh with density and scale), visib
 Add a level-local Environment section with lighting, ambient color, fog and weather presets. Preview before saving, retain sensible defaults for older maps. See [visual updates](visual-updates.md#terrain-materials-and-atmosphere).
 
 ## Scenario authoring
+
+- **Campaign deployment rules (planned):** expose Unrestricted Owned Army, Limited Unit Count, Limited Battle Rating and Specific Roster in Campaign Map Settings, with independent allow-only/exclude unit IDs, excluded categories/tags and exact-tier/range filters. Show eligible unit preview and validation. Unit tags need shared catalogue/Entity Editor authoring first. See [Campaign deployment contract](../MISSIONS.md#permanent-roster-and-mission-deployment-allowances--owner-direction), CAMPAIGN-DEPLOY1/2; keep Skirmish settings independent.
 Add optional event triggers, guard zones, patrols, starting conditions and objective metadata only after agreement on scenario behavior. See [maps and modes](maps-and-modes.md#scenario-events-and-objectives). Reuse current level rules and reserve authoring.
 
 - **Proposals:** Paint faction-owned concealed mines from Defenses with explicit editor-only placement markers, and author mission bombardment zones with area, timing and intensity. Reuse existing painting/selection, undo/redo and persistence; keep mine locations concealed from the opposing player's normal battle and briefing view. See [mine design](structures-and-defenses.md#concealed-proximity-mines-mine1) and [environmental bombardment](gameplay-mechanics.md#environmental-bombardment).
