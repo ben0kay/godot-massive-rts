@@ -44,68 +44,100 @@ public partial class LevelEditor
     private void ShowProceduralSetup(LevelEditorMode adapter)
     {
         var dialog = NewLevelDialog("Procedural Level", out var content);
-        var body = new HBoxContainer();
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        int dialogWidth = Mathf.Min(1240, Mathf.FloorToInt(viewport.X * .94f));
+        int dialogHeight = Mathf.Min(860, Mathf.FloorToInt(viewport.Y * .90f));
+        int previewSide = Mathf.Max(180, Mathf.Min(620, Mathf.Min(dialogHeight - 150, dialogWidth - 350)));
+        int formWidth = Mathf.Max(240, dialogWidth - previewSide - 52);
+        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 14);
         content.AddChild(body);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(286, 468),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(formWidth, Mathf.Max(200, dialogHeight - 110)),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         body.AddChild(scroll);
         var form = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(form);
 
-        Heading(form, "Layout · Temperate", 16);
+        VBoxContainer Section(VBoxContainer parent, string title)
+        {
+            var fields = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var header = new Button { Text = "▾ " + title, Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.None };
+            header.AddThemeFontSizeOverride("font_size", 16);
+            parent.AddChild(header);
+            parent.AddChild(fields);
+            header.Pressed += () =>
+            {
+                fields.Visible = !fields.Visible;
+                header.Text = (fields.Visible ? "▾ " : "▸ ") + title;
+            };
+            return fields;
+        }
+
+        var general = Section(form, "Map & terrain · Temperate");
+        Heading(general, "Layout", 15);
         var preset = new OptionButton();
         preset.AddItem("Open Plains", (int)ProceduralBattlefield.Layout.OpenPlains);
         preset.AddItem("River Divide", (int)ProceduralBattlefield.Layout.RiverDivide);
         preset.AddItem("Mountain Pass", (int)ProceduralBattlefield.Layout.MountainPass);
         preset.AddItem("Cliffs", (int)ProceduralBattlefield.Layout.Cliffs);
-        form.AddChild(preset);
+        general.AddChild(preset);
         var seedRow = new HBoxContainer();
-        form.AddChild(seedRow);
+        general.AddChild(seedRow);
         var seed = Number(seedRow, "Seed", 1, int.MinValue, int.MaxValue);
         seed.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         Button(seedRow, "Randomize", () => seed.Value = Random.Shared.Next());
-        var size = Number(form, "Map width and depth", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4);
-        var relief = Number(form, "Elevation (0 flat · 1 very gentle)", 0, 0, 24);
-        Heading(form, "Forest pattern", 15);
+        var size = Number(general, "Map width and depth", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4);
+        var relief = Number(general, "Elevation (0 flat · 1 very gentle)", 0, 0, 24);
+        var flat = Number(general, "Flat deployment ends (%) per side", 20, 12, 26);
+        var forestOptions = Section(form, "Forest settings");
+        Heading(forestOptions, "Forest pattern", 15);
         var trees = new OptionButton();
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
-        form.AddChild(trees);
-        HSlider Percentage(string title, string suffix, string tooltip)
+        forestOptions.AddChild(trees);
+        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip)
         {
-            var label = Heading(form, $"{title} · 0%{suffix}", 15);
+            var label = Heading(parent, $"{title} · 0%{suffix}", 15);
             var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = 0,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = tooltip };
-            form.AddChild(slider);
+            parent.AddChild(slider);
             slider.ValueChanged += value => label.Text = $"{title} · {(int)value}%{suffix}";
             return slider;
         }
-        var forest = Percentage("Forest coverage", " of map",
+        var forest = Percentage(forestOptions, "Forest coverage", " of map",
             "Target total woodland coverage, including any dense forest.");
-        var denseForest = Percentage("Dense forest", " of forest",
+        var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
             "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
-        var rock = Percentage("Rock outcrop density", "",
-            "Controls the frequency of generated rock outcrops, not an exact map coverage target.");
-        var flat = Number(form, "Flat deployment ends (%) per side", 20, 12, 26);
+        var rockOptions = Section(form, "Rock settings");
+        var rock = Percentage(rockOptions, "Rock outcrop density", "",
+            "Controls the frequency of the original large and medium outcrops, not exact map coverage.");
+        var rockNoise = Percentage(rockOptions, "Small rock noise", "",
+            "Adds independent scattered single rocks and small compact bundles across eligible land.");
+        var rockFringe = Percentage(rockOptions, "Outcrop fringe", "",
+            "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
         var riverOptions = new VBoxContainer();
         form.AddChild(riverOptions);
-        var riverWidth = Number(riverOptions, "River width", 16, 8, 40, 4);
-        var meander = Number(riverOptions, "River meander (%)", 45, 0, 75, 5);
+        var riverFields = Section(riverOptions, "River settings");
+        var riverWidth = Number(riverFields, "River width", 16, 8, 40, 4);
+        var meander = Number(riverFields, "River meander (%)", 45, 0, 75, 5);
 
         var cliffOptions = new VBoxContainer();
         form.AddChild(cliffOptions);
-        var cliffLabel = Heading(cliffOptions, "Cliff density · 6", 15);
+        var cliffFields = Section(cliffOptions, "Cliff settings");
+        var cliffLabel = Heading(cliffFields, "Cliff density · 6", 15);
         var cliffDensity = new HSlider { MinValue = 0, MaxValue = TerrainCliff.MaxCliffs, Step = 1, Value = 6 };
-        cliffOptions.AddChild(cliffDensity);
+        cliffFields.AddChild(cliffDensity);
         cliffOptions.Hide();
 
-        var previewPanel = new VBoxContainer { CustomMinimumSize = new Vector2(310, 0) };
+        var previewPanel = new VBoxContainer { CustomMinimumSize = new Vector2(previewSide, 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         body.AddChild(previewPanel);
-        var image = new TextureRect { CustomMinimumSize = new Vector2(306, 306),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+        var image = new TextureRect { CustomMinimumSize = new Vector2(previewSide, previewSide),
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
         previewPanel.AddChild(image);
         var message = Heading(previewPanel, "", 15);
-        message.CustomMinimumSize = new Vector2(300, 0);
+        message.CustomMinimumSize = new Vector2(previewSide, 0);
         message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         ProceduralBattlefield.Candidate candidate = null;
@@ -135,10 +167,10 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { forest, denseForest, rock })
+        foreach (var slider in new[] { forest, denseForest, rock, rockNoise, rockFringe })
             slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
-        dialog.PopupCentered();
+        dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
 
         void Invalidate()
         {
@@ -156,7 +188,7 @@ public partial class LevelEditor
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
                     (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
-                    (float)denseForest.Value / 100f);
+                    (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -172,6 +204,10 @@ public partial class LevelEditor
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";
+                var rockCounts = result.Rocks;
+                message.Text += $"\nOutcrops {rockCounts.Cores}/{rockCounts.CoreTarget} · Small {rockCounts.Scatter}/{rockCounts.ScatterTarget} · Fringe {rockCounts.Fringe}/{rockCounts.FringeTarget}";
+                if (rockCounts.Cores < rockCounts.CoreTarget || rockCounts.Scatter < rockCounts.ScatterTarget || rockCounts.Fringe < rockCounts.FringeTarget)
+                    message.Text += "\nRock detail limited by available land or obstacle budget.";
                 if (settings.Preset == ProceduralBattlefield.Layout.Cliffs)
                     message.Text += $"\nCliffs {result.Cliffs.Count} / {settings.CliffDensity} requested";
                 if (settings.Preset == ProceduralBattlefield.Layout.RiverDivide)

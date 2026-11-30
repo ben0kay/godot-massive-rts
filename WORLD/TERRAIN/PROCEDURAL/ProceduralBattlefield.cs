@@ -15,10 +15,15 @@ internal static class ProceduralBattlefield
     private const float Cell = WorldPaint.CellSize;
 
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
-        int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f);
+        int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
+        float RockNoise = 0f, float RockFringe = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
-    internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs);
+    internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
+    internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
+    {
+        internal RockCounts Rocks { get; init; }
+    }
 
     // =========================================================
     internal static Candidate Generate(Settings settings)
@@ -89,7 +94,7 @@ internal static class ProceduralBattlefield
             cell.X >= -edge && cell.X < edge && cell.Y >= -edge && cell.Y < edge &&
             !Protected(Center(cell)) && OpenForScenery(cell) && !rocks.Contains(cell);
 
-        BuildRockOutcrops(settings, edge, water.Count, CanPlaceRock, rocks);
+        var rockCounts = BuildRockOutcrops(settings, edge, water.Count, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
 
         var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
@@ -153,7 +158,8 @@ internal static class ProceduralBattlefield
         }
         float half = size * 0.5f;
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
-        const int pixels = 256;
+        // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
+        int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
         for (int z = 0; z < pixels; z++)
         for (int x = 0; x < pixels; x++)
@@ -170,7 +176,7 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs);
+        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts };
     }
 
     // =========================================================
@@ -220,13 +226,22 @@ internal static class ProceduralBattlefield
     }
 
     // =========================================================
-    // A few broad outcrops plus smaller satellites. Stepped banks keep the obstacle data compact.
-    private static void BuildRockOutcrops(Settings settings, int edge, int waterCount,
+    // Preserve the seeded broad-outcrop algorithm; scatter and fringe are optional compact patches.
+    private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount,
         Func<Vector2I, bool> canPlace, HashSet<Vector2I> rocks)
     {
         bool mountain = settings.Preset == Layout.MountainPass;
         var random = new Random(unchecked(settings.Seed ^ 0x2D3A318B));
         int target = Mathf.RoundToInt(settings.Rock * (mountain ? 24 : 18));
+        float noise = Mathf.Clamp(settings.RockNoise, 0f, 1f), fringe = Mathf.Clamp(settings.RockFringe, 0f, 1f);
+        int scatterTarget = Mathf.RoundToInt(noise * Mathf.Clamp(edge / 3, 18, 48));
+        int rectangleBudget = settings.Preset == Layout.RiverDivide
+            ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
+        // Give optional detail some room without increasing the existing navigation budget.
+        int detailReserve = Math.Min(rectangleBudget * 2 / 3,
+            scatterTarget + Mathf.RoundToInt(target * fringe * 4f));
+        int coreBudget = rectangleBudget - detailReserve;
+        var largeBounds = new List<Rect2I>();
         int accepted = 0;
         for (int attempt = 0; attempt < target * 8 && accepted < target; attempt++)
         {
@@ -257,15 +272,84 @@ internal static class ProceduralBattlefield
                 continue;
 
             rocks.UnionWith(patch);
-            int rectangleBudget = settings.Preset == Layout.RiverDivide
-                ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
-            if (ObstacleCellCompiler.Merge(rocks, Cell, rectangleBudget) == null)
+            if (ObstacleCellCompiler.Merge(rocks, Cell, coreBudget) == null)
             {
                 rocks.ExceptWith(patch);
                 continue;
             }
             accepted++;
+            if (!small && fringe > 0f)
+            {
+                Vector2I min = patch[0], max = patch[0];
+                foreach (var cell in patch)
+                {
+                    min = new Vector2I(Math.Min(min.X, cell.X), Math.Min(min.Y, cell.Y));
+                    max = new Vector2I(Math.Max(max.X, cell.X), Math.Max(max.Y, cell.Y));
+                }
+                largeBounds.Add(new Rect2I(min, max - min + Vector2I.One));
+            }
         }
+
+        int fringeTarget = Mathf.RoundToInt(largeBounds.Count * 6f * fringe);
+        if (scatterTarget == 0 && fringeTarget == 0)
+            return new RockCounts(accepted, target, 0, scatterTarget, 0, fringeTarget);
+
+        // Independent streams preserve broad-outcrop placement when only the detail sliders change.
+        var scatterRandom = new Random(unchecked(settings.Seed ^ 0x13A7B2C1));
+        var fringeRandom = new Random(unchecked(settings.Seed ^ 0x67D84E21));
+        var detail = new List<Vector2I>(6);
+        int scatter = 0, satellites = 0;
+        int scatterAttempts = 0, fringeAttempts = 0;
+        int remaining = rectangleBudget - ObstacleCellCompiler.Merge(rocks, Cell, rectangleBudget).Length;
+
+        bool TryDetail(Vector2I start, int width, int depth)
+        {
+            if (remaining <= 0 || rocks.Count + width * depth + waterCount > WorldPaint.MaxPaintedCells) return false;
+            detail.Clear();
+            for (int z = -1; z <= depth; z++)
+            for (int x = -1; x <= width; x++)
+            {
+                var cell = start + new Vector2I(x, z);
+                // One complete empty paint-cell gap keeps these rocks separate from existing formations.
+                if (rocks.Contains(cell)) return false;
+                if (x < 0 || z < 0 || x >= width || z >= depth) continue;
+                if (!canPlace(cell)) return false;
+                detail.Add(cell);
+            }
+            // Each isolated rectangle consumes exactly one merged obstacle slot.
+            rocks.UnionWith(detail);
+            remaining--;
+            return true;
+        }
+
+        // Alternate detail types so both have a chance under a crowded map's rectangle budget.
+        while (remaining > 0 && (scatter < scatterTarget && scatterAttempts < scatterTarget * 12 ||
+            satellites < fringeTarget && fringeAttempts < fringeTarget * 16))
+        {
+            if (scatter < scatterTarget && scatterAttempts++ < scatterTarget * 12)
+            {
+                var start = new Vector2I(scatterRandom.Next(-edge, edge), scatterRandom.Next(-edge, edge));
+                int width = scatterRandom.Next(1, 4), depth = scatterRandom.Next(1, 3);
+                if (TryDetail(start, width, depth)) scatter++;
+            }
+            if (satellites < fringeTarget && fringeAttempts++ < fringeTarget * 16)
+            {
+                var bounds = largeBounds[(fringeAttempts - 1) % largeBounds.Count];
+                // Near the core: little bundles. Further out: increasingly isolated single cells.
+                int gap = fringeRandom.Next(1, 8);
+                int width = gap <= 3 ? fringeRandom.Next(1, 4) : 1;
+                int depth = gap <= 3 ? fringeRandom.Next(1, 3) : 1;
+                Vector2I start = fringeRandom.Next(4) switch
+                {
+                    0 => new Vector2I(bounds.Position.X - gap - width, fringeRandom.Next(bounds.Position.Y, bounds.End.Y)),
+                    1 => new Vector2I(bounds.End.X + gap, fringeRandom.Next(bounds.Position.Y, bounds.End.Y)),
+                    2 => new Vector2I(fringeRandom.Next(bounds.Position.X, bounds.End.X), bounds.Position.Y - gap - depth),
+                    _ => new Vector2I(fringeRandom.Next(bounds.Position.X, bounds.End.X), bounds.End.Y + gap)
+                };
+                if (TryDetail(start, width, depth)) satellites++;
+            }
+        }
+        return new RockCounts(accepted, target, scatter, scatterTarget, satellites, fringeTarget);
     }
 
     // =========================================================
