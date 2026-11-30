@@ -1191,3 +1191,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — MISSIONS-TREE1: Added a reusable pannable hex graph, a dedicated Missions tab with intel and briefing access, and persistent victory-based prerequisite unlocks. Owner validation pending.
 
 - 2026-11-30 — MISSIONS-TREE1 fix: Save completion in the victory result handler, where the result and report text are in scope.
+
+- 2026-11-30 — CAMPAIGN-HQ: Replaced empty home page with shared sci-fi dashboard, profile metrics, catalog progression, decorative theatre display and honest future-system placeholders. Source implemented; awaiting owner validation.
