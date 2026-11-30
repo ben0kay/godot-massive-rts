@@ -126,7 +126,7 @@ public sealed class UnitState
         float scale = 1f, StructureHealth source = null)
     {
         float before = target.Health;
-        target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType, skipTierOneWreck: skipTierOneWreck);
+        target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType);
         if (target.Destroyed || extras.Effects == null) return;
         weaponEffects ??= new DamageOverTimeTargets();
         foreach (var effect in extras.Effects)
@@ -148,7 +148,7 @@ public sealed class UnitState
         float before = Health[target];
         bool shielded = Shields?.IsProtecting(target) == true;
         Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse,
-            extras.Secondary * scale, extras.SecondaryType);
+            extras.Secondary * scale, extras.SecondaryType, skipTierOneWreck: skipTierOneWreck);
         if (!IsCombatant(target) || extras.Effects == null) return;
         weaponEffects ??= new DamageOverTimeTargets();
         bool reacted = heavyStrength > 0f || shielded;

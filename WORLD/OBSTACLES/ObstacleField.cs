@@ -74,13 +74,13 @@ public sealed class ObstacleField
     {
         if (blockers.Length == 0) return null;
         var areas = Array.ConvertAll(blockers, area => area with { AllowInteriorEscape = false });
-        return new ObstacleField(areas, boundary, forestOnly: true);
+        return new ObstacleField(areas, boundary, bridges: null, forestOnly: true);
     }
 
     public ObstacleField(ObstacleRectangle[] rectangles, float? boundary = null, Rect2[] bridges = null)
         : this(rectangles, boundary, bridges, false) { }
 
-    private ObstacleField(ObstacleRectangle[] rectangles, float? boundary, Rect2[] bridges = null, bool forestOnly = false)
+    private ObstacleField(ObstacleRectangle[] rectangles, float? boundary, Rect2[] bridges, bool forestOnly)
     {
         if (forestOnly) DenseForestSight = this;
         Bridges = bridges ?? Array.Empty<Rect2>();

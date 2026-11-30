@@ -421,6 +421,7 @@ internal sealed class FortressWaves
         Vector2 p = ObstacleField.Xz(units.Position[id]);
         Vector2 edge = ClosestEdge(p);
         float detect = Detection(id, type);
+        var sight = Sight(type, field);
         int target = units.Target[id];
         bool refresh = id % AcquisitionInterval == tick % AcquisitionInterval;
         if (!type.TargetsStructures && !type.PrismBeam.Enabled && p.DistanceSquaredTo(edge) <= detect * detect) target = -1;
@@ -429,13 +430,12 @@ internal sealed class FortressWaves
             if (target >= 0 && (units.Health[target] <= 0 ||
                 units.Position[id].DistanceSquaredTo(units.Position[target]) > detect * detect)) target = -1;
             if ((target < 0 || type.PrismBeam.Enabled) && refresh)
-                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, detect, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, Sight(type, field), minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f);
+                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, detect, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, sight, minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f);
         }
 
         if (!type.TargetsUnits) target = -1;
         if (type.TargetsStructures)
         {
-            var sight = Sight(type, field);
             StructureHealth structure = structures.Acquire(id, type, type.StructureDetectionRange, refresh, true, buildings.MovementField, sight, tick, commands: movement);
             if (ChooseStructure(id, type, target, structure, sight))
             {
