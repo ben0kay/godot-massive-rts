@@ -1,18 +1,18 @@
-# Missions — Persistent Army Campaign Design and Implementation Roadmap
+# Campaign — Authored Missions and Persistent Army Roadmap
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
-**Design date:** 2026-11-28  
+**Design date:** 2026-11-29  
 **Status:** Design approved in principle; persistent roster, recruitment, Headquarters and Clash deployment are source implemented in the older AutoBattler foundation. MISSIONS1 is source implemented and awaiting owner validation. Sequential unlocks, rewards and research are planned. This document does not authorize implementation of any milestone.
 
 ## 1. Identity and boundaries
 
-Missions is a loosely story-driven series of authored tactical battles in which the player builds one permanent Blue military force. Begin with basic infantry and small engagements; expand into much larger combined-arms battles, sieges and defenses as the player recruits soldiers and invests in technology. The player chooses between quantity, quality, specialized equipment and saving for later.
+Campaign (the authored Missions mode, formerly Campaign → Missions) is a fixed, loosely story-driven series of authored tactical battles in which the player builds one permanent Blue military force. Begin with basic infantry and small engagements; expand into much larger combined-arms battles, sieges and defenses as the player recruits soldiers and invests in technology. The player chooses between quantity, quality, specialized equipment and saving for later.
 
 | Mode | Economy and army | Progression |
 | --- | --- | --- |
-| Campaign → Missions | One persistent Credit balance, permanently owned army and researched technology. Restore all owned soldiers after battle. | One ordered storyline mixing Clash, Offense and Defense. |
-| Skirmishes / Instant Action | Each preset battlefield has its own authored Credit budget. Purchase a temporary army using the existing Skirmish purchase system and base unit stats. | Standalone scenarios; no Missions unlocks, banked Credits, owned troops or research carry over. |
-| Campaign → Conquest | Independent strategic economy, territory control, armies, infrastructure, research when implemented and persistent battle consequences. | Turn-based territorial war with auto-resolve or tactical encounters. |
+| Campaign | One persistent Credit balance, permanently owned army and researched technology. Restore all owned soldiers after battle. | One ordered storyline mixing Clash, Offense and Defense. |
+| Skirmishes / Instant Action | Each preset battlefield has its own authored baseline Credit budget; planned difficulty choices modify the temporary Blue allowance. Purchase a temporary army using the existing Skirmish purchase system and base unit stats. | Standalone scenarios; no Missions unlocks, banked Credits, owned troops or research carry over. |
+| Conquest | Independent strategic economy, territory control, armies, infrastructure, research when implemented and persistent battle consequences. | Turn-based territorial war with auto-resolve or tactical encounters. |
 | Fortress Defense | Separate in-match Carbon economy, workers, production and progressive waves. | Dedicated base-defense experience. |
 
 The owner is considering removing fixed-roster scenarios from ordinary Skirmishes and placing them in a separate Daily Challenge mode. This is a **possible future change**, not an instruction to remove existing fixed-roster support, create Daily Challenge, or change Skirmish saves or gameplay now.
@@ -31,7 +31,13 @@ Existing new-profile behavior is 500 Credits, no purchased soldiers and Circle I
 
 ## 3. Player journey and story
 
-Profile → Campaign → Missions → Headquarters → choose mission → briefing → deploy owned army → fight → results → Headquarters or next unlocked mission.
+Profile → Campaign (Headquarters) → choose mission → briefing → deploy owned army → fight → results → Headquarters or next unlocked mission.
+
+Campaign is the only fixed mission progression. The owner authors the sequence, map, enemy composition, objectives and scripted conditions; players choose their permanent army investment and deployment, not global difficulty or a Skirmish-style allowance. Custom objectives may supplement or replace baseline Clash/Offense/Defense conditions when explicitly implemented. Conquest is a separate configurable sandbox, not a campaign chapter.
+
+### Campaign landing page — proposed first UI pass (CAMPAIGN-MENU1)
+
+Open the existing Headquarters directly from Main. Title it **Campaign**, with a compact profile/credit/owned-army summary, an ordered mission list grouped by authored chapters if metadata exists, and a selected-mission detail panel (name, map preview if cheap, description, primary objective, status and briefing button). Highlight the next available mission using existing progress rules. Keep completed missions replayable; do not pretend sequential unlocks or rewards are implemented where they are still planned. Retain functional Recruitment as a tab; Research and Army Overview may be added as existing functionality becomes available, not fake working controls. Back/Escape returns to Main. First UI pass is navigation/presentation only; no save migration, new maps, objectives, research or economy implementation.
 
 Headquarters is the central home for:
 - **Missions:** ordered campaign chapters, mission names, battle type, completed/available/locked state, next mission and replay.

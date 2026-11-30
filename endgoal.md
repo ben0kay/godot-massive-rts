@@ -1,6 +1,6 @@
 # End Goal — Godot Massive RTS
 
-**Design direction updated 2026-11-28.** Conquest, Missions, and standalone Skirmishes describe the intended direction. Existing playable scenes and menus are the starting point for that work.
+**Design direction updated 2026-11-29.** Campaign, Conquest and Skirmishes are the three primary player-facing modes. Existing playable scenes and menus are the starting point; the new menu hierarchy is planned, not yet implemented.
 
 ## Vision
 
@@ -10,21 +10,23 @@ Build a 3D isometric Godot .NET strategy game where players compose and paint la
 
 | Menu path | Core loop | Army and progression |
 | --- | --- | --- |
-| **Profile → Campaign → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
-| **Profile → Campaign → Missions** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence. |
-| **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored Credits, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
-| **Profile → Fortress Defense** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
+| **Profile → Conquest** | Move army stacks on a territory map, capture regions, build fortresses, and resolve encounters. | Persistent armies and garrisons, recruitment, Credits, and research. |
+| **Profile → Campaign** | Progress through authored Clash, Offense, and Defense battles. | Permanent owned army, banked Credits and persistent research across the full mission sequence. |
+| **Profile → Skirmishes** | Jump into a standalone Clash, Offense, or Defense battle. Use **Instant Action** as the subtitle. | Level-authored baseline Credits with player-selected difficulty/budget, base stats, composition, deployment and opening orders. Fixed rosters are available for authored challenges. |
+| **Fortress Defense (secondary access proposed)** | Build and hold a base through progressive enemy waves. | In-match production and a Carbon economy. |
+
+After profile selection, the main menu should show **Campaign**, **Conquest**, **Skirmishes**, then Options, Switch Profile, About and Exit. Campaign opens its Headquarters directly; there is no intermediate Campaign/Missions/Conquest selector. Fortress Defense remains playable and separate from short Defense. Its proposed secondary home is a clearly labelled entry within Skirmishes; confirm its final placement before removing the existing access. Preserve all existing saves and level identifiers.
 
 ## Long-term mode identity
 
-- **Missions — structured progression:** A curated sequence of increasingly difficult authored battles, with a permanent owned army, bankable Credits, and a persistent research tree for unit unlocks, stat improvements and abilities. Introduce new unit classes and more demanding opponents gradually. Give infantry, tanks, siege and aircraft their own moments to shine, rather than making each mission simply replace the previous tier.
+- **Campaign (authored missions) — structured progression:** A curated sequence of increasingly difficult authored battles, with a permanent owned army, bankable Credits, and a persistent research tree for unit unlocks, stat improvements and abilities. Introduce new unit classes and more demanding opponents gradually. Give infantry, tanks, siege and aircraft their own moments to shine, rather than making each mission simply replace the previous tier.
 - **Skirmishes / Instant Action — standalone warfare:** Preset scenarios or level-authored budgets, base unit stats and no persistent research/upgrades. Players can immediately choose the style and scale of battle they enjoy, without needing to unlock it through Missions.
-- **Conquest — the full-scale RTS experience:** The complete strategic sandbox where the shared roster, territory control, recruitment, resource management, production, fortresses, research, logistics and real-time tactical warfare come together. The long-term ambition is the broadest and deepest experience, with strategic constraints making even unlocked high-tier units valuable rather than universally available. Strategic-map time model and exact scope remain open; do not assume a new continuous simulation of every territory is already approved.
+- **Conquest — customizable strategic sandbox:** The complete strategic sandbox where the shared roster, territory control, recruitment, resource management, production, fortresses, research, logistics and real-time tactical warfare come together. The long-term ambition is the broadest and deepest experience, with strategic constraints making even unlocked high-tier units valuable rather than universally available. Strategic-map time model and exact scope remain open; do not assume a new continuous simulation of every territory is already approved.
 - **Fortress Defense:** Retain the existing dedicated progressive-wave base-defense experience and in-match economy, distinct from short Defense encounters.
 
-## Campaign → Conquest
+## Conquest
 
-See [CONQUEST.md](CONQUEST.md) for the dedicated turn-based strategic campaign roadmap, persistent territory base placement, destruction and tactical production design. The owner intends turn-based strategic movement with real-time battles; detailed turn rules remain open.
+See [CONQUEST.md](CONQUEST.md) for the dedicated turn-based strategic campaign roadmap, persistent territory base placement, destruction and tactical production design. The owner intends turn-based strategic movement with real-time battles; detailed turn rules remain open. Players should configure a new conquest (difficulty, map/seed and other supported parameters) rather than follow a fixed mission sequence. Continue existing runs with their saved rules; do not silently regenerate or rebalance them. See CONQUEST.md for the setup contract.
 
 1. Move army stacks between connected territories. Territories track ownership and fortress state. A fortress can hold a garrison.
 2. Opposing forces meeting on a territory create a battle. The territory and who controls its fortress determine the objective from the player's perspective.
@@ -49,9 +51,9 @@ Territory geography and infrastructure could influence which armies are practica
 
 Unlocking an advanced unit should not automatically make it cheap or easy to mass-produce. Recruitment cost, production capacity/time, available infrastructure, terrain access and potentially logistics can all influence army composition. Cheap infantry should remain useful for garrisons, screening, occupation, confined terrain and support; expensive heavy vehicles should feel like valuable assets. Exact supply, manufacturing and economic requirements remain design decisions.
 
-## Campaign → Missions
+## Campaign — authored missions
 
-See [MISSIONS.md](MISSIONS.md) for the authoritative persistent army campaign design and staged implementation roadmap. A single story-driven progression mixes authored Clash, Offense and Defense battles.
+See [MISSIONS.md](MISSIONS.md) for the authoritative persistent army campaign design and staged implementation roadmap. A single fixed, story-driven progression mixes authored Clash, Offense, Defense and mission-specific objectives/events. The author controls map, enemies, objectives and difficulty; no global player-selectable budget or automatic scaling in Campaign.
 
 1. Start at Headquarters with the profile's permanent roster, banked Credits and purchased research. The existing 500-Credit/no-soldier start remains the baseline pending a tutorial decision.
 2. Spend the same Credits on permanently owned recruits, research that unlocks new units, upgrades to existing units, or ability unlocks/improvements. Save unused Credits for later.
@@ -63,7 +65,7 @@ Escalate through larger and more challenging battles, using terrain, objectives,
 
 ## Standalone Skirmishes
 
-Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a credit budget, terrain, defenses, legal deployment area and objective. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use Fabricator prices and expire when leaving the battle. Fixed-roster authoring currently exists; the owner is considering moving fixed-roster scenarios to a separate Daily Challenge mode. This is an open future choice, not authorization to remove existing functionality. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
+Skirmishes reuse the short battle types and battlefield tools. Each authored scenario supplies a baseline Credit budget, terrain, defenses, legal deployment area and objective. Planned player-facing difficulty choices adjust only the temporary Blue budget initially (see [SKIRMISHES.md](SKIRMISHES.md)); fixed-roster maps retain their current behavior. Players can replay it with a different army composition, formation or opening order. Skirmish purchases use authored unit Credit prices and expire when leaving the battle. Fixed-roster authoring currently exists; the owner is considering moving fixed-roster scenarios to a separate Daily Challenge mode. This is an open future choice, not authorization to remove existing functionality. Start with about **30 Clash skirmishes** of increasing difficulty. Persistent purchases and upgrades belong to Campaign.
 
 ### Warfare categories and map selection
 

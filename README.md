@@ -37,14 +37,14 @@ See the [Level Editor guide](UI/Editor/LevelEditor.md), [level authoring guide](
 
 ## Game modes
 
-The current player-facing menu separates Campaign, Skirmishes and Fortress Defense. The [end goal](endgoal.md), updated 2026-11-27, defines the intended experience and remaining design decisions.
+The intended player-facing Main menu has three primary modes: Campaign (fixed authored missions), Conquest (customizable territory sandbox) and Skirmishes (standalone customizable battles). Current menus still use the previous Campaign submenu until CAMPAIGN-MENU1. See [end goal](endgoal.md).
 
 | Mode | Intended experience | Current development state |
 | --- | --- | --- |
-| **Campaign → Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST2.5 source implemented with a full-screen 3D map of 12 territories, profile saves, a Credit economy, Fabricators, garrisons, Red turns and auto-resolve. Live battles are planned. |
-| **Campaign → Missions** | One authored Clash, Offense and Defense storyline with permanently owned units, bankable Credits and persistent research. | MISSIONS1 provides a shared Headquarters, ordered mixed-type catalog and persistent roster deployment. Sequential unlocks, rewards and research are planned in [MISSIONS.md](MISSIONS.md). |
-| **Skirmishes — Instant Action** | Build a temporary Blue army on the briefing screen with level-authored Credits, then deploy against authored opponents. Fixed-roster challenges currently remain available; moving them into a separate Daily Challenge is a possible future change. | Budget sliders use authored per-unit Credit prices. Skirmish purchases are local to the attempt. Scenario content and gameplay validation ongoing. |
-| **Fortress Defense** | Build and defend a Citadel through escalating waves, using Carbon, workers, production and defenses. | Existing playable command mode and authoring tools; continued gameplay and performance development. |
+| **Conquest** | Move persistent armies between territories, capture regions, build fortresses, recruit and research. Auto-resolve encounters or fight them live. | CONQUEST2.5 source implemented with a full-screen 3D map of 12 territories, profile saves, a Credit economy, Fabricators, garrisons, Red turns and auto-resolve. Live battles are planned. |
+| **Campaign** | One authored Clash, Offense and Defense storyline with permanently owned units, bankable Credits and persistent research. | MISSIONS1 provides a shared Headquarters, ordered mixed-type catalog and persistent roster deployment. Sequential unlocks, rewards and research are planned in [MISSIONS.md](MISSIONS.md). |
+| **Skirmishes — Instant Action** | Build a temporary Blue army on the briefing screen with level-authored baseline Credits, planned difficulty/budget selection, then deploy against authored opponents. Fixed-roster challenges currently remain available; moving them into a separate Daily Challenge is a possible future change. | Budget sliders use authored per-unit Credit prices. Skirmish purchases are local to the attempt. See [SKIRMISHES.md](SKIRMISHES.md) for the setup direction. |
+| **Fortress Defense (secondary access proposed)** | Build and defend a Citadel through escalating waves, using Carbon, workers, production and defenses. | Existing playable command mode and authoring tools; continued gameplay and performance development. |
 | **Level Editor / battle sandbox** | Create custom maps, paint large armies and test hypothetical battles with unrestricted editor deployment. | Available through the Game Editor, with temporary playtests. Not a separate player-facing main-menu mode. |
 
 ### Shared tactical battle types

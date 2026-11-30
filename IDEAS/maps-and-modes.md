@@ -37,10 +37,10 @@ Procedural terrain generation and authoring tools now live in [level editor](lev
 | Volcanic Divide | Clash | Hazardous lava and geothermal vents divide the front. |
 | Great Siege | Offense | Large combined-arms assault including aircraft. |
 
-Start with roughly 30 increasingly difficult Clash skirmishes using the existing standalone fixed-roster model. Introduce mechanics gradually, reserve larger and more complex combinations for later maps, and use authored Offense/Defense objectives as appropriate. These examples are not approved level assets.
+Start with roughly 30 varied Clash skirmishes using the standalone budget model and optional fixed-roster challenges. Player-selected difficulty should adjust the temporary allowance against authored opposition; see [SKIRMISHES.md](../SKIRMISHES.md). Introduce mechanics gradually, reserve larger and more complex combinations for later maps, and use authored Offense/Defense objectives as appropriate. These examples are not approved level assets.
 
 ## Progression and later modes
 
-Preserve the existing intended separation: standalone Skirmishes use fixed authored rosters; Missions add mission-local purchases/upgrades; Conquest adds persistent territory, armies and economy; Fortress Defense is a longer wave mode. See endgoal.md for details. Do not introduce new modes or alter progression as part of individual terrain tasks.
+Preserve the intended separation: Campaign is fixed authored Missions with a permanent roster, banked Credits, and research; Conquest is configurable territorial warfare with independent persistent state; Skirmishes are standalone adjustable-budget battles with optional fixed-roster challenges. Fortress Defense remains a separate longer wave experience with proposed secondary access from Skirmishes. See endgoal.md for details. Do not introduce new modes or alter progression as part of individual terrain tasks.
 
 For Conquest's strategic map, persistent territory base layouts, destruction and phased implementation, see the dedicated [Conquest design](../CONQUEST.md).

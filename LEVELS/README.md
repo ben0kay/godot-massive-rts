@@ -1,6 +1,6 @@
-# LEVELS — Campaign Maps
+# LEVELS — Playable Maps
 
-Campaign scenes are grouped by mode:
+Playable scenes and legacy catalog IDs are grouped by mode. The intended Main menu has Campaign, Conquest and Skirmishes; this is a presentation change, not a request to relocate scenes or rename saves:
 
 | Campaign mode | Stable campaign ID | Level 001 scene |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Campaign scenes are grouped by mode:
 
 Fortress Defense Level 001 contains a hand-authored map. Use the [standalone Level Editor](../UI/Editor/LevelEditor.md) to create, reopen and register campaign maps through F6. The launcher adds return controls at runtime on campaign launch. Both modes can use the same `Level001` ID because progress is keyed by profile and campaign. Existing `Campaign001/Level001` progress still belongs to AutoBattler.
 
-**AutoBattler campaign plan:** [AUTOBATTLER_CAMPAIGN_DESIGN.md](AutoBattler/AUTOBATTLER_CAMPAIGN_DESIGN.md) describes the intended authored enemy/Blue deployment battles, recruiting, credits, casualty bonuses, upgrades and future intelligence/fog options. These are **planned**, not yet implemented in the blank AutoBattler Level 001.
+**Campaign:** [MISSIONS.md](../MISSIONS.md) is authoritative for the fixed mission sequence, persistent recruitment, rewards and custom objectives. [CONQUEST.md](../CONQUEST.md) and [SKIRMISHES.md](../SKIRMISHES.md) cover the separate configurable modes. Existing catalog IDs and authored map paths remain valid.
 
 To add a level, author its scene and a `LevelDefinition` resource with a stable ID, display name, unique positive order, and scene path. Add the resource to the campaign's `Levels` array. Add modes as `CampaignDefinition` resources in `Catalog/DefaultCampaignCatalog.tres` in the order they should appear. The campaign menu orders levels by their authored order. The first level is unlocked, and each later level requires completion of its immediate predecessor.
 

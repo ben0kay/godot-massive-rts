@@ -1,16 +1,22 @@
-# Conquest — Strategic Campaign Design and Implementation Roadmap
+# Conquest — Customizable Territorial Warfare Roadmap
 
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
-**Design date:** 2026-11-28  
+**Design date:** 2026-11-29  
 **Status:** CONQUEST1, CONQUEST2 and CONQUEST2.5 source implemented, awaiting owner validation. See the [strategy map guide](GAMEPLAY/CONQUEST/README.md) for controls, save behavior and current scope. The remaining milestones are planned.
 
 ## 1. Vision and mode boundaries
 
-Conquest is the long-term full-scale RTS campaign. The player commands armies on a large territorial map, recruits new strategic commanders, develops territory infrastructure, produces units, expands against AI opponents and resolves encounters either by auto-resolve or by fighting a real-time battle.
+Conquest is a separate, player-configurable strategic sandbox accessed directly from the profile Main menu, not a subsection of the fixed Campaign. The player commands armies on a large territorial map, recruits new strategic commanders, develops territory infrastructure, produces units, expands against AI opponents and resolves encounters either by auto-resolve or by fighting a real-time battle.
 
 The strategic layer is intended to be turn-based; tactical battles remain real-time, using the existing autonomous unit combat simulation. Initially, units produced during a battle can simply join the fighting automatically. Complex economy management, worker micromanagement, diplomacy and sophisticated AI are later possibilities, not prerequisites.
 
-Missions remain authored progression challenges with their own currency/upgrade rules; Skirmishes remain standalone Clash, Offense and Defense encounters with base stats and no persistent upgrades; Fortress Defense remains the longer wave-based base-building mode. Conquest reuses relevant systems without changing those modes' rules or save data.
+Campaign contains the fixed authored Missions with their own currency/upgrade rules; Skirmishes remain standalone Clash, Offense and Defense encounters with base stats and no persistent upgrades; Fortress Defense remains the longer wave-based base-building mode. Conquest reuses relevant systems without changing those modes' rules or save data.
+
+### New Conquest setup (planned)
+
+Profile → Conquest → Continue existing conquest or New Conquest → configure supported parameters → strategic map. The current first visit creates the default Vesper game automatically; preserve that existing save and continue behavior during the menu-only change. A subsequent setup milestone should allow a player to choose difficulty, map/preset or seed when supported, and starting resource/army parameters where implemented. Possible later settings include map size, AI faction count, initial territory ownership, income/AI aggressiveness and victory conditions. Do not expose options with no implemented effect. Exact defaults and difficulty values remain open; existing Vesper rules are the compatibility baseline.
+
+Persist chosen settings with that run; Continue must not reroll terrain, change AI rules or reset armies. Require explicit confirmation before replacing any existing save, or implement multiple run slots in a separate approved milestone. Keep profile-local Conquest state isolated from Campaign progression and Skirmish setup. Difficulty is chosen for the sandbox, not an authored mission sequence.
 
 ## 2. World map and territories
 
@@ -157,7 +163,7 @@ These phases are independently reviewable. Do not implement later phases without
 
 The foundation uses automatic New/Continue per profile and a cancellable pending encounter. Canceling withdraws the order before movement or ownership changes.
 
-- Replace the Conquest placeholder under Profile → Campaign → Conquest with an interactive strategic map using existing menu conventions. Provide New/Continue or equivalent safe profile-local entry and return to Campaign.
+- Historical CONQUEST1 scope: replace the former Campaign → Conquest placeholder with an interactive strategic map using existing menu conventions. Updated destination is Profile → Conquest; return to Main. New/Continue and player setup are planned follow-ups to the existing automatic create/resume behavior.
 - Create a small deterministic handcrafted prototype with about 12 connected irregular territories, a Blue player army, Red opposing army and neutral regions; include simple illustrative biome metadata and ownership colors.
 - Add territory inspection, commander selection and roster summary, one-adjacent-territory movement per turn, clear movement feedback, capture of empty territory and End Turn.
 - Add minimal phase state, save/reload and validation of IDs, adjacency, ownership, roster counts, legal moves and encounter uniqueness.

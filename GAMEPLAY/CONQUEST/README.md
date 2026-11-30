@@ -1,6 +1,6 @@
 # Conquest strategic campaign
 
-CONQUEST1, CONQUEST2 and CONQUEST2.5 are source implemented and awaiting owner validation. Open **Campaign → Conquest** after selecting a profile. The first visit creates a campaign and later visits resume it.
+CONQUEST1, CONQUEST2 and CONQUEST2.5 are source implemented and awaiting owner validation. Currently open **Campaign → Conquest** after selecting a profile; the first visit creates a conquest and later visits resume it. The planned CAMPAIGN-MENU1 route is directly **Main → Conquest**, returning to Main. A later New Conquest setup is described in [CONQUEST.md](../../CONQUEST.md); it is not implemented yet.
 
 ## Map and orders
 
