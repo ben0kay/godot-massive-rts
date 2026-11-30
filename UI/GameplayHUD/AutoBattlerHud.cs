@@ -230,6 +230,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.ToggleMode = true;
             button.ButtonGroup = group;
             UIButtonFactory.ApplyDeploymentCompact(button, tileWidth);
+            button.CustomMinimumSize = new Vector2(tileWidth, tileHeight);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             button.AddThemeStyleboxOverride("pressed", selected);
             button.AddThemeStyleboxOverride("hover_pressed", selected);
@@ -245,7 +246,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             var definition = definitionFor?.Invoke(choice.Type);
             if (definition != null) icon.SetUnit(definition);
             else icon.SetOutline(choice.Outline);
-            icon.CustomMinimumSize = new Vector2(32, 0);
+            icon.CustomMinimumSize = new Vector2(34, 30);
             tile.AddChild(icon);
             var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
             tile.AddChild(count);

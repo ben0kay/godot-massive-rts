@@ -20,6 +20,8 @@ public partial class LevelBriefing : Control
     private ScrollContainer blueRosterScroll;
     private Control armyTransferOverlay;
     private const int MaxTransferIcons = 20;
+    private static readonly Lazy<HashSet<string>> AircraftIds = new(() => EntityCreditPricing.LoadUnits().Aircraft
+        .Where(unit => unit != null).Select(unit => unit.Id).ToHashSet(StringComparer.Ordinal));
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
     private static readonly Color BriefingInk = new("08131f");
@@ -290,7 +292,7 @@ public partial class LevelBriefing : Control
             row.AddThemeConstantOverride("separation", 8);
             card.AddChild(row);
             var icon = new UnitPlacementBar.UnitSilhouette();
-            icon.SetAircraft(offer.Unit);
+            SetUnitThumbnail(icon, offer.Unit);
             icon.CustomMinimumSize = new Vector2(28, 24);
             row.AddChild(icon);
             var name = new Label { Text = offer.Unit.DisplayName, CustomMinimumSize = new Vector2(130, 0),
@@ -433,6 +435,14 @@ public partial class LevelBriefing : Control
         return (grid, total, empty);
     }
 
+    private static void SetUnitThumbnail(UnitPlacementBar.UnitSilhouette icon, UnitDefinition unit)
+    {
+        if (AircraftIds.Value.Contains(unit.Id))
+            icon.SetAircraft(unit);
+        else
+            icon.SetUnit(unit);
+    }
+
     private static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
         HFlowContainer grid, UnitDefinition unit, long count, Color color)
     {
@@ -447,7 +457,7 @@ public partial class LevelBriefing : Control
         row.AddThemeConstantOverride("separation", 4);
         tile.AddChild(row);
         var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
-        icon.SetAircraft(unit);
+        SetUnitThumbnail(icon, unit);
         icon.SetColor(color);
         row.AddChild(icon);
         var quantity = TacticalHudStyle.Label($"×{count:N0}", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
@@ -490,7 +500,7 @@ public partial class LevelBriefing : Control
             for (int i = 0; i < count; i++)
             {
                 var moving = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
-                moving.SetAircraft(unit);
+                SetUnitThumbnail(moving, unit);
                 moving.SetColor(Factions.Color(Factions.Blue).Lightened(.15f));
                 armyTransferOverlay.AddChild(moving);
                 moving.Size = new Vector2(28, 24);
