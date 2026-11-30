@@ -37,3 +37,5 @@ The saved unit definition is authoritative. The editor calculator uses compiled 
 | Interceptor (`interceptor_infantry`) | 240 | 85 | 10.91 | 2.60 | 0.00 | 270 | 1.00× | **280** |
 | Rally Commander (`rally_commander`) | 320 | 260 | 10.91 | 0.00 | 0.00 | 509 | 1.50× | **800** |
 | Tank (`tank`) | 800 | 1,050 | 66.67 | 10.00 | 16.29 | 6,054 | 0.91× | **5,600** |
+
+Light Tank (`light_tank`): 800 HP, primary 50 DPS, expected splash 9.92 DPS, no secondary weapon, range factor 1.0867 and handling factor 0.90 (faster than Tank but cannon alignment remains). Existing formula recommends 3,600 after upward rounding. Provisional 650 Credits; no existing ratings changed.

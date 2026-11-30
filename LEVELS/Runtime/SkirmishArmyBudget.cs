@@ -20,7 +20,7 @@ internal sealed class SkirmishArmyBudget
         "triangle_archer", "long_triangle_marksman", "diamond_cavalry",
         "pentagon_elite", "obliterator", "hexagon_siege",
         "chevron_artillery", "twin_rocket_launcher", "prism_lance",
-        "mobile_generator", "h_breacher", "tank",
+        "mobile_generator", "h_breacher", "tank", "light_tank",
         "rally_commander", "siege_ram",
     };
 

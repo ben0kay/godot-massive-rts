@@ -57,6 +57,7 @@ The following is the reviewed catalogue, not a balance prescription. Ground type
 | Interceptor.tres | interceptor_infantry | 2 | Melee plus guided anti-air launcher |
 | RallyCommander.tres | rally_commander | 2 | Timed allied rally pulse |
 | Tank.tres | tank | 4 | Independent primary cannon, nested roof minigun, tracks/casings |
+| LightTank.tres | light_tank | 3.5 | Smaller swept tracked hull, single independent cannon, smaller shell |
 | VWing.tres | v_wing | 1 (air) | Air interceptor |
 | HeavyBomber.tres | heavy_bomber | 2 (air) | Ground-attack aircraft, payload and exhaust |
 

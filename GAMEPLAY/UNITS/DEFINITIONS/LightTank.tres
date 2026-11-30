@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Types/LightTankShell/LightTankShell.tres" id="2"]
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/RocketMount.cs" id="3"]
+
+[sub_resource type="Resource" id="PrimaryCannon"]
+script = ExtResource("3")
+DamageType = "Kinetic"
+IndependentAim = true
+ReplacePrimaryWeapon = true
+Position = Vector3(0, 0.36, 0.18)
+MuzzleOffset = Vector3(0, 0.025, -1.95)
+CasingPortOffset = Vector3(0.37, 0, 0.03)
+RotationSpeed = 135.0
+BarrelRecoilEnabled = true
+RecoilDistance = 0.24
+
+[resource]
+script = ExtResource("1")
+Id = "light_tank"
+CreditPrice = 650
+DamageType = "Kinetic"
+DisplayName = "Light Tank"
+Role = "Mobile direct-fire armor"
+BattleRating = 3600
+Shape = 15
+Width = 2.0
+Height = 1.40
+SizeMultiplier = 0.92628
+SizeTier = 3.5
+LeavesNavigationWreck = true
+BurningWreckEnabled = true
+LeavesTreadMarks = true
+EjectShellCasings = true
+ShellCasingScale = 0.65
+Speed = 2.25
+AccelerationSecondsOverride = 0.85
+TurnDegreesPerSecond = 100.0
+Health = 800.0
+ChargeResistance = 0.75
+Style = 1
+Damage = 135.0
+Interval = 2.7
+Reach = 38.0
+AllowedTargets = 3
+StructureDetectionRange = 38.0
+Projectile = ExtResource("2")
+PulseOnAttack = false
+RocketMounts = Array[ExtResource("3")]([SubResource("PrimaryCannon")])
