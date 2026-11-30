@@ -38,7 +38,7 @@ internal sealed class AirSpatialGrid
 
     internal int FindEnemy(AirSquadron.Fighter[] fighters, Vector3 position, byte faction, float radius,
         float minimum = 0f, bool horizontal = false,
-        UnitTags preferred = UnitTags.None, UnitTags excluded = UnitTags.None, byte tier = 0)
+        TagTargeting tags = default, byte tier = 0)
     {
         Vector2I center = Cell(position);
         int extent = Mathf.CeilToInt(radius / CellSize);
@@ -46,7 +46,7 @@ internal sealed class AirSpatialGrid
         int best = -1;
         float maximum = radius * radius, closest = maximum;
         int bestRank = -1;
-        bool filtered = preferred != UnitTags.None || excluded != UnitTags.None;
+        bool filtered = tags.Active;
         for (int ring = 0; ring <= extent; ring++)
         for (int z = -ring; z <= ring; z++)
         for (int x = -ring; x <= ring; x++)
@@ -60,7 +60,7 @@ internal sealed class AirSpatialGrid
                 float distance = horizontal ? offset.X * offset.X + offset.Z * offset.Z : offset.LengthSquared();
                 if (distance >= minimum * minimum && distance < maximum)
                 {
-                    int rank = filtered ? UnitState.TargetRank(candidate.Tags, candidate.Unit.SizeTier, preferred, excluded, tier) : 0;
+                    int rank = filtered ? tags.Rank(candidate.Tags, candidate.Unit.SizeTier, tier) : 0;
                     if (rank >= 0 && (rank > bestRank || (rank == bestRank && distance < closest)))
                     {
                         best = id;

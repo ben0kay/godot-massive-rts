@@ -1107,3 +1107,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Set shared cloud and fog defaults to owner screenshot values; both master effects remain disabled, river mist remains enabled, and Clear/Reset Environment restores the new tuning. Rain unchanged. Source reviewed; runtime validation pending.
 
 - 2026-11-30 — FOREST-CRUSH1 and FOREST-CRUSH2. Added bounded forest clearing from ground movement, tree falls, and batched terrain updates. Dense crushing defaults off with a separate Tier 7 threshold and preserves Tier 2+ blocking while disabled. Source implemented, awaiting owner validation.
+
+- 2026-11-30 — UNIT-TAGS2. Added multi-tag Prioritize and Only Target modes, a wider live selection panel with mixed tag states, and accepted-action tracking for changes. Source implemented, awaiting owner validation.

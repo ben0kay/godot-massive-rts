@@ -22,16 +22,22 @@ public partial class BenchmarkArena
     private (LiveTacticalOrders.Route Route, int[] Ids)[] livePreview;
     private LiveTacticalOrders.Route[] livePreviewRoutes;
 
-    private void ApplyLiveTagTargeting(UnitTags? preferred = null, UnitTags? exclusion = null, bool enabled = false)
+    private void ApplyLiveTagTargeting(TagTargetingMode? mode = null,
+        UnitTags? tag = null, bool exclusion = false, bool enabled = false)
     {
         bool changed = false;
         foreach (int id in liveSelection)
         {
             if (!units.LiveOrders.Controls(id)) continue;
-            UnitTags excluded = units.ExcludedTags(id);
-            if (exclusion is UnitTags tag)
-                excluded = tag == UnitTags.None ? UnitTags.None : enabled ? excluded | tag : excluded & ~tag;
-            changed |= units.SetTagTargeting(id, preferred ?? units.PreferredTag(id), excluded);
+            TagTargeting settings = units.TagTargetingFor(id);
+            if (mode.HasValue) settings = settings with { Mode = mode.Value };
+            if (tag is UnitTags bit)
+            {
+                UnitTags mask = exclusion ? settings.Excluded : settings.Selected;
+                mask = bit == UnitTags.None ? UnitTags.None : enabled ? mask | bit : mask & ~bit;
+                settings = exclusion ? settings with { Excluded = mask } : settings with { Selected = mask };
+            }
+            changed |= units.SetTagTargeting(id, settings);
         }
         if (changed) RecordAcceptedMedalCommand();
         RefreshLiveSelection();
@@ -63,8 +69,8 @@ public partial class BenchmarkArena
             }
             if (changed) RecordAcceptedMedalCommand();
             RefreshLiveSelection();
-        }, tag => ApplyLiveTagTargeting(preferred: tag),
-            (tag, enabled) => ApplyLiveTagTargeting(exclusion: tag, enabled: enabled));
+        }, mode => ApplyLiveTagTargeting(mode: mode),
+            (tag, exclusion, enabled) => ApplyLiveTagTargeting(tag: tag, exclusion: exclusion, enabled: enabled));
         liveSelectionDock.FilterRequested += type =>
         {
             liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id) || units.Type[id] != type);

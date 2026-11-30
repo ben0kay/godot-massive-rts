@@ -90,8 +90,7 @@ internal sealed class OccupiedCellTree
         float distance = rank >= 0 ? origin.DistanceSquaredTo(units.Position[best]) : maximumSquared;
         if (distance >= maximumSquared) rank = -1;
         if (rank < 0) { best = -1; distance = maximumSquared; }
-        int maximumRank = (units.PreferredTag(seeker) != UnitTags.None ? 2 : 0) +
-            (units.TargetPriority(seeker) != 0 ? 1 : 0);
+        int maximumRank = units.TagTargetingFor(seeker).MaximumRank(units.TargetPriority(seeker));
         if (nodes.Count > 0)
             SearchFiltered(0, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref distance);
         return best;

@@ -66,36 +66,24 @@ public sealed class UnitState
         if (targetPriorities != null) targetPriorities[id] = priority;
     }
 
-    private (UnitTags Preferred, UnitTags Excluded)[] tagTargets;
-    internal UnitTags PreferredTag(int id) => tagTargets?[id].Preferred ?? UnitTags.None;
-    internal UnitTags ExcludedTags(int id) => tagTargets?[id].Excluded ?? UnitTags.None;
-    internal bool HasTagTargeting(int id) => tagTargets != null && (tagTargets[id].Preferred | tagTargets[id].Excluded) != UnitTags.None;
+    private TagTargeting[] tagTargets;
+    internal TagTargeting TagTargetingFor(int id) => tagTargets?[id] ?? default;
+    internal bool HasTagTargeting(int id) => TagTargetingFor(id).Active;
 
-    internal bool SetTagTargeting(int id, UnitTags preferred, UnitTags excluded)
+    internal bool SetTagTargeting(int id, TagTargeting settings)
     {
-        if (preferred == PreferredTag(id) && excluded == ExcludedTags(id)) return false;
-        tagTargets ??= new (UnitTags, UnitTags)[Target.Length];
-        tagTargets[id] = (preferred, excluded);
+        if (settings == TagTargetingFor(id)) return false;
+        tagTargets ??= new TagTargeting[Target.Length];
+        tagTargets[id] = settings;
         if (Target[id] >= 0 && RejectsTags(id, Target[id]) && LiveOrders?.IsFocus(id) != true)
             Target[id] = -1;
         return true;
     }
 
-    internal bool RejectsTags(int id, int target)
-    {
-        UnitTags excluded = ExcludedTags(id);
-        return excluded != UnitTags.None && Catalog.HasAnyTags(Type[target], excluded);
-    }
+    internal bool RejectsTags(int id, int target) => TagTargetingFor(id).Rejects(Catalog.Tags(Type[target]));
 
-    internal int TagPriority(int id, int target) =>
-        TargetRank(Catalog.Tags(Type[target]), Catalog[Type[target]].SizeTier,
-            PreferredTag(id), ExcludedTags(id), TargetPriority(id));
-
-    internal static int TargetRank(UnitTags tags, float sizeTier, UnitTags preferred, UnitTags excluded, byte tier)
-    {
-        if ((tags & excluded) != 0) return -1;
-        return ((tags & preferred) != 0 ? 2 : 0) + (tier != 0 && TierPriority(sizeTier) == tier ? 1 : 0);
-    }
+    internal int TagPriority(int id, int target) => TagTargetingFor(id).Rank(
+        Catalog.Tags(Type[target]), Catalog[Type[target]].SizeTier, TargetPriority(id));
 
     public int Count;
     internal OpeningOrders OpeningOrders { get; set; }

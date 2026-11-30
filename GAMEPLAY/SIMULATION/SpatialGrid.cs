@@ -190,12 +190,12 @@ public sealed class SpatialGrid
         float minimumSquared = minimumRange * minimumRange;
         ref readonly var seeker = ref units.Catalog[units.Type[id]];
         byte priority = units.TargetPriority(id);
-        UnitTags preferredTag = units.PreferredTag(id), excluded = units.ExcludedTags(id);
-        bool tagged = preferredTag != UnitTags.None || excluded != UnitTags.None;
+        TagTargeting tags = units.TagTargetingFor(id);
+        bool tagged = tags.Active;
         float fireReach = tagged && seeker.Ranged ? units.RangedReach(id, seeker) : 0f;
         float fireReachSquared = fireReach * fireReach;
         int bestRank = -1;
-        int maximumRank = (preferredTag != UnitTags.None ? 2 : 0) + (priority != 0 ? 1 : 0);
+        int maximumRank = tags.MaximumRank(priority);
         bool varied = !tagged && priority == 0 && rank > 1 && !seeker.PrismBeam.Enabled;
         Span<(int Id, float Distance)> ranked = varied ? stackalloc (int, float)[3] : Span<(int, float)>.Empty;
         int rankedCount = 0;
@@ -253,8 +253,7 @@ public sealed class SpatialGrid
                         {
                             if (distance >= radiusSquared) continue;
                             int candidateRank = tagged
-                                ? UnitState.TargetRank(units.Catalog.Tags(units.Type[other]), units.Catalog[units.Type[other]].SizeTier,
-                                    preferredTag, excluded, priority)
+                                ? tags.Rank(units.Catalog.Tags(units.Type[other]), units.Catalog[units.Type[other]].SizeTier, priority)
                                 : units.MatchesPriority(other, priority) ? 1 : 0;
                             if (candidateRank < 0 || candidateRank < bestRank ||
                                 (candidateRank == bestRank && distance >= bestDistance) || (seeker.PrismBeam.Enabled

@@ -14,9 +14,11 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private long previousStrength = -1;
     private int previousHealth = -1, previousVeterans = -1;
     private VBoxContainer groupDetail, weaponDetail;
-    private OptionButton targetPriority, preferredTag;
-    private MenuButton excludedTags;
-    private const int MixedTag = int.MaxValue;
+    private OptionButton targetPriority;
+    private Button prioritizeMode, onlyTargetMode;
+    private Label tagSummary;
+    private readonly List<(Button Button, UnitTags Tag, Color Colour, bool Exclusion)> tagButtons = new();
+    private (int Modes, UnitTags SelectedAll, UnitTags SelectedAny, UnitTags ExcludedAll, UnitTags ExcludedAny)? shownTags;
     private VBoxContainer priorityParent;
     private GridContainer composition;
     private readonly int[] typeCounts = new int[256], previousCounts = new int[256];
@@ -86,69 +88,131 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     }
 
     internal void AddTargetPriority(RuntimeUnitCatalog catalog, Action<byte> apply,
-        Action<UnitTags> prefer, Action<UnitTags, bool> exclude)
+        Action<TagTargetingMode> changeMode, Action<UnitTags, bool, bool> changeTag)
     {
-        var row = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        priorityParent.AddChild(row);
-        row.AddChild(TacticalHudStyle.Label("TARGET PRIORITY", 11, TacticalHudStyle.Silver));
+        var settings = new VBoxContainer { CustomMinimumSize = new Vector2(376, 0), MouseFilter = MouseFilterEnum.Ignore };
+        priorityParent.AddChild(settings);
+        settings.AddChild(TacticalHudStyle.Label("TARGET PRIORITY", 11, TacticalHudStyle.Silver));
         targetPriority = TargetPriorityPicker.Create(catalog);
-        row.AddChild(targetPriority);
+        settings.AddChild(targetPriority);
         targetPriority.ItemSelected += index =>
         {
             int choice = targetPriority.GetItemId((int)index);
             if (choice != TargetPriorityPicker.Mixed) apply((byte)choice);
         };
 
-        row.AddChild(TacticalHudStyle.Label("Prioritize Tag", 11, TacticalHudStyle.Silver));
-        preferredTag = new OptionButton { FocusMode = FocusModeEnum.None };
-        preferredTag.AddItem("Any", 0);
-        preferredTag.AddItem("Mixed", MixedTag);
-        preferredTag.SetItemDisabled(preferredTag.GetItemIndex(MixedTag), true);
-        row.AddChild(preferredTag);
-        preferredTag.ItemSelected += index =>
-        {
-            int choice = preferredTag.GetItemId((int)index);
-            if (choice != MixedTag) prefer((UnitTags)choice);
-        };
+        var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        settings.AddChild(heading);
+        var title = TacticalHudStyle.Label("TAG TARGETING", 11, TacticalHudStyle.Silver);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(title);
+        heading.AddChild(TacticalHudStyle.Button("Clear", "Clear selected target tags. Exclusions stay active.",
+            () => changeTag(UnitTags.None, false, false)));
 
-        excludedTags = new MenuButton { Text = "Exclude Tags", FocusMode = FocusModeEnum.None };
-        row.AddChild(excludedTags);
-        var menu = excludedTags.GetPopup();
-        menu.HideOnCheckableItemSelection = false;
-        foreach (var group in UnitTagPresentation.Groups)
-        foreach (var tag in group.Tags)
+        var modes = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        settings.AddChild(modes);
+        prioritizeMode = TacticalHudStyle.Button("Prioritize",
+            "Prefer matching units, but attack other eligible enemies if necessary.",
+            () => changeMode(TagTargetingMode.Prioritize));
+        onlyTargetMode = TacticalHudStyle.Button("Only Target",
+            "Automatically acquire matching unit tags only. Multiple selected tags use OR matching. Structure targeting follows its existing rules.",
+            () => changeMode(TagTargetingMode.OnlyTarget));
+        foreach (var button in new[] { prioritizeMode, onlyTargetMode })
         {
-            preferredTag.AddItem(tag.ToString(), (int)tag);
-            menu.AddCheckItem(tag.ToString(), (int)tag);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            modes.AddChild(button);
         }
-        menu.AddSeparator(id: int.MaxValue);
-        menu.AddItem("Clear all", 0);
-        menu.IdPressed += id => exclude((UnitTags)id, id != 0 && !menu.IsItemChecked(menu.GetItemIndex((int)id)));
+
+        AddTagButtons(settings, false, changeTag);
+        tagSummary = TacticalHudStyle.Label("", 12, TacticalHudStyle.Silver);
+        tagSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        settings.AddChild(tagSummary);
+
+        var exclusions = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 156), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            Visible = false
+        };
+        var expand = TacticalHudStyle.Button("▸ Exclude Tags",
+            "Automatically skip units with any excluded tag. Exclusions take precedence over selected target tags.",
+            () => exclusions.Visible = !exclusions.Visible);
+        exclusions.VisibilityChanged += () => expand.Text = exclusions.Visible ? "▾ Exclude Tags" : "▸ Exclude Tags";
+        settings.AddChild(expand);
+        settings.AddChild(exclusions);
+        var exclusionSettings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        exclusions.AddChild(exclusionSettings);
+        AddTagButtons(exclusionSettings, true, changeTag);
+        exclusionSettings.AddChild(TacticalHudStyle.Button("Clear exclusions", "Clear all excluded tags.",
+            () => changeTag(UnitTags.None, true, false)));
+    }
+
+    private void AddTagButtons(VBoxContainer parent, bool exclusion, Action<UnitTags, bool, bool> apply)
+    {
+        foreach (var group in UnitTagPresentation.Groups)
+        {
+            parent.AddChild(TacticalHudStyle.Label(group.Name.ToUpperInvariant(), 11, group.Colour));
+            var grid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+            parent.AddChild(grid);
+            foreach (var tag in group.Tags)
+            {
+                var button = TacticalHudStyle.Button(tag.ToString(), "", () =>
+                {
+                    var all = exclusion ? shownTags?.ExcludedAll : shownTags?.SelectedAll;
+                    apply(tag, exclusion, ((all ?? UnitTags.None) & tag) == 0);
+                });
+                button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                grid.AddChild(button);
+                tagButtons.Add((button, tag, group.Colour, exclusion));
+            }
+        }
+    }
+
+    private static void PaintTagButton(Button button, string label, Color colour, bool active, bool mixed, string marker)
+    {
+        button.Text = active ? $"{marker}  {label}" : mixed ? $"◐  {label}" : label;
+        Color tint = active ? colour : mixed ? colour.Darkened(.25f) : TacticalHudStyle.Silver;
+        Color background = active ? colour.Darkened(.76f) : mixed ? colour.Darkened(.87f) : new Color("101b26");
+        button.AddThemeColorOverride("font_color", tint);
+        button.AddThemeColorOverride("font_hover_color", colour.Lightened(.2f));
+        button.AddThemeStyleboxOverride("normal", UIButtonFactory.Box(background, tint.Darkened(active ? .10f : .45f), 4));
+        button.AddThemeStyleboxOverride("hover", UIButtonFactory.Box(background.Lightened(.12f), colour, 4));
+        button.AddThemeStyleboxOverride("pressed", UIButtonFactory.Box(background.Lightened(.22f), colour, 4));
     }
 
     private void RefreshTagTargeting(UnitState units, HashSet<int> selected)
     {
-        int preference = -1;
-        UnitTags all = (UnitTags)ushort.MaxValue, any = UnitTags.None;
+        UnitTags selectedAll = (UnitTags)ushort.MaxValue, excludedAll = selectedAll;
+        UnitTags selectedAny = UnitTags.None, excludedAny = UnitTags.None;
+        int modes = 0;
         foreach (int id in selected)
         {
-            int current = (int)units.PreferredTag(id);
-            preference = preference < 0 || preference == current ? current : MixedTag;
-            UnitTags mask = units.ExcludedTags(id);
-            all &= mask;
-            any |= mask;
+            TagTargeting settings = units.TagTargetingFor(id);
+            modes |= 1 << (int)settings.Mode;
+            selectedAll &= settings.Selected;
+            selectedAny |= settings.Selected;
+            excludedAll &= settings.Excluded;
+            excludedAny |= settings.Excluded;
         }
-        int selectedIndex = preferredTag.GetItemIndex(preference);
-        if (preferredTag.Selected != selectedIndex) preferredTag.Select(selectedIndex);
-        excludedTags.Text = any == UnitTags.None ? "Exclude Tags" : all != any ? "Exclude Tags · Mixed" : "Exclude Tags · Active";
-        var menu = excludedTags.GetPopup();
-        foreach (var group in UnitTagPresentation.Groups)
-        foreach (var tag in group.Tags)
+        var snapshot = (modes, selectedAll, selectedAny, excludedAll, excludedAny);
+        if (shownTags == snapshot) return;
+        shownTags = snapshot;
+        var accent = new Color("8bc7f5");
+        PaintTagButton(prioritizeMode, "Prioritize", accent, modes == 1, modes == 3, "✓");
+        PaintTagButton(onlyTargetMode, "Only Target", accent, modes == 2, modes == 3, "✓");
+        foreach (var (button, tag, colour, exclusion) in tagButtons)
         {
-            int item = menu.GetItemIndex((int)tag);
-            menu.SetItemChecked(item, (all & tag) != 0);
-            menu.SetItemText(item, (any & tag) != 0 && (all & tag) == 0 ? $"{tag} (Mixed)" : tag.ToString());
+            UnitTags all = exclusion ? excludedAll : selectedAll;
+            UnitTags any = exclusion ? excludedAny : selectedAny;
+            bool active = (all & tag) != 0, mixed = !active && (any & tag) != 0;
+            Color tint = exclusion ? colour.Lerp(new Color("ff8a83"), .7f) : colour;
+            PaintTagButton(button, tag.ToString(), tint, active, mixed, exclusion ? "×" : "✓");
+            button.TooltipText = mixed ? $"Apply {tag} to all selected units." :
+                exclusion ? $"Toggle automatic exclusion of {tag}." : $"Toggle {tag} as a target tag.";
         }
+        string tags = selectedAny == UnitTags.None ? "None" : selectedAny.ToString();
+        string mixedSummary = selectedAny != selectedAll ? " (mixed)" : "";
+        string modeSummary = modes == 3 ? " · Mixed modes" : "";
+        TacticalHudStyle.Set(tagSummary, $"Selected: {tags}{mixedSummary}{modeSummary}");
     }
 
     internal void Refresh(UnitState units, HashSet<int> selected)
