@@ -66,6 +66,37 @@ public sealed class UnitState
         if (targetPriorities != null) targetPriorities[id] = priority;
     }
 
+    private (UnitTags Preferred, UnitTags Excluded)[] tagTargets;
+    internal UnitTags PreferredTag(int id) => tagTargets?[id].Preferred ?? UnitTags.None;
+    internal UnitTags ExcludedTags(int id) => tagTargets?[id].Excluded ?? UnitTags.None;
+    internal bool HasTagTargeting(int id) => tagTargets != null && (tagTargets[id].Preferred | tagTargets[id].Excluded) != UnitTags.None;
+
+    internal bool SetTagTargeting(int id, UnitTags preferred, UnitTags excluded)
+    {
+        if (preferred == PreferredTag(id) && excluded == ExcludedTags(id)) return false;
+        tagTargets ??= new (UnitTags, UnitTags)[Target.Length];
+        tagTargets[id] = (preferred, excluded);
+        if (Target[id] >= 0 && RejectsTags(id, Target[id]) && LiveOrders?.IsFocus(id) != true)
+            Target[id] = -1;
+        return true;
+    }
+
+    internal bool RejectsTags(int id, int target)
+    {
+        UnitTags excluded = ExcludedTags(id);
+        return excluded != UnitTags.None && Catalog.HasAnyTags(Type[target], excluded);
+    }
+
+    internal int TagPriority(int id, int target) =>
+        TargetRank(Catalog.Tags(Type[target]), Catalog[Type[target]].SizeTier,
+            PreferredTag(id), ExcludedTags(id), TargetPriority(id));
+
+    internal static int TargetRank(UnitTags tags, float sizeTier, UnitTags preferred, UnitTags excluded, byte tier)
+    {
+        if ((tags & excluded) != 0) return -1;
+        return ((tags & preferred) != 0 ? 2 : 0) + (tier != 0 && TierPriority(sizeTier) == tier ? 1 : 0);
+    }
+
     public int Count;
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();

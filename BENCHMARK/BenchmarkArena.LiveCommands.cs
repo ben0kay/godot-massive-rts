@@ -22,6 +22,21 @@ public partial class BenchmarkArena
     private (LiveTacticalOrders.Route Route, int[] Ids)[] livePreview;
     private LiveTacticalOrders.Route[] livePreviewRoutes;
 
+    private void ApplyLiveTagTargeting(UnitTags? preferred = null, UnitTags? exclusion = null, bool enabled = false)
+    {
+        bool changed = false;
+        foreach (int id in liveSelection)
+        {
+            if (!units.LiveOrders.Controls(id)) continue;
+            UnitTags excluded = units.ExcludedTags(id);
+            if (exclusion is UnitTags tag)
+                excluded = tag == UnitTags.None ? UnitTags.None : enabled ? excluded | tag : excluded & ~tag;
+            changed |= units.SetTagTargeting(id, preferred ?? units.PreferredTag(id), excluded);
+        }
+        if (changed) RecordAcceptedMedalCommand();
+        RefreshLiveSelection();
+    }
+
     private void StartLiveCommands()
     {
         bool skirmish = CampaignCatalog.IsSkirmish(battleCampaignId);
@@ -48,7 +63,8 @@ public partial class BenchmarkArena
             }
             if (changed) RecordAcceptedMedalCommand();
             RefreshLiveSelection();
-        });
+        }, tag => ApplyLiveTagTargeting(preferred: tag),
+            (tag, enabled) => ApplyLiveTagTargeting(exclusion: tag, enabled: enabled));
         liveSelectionDock.FilterRequested += type =>
         {
             liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id) || units.Type[id] != type);

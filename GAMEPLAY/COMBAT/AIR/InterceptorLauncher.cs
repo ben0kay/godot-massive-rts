@@ -166,7 +166,8 @@ internal sealed class InterceptorLauncher
             if ((faction == Factions.Blue && !blueTargets) || (faction == Factions.Red && !redTargets)) continue;
             if (readyAt != null && clock < readyAt[id]) continue;
             float boost = ground.AttackMultiplier(id);
-            int target = grid.FindEnemy(fighters, ground.Position[id], faction, Range * boost);
+            int target = grid.FindEnemy(fighters, ground.Position[id], faction, Range * boost,
+                preferred: ground.PreferredTag(id), excluded: ground.ExcludedTags(id), tier: ground.TargetPriority(id));
             if (target < 0) continue;
 
             readyAt ??= new float[ground.Health.Length];

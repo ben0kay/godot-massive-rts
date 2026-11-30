@@ -17,6 +17,7 @@ public partial class AirSquadron : Node3D
     {
         internal byte Faction;
         internal UnitDefinition Unit;
+        internal UnitTags Tags;
         internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage;
         internal DamageResistances Resistances;
         internal WeaponHitExtras WeaponExtras;
@@ -108,7 +109,7 @@ public partial class AirSquadron : Node3D
                 heading = Mathf.Atan2(-x, -z);
             fighters[id] = new Fighter
             {
-                Unit = unit, Faction = faction, BombType = bombType, BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
+                Unit = unit, Tags = unit.Tags, Faction = faction, BombType = bombType, BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
                 Damage = DamageRules.ExplicitlyUnarmed(unit.DamageType) ? 0f : unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Kinetic : WeaponDamageType.Energy),

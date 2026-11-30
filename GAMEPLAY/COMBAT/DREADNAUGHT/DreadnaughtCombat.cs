@@ -213,11 +213,14 @@ internal partial class DreadnaughtCombat : Node3D
             ? units.Position[target]
             : units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * 0.5f);
         gun.Cooldown = Mathf.Max(0, gun.Cooldown - dt);
-        if (time >= gun.RefreshAt)
+        bool filtered = units.HasTagTargeting(id);
+        bool focus = filtered && units.LiveOrders?.IsFocus(id) == true;
+        if (time >= gun.RefreshAt && !focus)
         {
             gun.RefreshAt += TargetRefresh;
             gun.Target = -1;
             float best = max * max;
+            int bestRank = -1;
             var candidates = grid.GetCandidates(mount, max + padding, units.Faction[id]);
             int checkedCount = 0;
             while (checkedCount++ < CandidateLimit && candidates.MoveNext())
@@ -225,16 +228,19 @@ internal partial class DreadnaughtCombat : Node3D
                 int candidate = candidates.Current;
                 if (!units.IsCombatant(candidate) || !units.CanDetectGroundTarget(mount, candidate)) continue;
                 float distance = ObstacleField.Xz(units.Position[candidate] - mount).LengthSquared();
-                if (distance < min * min || distance > best ||
-                    (distance == best && gun.Target >= 0 && candidate >= gun.Target) ||
+                int rank = filtered ? units.TagPriority(id, candidate) : 0;
+                if (rank < 0 || rank < bestRank || distance < min * min || distance > max * max ||
+                    (rank == bestRank && (distance > best || (distance == best && candidate >= gun.Target))) ||
                     (!indirect && obstacles?.BlocksSight(mount, Aim(candidate)) == true)) continue;
+                bestRank = rank;
                 best = distance;
                 gun.Target = candidate;
             }
         }
 
-        int target = gun.Target;
-        if (target < 0 || !units.IsCombatant(target) || !units.CanDetectGroundTarget(mount, target)) return;
+        int target = focus ? units.Target[id] : gun.Target;
+        if (target < 0 || !units.IsCombatant(target) || !units.CanDetectGroundTarget(mount, target) ||
+            (!focus && filtered && units.RejectsTags(id, target))) return;
         Vector3 aim = Aim(target);
         Vector2 horizontal = ObstacleField.Xz(aim - mount);
         float distanceSquared = horizontal.LengthSquared();

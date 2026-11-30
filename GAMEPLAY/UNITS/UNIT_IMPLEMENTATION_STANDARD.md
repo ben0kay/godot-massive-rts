@@ -75,6 +75,14 @@ Create a PascalCase file in DEFINITIONS/ with a unique stable snake_case Id, hum
 - Health, normal attack Damage, Speed and other positive fields may fall back to defaults when invalid or zero. A truly noncombat unit uses AllowedTargets = None, as Worker does.
 - Keep all factions on the same definition and allow the shared palette to supply visual identity.
 
+### Unit tags
+
+Use **Unit Tags** in the in-game Entity Editor to assign independent checkboxes to a ground or aircraft definition, then choose **Save to Project**. Assigned tags appear under the mesh preview in category colours. Unit Class contains Infantry, Vehicle, Tank and Aircraft. Combat Style contains Melee and Ranged. Utility contains Fighter and Support.
+
+`UnitDefinition.Tags` serializes the shared `UnitTags` bitmask. Each bit has a stable value. Preserve existing bit assignments when extending the vocabulary. Categories organize the editor. For example, Vehicle and Tank can both be checked. Assignments are explicit and independent of SizeTier, weapon eligibility and role text. Empty tags are valid. UNIT-TAGS1 seeds only Light Tank with Vehicle, Tank, Ranged and Fighter.
+
+Use `RuntimeUnitCatalog.HasTag`, `HasAnyTags` or `HasAllTags` with a compiled type index. Ground simulation can use its existing numeric `UnitState.Type` directly. Outside combat loops, `TryResolveTagType` also resolves authored aircraft IDs to the shared tag index. Tag type indices are runtime handles. Persist stable unit IDs or the authored bitmask as appropriate.
+
 ### B. Register ground units correctly
 
 The current catalogue is **not fully dynamic**: adding a .tres alone is insufficient.

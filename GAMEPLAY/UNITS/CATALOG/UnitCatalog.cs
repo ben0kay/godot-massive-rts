@@ -166,7 +166,7 @@ public partial class UnitCatalog : Resource
 
     [Export] public Godot.Collections.Array<UnitDefinition> Aircraft { get; set; } = new();
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(Definitions, movementScale);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(Definitions, movementScale, Aircraft);
 }
 
 public sealed class RuntimeUnitCatalog
@@ -178,6 +178,8 @@ public sealed class RuntimeUnitCatalog
     public const byte Circle = 0, Square = 1, Triangle = 2, Diamond = 3, Pentagon = 4, Hexagon = 5, Chevron = 6, Breacher = 7, LongTriangle = 8, Worker = 9, Pikeman = 10, Dreadnaught = 11, TwinRocketLauncher = 12, PrismLance = 13, MobileGenerator = 14, Obliterator = 15, SiegeRam = 16, Interceptor = 17, RallyCommander = 18, Tank = 19, LightTank = 20, TankDestroyer = 21;
     private static readonly string[] OrderedIds = { CircleId, SquareId, TriangleId, DiamondId, PentagonId, HexagonId, ChevronId, BreacherId, LongTriangleId, WorkerId, PikemanId, DreadnaughtId, TwinRocketLauncherId, PrismLanceId, MobileGeneratorId, ObliteratorId, SiegeRamId, InterceptorId, RallyCommanderId, TankId, LightTankId, TankDestroyerId };
     private readonly UnitStats[] stats = new UnitStats[OrderedIds.Length];
+    private readonly UnitTags[] tags;
+    private readonly Dictionary<string, int> aircraftTagTypes = new(StringComparer.Ordinal);
     private readonly int[] battleRatings = new int[OrderedIds.Length];
     private readonly Dictionary<string, byte> indices = new(StringComparer.Ordinal);
     public DamageRules DamageRules { get; }
@@ -203,6 +205,19 @@ public sealed class RuntimeUnitCatalog
     public float MaxFootprint { get; }
     public bool HasRangedRecoil { get; }
     public ref readonly UnitStats this[int index] => ref stats[index];
+    // Tag type indices extend the ground index space with the authored aircraft catalogue.
+    public bool TryResolveTagType(string id, out int type)
+    {
+        if (TryResolve(id, out byte ground)) { type = ground; return true; }
+        type = -1;
+        return id != null && aircraftTagTypes.TryGetValue(id, out type);
+    }
+
+    public UnitTags Tags(int type) => tags[type];
+    public bool HasTag(int type, UnitTags tag) => tag != UnitTags.None && HasAllTags(type, tag);
+    public bool HasAnyTags(int type, UnitTags mask) => (Tags(type) & mask) != 0;
+    public bool HasAllTags(int type, UnitTags mask) => (Tags(type) & mask) == mask;
+
     internal int BattleRating(byte type) => battleRatings[type];
     public bool TryResolve(string id, out byte index)
     {
@@ -210,8 +225,18 @@ public sealed class RuntimeUnitCatalog
         return id != null && indices.TryGetValue(id, out index);
     }
 
-    public RuntimeUnitCatalog(IEnumerable<UnitDefinition> definitions, float movementScale)
+    public RuntimeUnitCatalog(IEnumerable<UnitDefinition> definitions, float movementScale,
+        Godot.Collections.Array<UnitDefinition> aircraft = null)
     {
+        tags = new UnitTags[OrderedIds.Length + (aircraft?.Count ?? 0)];
+        for (int i = 0; i < (aircraft?.Count ?? 0); i++)
+        {
+            UnitDefinition definition = aircraft[i];
+            if (definition == null || string.IsNullOrWhiteSpace(definition.Id)) continue;
+            int type = OrderedIds.Length + i;
+            aircraftTagTypes.TryAdd(definition.Id, type);
+            tags[type] = definition.Tags;
+        }
         DamageRules = new DamageRules();
         Projectiles = new ProjectileCatalog(movementScale);
         var byId = new Dictionary<string, UnitDefinition>(StringComparer.Ordinal);
@@ -325,6 +350,7 @@ public sealed class RuntimeUnitCatalog
                 DreadnaughtGuns = (Projectiles.Register(d.Projectile), d.TurretMinimumRanges, d.TurretMaximumRanges,
                     ClampStat(d.TurretShotInterval, 0.05f, 5f, 0.15f), ClampStat(d.TurretDamage, 0f, 200f, 3f));
             definitionsByType[i] = d;
+            tags[i] = d.Tags;
             weaponExtras[i] = d.DamageExtras?.Compile() ?? default;
             if (i == Dreadnaught) DreadnaughtGunExtras = d.TurretDamageExtras?.Compile() ?? default;
             if (i == Interceptor) InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;

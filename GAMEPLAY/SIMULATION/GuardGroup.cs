@@ -41,7 +41,7 @@ public sealed class GuardGroup
             if (!type.TargetsUnits) { units.Target[id] = -1; continue; }
             float engagementRadius = type.Ranged ? units.RangedReach(id, type) : radius;
             int target = units.Target[id];
-            bool priority = units.TargetPriority(id) != 0;
+            bool priority = units.TargetPriority(id) != 0 || units.HasTagTargeting(id);
             bool engaged = IsEngaging(units, id, target, ObstacleField.Xz(post), engagementRadius * engagementRadius);
             if (type.PrismBeam.Enabled || priority || !engaged)
             {

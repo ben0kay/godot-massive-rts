@@ -186,13 +186,17 @@ public sealed class SpatialGrid
         if (enemies == 0) return -1;
         Vector2I center = Cell(searchCenter);
         int cells = Mathf.CeilToInt(searchRadius / cellSize), examined = 0, best = -1;
-        float bestDistance = radius * radius;
+        float radiusSquared = radius * radius, bestDistance = radiusSquared;
         float minimumSquared = minimumRange * minimumRange;
         ref readonly var seeker = ref units.Catalog[units.Type[id]];
         byte priority = units.TargetPriority(id);
-        int preferred = -1;
-        float preferredDistance = bestDistance;
-        bool varied = priority == 0 && rank > 1 && !seeker.PrismBeam.Enabled;
+        UnitTags preferredTag = units.PreferredTag(id), excluded = units.ExcludedTags(id);
+        bool tagged = preferredTag != UnitTags.None || excluded != UnitTags.None;
+        float fireReach = tagged && seeker.Ranged ? units.RangedReach(id, seeker) : 0f;
+        float fireReachSquared = fireReach * fireReach;
+        int bestRank = -1;
+        int maximumRank = (preferredTag != UnitTags.None ? 2 : 0) + (priority != 0 ? 1 : 0);
+        bool varied = !tagged && priority == 0 && rank > 1 && !seeker.PrismBeam.Enabled;
         Span<(int Id, float Distance)> ranked = varied ? stackalloc (int, float)[3] : Span<(int, float)>.Empty;
         int rankedCount = 0;
         if (varied && incumbent >= 0 && units.CanDetectGroundTarget(position, incumbent))
@@ -210,10 +214,10 @@ public sealed class SpatialGrid
         int firstRing = minimumRange > 0f && !guardPost.HasValue ? Mathf.FloorToInt(minimumRange / (cellSize * 1.414214f)) : 0;
         for (int ring = firstRing; ring <= cells; ring++)
         {
-            if (minimumRange > 0f && !varied && (priority == 0 ? best >= 0 : preferred >= 0) && (priority == 0 || !guardPost.HasValue))
+            if (minimumRange > 0f && !varied && bestRank == maximumRank && (maximumRank == 0 || !guardPost.HasValue))
             {
                 float nextDistance = Mathf.Max(0, ring - 1) * cellSize;
-                if (nextDistance * nextDistance >= (priority == 0 ? bestDistance : preferredDistance)) break;
+                if (nextDistance * nextDistance >= bestDistance) break;
             }
             int width = ring * 2 + 1, perimeter = ring == 0 ? 1 : ring * 8;
             int start = (id + tick) % perimeter;
@@ -231,7 +235,7 @@ public sealed class SpatialGrid
                     int faction = BitOperations.TrailingZeroCount(mask);
                     for (int other = Head(center.X + dx, center.Y + dz, faction); other >= 0; other = next[other])
                     {
-                        if (++examined > budget) { LimitedQueries++; return varied ? ChooseRank(ranked, rankedCount, rank) : preferred >= 0 ? preferred : best; }
+                        if (++examined > budget) { LimitedQueries++; return varied ? ChooseRank(ranked, rankedCount, rank) : best; }
                         if (units.Health[other] <= 0f || !units.CanDetectGroundTarget(position, other) || (varied && other == incumbent)) continue;
                         if (minimumSquared > 0f && ObstacleField.Xz(position).DistanceSquaredTo(ObstacleField.Xz(units.Position[other])) < minimumSquared)
                             continue;
@@ -247,13 +251,20 @@ public sealed class SpatialGrid
                         }
                         if (!varied)
                         {
-                            bool improvesFallback = distance < bestDistance;
-                            bool improvesPreferred = priority != 0 && distance < preferredDistance && units.MatchesPriority(other, priority);
-                            if ((!improvesFallback && !improvesPreferred) || (seeker.PrismBeam.Enabled
+                            if (distance >= radiusSquared) continue;
+                            int candidateRank = tagged
+                                ? UnitState.TargetRank(units.Catalog.Tags(units.Type[other]), units.Catalog[units.Type[other]].SizeTier,
+                                    preferredTag, excluded, priority)
+                                : units.MatchesPriority(other, priority) ? 1 : 0;
+                            if (candidateRank < 0 || candidateRank < bestRank ||
+                                (candidateRank == bestRank && distance >= bestDistance) || (seeker.PrismBeam.Enabled
                                 ? !PrismLanceCombat.HasClearAim(units, id, other, seeker, clearSight)
-                                : clearSight?.BlocksSight(position, units.Position[other]) == true)) continue;
-                            if (improvesFallback) { bestDistance = distance; best = other; }
-                            if (improvesPreferred) { preferredDistance = distance; preferred = other; }
+                                : clearSight?.BlocksSight(position, units.Position[other]) == true ||
+                                  (tagged && seeker.Ranged && distance <= fireReachSquared &&
+                                   !ProjectileSystem.HasTerrainSight(units, id, other, seeker)))) continue;
+                            bestRank = candidateRank;
+                            bestDistance = distance;
+                            best = other;
                             continue;
                         }
                         if (distance > bestDistance) continue;
@@ -269,7 +280,7 @@ public sealed class SpatialGrid
                 }
             }
         }
-        return varied ? ChooseRank(ranked, rankedCount, rank) : preferred >= 0 ? preferred : best;
+        return varied ? ChooseRank(ranked, rankedCount, rank) : best;
     }
 
     private static int ChooseRank(ReadOnlySpan<(int Id, float Distance)> ranked, int count, int rank)
@@ -301,7 +312,7 @@ public sealed class SpatialGrid
         }
         float maximum = Mathf.Max(localRadius, nightPursuitRange);
         int best = FindNearestEnemy(units, units.Position[id], enemies, previous,
-            concealment: true, maximumSquared: maximum * maximum);
+            concealment: true, maximumSquared: maximum * maximum, seeker: id);
         if (measure)
         {
             long elapsed = Stopwatch.GetTimestamp() - start;
@@ -357,12 +368,20 @@ public sealed class SpatialGrid
         pursuitTreesReady = true;
     }
 
-    private int FindNearestEnemy(UnitState units, Vector3 position, int enemies, int previous, bool concealment = false, float maximumSquared = float.PositiveInfinity)
+    private int FindNearestEnemy(UnitState units, Vector3 position, int enemies, int previous, bool concealment = false, float maximumSquared = float.PositiveInfinity, int seeker = -1)
     {
         int best = previous >= 0 && concealment && !units.CanDetectGroundTarget(position, previous) ? -1 : previous;
+        bool filtered = seeker >= 0 && units.HasTagTargeting(seeker);
+        int budget = 128;
         for (int mask = enemies; mask != 0; mask &= mask - 1)
         {
             int faction = BitOperations.TrailingZeroCount(mask);
+            if (filtered)
+            {
+                best = pursuitTrees[faction].FindFiltered(units, next, position, seeker, best, maximumSquared, ref budget);
+                if (budget == 0) break;
+                continue;
+            }
             int found = pursuitTrees[faction].FindNearest(units, next, position, best, PrunePursuitCells, concealment, maximumSquared);
             if (found >= 0) best = found;
         }

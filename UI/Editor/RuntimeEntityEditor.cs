@@ -51,6 +51,7 @@ public partial class RuntimeEntityEditor : Control
     private BenchmarkArena arena;
     private MeshInstance3D model, detectionRing, attackRing;
     private Label detectionLabel;
+    private HFlowContainer previewTags;
     private bool showDetection;
     private float detectionRadius, attackRadius;
     private Camera3D previewCamera;
@@ -100,6 +101,11 @@ public partial class RuntimeEntityEditor : Control
         columns.AddChild(previewPanel);
         var (preview, world) = CreateViewport();
         previewPanel.AddChild(preview);
+        previewTags = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        previewPanel.AddChild(previewTags);
+        foreach (var group in UnitTagPresentation.Groups)
+        foreach (var tag in group.Tags)
+            previewTags.AddChild(TacticalHudStyle.Label(tag.ToString(), 13, group.Colour));
         previewPanel.AddChild(MenuLayout.Label("Drag to rotate · Scroll to zoom", muted: true));
         var detection = new CheckButton { Text = "Radii" };
         previewPanel.AddChild(detection);
@@ -201,6 +207,7 @@ public partial class RuntimeEntityEditor : Control
         }
 
         model.Mesh = PreviewMesh(draft);
+        ShowPreviewTags(draft.Unit.Tags);
         detectionRing.Hide();
         attackRing.Hide();
         detectionLabel.Hide();
@@ -211,6 +218,7 @@ public partial class RuntimeEntityEditor : Control
     {
         if (selectedMesh == null || model.Mesh == selectedMesh) return;
         model.Mesh = selectedMesh;
+        ShowPreviewTags(current.Unit.Tags);
         detectionRing.Visible = detectionRadius > 0f;
         attackRing.Visible = attackRadius > 0f;
         detectionLabel.Show();
@@ -247,8 +255,27 @@ public partial class RuntimeEntityEditor : Control
         fields.AddChild(MenuLayout.Label("Credit Price (per unit)"));
         var price = Number(fields, draft.Unit.CreditPrice, 0, EntityCreditPricing.Maximum, 1);
         price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
+        fields.AddChild(MenuLayout.Label("Unit Tags"));
+        foreach (var group in UnitTagPresentation.Groups)
+        {
+            fields.AddChild(TacticalHudStyle.Label(group.Name, 13, group.Colour));
+            var choices = new HFlowContainer();
+            fields.AddChild(choices);
+            foreach (var tag in group.Tags)
+            {
+                var check = new CheckBox { Text = tag.ToString(), ButtonPressed = (current.Unit.Tags & tag) != 0 };
+                choices.AddChild(check);
+                check.Toggled += enabled =>
+                {
+                    draft.Unit.Tags = enabled ? draft.Unit.Tags | tag : draft.Unit.Tags & ~tag;
+                    ShowPreviewTags(draft.Unit.Tags);
+                    UpdateStatus();
+                };
+            }
+        }
         foreach (var field in EditableFields)
         {
+            if (field.Name == nameof(UnitDefinition.Tags)) continue;
             if (field.Name is nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice) || IsWreckField(field)) continue;
             bool dreadOnly = field.Name.StartsWith("Turret", StringComparison.Ordinal) || field.Name == nameof(UnitDefinition.HullLength) ||
                 field.Name == nameof(UnitDefinition.UseLegacyMiniguns);
@@ -463,10 +490,20 @@ public partial class RuntimeEntityEditor : Control
         ? AirSquadronVisuals.AircraftMesh(draft.Unit, UnitVisualConfig.Load())
         : FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(Factions.Blue));
 
+    private void ShowPreviewTags(UnitTags tags)
+    {
+        int index = 0;
+        foreach (var group in UnitTagPresentation.Groups)
+        foreach (var tag in group.Tags)
+            previewTags.GetChild<Label>(index++).Visible = (tags & tag) != 0;
+        previewTags.Visible = tags != UnitTags.None;
+    }
+
     private void RefreshPreview()
     {
         selectedMesh = PreviewMesh(current);
         model.Mesh = selectedMesh;
+        ShowPreviewTags(current.Unit.Tags);
         RefreshDetection();
     }
 

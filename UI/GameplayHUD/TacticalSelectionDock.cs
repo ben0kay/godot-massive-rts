@@ -14,7 +14,9 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
     private long previousStrength = -1;
     private int previousHealth = -1, previousVeterans = -1;
     private VBoxContainer groupDetail, weaponDetail;
-    private OptionButton targetPriority;
+    private OptionButton targetPriority, preferredTag;
+    private MenuButton excludedTags;
+    private const int MixedTag = int.MaxValue;
     private VBoxContainer priorityParent;
     private GridContainer composition;
     private readonly int[] typeCounts = new int[256], previousCounts = new int[256];
@@ -83,7 +85,8 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
         Hide();
     }
 
-    internal void AddTargetPriority(RuntimeUnitCatalog catalog, Action<byte> apply)
+    internal void AddTargetPriority(RuntimeUnitCatalog catalog, Action<byte> apply,
+        Action<UnitTags> prefer, Action<UnitTags, bool> exclude)
     {
         var row = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         priorityParent.AddChild(row);
@@ -95,6 +98,57 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
             int choice = targetPriority.GetItemId((int)index);
             if (choice != TargetPriorityPicker.Mixed) apply((byte)choice);
         };
+
+        row.AddChild(TacticalHudStyle.Label("Prioritize Tag", 11, TacticalHudStyle.Silver));
+        preferredTag = new OptionButton { FocusMode = FocusModeEnum.None };
+        preferredTag.AddItem("Any", 0);
+        preferredTag.AddItem("Mixed", MixedTag);
+        preferredTag.SetItemDisabled(preferredTag.GetItemIndex(MixedTag), true);
+        row.AddChild(preferredTag);
+        preferredTag.ItemSelected += index =>
+        {
+            int choice = preferredTag.GetItemId((int)index);
+            if (choice != MixedTag) prefer((UnitTags)choice);
+        };
+
+        excludedTags = new MenuButton { Text = "Exclude Tags", FocusMode = FocusModeEnum.None };
+        row.AddChild(excludedTags);
+        var menu = excludedTags.GetPopup();
+        menu.HideOnCheckableItemSelection = false;
+        foreach (var group in UnitTagPresentation.Groups)
+        foreach (var tag in group.Tags)
+        {
+            preferredTag.AddItem(tag.ToString(), (int)tag);
+            menu.AddCheckItem(tag.ToString(), (int)tag);
+        }
+        menu.AddSeparator(id: int.MaxValue);
+        menu.AddItem("Clear all", 0);
+        menu.IdPressed += id => exclude((UnitTags)id, id != 0 && !menu.IsItemChecked(menu.GetItemIndex((int)id)));
+    }
+
+    private void RefreshTagTargeting(UnitState units, HashSet<int> selected)
+    {
+        int preference = -1;
+        UnitTags all = (UnitTags)ushort.MaxValue, any = UnitTags.None;
+        foreach (int id in selected)
+        {
+            int current = (int)units.PreferredTag(id);
+            preference = preference < 0 || preference == current ? current : MixedTag;
+            UnitTags mask = units.ExcludedTags(id);
+            all &= mask;
+            any |= mask;
+        }
+        int selectedIndex = preferredTag.GetItemIndex(preference);
+        if (preferredTag.Selected != selectedIndex) preferredTag.Select(selectedIndex);
+        excludedTags.Text = any == UnitTags.None ? "Exclude Tags" : all != any ? "Exclude Tags · Mixed" : "Exclude Tags · Active";
+        var menu = excludedTags.GetPopup();
+        foreach (var group in UnitTagPresentation.Groups)
+        foreach (var tag in group.Tags)
+        {
+            int item = menu.GetItemIndex((int)tag);
+            menu.SetItemChecked(item, (all & tag) != 0);
+            menu.SetItemText(item, (any & tag) != 0 && (all & tag) == 0 ? $"{tag} (Mixed)" : tag.ToString());
+        }
     }
 
     internal void Refresh(UnitState units, HashSet<int> selected)
@@ -111,6 +165,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                 value = current;
             }
             TargetPriorityPicker.ShowValue(targetPriority, value);
+            RefreshTagTargeting(units, selected);
         }
         if (selected.Count > 1)
         {

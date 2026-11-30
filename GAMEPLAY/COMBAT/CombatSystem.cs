@@ -72,7 +72,7 @@ public static class CombatSystem
                     (units.Health[current] <= 0f || !units.CanDetectGroundTarget(units.Position[i], current) || units.Position[i].DistanceSquaredTo(units.Position[current]) > reach * reach ||
                      cover?.BlocksSight(units.Position[i], units.Position[current]) == true))
                     current = -1;
-                if ((current < 0 || units.TargetPriority(i) != 0) && RefreshLocal(i, current))
+                if ((current < 0 || (units.TargetPriority(i) != 0 || units.HasTagTargeting(i))) && RefreshLocal(i, current))
                 {
                     int found = grid.FindEnemy(units, i, grid.DetectionRadius(units, i, reach), config.QueryCandidateLimit, tick, cover,
                         minimumRange: attacker.MinimumFireRange);
@@ -99,7 +99,7 @@ public static class CombatSystem
                 if (refreshLocal)
                 {
                     int rank = rangedVariety && type.Ranged && type.MinimumFireRange == 0f ? RangedRank(i, battleSeed) : 1;
-                    if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled || units.TargetPriority(i) != 0)
+                    if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled || units.TargetPriority(i) != 0 || units.HasTagTargeting(i))
                     {
                         ObstacleField cover = StructureCombat.Sight(type, units, obstacles);
                         int found = grid.FindEnemy(units, i, radius, config.QueryCandidateLimit, tick, cover,

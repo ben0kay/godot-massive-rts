@@ -38,30 +38,37 @@ internal sealed class RoofWeaponState
         float minSquared = roof.Weapon.MinimumRange * roof.Weapon.MinimumRange;
         float maxSquared = range * range;
         byte faction = units.Faction[id];
+        bool filtered = units.HasTagTargeting(id);
         bool Eligible(int target, float limit) => target >= 0 && target != id && units.IsCombatant(target) &&
             units.Faction[target] != faction && !units.IsAirborne(target) &&
             pivot.DistanceSquaredTo(units.Position[target]) >= minSquared &&
             pivot.DistanceSquaredTo(units.Position[target]) <= limit &&
-            units.CanDetectGroundTarget(pivot, target);
+            units.CanDetectGroundTarget(pivot, target) && (!filtered || !units.RejectsTags(id, target));
 
         Vector3 AimPoint(int target) => units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
         bool Clear(Vector3 from, Vector3 to) => obstacles?.BlocksSight(from, to) != true &&
             units.Trenches?.BlocksFire(from, to) != true;
 
-        if (!Eligible(state.Target, maxSquared) || (state.SearchDelay <= 0f && !Clear(pivot, AimPoint(state.Target))))
+        if (!Eligible(state.Target, maxSquared) || (state.SearchDelay <= 0f && (filtered || !Clear(pivot, AimPoint(state.Target)))))
         {
             state.Target = -1;
             if (state.SearchDelay <= 0f)
             {
                 state.SearchDelay = .2f;
                 float nearest = maxSquared;
+                int bestRank = -1;
                 int budget = 32;
                 var candidates = grid.GetCandidates(pivot, range, faction);
                 while (budget-- > 0 && candidates.MoveNext())
                 {
                     int candidate = candidates.Current;
-                    if (!Eligible(candidate, nearest) || !Clear(pivot, AimPoint(candidate))) continue;
-                    nearest = pivot.DistanceSquaredTo(units.Position[candidate]);
+                    if (!Eligible(candidate, filtered ? maxSquared : nearest)) continue;
+                    int rank = filtered ? units.TagPriority(id, candidate) : 0;
+                    float distance = pivot.DistanceSquaredTo(units.Position[candidate]);
+                    if (rank < bestRank || (filtered && rank == bestRank && distance >= nearest) ||
+                        !Clear(pivot, AimPoint(candidate))) continue;
+                    bestRank = rank;
+                    nearest = distance;
                     state.Target = candidate;
                 }
             }
