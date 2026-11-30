@@ -14,6 +14,8 @@ internal sealed partial class LiveCommandOverlay : Node2D
     private readonly Func<(Vector2? Drag, LiveTacticalOrders.Route[] Routes, bool Running)> state;
     private static readonly Color Ink = new("96e2ff");
     private bool hadContent;
+    private readonly SelectedUnitRange selectedRange = new();
+    internal Func<float> SelectionSeparationGap { get; set; }
     private Vector3 pingPoint;
     private ulong pingTime;
     private bool hasPing;
@@ -51,6 +53,9 @@ internal sealed partial class LiveCommandOverlay : Node2D
     {
         var (drag, routes, running) = state();
         if (!running || units.LiveOrders == null) return;
+        if (selection.Count == 1)
+            foreach (int id in selection)
+                if (units.LiveOrders.Controls(id)) selectedRange.Draw(this, camera, units, id, SelectionSeparationGap?.Invoke() ?? config.SeparationGap);
         if (drag.HasValue)
         {
             var rect = new Rect2(drag.Value, GetViewport().GetMousePosition() - drag.Value).Abs();

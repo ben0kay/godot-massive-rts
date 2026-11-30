@@ -39,7 +39,7 @@ internal sealed class FortressWaves
     public double GridMs { get; private set; }
     public int OverlapPairs => NormalSeparation ? separation.OverlapPairs : 0;
     public int NeighbourBudgetHits => NormalSeparation ? separation.BudgetHits : 0;
-    private float SeparationGap => NormalSeparation ? combat.SeparationGap : 0f;
+    internal float SeparationGap => NormalSeparation ? combat.SeparationGap : 0f;
     private float SeparationPadding => NormalSeparation ? combat.SeparationMaxPushPerTick : 0f;
     private readonly int[] enemies;
     private int enemyCount, nextSpawn, tick;

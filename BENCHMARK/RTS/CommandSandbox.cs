@@ -585,6 +585,11 @@ public partial class CommandSandbox : Node3D
         summary.Sample(delta);
         hudClock += delta;
         selectionClock += delta;
+        if (overlay.Selection.Count == 1)
+        {
+            overlay.SelectionSeparationGap = waves?.SeparationGap ?? 0f;
+            overlay.QueueRedraw();
+        }
         if (selectionClock >= 0.08)
         {
             selectionClock = 0;

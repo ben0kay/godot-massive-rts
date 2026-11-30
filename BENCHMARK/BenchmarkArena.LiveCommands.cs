@@ -72,6 +72,8 @@ public partial class BenchmarkArena
             () => (liveDrag, livePreviewRoutes, campaignBattleRunning));
         tacticalHud.AddChild(liveOverlay);
         liveOverlay.Gesture = DrawLiveGesture;
+        liveOverlay.SelectionSeparationGap = () => (this.panel.Separation != SeparationMode.Off || this.panel.StrongEnemySeparation) && units.Alive > 1
+            ? Config.SeparationGap : 0f;
 
         void Add(LiveOrder order, string label, string hint)
         {

@@ -1059,3 +1059,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Deployment zones compile fix.** Store faction zones as typed Godot arrays to satisfy Variant serialization.
 
 - **2026-11-29 | Deployment zone painter.** Moved faction, split toggle and brush controls to the bottom Setup palette. Added rectangle paint and erase using the existing preview and undo pipeline.
+
+- 2026-11-29 — RANGE1 — Added single-selected ground-unit weapon radius fill/rim to the existing live tactical and Fortress Defense selection overlays, using current range modifiers and mounted weapon reach; no combat changes. Source review only; owner visual validation pending.

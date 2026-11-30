@@ -19,12 +19,15 @@ public partial class CommandOverlay : RectangleDimensions
     internal Vector2 Press, Pointer;
     internal Vector3 Front, Right, LineStart, LineEnd;
     internal int Columns;
+    internal float SelectionSeparationGap;
+    private readonly SelectedUnitRange selectedRange = new();
     private static readonly Color SelectionInk = new(0.35f, 0.8f, 1f, 0.9f);
     private static readonly Color GhostInk = new(0.65f, 0.85f, 1f, 0.55f);
 
     public override void _Draw()
     {
-        if (View == null) return;
+        if (View == null || Units == null) return;
+        if (Selection.Count == 1) selectedRange.Draw(this, View, Units, Selection[0], SelectionSeparationGap);
         foreach (int id in Selection)
             if (Units.Health[id] > 0) DrawFootprint(View, Units.Position[id], Radius(id), SelectionInk);
         if (Building?.Rally is Vector3 rally && !Building.Destroyed)
