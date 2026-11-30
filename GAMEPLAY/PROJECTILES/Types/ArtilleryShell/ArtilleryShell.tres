@@ -9,6 +9,7 @@ script = ExtResource("1")
 DomeImpactWeight = 1
 ObstacleFire = 1
 UseLaunchEffects = true
+UseFlightSmoke = true
 VisualMesh = ExtResource("2")
 VisualSizeMultiplier = 0.65
 Speed = 34.0

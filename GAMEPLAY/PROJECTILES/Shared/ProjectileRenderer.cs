@@ -63,6 +63,7 @@ public partial class ProjectileRenderer : Node3D
         if (catalog.HasLaunchEffects && visuals.UseProjectileLaunchEffects)
         {
             launchEffects = new ProjectileLaunchEffects(this, catalog, maximum);
+            if (catalog.HasFlightSmoke) projectiles.FlightSmokeEnded += launchEffects.OnFlightSmokeEnded;
         }
         if (visuals.UseMuzzleSmoke)
         {
@@ -123,6 +124,7 @@ public partial class ProjectileRenderer : Node3D
     internal void AdvanceEffects(float delta)
     {
         smoke?.Advance(delta);
+        launchEffects?.Advance(delta);
         prismBeams?.Advance(delta);
         shellCasings?.Advance(delta);
     }
@@ -136,6 +138,7 @@ public partial class ProjectileRenderer : Node3D
         }
         if (beamSource != null)
         {
+            if (launchEffects != null) beamSource.FlightSmokeEnded -= launchEffects.OnFlightSmokeEnded;
             beamSource.PrismBeamFired -= OnPrismBeam;
             beamSource.ShellCasingRequested -= OnShellCasing;
         }

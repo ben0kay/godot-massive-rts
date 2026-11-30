@@ -1016,3 +1016,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | PERF1 / PERF2 | Source implemented.** Staggered Auto Attack searches at 0.3/0.5 simulation seconds and cached blocked ground-unit obstacle sight for 0.2 seconds. Added live Benchmark controls and counters and an FPS readout to the tactical battle HUD. Build and in-game performance validation pending.
 
 - **2026-11-29 | Cosmetic wreck shading | Source implemented.** Added sun- and moon-facing facet shading and deeper steel recesses for cosmetic unit wrecks using the shared baked material. Documented the approach in the visual authoring guide. In-game visual validation pending.
+
+- 2026-11-29 — PROJ-SMOKE1: Extended shared grey ballistic smoke wakes for Twin Rocket, Light Artillery and Broadside, with projectile-size-dependent width and a bounded fading wake after removal; existing coloured tracers retained. Source implemented; awaiting owner visual/FPS validation.

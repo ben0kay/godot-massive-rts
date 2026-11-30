@@ -25,6 +25,8 @@ public sealed class ProjectileSystem
     public int Dropped { get; private set; }
     public bool Dirty { get; set; }
     internal event System.Action<Vector3, int> ShotLaunched;
+    internal event System.Action<Vector3, Color, int> FlightSmokeEnded;
+    internal const float FlightSmokeSeconds = 1.15f;
     internal event System.Action<Vector3, Vector3, float> ShellCasingRequested;
     internal void EmitShellCasing(Vector3 port, Vector3 outward, float scale) =>
         ShellCasingRequested?.Invoke(port, outward, scale);
@@ -549,6 +551,21 @@ public sealed class ProjectileSystem
 
     private void Remove(int index)
     {
+        // The last confirmed pose is behind elapsed by up to one simulation step.
+        // Recover its age from horizontal travel so the fading wake never extends before launch.
+        if (FlightSmokeEnded != null && catalog.UsesFlightSmoke(Type[index]))
+        {
+            Vector2 path = ObstacleField.Xz(displacement[index]);
+            float age = elapsed[index];
+            if (path.LengthSquared() > .00001f)
+                age = Mathf.Clamp(ObstacleField.Xz(Position[index] - origin[index]).Dot(path) / path.LengthSquared(), 0f, 1f) * duration[index];
+            float fraction = Mathf.Min(age, FlightSmokeSeconds) / duration[index];
+            if (fraction > .0001f)
+            {
+                Vector3 backward = -Direction[index] * fraction;
+                FlightSmokeEnded.Invoke(Position[index], new Color(backward.X, backward.Y, backward.Z, 4f * arc[index] * fraction * fraction), Type[index]);
+            }
+        }
         int last = --Count;
         if (deflected != null)
         {

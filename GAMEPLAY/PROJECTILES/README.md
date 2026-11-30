@@ -78,3 +78,7 @@ TankShell.tres reuses the existing BroadsideWarhead.obj faceted steel, bronze-no
 ## Ground impact visuals
 
 Explosive definitions can opt into an impact fire and cosmetic crater through Entity Editor. The Broadside Artillery Tower uses `BroadsideWarhead.tres` for both effects. Tower and unit projectiles can share a mesh while each definition carries its own impact options. A successful ground or structure explosion uses the resolved contact. Dome interceptions and projectile expiry use their existing paths. See the [battlefield fire guide](../../VISUALS/FEEDBACK/FIRE/README.md).
+
+## PROJ-SMOKE1 — Long grey flight trails
+
+Twin Rocket, Light Artillery shell and Broadside warhead opt into a separate soft grey billowing wake alongside their existing faction-colored launch ribbon. The wake follows up to 1.15 seconds of the ballistic curve, expands from 0.85 to about 3.6 times the scaled transverse projectile diameter, and fades for 0.85 seconds after removal. One shared active batch (512 maximum) and one lingering batch (256 maximum) bound the visual cost; excess smoke is omitted. Existing launch-effect master toggle controls the wake, and `UseFlightSmoke` opts individual projectile resources in. Railgun is a sustained beam, not a travelling shell; tank, ordinary bolts, and guided AA are unchanged. Visual-only; no damage, trajectory or targeting changes.

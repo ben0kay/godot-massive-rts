@@ -46,6 +46,8 @@ public sealed class ProjectileCatalog
 
     internal bool HasFlightSmoke => flightSmoke.Contains(true);
     internal bool UsesFlightSmoke(int index) => flightSmoke[index];
+    // Local -Z is forward; the transverse diameter includes mount and resource scaling.
+    internal float FlightSmokeDiameter(int index) => Mathf.Clamp(Mathf.Max(domeTracerSizes[index].X, domeTracerSizes[index].Y), .04f, 2f);
 
     internal ProjectileImpactVisuals ImpactVisuals(int index) => impactVisuals[index];
 
