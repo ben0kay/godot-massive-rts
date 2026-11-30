@@ -56,6 +56,7 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly Label cameraRotationValue = new() { Text = "45° (original diagonal)" };
 	public bool SmoothMotion { get => smoothMotion.ButtonPressed; internal set => smoothMotion.ButtonPressed = value; }
 	internal BattlefieldWeather Weather { get; init; }
+	internal System.Func<ForestCover> GetForest { get; init; }
 
 	private readonly OptionButton separationChoice = new();
 	private readonly HSlider hardOverlap = new()
@@ -428,6 +429,7 @@ public partial class BenchmarkPanel : CanvasLayer
 			AddButton(paintControls, "Load deployment", () => LoadRequested?.Invoke());
 		}
 		var renderingControls = Section(column, "Rendering", false, out _);
+		AddForestRenderingControls(renderingControls, GetForest);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
 		var lightingControls = Section(renderingControls, "Lighting", true, out _);
@@ -508,7 +510,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		performanceToggle = new CheckButton { Text = "Performance details (F4)", ButtonPressed = true };
 		performanceToggle.Toggled += _ => UpdatePanelVisibility();
 		display.AddChild(performanceToggle);
-		display.AddChild(Hint("WASD / arrows: pan  •  Wheel: zoom\nSpace: pause  •  F1: both panels  •  F2: left only\nF4: performance details"));
+		display.AddChild(Hint("WASD / arrows: pan  •  Wheel: zoom\nSpace: pause  •  F1: both panels  •  F2: left only\nF4: performance details  •  Shift+F4: copy performance details"));
 
 		var actions = new HBoxContainer();
 		shell.AddChild(actions);
@@ -627,6 +629,36 @@ public partial class BenchmarkPanel : CanvasLayer
 
 	// =========================================================
 	// Left sections have colored headers and an inset body; right diagnostics stay unchanged.
+	// =========================================================
+	internal static void AddForestRenderingControls(VBoxContainer parent, System.Func<ForestCover> getForest)
+	{
+		var section = Section(parent, "Forest Rendering", false, out _);
+		var strategy = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+		foreach (var mode in System.Enum.GetValues<ForestBatchStrategy>())
+			strategy.AddItem(ForestBatchSettings.Label(mode), (int)mode);
+		strategy.Select((int)ForestBatchSettings.Current);
+		section.AddChild(strategy);
+		var status = Hint("");
+		section.AddChild(status);
+		void Refresh()
+		{
+			strategy.Select((int)ForestBatchSettings.Current);
+			status.Text = getForest?.Invoke()?.RenderStats.TrimEnd() ?? "No forest on this battlefield.";
+		}
+		section.VisibilityChanged += () =>
+		{
+			if (section.IsVisibleInTree()) Refresh();
+		};
+		strategy.ItemSelected += index =>
+		{
+			var mode = (ForestBatchStrategy)strategy.GetItemId((int)index);
+			ForestBatchSettings.Current = mode;
+			getForest?.Invoke()?.SetBatchStrategy(mode);
+			Refresh();
+		};
+		Refresh();
+	}
+
 	internal static VBoxContainer Section(VBoxContainer parent, string title, bool open, out Button header, bool alignRight = false)
 	{
 		var button = new Button
@@ -718,7 +750,10 @@ public partial class BenchmarkPanel : CanvasLayer
 		}
 		else if (key.PhysicalKeycode == Key.F4)
 		{
-			performanceToggle.ButtonPressed = !performanceToggle.ButtonPressed;
+			if (key.ShiftPressed)
+				DisplayServer.ClipboardSet(string.Join("\n\n", CpuMetrics.Text, ObstacleMetrics.Text, EngineMetrics.Text));
+			else
+				performanceToggle.ButtonPressed = !performanceToggle.ButtonPressed;
 			GetViewport().SetInputAsHandled();
 		}
 		if (key.PhysicalKeycode == Key.Space) PauseRequested?.Invoke();

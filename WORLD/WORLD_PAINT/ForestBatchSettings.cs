@@ -1,0 +1,49 @@
+// Configures spatial forest rendering and the session's debug override.
+using Godot;
+
+namespace MassiveRts;
+
+internal enum ForestBatchStrategy { Automatic, MapWide, Chunk128, Chunk64, Chunk32 }
+
+public partial class ForestBatchSettings : Resource
+{
+    [Export] public bool EnableAdaptiveForestBatching { get; set; } = true;
+    [Export(PropertyHint.Range, "0,1000000,1")] public int MapWideTreeLimit { get; set; } = 1000;
+    [Export(PropertyHint.Range, "0,1000000,1")] public int LargeChunkTreeLimit { get; set; } = 5000;
+    [Export(PropertyHint.Range, "0,1000000,1")] public int MediumChunkTreeLimit { get; set; } = 15000;
+
+    private static ForestBatchSettings settings;
+    internal static ForestBatchStrategy Current { get; set; }
+
+    internal static string Label(ForestBatchStrategy strategy) => strategy switch
+    {
+        ForestBatchStrategy.MapWide => "Single map-wide batch",
+        ForestBatchStrategy.Chunk128 => "128×128 chunks",
+        ForestBatchStrategy.Chunk64 => "64×64 chunks",
+        ForestBatchStrategy.Chunk32 => "32×32 chunks",
+        _ => "Automatic"
+    };
+
+    // =========================================================
+    // Automatic thresholds are inclusive. A debug override explicitly selects the comparison mode.
+    internal static int ChunkSize(ForestBatchStrategy strategy, int count)
+    {
+        if (count == 0) return 0;
+        if (strategy != ForestBatchStrategy.Automatic)
+            return strategy switch
+            {
+                ForestBatchStrategy.Chunk128 => 128,
+                ForestBatchStrategy.Chunk64 => 64,
+                ForestBatchStrategy.Chunk32 => 32,
+                _ => 0
+            };
+
+        settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new();
+        int mapWide = System.Math.Max(0, settings.MapWideTreeLimit);
+        int large = System.Math.Max(mapWide, settings.LargeChunkTreeLimit);
+        int medium = System.Math.Max(large, settings.MediumChunkTreeLimit);
+        if (!settings.EnableAdaptiveForestBatching || count <= mapWide) return 0;
+        if (count <= large) return 128;
+        return count <= medium ? 64 : 32;
+    }
+}

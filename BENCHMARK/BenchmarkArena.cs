@@ -169,6 +169,7 @@ public partial class BenchmarkArena : Node3D
         panel = new BenchmarkPanel
         {
             Weather = weather,
+            GetForest = () => autoBattlerForest,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
@@ -1331,7 +1332,7 @@ public partial class BenchmarkArena : Node3D
         string forestStats = units?.ForestCrushing is { } forest
             ? $"Forest · {forest.Pending:N0} queued · {forest.Cleared:N0} cleared · {forest.Falling:N0} falling · {forest.Fallen:N0} fallen · {forest.Refreshes:N0} refreshes\n"
             : "";
-        panel.CpuMetrics.Text = shieldStats + forestStats +
+        panel.CpuMetrics.Text = shieldStats + (autoBattlerForest?.RenderStats ?? "") + forestStats +
             $"Simulation rate  {achievedRate:F1} / {1f / Config.TickSeconds:F0} Hz\nSimulation / tick  {costPerTick}\nWorst tick  {worstTickMs:F2} ms\nSeparation / tick  {separationPerTick}\n" +
             $"Ticks / frame  {measuredTicks / divisor:F2} · peak {maxTicksInFrame}\nSkipped ticks  {skippedSteps:N0}\n\n" +
             $"CPU time / rendered frame (ms)\nSimulation  {simulationMs / divisor:F3}\nMovement  {movementMs / divisor:F3}\n" +

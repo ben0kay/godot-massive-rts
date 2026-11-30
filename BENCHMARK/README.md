@@ -253,3 +253,7 @@ The default generated battle uses **Mixed roster** in Ranged mode. Each side sta
 ## Elevation combat comparison
 
 Under **Live combat**, toggle **Elevation combat modifiers** to compare otherwise identical battles. It defaults to on. In-flight direct shots keep the damage stored when fired. The **Elevation combat** group on `BenchmarkConfig` exposes the default toggle, uphill penalty, downhill bonus and height thresholds. Uphill and downhill movement use their existing settings.
+
+### Forest rendering comparisons
+
+Use **Rendering → Forest Rendering** in Benchmark or **DEBUG → Rendering & Effects → Forest Rendering** in editor Test Clash. Choose Automatic, the map-wide baseline, or fixed 128-, 64- or 32-unit chunks. Keep the same forest and camera position for comparisons. The performance details show generated and live trees, forest cell counts, the requested strategy, effective chunk size, populated groups, allocated tree batches and rebuild time. **Shift+F4** copies the latest performance details to the clipboard. Allocated batches are reported independently of engine draw calls.

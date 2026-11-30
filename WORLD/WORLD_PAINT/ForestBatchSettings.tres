@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ForestBatchSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://WORLD/WORLD_PAINT/ForestBatchSettings.cs" id="1"]
+
+[resource]
+script = ExtResource("1")
+EnableAdaptiveForestBatching = true
+MapWideTreeLimit = 1000
+LargeChunkTreeLimit = 5000
+MediumChunkTreeLimit = 15000

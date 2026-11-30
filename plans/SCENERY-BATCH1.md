@@ -2,7 +2,7 @@
 
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
-**Status:** Planned — execute only when the owner requests implementation.  
+**Status:** Source implemented — awaiting owner visual and performance validation.  
 **Priority:** Rendering performance on large battlefields.
 
 ## 1. Objective

@@ -71,3 +71,9 @@ Actual ground movement sweeps the unit footprint across local cells. Crush conta
 Cleared cells lose their forest penalties and concealment. Floor chunks and minimap pixels refresh in batches. Dense changes also refresh exit data and regenerate the exact remaining dense movement and sight rectangles. Route graphs are deferred to existing route requests. When remaining dense collision becomes highly fragmented, the graph samples a bounded subset of dense obstacle corners while collision and sight keep the exact coverage. Existing terrain and other obstacles retain their own rules.
 
 The shared code runs in tactical battles, editor battle playtests and Fortress Defense. A fresh battle restores authored forest. Benchmark CPU diagnostics show pending and cleared cells, current falling and fallen trees, and refresh counts.
+
+### Adaptive forest batching (SCENERY-BATCH1)
+
+The shared forest renderer counts generated trees, including four per dense cell, on forest rebuild. Automatic uses one map-wide group through 1,000 trees, 128-unit chunks through 5,000, 64-unit chunks through 15,000 and 32-unit chunks above that. Only populated groups allocate trunk, crown and shadow MultiMeshes. A forest contained in one chunk uses one map-wide group. Godot culls groups using bounds that include elevation, sway, falling trees and ground shadows.
+
+Tune the thresholds and the default-on `EnableAdaptiveForestBatching` switch in `ForestBatchSettings.tres` before loading the map. Automatic with the switch off uses map-wide tree batches. The **Forest Rendering** debug selector provides a session-only override and remaps the current render instances once, retaining crushed trees, falling poses and canopy effects. Large forests reuse the existing floor chunks, which sample the whole forest for matching edges. Debug tree comparisons leave the floor layout fixed.

@@ -1135,3 +1135,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Procedural rocks: Added seeded small-rock noise and gapped large-outcrop fringe controls within existing paint/navigation limits, grouped generator controls into collapsible sections, and enlarged the responsive dialog and preview. Source reviewed; Godot UI and generation validation pending.
 
 - 2026-11-30 — WEATHER6 — Added optional world-space lightning bolts, localized additive illumination and distant flash, shared debug controls and manual strikes; no gameplay changes or dependency on other weather milestones. Source review only; Godot build/shader and owner visual/FPS validation pending.
+
+- 2026-11-30 — SCENERY-BATCH1: Added automatic forest MultiMesh chunking, live render-only debug overrides and forest stats in performance captures. Godot visual and FPS validation pending.

@@ -10,7 +10,7 @@ internal sealed class ForestCover
     private const float PineWidthScale = 1.11f, PineHeightScale = 1.5f;
     // Maximum canopy spill beyond a painted cell with the current width and jitter bounds.
     private const float CanopyEdgeMargin = 0.20f;
-    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint);
+    private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint, float Ground, Vector2I Cell);
     private const int TreesPerDenseCell = 4;
     private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
     private readonly List<Tree> treeInstances = new();
@@ -60,7 +60,28 @@ internal sealed class ForestCover
     }
     private Rect2I visibilityBounds;
     private HashSet<int> faded = new(), nearby = new();
-    private readonly MultiMesh trunks, crowns, shadows;
+    private sealed class TreeBatch
+    {
+        internal MultiMeshInstance3D Trunks, Crowns, Shadows;
+        internal int Count;
+        internal int NextSlot;
+        internal Aabb Bounds;
+    }
+
+    private readonly record struct TreeSlot(TreeBatch Batch, int Index);
+    private readonly Mesh trunkMesh, crownMesh, shadowMesh;
+    private Dictionary<Vector2I, TreeBatch> batches = new();
+    private readonly List<TreeSlot> slots = new();
+    private ForestBatchStrategy strategy;
+    private int chunkSize, liveTrees;
+    private double rebuildMilliseconds;
+
+    internal string RenderStats =>
+        $"Forest rendering · {ForestBatchSettings.Label(strategy)} · " +
+        (chunkSize == 0 ? "map-wide" : $"{chunkSize}×{chunkSize}") +
+        $" · {batches.Count:N0} groups · {batches.Count * 3:N0} allocated tree batches\n" +
+        $"Trees · {treeInstances.Count:N0} generated · {liveTrees:N0} live · " +
+        $"{trees.Count - dense.Count:N0} regular cells · {dense.Count:N0} dense cells · {rebuildMilliseconds:F2} ms rebuild\n";
     private readonly MeshInstance3D groundCover;
     private float timeUntilRefresh;
     private static readonly Color LeafGreen = new("#9cb85e"), LeafGold = new("#d2bd69");
@@ -87,10 +108,10 @@ internal sealed class ForestCover
             return material;
         }
 
-        trunks = Batch(parent, new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.18f, Height = 1f,
-            RadialSegments = 6, Rings = 0, Material = Material(new Color("#523322")) });
-        crowns = Batch(parent, PineCrown(Material(new Color("#3b683d"), foliage: true)), customData: true);
-        shadows = Batch(parent, GroundShadowMeshes.Pine());
+        trunkMesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.18f, Height = 1f,
+            RadialSegments = 6, Rings = 0, Material = Material(new Color("#523322")) };
+        crownMesh = PineCrown(Material(new Color("#3b683d"), foliage: true));
+        shadowMesh = GroundShadowMeshes.Pine();
 
         groundCover = new MeshInstance3D
         {
@@ -101,10 +122,13 @@ internal sealed class ForestCover
         parent.AddChild(groundCover);
     }
 
-    // Keep the native render objects attached for the map's lifetime.
+    // Rebuild only when authored forest data changes or a fresh battlefield loads.
     internal void Rebuild(HashSet<Vector2I> cells, HashSet<Vector2I> denseCells, TerrainHeightField surface, int gridEdge, HashSet<Vector2I> blocked)
     {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
         ResetMotion();
+        ReleaseBatches(batches);
+        slots.Clear();
         if (floorChunks != null)
         {
             foreach (var chunk in floorChunks.Values)
@@ -126,17 +150,20 @@ internal sealed class ForestCover
         faded.Clear();
         nearby.Clear();
         timeUntilRefresh = 0f;
-        groundCover.Mesh = ForestFloor.Build(cells, surface);
         int treeCount = cells.Count + dense.Count * (TreesPerDenseCell - 1);
-        if (treeCount > trunks.InstanceCount)
-        {
-            int capacity = System.Math.Max(treeCount, trunks.InstanceCount * 2);
-            trunks.InstanceCount = crowns.InstanceCount = shadows.InstanceCount = capacity;
-        }
-        trunks.VisibleInstanceCount = crowns.VisibleInstanceCount = shadows.VisibleInstanceCount = treeCount;
-        if (cells.Count == 0)
+        liveTrees = treeCount;
+        strategy = ForestBatchSettings.Current;
+        chunkSize = ForestBatchSettings.ChunkSize(strategy, treeCount);
+        CountBatches(cells);
+        CreateBatches();
+        if (ForestBatchSettings.ChunkSize(ForestBatchStrategy.Automatic, treeCount) > 0)
+            PrepareCrushableFloor();
+        else
+            groundCover.Mesh = ForestFloor.Build(cells, surface);
+        if (treeCount == 0)
         {
             visibilityBounds = default;
+            FinishRebuild(start);
             return;
         }
         float cellSize = WorldPaint.CellSize;
@@ -160,6 +187,7 @@ internal sealed class ForestCover
             }
         }
         visibilityBounds = new Rect2I(min - Vector2I.One, max - min + Vector2I.One * 3);
+        FinishRebuild(start);
 
         Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
         {
@@ -194,21 +222,27 @@ internal sealed class ForestCover
                 Basis.Identity.Scaled(new Vector3(width, crownHeight, width * narrow));
             float radius = CrownRadius * width;
             float ground = Ground(center);
-            trunks.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
+            var slot = AllocateSlot(Key(cell), center, ground);
+            slots.Add(slot);
+            int local = slot.Index;
+            var trunks = slot.Batch.Trunks.Multimesh;
+            var crowns = slot.Batch.Crowns.Multimesh;
+            var shadows = slot.Batch.Shadows.Multimesh;
+            trunks.SetInstanceTransform(local, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
                 new Vector3(center.X, ground + height * 0.5f, center.Y)));
-            crowns.SetInstanceTransform(index, new Transform3D(crownBasis,
+            crowns.SetInstanceTransform(local, new Transform3D(crownBasis,
                 new Vector3(center.X, ground + height + 0.25f * heightScale, center.Y)));
             Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * heightScale);
             Vector2 along = cast.Normalized();
             var shadowBasis = new Basis(new Vector3(along.X, 0f, along.Y) * (cast.Length() + radius * 0.55f),
                 Vector3.Up, new Vector3(-along.Y, 0f, along.X) * radius);
-            shadows.SetInstanceTransform(index, new Transform3D(shadowBasis,
+            shadows.SetInstanceTransform(local, new Transform3D(shadowBasis,
                 OnGround(center) - Vector3.Up * 0.025f));
-            shadows.SetInstanceColor(index, Colors.White);
-            trunks.SetInstanceColor(index, Colors.White);
-            crowns.SetInstanceColor(index, crownTint);
-            crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
-            return new Tree(index++, center, radius * radius, crownTint);
+            shadows.SetInstanceColor(local, Colors.White);
+            trunks.SetInstanceColor(local, Colors.White);
+            crowns.SetInstanceColor(local, crownTint);
+            crowns.SetInstanceCustomData(local, new Color(0, 0, 0, 0));
+            return new Tree(index++, center, radius * radius, crownTint, ground, cell);
         }
     }
 
@@ -217,6 +251,7 @@ internal sealed class ForestCover
 
     internal void PrepareCrushableFloor()
     {
+        if (floorChunks != null) return;
         floorChunks = new();
         dirtyFloorChunks = new();
         foreach (var cell in activeCells)
@@ -267,6 +302,7 @@ internal sealed class ForestCover
     {
         if (!trees.Remove(cell, out var cluster)) return false;
         activeCells.Remove(cell);
+        liveTrees -= cluster.Count;
         var key = FloorChunk(cell);
         floorChunks[key].Cells.Remove(cell);
         dirtyFloorChunks.Add(key);
@@ -283,19 +319,19 @@ internal sealed class ForestCover
             for (int slot = swaying.Count - 1; slot >= 0; slot--)
                 if (swaying[slot].Tree == index) swaying.RemoveAt(slot);
             faded.Remove(index);
-            crowns.SetInstanceCustomData(index, new Color(0, 0, 0, 0));
-            HideTree(shadows, index);
+            Crowns(index).SetInstanceCustomData(slots[index].Index, new Color(0, 0, 0, 0));
+            HideTree(Shadows(index), slots[index].Index);
             if (falling.Count >= limit)
             {
-                HideTree(trunks, index);
-                HideTree(crowns, index);
+                HideTree(Trunks(index), slots[index].Index);
+                HideTree(Crowns(index), slots[index].Index);
                 continue;
             }
-            var trunk = trunks.GetInstanceTransform(index);
-            var crown = crowns.GetInstanceTransform(index);
+            var trunk = Trunks(index).GetInstanceTransform(slots[index].Index);
+            var crown = Crowns(index).GetInstanceTransform(slots[index].Index);
             var foot = trunk.Origin - trunk.Basis.Y * .5f;
-            trunks.SetInstanceColor(index, Colors.White);
-            crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
+            Trunks(index).SetInstanceColor(slots[index].Index, Colors.White);
+            Crowns(index).SetInstanceColor(slots[index].Index, treeInstances[index].CrownTint);
             falling.Add(new FallingTree(index, trunk, crown, foot, axis, duration, now + i * .055f));
             if (i == 0) DropLeaves(crown.Origin);
         }
@@ -305,8 +341,8 @@ internal sealed class ForestCover
     internal void DrawFall(in FallingTree tree, float progress)
     {
         var rotation = new Basis(tree.Axis, progress * progress * Mathf.Pi * .46f);
-        trunks.SetInstanceTransform(tree.Index, Rotate(tree.Trunk, tree.Base, rotation));
-        crowns.SetInstanceTransform(tree.Index, Rotate(tree.Crown, tree.Base, rotation));
+        Trunks(tree.Index).SetInstanceTransform(slots[tree.Index].Index, Rotate(tree.Trunk, tree.Base, rotation));
+        Crowns(tree.Index).SetInstanceTransform(slots[tree.Index].Index, Rotate(tree.Crown, tree.Base, rotation));
     }
 
     private static Transform3D Rotate(Transform3D original, Vector3 pivot, Basis rotation) =>
@@ -314,8 +350,8 @@ internal sealed class ForestCover
 
     internal void HideFallen(int index)
     {
-        HideTree(trunks, index);
-        HideTree(crowns, index);
+        HideTree(Trunks(index), slots[index].Index);
+        HideTree(Crowns(index), slots[index].Index);
     }
 
     private static void HideTree(MultiMesh batch, int index) =>
@@ -369,13 +405,144 @@ internal sealed class ForestCover
         return surface.Commit();
     }
 
-    private static MultiMesh Batch(Node3D parent, Mesh mesh, bool customData = false)
+    // =========================================================
+    // The same stable tree index resolves to the correct batch before and after a debug switch.
+    private MultiMesh Trunks(int index) => slots[index].Batch.Trunks.Multimesh;
+    private MultiMesh Crowns(int index) => slots[index].Batch.Crowns.Multimesh;
+    private MultiMesh Shadows(int index) => slots[index].Batch.Shadows.Multimesh;
+
+    private Vector2I Key(Vector2I cell) => chunkSize == 0 ? Vector2I.Zero : new(
+        Mathf.FloorToInt(cell.X * WorldPaint.CellSize / chunkSize),
+        Mathf.FloorToInt(cell.Y * WorldPaint.CellSize / chunkSize));
+
+    private void CountBatches(HashSet<Vector2I> cells)
+    {
+        foreach (var cell in cells)
+            CountBatch(Key(cell), dense.Contains(cell) ? TreesPerDenseCell : 1);
+        CollapseSingleBatch();
+    }
+
+    private void CollapseSingleBatch()
+    {
+        if (batches.Count == 1 && chunkSize != 0)
+        {
+            var single = System.Linq.Enumerable.Single(batches.Values);
+            batches.Clear();
+            batches.Add(Vector2I.Zero, single);
+            chunkSize = 0;
+        }
+    }
+
+    private void CountBatch(Vector2I key, int count)
+    {
+        if (!batches.TryGetValue(key, out var batch))
+        {
+            batch = new TreeBatch();
+            batches.Add(key, batch);
+        }
+        batch.Count += count;
+    }
+
+    private void CreateBatches()
+    {
+        foreach (var batch in batches.Values)
+        {
+            batch.Trunks = CreateBatch(parent, trunkMesh);
+            batch.Crowns = CreateBatch(parent, crownMesh, customData: true);
+            batch.Shadows = CreateBatch(parent, shadowMesh);
+            batch.Trunks.Multimesh.InstanceCount = batch.Crowns.Multimesh.InstanceCount =
+                batch.Shadows.Multimesh.InstanceCount = batch.Count;
+        }
+    }
+
+    private TreeSlot AllocateSlot(Vector2I key, Vector2 center, float ground)
+    {
+        var batch = batches[key];
+        // A four-unit envelope covers the tallest pine rotating around its foot,
+        // shader sway, and the full ground-shadow silhouette.
+        var bounds = new Aabb(new Vector3(center.X - 4f, ground - 4f, center.Y - 4f), Vector3.One * 8f);
+        int index = batch.NextSlot++;
+        batch.Bounds = index == 0 ? bounds : batch.Bounds.Merge(bounds);
+        return new TreeSlot(batch, index);
+    }
+
+    private void FinishRebuild(long start)
+    {
+        foreach (var batch in batches.Values)
+            batch.Trunks.Multimesh.CustomAabb = batch.Crowns.Multimesh.CustomAabb =
+                batch.Shadows.Multimesh.CustomAabb = batch.Bounds;
+        rebuildMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    private void ReleaseBatches(Dictionary<Vector2I, TreeBatch> oldBatches)
+    {
+        foreach (var batch in oldBatches.Values)
+        {
+            Release(batch.Trunks);
+            Release(batch.Crowns);
+            Release(batch.Shadows);
+        }
+        oldBatches.Clear();
+
+        void Release(MultiMeshInstance3D view)
+        {
+            parent.RemoveChild(view);
+            view.QueueFree();
+        }
+    }
+
+    // =========================================================
+    // Debug changes move render slots only. Falling trees and faded canopies keep their current state.
+    internal void SetBatchStrategy(ForestBatchStrategy requested)
+    {
+        if (strategy == requested) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        strategy = requested;
+        int requestedChunkSize = ForestBatchSettings.ChunkSize(strategy, treeInstances.Count);
+        int previousChunkSize = chunkSize;
+        if (previousChunkSize == requestedChunkSize) return;
+        chunkSize = requestedChunkSize;
+        var previous = batches;
+        batches = new();
+        foreach (var tree in treeInstances)
+            CountBatch(Key(tree.Cell), 1);
+        CollapseSingleBatch();
+        if (chunkSize == previousChunkSize)
+        {
+            batches = previous;
+            return;
+        }
+        CreateBatches();
+        foreach (var tree in treeInstances)
+        {
+            var old = slots[tree.Index];
+            var slot = AllocateSlot(Key(tree.Cell), tree.Center, tree.Ground);
+            Copy(old.Batch.Trunks, slot.Batch.Trunks, old.Index, slot.Index);
+            Copy(old.Batch.Crowns, slot.Batch.Crowns, old.Index, slot.Index);
+            Copy(old.Batch.Shadows, slot.Batch.Shadows, old.Index, slot.Index);
+            slots[tree.Index] = slot;
+        }
+        FinishRebuild(start);
+        ReleaseBatches(previous);
+
+        static void Copy(MultiMeshInstance3D source, MultiMeshInstance3D destination, int oldIndex, int newIndex)
+        {
+            var from = source.Multimesh;
+            var to = destination.Multimesh;
+            to.SetInstanceTransform(newIndex, from.GetInstanceTransform(oldIndex));
+            to.SetInstanceColor(newIndex, from.GetInstanceColor(oldIndex));
+            if (to.UseCustomData) to.SetInstanceCustomData(newIndex, from.GetInstanceCustomData(oldIndex));
+        }
+    }
+
+    private static MultiMeshInstance3D CreateBatch(Node3D parent, Mesh mesh, bool customData = false)
     {
         var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true, UseCustomData = customData, Mesh = mesh };
-        parent.AddChild(new MultiMeshInstance3D { Multimesh = batch,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        return batch;
+        var view = new MultiMeshInstance3D { Multimesh = batch,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        parent.AddChild(view);
+        return view;
     }
 
     internal bool Contains(Vector3 position) => trees.ContainsKey(Cell(position));
@@ -394,7 +561,7 @@ internal sealed class ForestCover
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled
             };
-            leaves = Batch(parent, new QuadMesh { Size = new Vector2(0.13f, 0.07f), Material = material });
+            leaves = CreateBatch(parent, new QuadMesh { Size = new Vector2(0.13f, 0.07f), Material = material }).Multimesh;
             leaves.InstanceCount = LeafCapacity;
             leaves.VisibleInstanceCount = 0;
         }
@@ -436,7 +603,7 @@ internal sealed class ForestCover
 
     private void ResetMotion()
     {
-        foreach (var entry in swaying) crowns.SetInstanceCustomData(entry.Tree, new Color(0, 0, 0, 0));
+        foreach (var entry in swaying) Crowns(entry.Tree).SetInstanceCustomData(slots[entry.Tree].Index, new Color(0, 0, 0, 0));
         swaying.Clear();
         movingTrees.Clear();
         fallingLeaves.Clear();
@@ -449,8 +616,8 @@ internal sealed class ForestCover
         ResetMotion();
         foreach (int index in faded)
         {
-            trunks.SetInstanceColor(index, Colors.White);
-            crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
+            Trunks(index).SetInstanceColor(slots[index].Index, Colors.White);
+            Crowns(index).SetInstanceColor(slots[index].Index, treeInstances[index].CrownTint);
         }
         faded.Clear();
         timeUntilRefresh = 0f;
@@ -471,7 +638,7 @@ internal sealed class ForestCover
         {
             var entry = swaying[i];
             entry.Strength = Mathf.Max(0f, entry.Strength - 0.16f);
-            crowns.SetInstanceCustomData(entry.Tree, new Color(entry.Direction.X * 0.5f + 0.5f,
+            Crowns(entry.Tree).SetInstanceCustomData(slots[entry.Tree].Index, new Color(entry.Direction.X * 0.5f + 0.5f,
                 entry.Direction.Y * 0.5f + 0.5f, entry.Strength, 0));
             if (entry.Strength == 0f) swaying.RemoveAt(i);
             else swaying[i] = entry;
@@ -526,7 +693,7 @@ internal sealed class ForestCover
                     var entry = (tree.Index, normal, 1f);
                     if (!existing) swaying.Add(entry);
                     else swaying[slot] = entry;
-                    crowns.SetInstanceCustomData(tree.Index, new Color(normal.X * 0.5f + 0.5f, normal.Y * 0.5f + 0.5f, 1f, 0));
+                    Crowns(tree.Index).SetInstanceCustomData(slots[tree.Index].Index, new Color(normal.X * 0.5f + 0.5f, normal.Y * 0.5f + 0.5f, 1f, 0));
                 }
             }
             if (nearby.Contains(tree.Index)) return;
@@ -536,15 +703,15 @@ internal sealed class ForestCover
         foreach (int index in faded)
             if (!nearby.Contains(index))
             {
-                trunks.SetInstanceColor(index, Colors.White);
-                crowns.SetInstanceColor(index, treeInstances[index].CrownTint);
+                Trunks(index).SetInstanceColor(slots[index].Index, Colors.White);
+                Crowns(index).SetInstanceColor(slots[index].Index, treeInstances[index].CrownTint);
             }
         foreach (int index in nearby)
             if (!faded.Contains(index))
             {
-                trunks.SetInstanceColor(index, Tint(0.48f));
+                Trunks(index).SetInstanceColor(slots[index].Index, Tint(0.48f));
                 var tint = treeInstances[index].CrownTint;
-                crowns.SetInstanceColor(index, new Color(tint.R, tint.G, tint.B, 0.35f));
+                Crowns(index).SetInstanceColor(slots[index].Index, new Color(tint.R, tint.G, tint.B, 0.35f));
             }
         (faded, nearby) = (nearby, faded);
     }
