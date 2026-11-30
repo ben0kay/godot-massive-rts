@@ -618,7 +618,7 @@ public partial class LevelBriefing : Control
         _ => "Eliminate enemy soldiers and defenses."
     };
 
-    private void AddForces(Control details, CommandSandbox map)
+    private void AddForces(Container details, CommandSandbox map)
     {
         var groups = AuthoredGroundGroups(map);
         long Count(CommandUnitPlacement.Team team) => groups.Where(group => group.Faction == team).Sum(group => (long)group.SoldierCount);
