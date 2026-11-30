@@ -1103,3 +1103,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UNIT-TAGS1. Added persistent ground and aircraft unit tags, colour-coded Entity Editor previews, and live tag preferences and exclusions for selected ground units. Seeded Light Tank only. Source implemented, awaiting owner validation.
 
 - 2026-11-30 — Tank Destroyer deals 70% bonus weapon damage to ground units tagged Tank. Shared tagged-target modifiers apply per victim on direct and splash hits. Source implemented, awaiting owner validation.
+
+- 2026-11-30 — Set shared cloud and fog defaults to owner screenshot values; both master effects remain disabled, river mist remains enabled, and Clear/Reset Environment restores the new tuning. Rain unchanged. Source reviewed; runtime validation pending.

@@ -27,8 +27,8 @@ internal sealed class BattlefieldWeather
 
     internal readonly record struct RainSettings(bool Enabled, float Intensity, float Length, float Speed,
         float Opacity, float WindInfluence, float Wetness);
-    private static readonly FogSettings StartingFog = new(false, .45f, 2f, .25f, true);
-    private static readonly CloudSettings StartingClouds = new(false, .45f, .25f, 120f, .65f, 3f, 45f, .20f, 42);
+    private static readonly FogSettings StartingFog = new(false, .03f, 2.2f, .24f, true);
+    private static readonly CloudSettings StartingClouds = new(false, .26f, .70f, 44f, .65f, 4.1f, 45f, .31f, 42);
     private static readonly RainSettings StartingRain = new(false, .35f, 14f, 1f, .35f, .35f, 0f);
     internal RainSettings Rain { get; private set; } = StartingRain;
     internal WeatherPreset Preset { get; private set; } = WeatherPreset.Clear;
