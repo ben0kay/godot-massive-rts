@@ -17,9 +17,15 @@ Read [Unit Implementation Standard](UNIT_IMPLEMENTATION_STANDARD.md) and [Factio
 
 These swatches describe the intended visual hierarchy, not guaranteed screen colors. Existing shared lighting, baked face brightness and color-space conversion affect the result. Both faction paints and emissive trim derive from the shared faction palette (Blue, Red, Green, Yellow and custom factions); neutral finishes remain neutral.
 
+## Vehicle color balance
+
+Tanks and other armored military vehicles should lean slightly toward neutral gunmetal, exposed steel and charcoal rather than predominantly faction-painted hulls. As an initial art-direction heuristic, aim for roughly 50–60% neutral finishes, 35–45% primary/secondary faction paint and about 5% restrained emissive trim. These are flexible visual targets, not measured surface coverage or shader weights. Keep prominent faction plates visible from above and the sides at normal isometric zoom. Infantry and other faction-dominant units retain their existing direction; do not recolor the roster without approval.
+
+The Light Tank now has a neutral main hull and long track skirts, retaining its faction-painted front armor, forward skirt panels, turret roof and trim. The Tank Destroyer has a neutral lower armor hull while retaining the primary and secondary faction-colored casemate, skirt panels and small illuminated accents. Its six-finish palette remains intact; Light Tank retains its existing material classes.
+
 ## VISUALPASS1 — Tank Destroyer
 
-- Apply the six finishes only to the existing `tank_destroyer` mesh: primary hull, darker upper deck and selected skirt plates, charcoal tracks/vents, gunmetal chassis and barrel, exposed steel collars and existing emissive strips.
+- Apply the six finishes only to the existing `tank_destroyer` mesh: primary casemate, darker upper deck and selected skirt plates, charcoal tracks/vents, gunmetal chassis and barrel, exposed steel collars and existing emissive strips.
 - Broaden the low fixed casemate and hull shoulders, flatten the upper silhouette, and retain the long narrow-traverse cannon. Preserve the existing track centers and grounding, authored footprint, muzzle, traverse/recoil tags and gameplay definition.
 - Use the existing cached single-surface mesh and MultiMesh batches. The unit UV material code uses fractional offsets .125 for charcoal or secondary paint and .25 for exposed steel, inside existing material bands. Existing integer masks and animation tags remain unchanged. No additional instance data or material per vehicle.
 - Shared lit/unlit, preview and reinforcement shaders consume the same armor classification. Preserve white damage flashes, fractures and the standard charcoal wreck finish.

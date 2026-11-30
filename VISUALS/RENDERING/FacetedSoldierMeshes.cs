@@ -774,13 +774,13 @@ public static class FacetedSoldierMeshes
                 armorMask: true, turretPart: part);
 
         Plate(0f,-.22f,.04f,.80f,.44f,.85f,Steel(.81f),arrow);
-        Plate(0f,.025f,-.025f,.76f,.27f,.86f,Paint(.94f),arrow);
+        Plate(0f,.025f,-.025f,.76f,.27f,.86f,Steel(.94f),arrow);
         Plate(0f,.16f,-.39f,.46f,.11f,.39f,Paint(1f),arrow);
         Plate(0f,.17f,.10f,.40f,.10f,.35f,Steel(.62f),arrow);
         for (int side = -1; side <= 1; side += 2)
         {
             Plate(side*.74f,-.315f,.025f,.25f,.37f,.95f,Steel(.39f),pod);
-            Plate(side*.74f,-.075f,.07f,.25f,.14f,.86f,Paint(.91f),pod);
+            Plate(side*.74f,-.075f,.07f,.25f,.14f,.86f,Steel(.91f),pod);
             Plate(side*.74f,.01f,-.37f,.23f,.10f,.34f,Paint(.98f),pod);
             Plate(side*.74f,.01f,.51f,.20f,.10f,.25f,Steel(.84f),pod);
             Block(new Vector3(side*.53f*x,.13f*height,-.65f*z),
@@ -839,7 +839,7 @@ public static class FacetedSoldierMeshes
 
         // Wider, low casemate with broad shoulders; track centers and ground contact stay fixed.
         Plate(0,-.23f,.02f,.92f,.42f,.94f,Steel(.92f),hull);
-        Plate(0,.015f,0,.89f,.24f,.93f,Paint(.98f),hull);
+        Plate(0,.015f,0,.89f,.24f,.93f,Steel(.94f),hull);
         Plate(0,.155f,-.13f,.79f,.25f,.78f,Paint(.98f),roof);
         Plate(0,.295f,-.10f,.67f,.09f,.60f,Paint(.96f),roof,variant: .125f);
         Plate(0,.355f,.07f,.34f,.06f,.29f,Steel(.91f),roof);

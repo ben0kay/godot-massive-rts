@@ -6,16 +6,17 @@
 
 ## 1. Shared art direction and faction identity
 
-Build original, futuristic low-poly military machines with readable hard-surface geometry for the orthographic isometric camera. The accepted Broadside is the primary reference; Railgun is the compact precision-weapon interpretation. Aim for a premium geometric model, not a photorealistic prop. Soldiers remain simpler and the battlefield must stay readable with thousands of them. Mobile units must be visibly more faction-colored than static buildings; the first Light Artillery pass was too metallic and the owner requested more faction paint.
+Build original, futuristic low-poly military machines with readable hard-surface geometry for the orthographic isometric camera. The accepted Broadside is the primary reference; Railgun is the compact precision-weapon interpretation. Aim for a premium geometric model, not a photorealistic prop. Soldiers remain simpler and the battlefield must stay readable with thousands of them. Mobile units should retain more readily visible faction identity than static buildings; tanks and armored military vehicles should lean toward a slightly metal-dominant finish. The first Light Artillery pass was too metallic and the owner requested more faction paint for that unit.
 
 ### Color hierarchy
 
 | Asset category | Neutral gunmetal | Faction paint | Emissive trim |
 | --- | ---: | ---: | ---: |
 | Defenses and faction buildings | ~70% | ~25% | ~5% |
-| Detailed mobile units | ~35% | ~60% | ~5% |
+| Detailed mobile units (non-armored-vehicle baseline) | ~35% | ~60% | ~5% |
+| Tanks and armored military vehicles | ~50–60% | ~35–45% | ~5% |
 
-These are approximate visual composition targets, not measured surface-area quotas or shader blending ratios. Aim for faction color dominance on mobile units, including at normal battle zoom. Small infantry can be almost entirely faction-colored and need little or no metal or emission. Larger mobile machines may use more metal where the role needs it, but should still read as mobile units rather than buildings. Unowned terrain and scenery follow the separate battlefield visual plan, not this faction color split.
+These are approximate visual composition targets, not measured surface-area quotas or shader blending ratios. Aim for faction color dominance on infantry and appropriate non-armored units. Small infantry can be almost entirely faction-colored and need little or no metal or emission. Tanks and armored vehicles should instead show slightly more neutral metal than faction paint, with broad, readable faction accents visible at normal battle zoom. See [Unit Visual](../GAMEPLAY/UNITS/UNIT_VISUAL.md) for vehicle palette guidance. Unowned terrain and scenery follow the separate battlefield visual plan, not this faction color split.
 
 Use the shared palette from `GAMEPLAY/SIMULATION/FACTIONS/DefaultFactionCatalog.tres` through `Factions.Color` / `ArmyRenderer.FactionColor`. Current factions include Blue, Red, Green and Yellow. Never hardcode a color per mesh or assume only two factions; authored factions must work with the same geometry/materials.
 
@@ -94,7 +95,7 @@ A dome visual represents the emitter's horizontal range, not a physical force fi
 
 ### Art and silhouette
 
-- Lead with faction-colored hulls, large plates or the original geometric body. Use dark steel as a secondary material for gun tubes, exposed mechanisms, seams, undercarriages and selected armor frames.
+- Lead with faction-colored hulls, large plates or the original geometric body for infantry and appropriate non-armored units. For tanks and armored military vehicles, use neutral steel for more of the chassis and armor while retaining conspicuous faction-painted plates and restrained emissive trim. Preserve role-specific silhouettes and faction readability.
 - Keep infantry shapes recognizable at normal gameplay zoom: circle, square, triangle, diamond, etc. Do not add machinery to every small soldier or turn every silhouette into a tank. Detail should increase selectively with size/role, not indiscriminately.
 - Light Artillery is the first two-tone unit experiment and the current reference for compact mobile hardware: faction-painted chevron hull, colored shoulder armor and barrel receiver, dark barrel and mount, restrained emissive strips. The first charcoal-heavy version was intentionally revised to be more faction-colored. Retain its lightweight appearance and raised single gun; do not give it the Broadside's heavy stationary silhouette.
 - Twin Rocket Launcher retains its wide angular fork, deep open center and two fixed prong-mounted launchers. Its faction-colored upper hull with tapered tips, swept shoulders and a deep visual notch, dark underframe, compact rear deck and tapered recessed muzzle collars distinguish it from Light Artillery. The enhanced render-only outline must not alter the compiled collision outline. Preserve authored `MountedRocket.LocalPose` and `MountedRocket.Muzzle` for both shots; no crossbar may close the notch.

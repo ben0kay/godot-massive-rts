@@ -315,3 +315,5 @@ Tank Destroyer barrel tuning: the cannon reaches forward to local muzzle Z = -3.
 ### VISUALPASS1 — Tank Destroyer palette and silhouette
 
 See [Unit Visual](UNIT_VISUAL.md). The Tank Destroyer alone uses the expanded six-finish armor palette and a wider, flatter fixed casemate. Existing muzzle, mount, gameplay dimensions and combat behavior remain unchanged. Existing integer armor masks on other units are preserved. Owner visual and FPS validation pending.
+
+Vehicle color balance refinement: Light Tank main hull and long track skirts, and Tank Destroyer lower armor hull, now use neutral gunmetal instead of faction paint. Existing faction accents and the Tank Destroyer's six finishes remain; geometry, gameplay and other units are unchanged. See [Unit Visual](UNIT_VISUAL.md).
