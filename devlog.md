@@ -1057,3 +1057,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-11-29 | Multi-faction deployment zones | Source implemented.** Added faction-selectable zone painting and a map toggle that suspends the split and requires painted ground deployment zones. Preserved legacy map defaults. Build and in-game validation pending.
 
 - **2026-11-29 | Deployment zones compile fix.** Store faction zones as typed Godot arrays to satisfy Variant serialization.
+
+- **2026-11-29 | Deployment zone painter.** Moved faction, split toggle and brush controls to the bottom Setup palette. Added rectangle paint and erase using the existing preview and undo pipeline.

@@ -107,38 +107,6 @@ public partial class LevelEditor
             GetViewport().SetInputAsHandled();
     }
 
-    private void DeploymentZoneTools()
-    {
-        var rules = map.AutoBattlerRules;
-        var toggle = new CheckBox { Text = "Multi-faction deployment", ButtonPressed = rules.MultiFactionDeployment };
-        context.AddChild(toggle);
-        toggle.Toggled += enabled =>
-        {
-            EndPaint();
-            SetValue(rules.MultiFactionDeployment, enabled, value => rules.MultiFactionDeployment = value);
-            UpdateTool();
-        };
-        if (!rules.MultiFactionDeployment)
-        {
-            Heading(context, "Paint the Blue deployment zone within the split.", 15);
-            return;
-        }
-
-        var picker = new OptionButton();
-        foreach (byte faction in Factions.DisplayOrder)
-        {
-            picker.AddItem(Factions.Name(faction), faction);
-            if (faction == zoneFaction) picker.Select(picker.ItemCount - 1);
-        }
-        picker.ItemSelected += index =>
-        {
-            EndPaint();
-            zoneFaction = (byte)picker.GetItemId((int)index);
-        };
-        context.AddChild(picker);
-        Heading(context, "Paint a deployment zone for each faction you use.", 15);
-    }
-
     private void DeploymentLineTools()
     {
         var rules = map.AutoBattlerRules;

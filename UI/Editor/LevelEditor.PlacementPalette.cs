@@ -15,7 +15,11 @@ public partial class LevelEditor
     private byte SoldierPaintFaction => mode.IsAutoBattler
         ? (editingReserve ? Factions.Red : enemyPaintFaction)
         : (red ? Factions.Red : Factions.Blue);
-    private OptionButton factionPicker;
+    private OptionButton factionPicker, zoneFactionPicker;
+    private HBoxContainer zonePaintBar;
+    private CheckButton multiFactionToggle;
+    private SpinBox zoneBrushRadius;
+    private bool zoneRectangle;
     private readonly List<UnitPlacementBar.UnitSilhouette> groundFactionIcons = new();
     private Button offenseCitadel;
     private readonly List<Button> aircraftCards = new();
@@ -165,6 +169,7 @@ public partial class LevelEditor
                 new[] { Tool.Deployment, Tool.DeploymentLine, Tool.Camera }),
             simulation
         };
+        BuildZonePaintBar(picker);
         ShowPalettePage(0);
 
         Control BuildDefenses()
@@ -224,7 +229,70 @@ public partial class LevelEditor
         paletteTabs[page].ButtonPressed = true;
         editorBrushControls.Visible = page == 0;
         RefreshFactionPicker();
+        RefreshZonePaintBar();
         for (int i = 0; i < palettePages.Length; i++) palettePages[i].Visible = i == page;
+    }
+
+    private void BuildZonePaintBar(VBoxContainer parent)
+    {
+        zonePaintBar = new HBoxContainer();
+        parent.AddChild(zonePaintBar);
+        multiFactionToggle = new CheckButton { Text = "Multi-faction deployment" };
+        zonePaintBar.AddChild(multiFactionToggle);
+        multiFactionToggle.Toggled += enabled =>
+        {
+            EndPaint();
+            var rules = map.AutoBattlerRules;
+            SetValue(rules.MultiFactionDeployment, enabled, value =>
+            {
+                rules.MultiFactionDeployment = value;
+                RefreshZonePaintBar();
+            });
+        };
+
+        zoneFactionPicker = new OptionButton { TooltipText = "Faction whose deployment zone will be painted" };
+        foreach (byte faction in Factions.DisplayOrder)
+        {
+            zoneFactionPicker.AddItem(Factions.Name(faction), faction);
+            if (faction == zoneFaction) zoneFactionPicker.Select(zoneFactionPicker.ItemCount - 1);
+        }
+        zoneFactionPicker.ItemSelected += index =>
+        {
+            EndPaint();
+            zoneFaction = (byte)zoneFactionPicker.GetItemId((int)index);
+        };
+        zonePaintBar.AddChild(zoneFactionPicker);
+
+        var modes = new ButtonGroup();
+        AddMode("Brush", false);
+        AddMode("Rectangle", true);
+        zoneBrushRadius = new SpinBox { MinValue = 1, MaxValue = 14, Value = brushRadius, Prefix = "Radius", Suffix = "cells" };
+        zoneBrushRadius.ValueChanged += value => brushRadius = (int)value;
+        zonePaintBar.AddChild(zoneBrushRadius);
+
+        void AddMode(string text, bool rectangle)
+        {
+            var button = Button(zonePaintBar, text, () =>
+            {
+                EndPaint();
+                zoneRectangle = rectangle;
+                RefreshZonePaintBar();
+            });
+            button.ToggleMode = true;
+            button.ButtonGroup = modes;
+            button.SetPressedNoSignal(rectangle == zoneRectangle);
+        }
+    }
+
+    private void RefreshZonePaintBar()
+    {
+        if (zonePaintBar == null) return;
+        var rules = map?.AutoBattlerRules;
+        zonePaintBar.Visible = rules != null && paletteTabs[4].ButtonPressed && tool == Tool.Deployment;
+        multiFactionToggle.SetPressedNoSignal(rules?.MultiFactionDeployment == true);
+        zoneFactionPicker.Visible = rules?.MultiFactionDeployment == true;
+        zoneBrushRadius.Visible = !zoneRectangle;
+        zoneBrushRadius.SetValueNoSignal(brushRadius);
     }
 
     private void RefreshFactionPicker()
