@@ -418,9 +418,11 @@ public sealed class ProjectileSystem
                             float before = units.Health[victim];
                             Vector3 ricochetSize = rings != null ? catalog.RicochetSize(Type[i]) : Vector3.Zero;
                             float shieldBefore = ricochetSize != Vector3.Zero ? units.Shields?.Amount(victim) ?? 0f : 0f;
-                            if (catalog.DomeWeight(Type[i]) == ProjectileWeight.Heavy)
-                                units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment), source: firingTowers?[i]);
-                            else units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), attacker: (attackers?[i] ?? 0) - 1, source: firingTowers?[i]);
+                            var weight = catalog.DomeWeight(Type[i]);
+                            if (weight == ProjectileWeight.Heavy)
+                                units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), heavyStrength: 1f, attacker: (attackers?[i] ?? 0) - 1, deathImpulse: FlatDeathImpulse(segment), source: firingTowers?[i], skipTierOneWreck: true);
+                            else units.WeaponHit(victim, damage[i], damageTypes[i], weaponExtras?[i] ?? default, direction: ObstacleField.Xz(segment), attacker: (attackers?[i] ?? 0) - 1, source: firingTowers?[i],
+                                skipTierOneWreck: weight != ProjectileWeight.Light);
                             if (rings != null)
                             {
                                 Vector3 contact = Position[i] + segment * Mathf.Clamp(contactFraction, 0f, 1f);
@@ -489,6 +491,7 @@ public sealed class ProjectileSystem
         int kills = AreaDamage.Radial(units, grid, sourceFaction[index], impact, flight.ExplosionRadius,
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
+            skipTierOneWreck: catalog.DomeWeight(Type[index]) != ProjectileWeight.Light,
             trajectory: segment, directVictim: directVictim, attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         Vector3 burstOrigin = impact;
@@ -545,6 +548,7 @@ public sealed class ProjectileSystem
             damage[index], flight.ExplosionEdgeFraction, movementPadding, damageType: damageTypes[index],
             protectedDomeCenter: dome.Center, protectedDomeRadius: dome.Radius,
             heavyProjectile: catalog.DomeWeight(Type[index]) == ProjectileWeight.Heavy,
+            skipTierOneWreck: catalog.DomeWeight(Type[index]) != ProjectileWeight.Light,
             trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index]);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         if (catalog.ImpactVisuals(Type[index]).ShowExplosion)

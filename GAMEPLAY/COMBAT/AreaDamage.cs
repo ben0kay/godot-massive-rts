@@ -67,7 +67,7 @@ public static class AreaDamage
     internal static int Radial(UnitState units, SpatialGrid grid, int sourceFaction, Vector3 impact,
         float radius, float damage, float edgeDamageFraction, float movementPadding, ObstacleField cover = null, int damageType = 0, bool melee = false,
         Vector3? protectedDomeCenter = null, float protectedDomeRadius = 0f,
-        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null)
+        bool heavyProjectile = false, Vector3 trajectory = default, int directVictim = -1, int attacker = -1, WeaponHitExtras extras = default, StructureHealth source = null, bool skipTierOneWreck = false)
     {
         if (!float.IsFinite(radius) || radius <= 0f || (damage <= 0f && !extras.HasContactPayload)) return 0;
         int kills = 0;
@@ -98,7 +98,7 @@ public static class AreaDamage
             float scale = Mathf.Lerp(1f, edge, fraction);
             float amount = damage * scale;
             if (!heavyProjectile)
-                units.WeaponHit(id, amount, damageType, extras, scale, melee, direction: ObstacleField.Xz(offset), attacker: attacker, source: source);
+                units.WeaponHit(id, amount, damageType, extras, scale, melee, direction: ObstacleField.Xz(offset), attacker: attacker, source: source, skipTierOneWreck: skipTierOneWreck);
             else
             {
                 Vector2 away = ObstacleField.Xz(offset);
@@ -107,7 +107,7 @@ public static class AreaDamage
                 Vector2 impulse = direct ? flatImpact : direction.Normalized() *
                     Mathf.Lerp(.18f, .60f, flatImpact.Length()) * Mathf.Lerp(1f, .35f, fraction);
                 units.WeaponHit(id, amount, damageType, extras, scale, melee, direction,
-                    direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse, source);
+                    direct ? 1f : (feedback?.SplashStrength ?? 0f) * (1f - fraction), attacker, impulse, source, skipTierOneWreck);
             }
             if (units.Health[id] <= 0f) kills++;
         }

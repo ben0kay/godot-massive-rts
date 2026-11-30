@@ -126,7 +126,7 @@ public sealed class UnitState
         float scale = 1f, StructureHealth source = null)
     {
         float before = target.Health;
-        target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType);
+        target.Damage(primary, type, extras.Secondary * scale, extras.SecondaryType, skipTierOneWreck: skipTierOneWreck);
         if (target.Destroyed || extras.Effects == null) return;
         weaponEffects ??= new DamageOverTimeTargets();
         foreach (var effect in extras.Effects)
@@ -137,11 +137,11 @@ public sealed class UnitState
 
     internal void WeaponHit(int target, float primary, int type, in WeaponHitExtras extras, float scale = 1f,
         bool melee = false, Vector2 direction = default, float heavyStrength = 0f, int attacker = -1,
-        Vector2 deathImpulse = default, StructureHealth source = null)
+        Vector2 deathImpulse = default, StructureHealth source = null, bool skipTierOneWreck = false)
     {
         if (!extras.Enabled)
         {
-            Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse);
+            Damage(target, primary, type, melee, direction, heavyStrength, attacker, deathImpulse, skipTierOneWreck: skipTierOneWreck);
             return;
         }
         if ((uint)target >= (uint)Count || !IsCombatant(target)) return;
@@ -465,7 +465,7 @@ public sealed class UnitState
     }
 
     public void Damage(int id, float damage, int damageType = 0, bool melee = false, Vector2 heavyDirection = default, float heavyStrength = 0f, int attacker = -1, Vector2 deathImpulse = default,
-        float secondaryDamage = 0f, int secondaryType = 0, bool creditInactiveAttacker = false)
+        float secondaryDamage = 0f, int secondaryType = 0, bool creditInactiveAttacker = false, bool skipTierOneWreck = false)
     {
         if (id < 0 || id >= Count || !IsCombatant(id)) return;
         float previous = Health[id];
@@ -496,7 +496,7 @@ public sealed class UnitState
         if (Health[id] == 0)
         {
             CreditKill(attacker, id, creditInactiveAttacker);
-            RecordDeath(id, deathImpulse);
+            RecordDeath(id, deathImpulse, skipTierOneWreck);
         }
         else if (Health[id] < previous)
         {
@@ -516,7 +516,7 @@ public sealed class UnitState
 
     internal BattleCasualties CasualtyRecorder { get; set; }
 
-    private void RecordDeath(int id, Vector2 deathImpulse = default)
+    private void RecordDeath(int id, Vector2 deathImpulse = default, bool skipTierOneWreck = false)
     {
         CasualtyRecorder?.Record(Faction[id], Position[id]);
         BattleBadgeIds.Remove(id);
@@ -539,7 +539,7 @@ public sealed class UnitState
             SetPrismCharge(id, 0f);
         }
         bool wreck = Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) == true;
-        bool cosmeticWreck = !wreck && Wrecks?.TryAddCosmetic(Position[id], Type[id], Facing[id]) == true;
+        bool cosmeticWreck = !wreck && !(skipTierOneWreck && Catalog[Type[id]].SizeTier <= 1f) && Wrecks?.TryAddCosmetic(Position[id], Type[id], Facing[id]) == true;
         if (!wreck || deathImpulse != Vector2.Zero)
             DeathFeedback?.Emit(Position[id], Type[id], Faction[id], Facing[id], Catalog[Type[id]], Grounding?.Field,
                 deathImpulse, allowFragments: !wreck && !cosmeticWreck);
