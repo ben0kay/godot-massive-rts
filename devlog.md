@@ -1119,3 +1119,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — PROJ-COLLISION1. Added configurable height-aware ground projectile sweeps with legacy sphere comparison. Source implemented, awaiting owner validation.
 
 - 2026-11-30 — DMG-NUM1: Added bounded close-zoom projectile health damage indicators with live Benchmark/Test debug toggle, explicit direct and splash reporting, and no melee/DOT reporting. Source reviewed; Godot build and owner visual/FPS checks pending.
+
+- 2026-11-30 — Prism Lance: reduced SizeMultiplier from 1.6 to 1.36 (15% linear reduction), scaling shared mesh and collision footprint. Tier, range, damage, rating and other authored stats unchanged. Source reviewed; owner visual/gameplay validation pending.
