@@ -25,7 +25,8 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private readonly Control missionReport;
     private readonly Label missionOutcome, missionSummary, missionDetail, missionError;
     private readonly VBoxContainer missionPerformers;
-    private readonly VBoxContainer missionOverview;
+    private readonly VBoxContainer missionOverview, missionMetrics, missionUnitBreakdown;
+    private readonly ScrollContainer missionOverviewScroll;
     private readonly MissionBattlefieldView missionBattlefield;
     private readonly Button battlefieldTab, overviewTab;
     private readonly Action refreshReserve;
@@ -52,17 +53,19 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         string leaveText = skirmish ? "Back to Skirmishes" : "Headquarters";
         body.AddChild(UIButtonFactory.Create(leaveText, leave));
 
-        if (!skirmish || battlefieldReport)
+        // All tactical results share the same frame, even without a casualty map.
         {
             missionReport = new ColorRect { Color = new Color(0.02f, 0.04f, 0.07f, .78f), Visible = false };
             AddChild(missionReport);
             missionReport.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            var reportCenter = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            missionReport.AddChild(reportCenter);
-            reportCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            var reportBody = TacticalHudStyle.Panel(reportCenter, TacticalHudStyle.Silver);
-            reportBody.CustomMinimumSize = new Vector2(440, 0);
-            reportBody.AddThemeConstantOverride("separation", 9);
+            var reportFrame = new MarginContainer
+            {
+                AnchorLeft = .10f, AnchorRight = .90f, AnchorTop = .055f, AnchorBottom = .945f,
+                MouseFilter = Control.MouseFilterEnum.Stop
+            };
+            missionReport.AddChild(reportFrame);
+            var reportBody = TacticalHudStyle.Panel(reportFrame, TacticalHudStyle.Silver);
+            reportBody.AddThemeConstantOverride("separation", 12);
             reportBody.AddChild(TacticalHudStyle.Label(title, 15, TacticalHudStyle.Silver));
             missionOutcome = TacticalHudStyle.Label("", 36, TacticalHudStyle.Text);
             reportBody.AddChild(missionOutcome);
@@ -72,19 +75,42 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
                 reportBody.AddChild(tabs);
                 overviewTab = TacticalHudStyle.Button("Overview", "Battle summary and top performers", () => SelectReportTab(false));
                 battlefieldTab = TacticalHudStyle.Button("Battlefield", "Casualty distribution", () => SelectReportTab(true));
+                overviewTab.CustomMinimumSize = battlefieldTab.CustomMinimumSize = new Vector2(150, 32);
                 tabs.AddChild(overviewTab);
                 tabs.AddChild(battlefieldTab);
             }
-            missionOverview = new VBoxContainer();
-            reportBody.AddChild(missionOverview);
-            missionSummary = TacticalHudStyle.Label("", 15, TacticalHudStyle.Text);
-            missionOverview.AddChild(missionSummary);
-            missionDetail = TacticalHudStyle.Label("", 13, TacticalHudStyle.Silver);
-            missionOverview.AddChild(missionDetail);
-            missionPerformers = TacticalHudStyle.Panel(missionOverview, Factions.Color(Factions.Blue));
+            missionSummary = TacticalHudStyle.Label("", 18, TacticalHudStyle.Text);
+            missionSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            reportBody.AddChild(missionSummary);
+            missionOverviewScroll = new ScrollContainer
+            {
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+            };
+            reportBody.AddChild(missionOverviewScroll);
+            missionOverview = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            missionOverview.AddThemeConstantOverride("separation", 12);
+            missionOverviewScroll.AddChild(missionOverview);
+            missionMetrics = new VBoxContainer();
+            missionOverview.AddChild(missionMetrics);
+            var reportColumns = new HBoxContainer();
+            reportColumns.AddThemeConstantOverride("separation", 12);
+            missionOverview.AddChild(reportColumns);
+            var forces = TacticalHudStyle.Panel(reportColumns, TacticalHudStyle.Silver);
+            forces.GetParent<Control>().SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            forces.AddThemeConstantOverride("separation", 8);
+            forces.AddChild(TacticalHudStyle.Label("FORCE STATUS", 14, TacticalHudStyle.Silver));
+            missionDetail = TacticalHudStyle.Label("", 16, TacticalHudStyle.Text);
+            missionDetail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            forces.AddChild(missionDetail);
+            missionPerformers = TacticalHudStyle.Panel(reportColumns, Factions.Color(Factions.Blue));
+            missionPerformers.GetParent<Control>().SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            missionPerformers.GetParent<Control>().SizeFlagsStretchRatio = 1.3f;
+            missionPerformers.AddThemeConstantOverride("separation", 5);
+            missionUnitBreakdown = TacticalHudStyle.Panel(missionOverview, TacticalHudStyle.Silver);
             if (battlefieldReport)
             {
-                missionBattlefield = new MissionBattlefieldView();
+                missionBattlefield = new MissionBattlefieldView { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
                 reportBody.AddChild(missionBattlefield);
                 missionBattlefield.Hide();
             }
@@ -399,19 +425,22 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
 
     // =========================================================
     internal void ShowMissionReport(string outcome, string reason, int seconds, int blueLosses, int enemyLosses,
-        string detail, IReadOnlyList<(string Name, int Kills)> performers, BattleCasualties.Report battlefield)
+        string detail, IReadOnlyList<(string Name, int Kills)> performers,
+        IReadOnlyList<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown, BattleCasualties.Report battlefield)
     {
         bool victory = outcome == "Victory";
         missionOutcome.Text = outcome;
         missionOutcome.AddThemeColorOverride("font_color", Factions.Color(victory ? Factions.Blue : Factions.Red).Lightened(.35f));
         missionSummary.Text = reason;
-        missionDetail.Text = $"Battle time {seconds / 60:00}:{seconds % 60:00}   ·   Casualties  Blue {blueLosses:N0} / Enemies {enemyLosses:N0}\n{detail}";
+        missionDetail.Text = detail;
+        PopulateReportMetrics(seconds, blueLosses, enemyLosses);
+        PopulateUnitBreakdown(unitBreakdown);
         foreach (Node child in missionPerformers.GetChildren())
         {
             missionPerformers.RemoveChild(child);
             child.QueueFree();
         }
-        missionPerformers.AddChild(TacticalHudStyle.Label("TOP BLUE PERFORMERS", 12, TacticalHudStyle.Silver));
+        missionPerformers.AddChild(TacticalHudStyle.Label("TOP BLUE PERFORMERS", 14, TacticalHudStyle.Silver));
         if (performers.Count == 0)
             missionPerformers.AddChild(TacticalHudStyle.Label("No individual kills recorded.", 14, TacticalHudStyle.Text));
         for (int i = 0; i < performers.Count; i++)
@@ -441,9 +470,69 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Report(null);
     }
 
+    // =========================================================
+    // Populate once from the completed battle snapshot.
+    private static void ClearReportChildren(Node parent)
+    {
+        foreach (Node child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
+    private void PopulateReportMetrics(int seconds, int blueLosses, int enemyLosses)
+    {
+        ClearReportChildren(missionMetrics);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+        missionMetrics.AddChild(row);
+        AddMetric("BATTLE TIME", $"{seconds / 60:00}:{seconds % 60:00}", TacticalHudStyle.Text);
+        AddMetric("BLUE CASUALTIES", $"{blueLosses:N0}", Factions.Color(Factions.Blue).Lightened(.35f));
+        AddMetric("ENEMY CASUALTIES", $"{enemyLosses:N0}", Factions.Color(Factions.Red).Lightened(.35f));
+        AddMetric("CASUALTY EXCHANGE", blueLosses == 0 ? "—" : $"{(double)enemyLosses / blueLosses:0.00}:1", TacticalHudStyle.Text);
+
+        void AddMetric(string label, string value, Color color)
+        {
+            var card = TacticalHudStyle.Panel(row, TacticalHudStyle.Silver);
+            card.GetParent<Control>().SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.AddChild(TacticalHudStyle.Label(label, 12, TacticalHudStyle.Silver));
+            card.AddChild(TacticalHudStyle.Label(value, 25, color));
+        }
+    }
+
+    private void PopulateUnitBreakdown(IReadOnlyList<(string Name, int Deployed, int Alive, long Kills)> rows)
+    {
+        ClearReportChildren(missionUnitBreakdown);
+        missionUnitBreakdown.AddChild(TacticalHudStyle.Label("BLUE GROUND FORCE BREAKDOWN", 14, TacticalHudStyle.Silver));
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 24);
+        grid.AddThemeConstantOverride("v_separation", 5);
+        missionUnitBreakdown.AddChild(grid);
+        AddRow("Unit type", "Deployed", "On field", "Credited kills", TacticalHudStyle.Silver);
+        foreach (var unit in rows)
+            AddRow(unit.Name, $"{unit.Deployed:N0}", $"{unit.Alive:N0}", $"{unit.Kills:N0}", TacticalHudStyle.Text);
+        if (rows.Count == 0)
+            missionUnitBreakdown.AddChild(TacticalHudStyle.Label("No Blue ground units deployed.", 14, TacticalHudStyle.Text));
+
+        void AddRow(string name, string deployed, string alive, string kills, Color color)
+        {
+            var type = TacticalHudStyle.Label(name, 15, color);
+            type.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            grid.AddChild(type);
+            foreach (string value in new[] { deployed, alive, kills })
+            {
+                var cell = TacticalHudStyle.Label(value, 15, color, HorizontalAlignment.Right);
+                cell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                grid.AddChild(cell);
+            }
+        }
+    }
+
     private void SelectReportTab(bool battlefield)
     {
-        missionOverview.Visible = !battlefield;
+        missionOverviewScroll.Visible = !battlefield;
+        missionOverviewScroll.ScrollVertical = 0;
         if (missionBattlefield == null) return;
         missionBattlefield.Visible = battlefield;
         if (battlefield) missionBattlefield.RefreshMap();

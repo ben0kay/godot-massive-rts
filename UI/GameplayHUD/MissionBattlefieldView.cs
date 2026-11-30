@@ -16,21 +16,50 @@ internal sealed partial class MissionBattlefieldView : VBoxContainer
     {
         var header = new HBoxContainer();
         AddChild(header);
-        header.AddChild(TacticalHudStyle.Label("Casualty distribution", 14, TacticalHudStyle.Text));
+        var heading = TacticalHudStyle.Label("Casualty distribution", 18, TacticalHudStyle.Text);
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(heading);
         header.AddChild(filter);
         filter.ItemSelected += _ => { dirty = true; RefreshMap(); };
-        terrain.CustomMinimumSize = new Vector2(360, 360);
-        terrain.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        AddThemeConstantOverride("separation", 10);
+        var content = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        content.AddThemeConstantOverride("separation", 16);
+        AddChild(content);
+        // Fit the square terrain and heatmap without changing their proportions.
+        var aspect = new AspectRatioContainer
+        {
+            Ratio = 1f, CustomMinimumSize = new Vector2(240, 240),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill
+        };
+        content.AddChild(aspect);
         terrain.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         terrain.StretchMode = TextureRect.StretchModeEnum.Scale;
         terrain.MouseFilter = MouseFilterEnum.Ignore;
-        AddChild(terrain);
+        aspect.AddChild(terrain);
+        var side = TacticalHudStyle.Panel(content, TacticalHudStyle.Silver);
+        side.GetParent<Control>().CustomMinimumSize = new Vector2(255, 0);
+        side.AddThemeConstantOverride("separation", 12);
+        side.AddChild(TacticalHudStyle.Label("CASUALTY TOTALS", 14, TacticalHudStyle.Silver));
+        side.AddChild(totals);
+        totals.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        side.AddChild(TacticalHudStyle.Label("DENSITY", 14, TacticalHudStyle.Silver));
+        var legend = new HBoxContainer();
+        side.AddChild(legend);
+        for (int i = 0; i < 8; i++)
+        {
+            var hue = new Color("de4e26").Lerp(new Color("ffe89a"), i / 7f);
+            legend.AddChild(new ColorRect { Color = hue, CustomMinimumSize = new Vector2(0, 14),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        }
+        side.AddChild(TacticalHudStyle.Label("Low                               High", 13, TacticalHudStyle.Silver));
+        var note = TacticalHudStyle.Label("Relative concentration of recorded unit deaths. Filter by faction to inspect where losses occurred.", 13, TacticalHudStyle.Silver);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        side.AddChild(note);
         overlay.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
         overlay.TextureFilter = TextureFilterEnum.Linear;
         overlay.MouseFilter = MouseFilterEnum.Ignore;
         terrain.AddChild(overlay);
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(totals);
     }
 
     internal void LoadReport(BattleCasualties.Report value)
@@ -95,7 +124,9 @@ internal sealed partial class MissionBattlefieldView : VBoxContainer
             }
         overlay.Texture = ImageTexture.CreateFromImage(image);
         int seconds = (int)report.Seconds;
-        totals.Text = $"{total:N0} {(selected < 0 ? "total" : Factions.Name(selected))} casualties   ·   Battle time {seconds / 60:00}:{seconds % 60:00}\n" +
-            $"Blue {report.TotalFor(Factions.Blue):N0}   ·   Red {report.TotalFor(Factions.Red):N0}";
+        totals.Text = $"{total:N0} {(selected < 0 ? "total" : Factions.Name(selected))} casualties\nBattle time {seconds / 60:00}:{seconds % 60:00}";
+        foreach (byte faction in Factions.DisplayOrder)
+            if (faction == Factions.Blue || faction == Factions.Red || report.TotalFor(faction) > 0)
+                totals.Text += $"\n{Factions.Name(faction)}  {report.TotalFor(faction):N0}";
     }
 }

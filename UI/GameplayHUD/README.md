@@ -92,14 +92,14 @@ The tactical multi-selection dock also shows summed live BattleRating, HP-weight
 
 ## Mission results
 
-Campaign Missions end with a Victory or Defeat report, showing the objective outcome, battle time, Blue and Red casualties, survivors and up to five Blue units ranked by existing individual kill credit. Fallen units remain eligible. Aircraft and structures have separate combat tracking and do not appear in this ranking. Retry returns to deployment and Headquarters returns to the campaign menu.
+Campaign Missions and Skirmishes share an enlarged results report, including when casualty recording is disabled. The viewport-relative frame occupies 80% of the width and 89% of the height, with fixed header and action buttons and a scrollable Overview. The summary shows elapsed simulation time, Blue/enemy casualties, casualty exchange (enemy casualties per Blue casualty), opening survivors, remaining enemies/defenses, and applicable reserve/aircraft details. Top five Blue ground performers and a per-type breakdown of deployed units, units still on field and credited kills are gathered in one final pass; fallen units remain eligible for kill credit. Completed retreats are not on-field units, and unarrived reserves are not deployed. Aircraft and structures have separate tracking and are not included in the ground ranking. Retry and mode-specific return buttons retain their original actions. Medal logic is not implemented.
 
 
 ### Target priority and Battlefield results
 
 Live Blue ground selection exposes the same SizeTier picker as deployment. Mixed selections show Mixed until a common preference is assigned. Normal local acquisition uses the existing candidate budget for the nearest eligible preferred target and the nearest eligible fallback. Long-distance pursuit, explicit Focus orders, and independent weapon targeting retain their own rules. BenchmarkConfig exposes independent deployment and live availability flags for Missions and Skirmishes.
 
-The Battlefield tab overlays casualty density on the cached tactical terrain. A battle-local 96 × 96 grid per faction records each authoritative ground or aircraft death once. Retreat and structure removal do not add casualties. The results snapshot contains exact integer counts, faction totals, XZ bounds, elapsed simulation time and the cached static terrain texture. Only the report view smooths the overlay. Collection can be switched on separately for Missions and Skirmishes (enabled and disabled by default, respectively).
+The Battlefield tab overlays casualty density on the cached tactical terrain. A battle-local 96 × 96 grid per faction records each authoritative ground or aircraft death once. Retreat and structure removal do not add casualties. The results snapshot contains exact integer counts, faction totals, XZ bounds, elapsed simulation time and the cached static terrain texture. Only the report view smooths the overlay. Collection can be switched on separately for Missions and Skirmishes (both enabled by default). The Battlefield tab shares the expanded frame and displays an aspect-preserving map fitted to available space, with faction totals and a relative-density legend alongside it.
 
 ## Compact deployment dock
 

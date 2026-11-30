@@ -326,15 +326,11 @@ public partial class BenchmarkArena
         RefreshTacticalMinimap();
         string airResult = airSquadron == null ? "" :
             $"\nAircraft remaining: Blue {airSquadron.Alive(Factions.Blue)} / {BlueAircraftCount} · Red {airSquadron.Alive(Factions.Red)} / {RedAircraftCount}";
-        string detail = $"{survivorLabel} {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}  ·  Enemies remaining {EnemyGroundRemaining:N0} + {defenses} defenses{reserveResult}{airResult}";
+        string detail = $"{survivorLabel}: {survivors + openingEscaped:N0} / {campaignInitialBlue:N0}" +
+            (campaignInitialBlue > 0 ? $" ({(double)(survivors + openingEscaped) / campaignInitialBlue:P0})" : "") +
+            $"\nEnemies remaining: {EnemyGroundRemaining:N0}\nEnemy defenses remaining: {defenses:N0}{reserveResult}{airResult}";
         bool skirmish = CampaignCatalog.IsSkirmish(battleCampaignId);
         var battlefield = units.CasualtyRecorder?.Capture(AutoBattlerElapsedSeconds, tacticalHud?.Minimap.StaticTerrain);
-        if (skirmish && battlefield == null)
-        {
-            campaignHud.ShowResult(result, detail);
-            return;
-        }
-
         string reason = result switch
         {
             "Withdrawn" => "Blue withdrew from the battlefield.",
@@ -350,25 +346,40 @@ public partial class BenchmarkArena
         int seconds = (int)AutoBattlerElapsedSeconds;
         int Casualties(byte faction) => units.ArmyStatistics[faction].Casualties +
             (airSquadron?.ArmyStatistics(faction).Casualties ?? 0);
+        var performers = MissionTopPerformers(out var unitBreakdown);
         campaignHud.ShowMissionReport(skirmish ? result : victory ? "Victory" : "Defeat", reason, seconds,
-            Casualties(Factions.Blue), Enumerable.Range(1, Factions.Count - 1).Sum(faction => Casualties((byte)faction)), detail, MissionTopPerformers(), battlefield);
+            Casualties(Factions.Blue), Enumerable.Range(1, Factions.Count - 1).Sum(faction => Casualties((byte)faction)),
+            detail, performers, unitBreakdown, battlefield);
         missionDialogue?.EndAttempt(result == "Withdrawn" ? null : victory);
     }
 
     // =========================================================
-    private List<(string Name, int Kills)> MissionTopPerformers()
+    private List<(string Name, int Kills)> MissionTopPerformers(
+        out List<(string Name, int Deployed, int Alive, long Kills)> unitBreakdown)
     {
         const int limit = 5;
         var top = new List<(string Name, int Kills)>(limit);
+        var byType = new (int Deployed, int Alive, long Kills)[catalog.Count];
         for (int id = 0; id < units.Count; id++)
         {
             if (units.Faction[id] != Factions.Blue) continue;
             int kills = units.KillCount(id);
+            ref var tally = ref byType[units.Type[id]];
+            tally.Deployed++;
+            if (units.Health[id] > 0f) tally.Alive++;
+            tally.Kills += kills;
             if (kills == 0 || (top.Count == limit && kills <= top[^1].Kills)) continue;
             int rank = 0;
             while (rank < top.Count && kills <= top[rank].Kills) rank++;
             if (top.Count == limit) top.RemoveAt(limit - 1);
             top.Insert(rank, (catalog[units.Type[id]].Name, kills));
+        }
+        unitBreakdown = new List<(string Name, int Deployed, int Alive, long Kills)>();
+        for (int type = 0; type < byType.Length; type++)
+        {
+            var tally = byType[type];
+            if (tally.Deployed > 0)
+                unitBreakdown.Add((catalog[type].Name, tally.Deployed, tally.Alive, tally.Kills));
         }
         return top;
     }
