@@ -89,6 +89,9 @@ public partial class LevelEditor
         Button(seedRow, "Randomize", () => seed.Value = Random.Shared.Next());
         var size = Number(general, "Map width and depth", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4);
         var relief = Number(general, "Elevation (0 flat · 1 very gentle)", 0, 0, 24);
+        relief.TooltipText = "Vertical strength of the hills and valleys on non-flat ground.";
+        var flatCoverage = Percentage(general, "Flatness coverage", " of map",
+            "Reserves broad flat areas before generating hills. Includes mandatory flat deployment ends, fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
         var flat = Number(general, "Flat deployment ends (%) per side", 20, 12, 26);
         var liquidOptions = Section(form, "Liquid settings");
         var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
@@ -175,7 +178,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
+        foreach (var slider in new[] { flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, rock, rockNoise, rockFringe })
             slider.ValueChanged += _ => Invalidate();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
@@ -197,7 +200,8 @@ public partial class LevelEditor
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
                     (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
-                    (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f);
+                    (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
+                    (float)flatCoverage.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -210,6 +214,7 @@ public partial class LevelEditor
                 float denseShare = forestCount == 0 ? 0f : denseCount / (float)forestCount;
                 float rockCoverage = result.Paint.RockCells.Count / mapCells;
                 message.Text = $"{result.Size} × {result.Size} · Seed {settings.Seed}\n" +
+                    $"Flat base terrain samples ~{result.FlatBaseShare:P0} (target {settings.FlatCoverage:P0})\n" +
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";

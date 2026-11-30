@@ -17,7 +17,7 @@ internal static class ProceduralBattlefield
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
         int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
-        float LiquidSize = .4f, float LiquidElongation = 0f);
+        float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -26,6 +26,7 @@ internal static class ProceduralBattlefield
     {
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
+        internal float FlatBaseShare { get; init; }
     }
 
     // =========================================================
@@ -130,7 +131,7 @@ internal static class ProceduralBattlefield
         // Broad slopes taper to zero at deployment ends, around the fortress and along the river valley.
         var hills = new FastNoiseLite { Seed = settings.Seed, Frequency = 3.1f };
         var foothills = new FastNoiseLite { Seed = unchecked(settings.Seed + 1), Frequency = 7f };
-        float Height(Vector2 point)
+        float ProtectedEnvelope(Vector2 point)
         {
             float end = size * (0.5f - settings.FlatBand) - TerrainHeightField.Spacing * 1.5f;
             float envelope = Mathf.SmoothStep(0f, size * 0.12f, end - Mathf.Abs(point.Y));
@@ -147,6 +148,55 @@ internal static class ProceduralBattlefield
                 float landingWidth = (riverHalf + swing * 0.8f + 2f) * Cell + TerrainHeightField.Spacing * 2f;
                 envelope *= Mathf.SmoothStep(0f, size * 0.18f, bankDistance - landingWidth);
             }
+            return envelope;
+        }
+
+        // Reserve a whole-map share of genuinely flat ground before applying relief.
+        // The low-frequency seeded mask is independent of height, scenery and RNG order.
+        float flatCoverage = Mathf.Clamp(settings.FlatCoverage, 0f, 1f);
+        FastNoiseLite flatMask = null;
+        float cutoff = 0f, transition = .18f;
+        bool allFlat = flatCoverage >= 1f || relief <= 0f;
+        float MaskAt(Vector2 point) => flatMask.GetNoise2D(point.X / size, point.Y / size);
+        if (!allFlat && flatCoverage > 0f)
+        {
+            flatMask = new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x5B168C27), Frequency = 5f };
+            // A bounded survey of evenly spaced cell centres estimates area, including
+            // already-flat deployment, fortress and river landing reservations.
+            const int survey = 96;
+            int mandatory = 0;
+            var scores = new List<float>(survey * survey);
+            for (int z = 0; z < survey; z++)
+            for (int x = 0; x < survey; x++)
+            {
+                Vector2 point = new Vector2((x + .5f) / survey - .5f, (z + .5f) / survey - .5f) * size;
+                if (ProtectedEnvelope(point) <= 0f) mandatory++;
+                else scores.Add(MaskAt(point));
+            }
+            int extra = Mathf.RoundToInt(flatCoverage * survey * survey) - mandatory;
+            if (extra <= 0) flatMask = null;
+            else if (extra >= scores.Count) allFlat = true;
+            else
+            {
+                scores.Sort();
+                cutoff = scores[extra - 1];
+                // At high flatness leave enough range for the few remaining hills
+                // to attain full strength instead of fading the entire map away.
+                transition = Mathf.Min(.18f, Mathf.Max(.015f, (scores[^1] - cutoff) * .55f));
+            }
+        }
+
+        float Height(Vector2 point)
+        {
+            if (allFlat) return 0f;
+            float envelope = ProtectedEnvelope(point);
+            if (envelope <= 0f) return 0f;
+            if (flatMask != null)
+            {
+                float mask = MaskAt(point);
+                if (mask <= cutoff) return 0f;
+                envelope *= Mathf.SmoothStep(cutoff, cutoff + transition, mask);
+            }
             float u = point.X / size, v = point.Y / size;
             float shape = hills.GetNoise2D(u * 0.9f, v) * 1.45f +
                 foothills.GetNoise2D(u, v * 1.15f) * 0.35f * detailScale;
@@ -158,12 +208,20 @@ internal static class ProceduralBattlefield
         const float spacing = TerrainHeightField.Spacing;
         int sampleEdge = Mathf.CeilToInt(size / (2f * spacing));
         var heights = new Samples();
+        int flatSamples = 0, mapSamples = 0;
         for (int z = -sampleEdge; z <= sampleEdge; z++)
         for (int x = -sampleEdge; x <= sampleEdge; x++)
         {
             var key = new Vector2I(x, z);
-            float height = Height((Vector2)key * spacing);
-            if (Mathf.Abs(height) >= sampleThreshold) heights.Add(key, height);
+            Vector2 point = (Vector2)key * spacing;
+            float height = Height(point);
+            bool raised = Mathf.Abs(height) >= sampleThreshold;
+            if (raised) heights.Add(key, height);
+            if (Mathf.Abs(point.X) <= size * .5f && Mathf.Abs(point.Y) <= size * .5f)
+            {
+                mapSamples++;
+                if (!raised) flatSamples++;
+            }
         }
 
         float Sample(Vector2 point)
@@ -191,7 +249,7 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts };
+        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples) };
     }
 
     // =========================================================
