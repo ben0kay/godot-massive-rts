@@ -576,7 +576,7 @@ public partial class LevelBriefing : Control
         legend.AddThemeConstantOverride("v_separation", 4);
         footer.AddChild(legend);
         legend.AddChild(TacticalHudStyle.Label($"▧  MAP SIZE  {map.MapSize:0} × {map.MapSize:0}", 13, TacticalHudStyle.Text));
-        if (rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled)
+        if (!rules.MultiFactionDeployment && rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled)
             legend.AddChild(TacticalHudStyle.Label("│  Deployment divider", 13, BriefingMuted));
         var groups = AuthoredGroundGroups(map);
         foreach (byte faction in Factions.DisplayOrder)

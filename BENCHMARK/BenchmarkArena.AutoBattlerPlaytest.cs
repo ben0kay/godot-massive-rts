@@ -148,6 +148,11 @@ public partial class BenchmarkArena
                 if (campaignRoster != null) campaignMapError = "The map contains an unrecognized enemy soldier type.";
                 continue;
             }
+            if (map.AutoBattlerRules.MultiFactionDeployment && !group.FitsSide(map.AutoBattlerRules, group.GlobalPosition))
+            {
+                campaignMapError = $"Place every {Factions.Name((byte)group.Faction)} formation inside its deployment zone.";
+                break;
+            }
             var facing = Vector2.Up.Rotated(-group.GlobalRotation.Y);
             foreach (var position in group.Positions(catalog[type].Footprint))
             {
@@ -208,9 +213,11 @@ public partial class BenchmarkArena
         float radius = catalog[placement.Type].Footprint;
         float half = autoBattlerPlaytestMap.MapSize * 0.5f;
         var rules = autoBattlerPlaytestMap.AutoBattlerRules;
-        bool hasZone = rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled || rules.BlueDeploymentCells.Count > 0;
+        bool hasZone = rules.MultiFactionDeployment || rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled || rules.BlueDeploymentCells.Count > 0;
         return Mathf.Abs(position.X) + radius <= half && Mathf.Abs(position.Z) + radius <= half &&
-            (!hasZone || rules.AllowsBlueDeployment(position, radius)) &&
+            (!hasZone || (rules.MultiFactionDeployment
+                ? AutoBattlerRules.InsideZone(position, radius, campaignZoneCells ??= new HashSet<Vector2I>(rules.BlueDeploymentCells))
+                : rules.AllowsBlueDeployment(position, radius))) &&
             autoBattlerPaintCollision?.ForTier(catalog[placement.Type].SizeTier).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
     }
 

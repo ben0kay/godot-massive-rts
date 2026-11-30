@@ -21,8 +21,9 @@ public partial class LevelEditor
     private GeothermalVent ventSelection;
     private float ventPlacementRadius = 7f;
     private Vector2I? previousCell;
-    private (Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue)? beforePaint;
+    private (Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone)? beforePaint;
     private bool denseForestRectangle;
+    private byte zoneFaction, strokeZoneFaction;
     private HashSet<Vector2I> rocks, water, forest, denseForest, marsh, roads, deployment;
     private bool marshRectangle, rubbleRectangle, roadRectangle;
     private int rubbleDensity = 65;
@@ -56,7 +57,7 @@ public partial class LevelEditor
                 Tool.DeploymentLine => "Set deployment line",
                 Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.DenseForest => "Dense Forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
                 Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Trench => "Trench", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
-                Tool.Deployment => "Paint Blue deployment zone", Tool.Move => "Move selection",
+                Tool.Deployment => "Paint deployment zone", Tool.Move => "Move selection",
                 Tool.Camera => "Place opening camera", Tool.Carbon => "Place Carbon deposit",
                 Tool.Fabricator => "Place starting Fabricator", Tool.Citadel => "Move Citadel",
                 _ => entry.ToString()
@@ -226,6 +227,7 @@ public partial class LevelEditor
             case Tool.Rubble:
             case Tool.Deployment:
             case Tool.Erase:
+                if (tool == Tool.Deployment) DeploymentZoneTools();
                 if (tool == Tool.Rubble) RubbleControls();
                 if (tool == Tool.Undergrowth) UndergrowthControls();
                 if (tool is Tool.Marsh or Tool.Road or Tool.DenseForest)
@@ -628,7 +630,8 @@ public partial class LevelEditor
     private void BeginPaint()
     {
         EndPaint();
-        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
+        strokeZoneFaction = map.AutoBattlerRules?.MultiFactionDeployment == true ? zoneFaction : Factions.Blue;
+        beforePaint = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction));
         rocks = new(paint.Data.RockCells);
         water = new(paint.Data.WaterCells);
         forest = new(paint.Data.ForestCells);
@@ -638,7 +641,7 @@ public partial class LevelEditor
         undergrowth = new Rubble(paint.Data.UndergrowthCells);
         rubble = new();
         foreach (var entry in paint.Data.RubbleCells) rubble.Add(entry.Key, entry.Value);
-        deployment = map.AutoBattlerRules == null ? new() : new(map.AutoBattlerRules.BlueDeploymentCells);
+        deployment = map.AutoBattlerRules == null ? new() : new(map.AutoBattlerRules.ZoneCells(strokeZoneFaction));
         paintChanged = paintPreviewPending = false;
         paintPreviewCooldown = 0;
     }
@@ -805,14 +808,14 @@ public partial class LevelEditor
         {
             beforePaint = null;
             previousCell = null;
-            SetPaint(previous, undergrowthOnly: tool == Tool.Undergrowth);
+            SetPaint(previous, strokeZoneFaction, refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth);
             SetStatus("Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted.");
             return;
         }
         paintChanged = true;
         var rubbleSnapshot = new Rubble();
         foreach (var entry in rubble) rubbleSnapshot.Add(entry.Key, entry.Value);
-        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(denseForest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment)),
+        SetPaint((Sorted(rocks), Sorted(water), Sorted(forest), Sorted(denseForest), Sorted(marsh), Sorted(roads), rubbleSnapshot, new Rubble(undergrowth), Sorted(deployment)), strokeZoneFaction,
             refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth);
     }
 
@@ -829,13 +832,14 @@ public partial class LevelEditor
         beforePaint = null;
         previousCell = null;
         if (!paintChanged) return;
-        (Cells, Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.BlueDeploymentCells);
+        (Cells, Cells, Cells, Cells, Cells, Cells, Rubble, Rubble, Cells) next = (paint.Data.RockCells, paint.Data.WaterCells, paint.Data.ForestCells, paint.Data.DenseForestCells, paint.Data.MarshCells, paint.Data.RoadCells, paint.Data.RubbleCells, paint.Data.UndergrowthCells, map.AutoBattlerRules?.ZoneCells(strokeZoneFaction));
         bool refreshLayout = tool is Tool.Deployment or Tool.Erase or Tool.Rubble;
         bool undergrowthOnly = tool == Tool.Undergrowth;
-        Remember(() => SetPaint(previous, refreshLayout, undergrowthOnly), () => SetPaint(next, refreshLayout, undergrowthOnly));
+        byte faction = strokeZoneFaction;
+        Remember(() => SetPaint(previous, faction, refreshLayout, undergrowthOnly), () => SetPaint(next, faction, refreshLayout, undergrowthOnly));
     }
 
-    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Blue) cells, bool refreshLayout = true, bool undergrowthOnly = false)
+    private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone) cells, byte faction, bool refreshLayout = true, bool undergrowthOnly = false)
     {
         if (undergrowthOnly)
         {
@@ -854,7 +858,7 @@ public partial class LevelEditor
             cells.Rubble.Any(entry => !paint.Data.RubbleCells.TryGetValue(entry.Key, out int variant) || variant != entry.Value);
         paint.Data.RubbleCells = cells.Rubble;
         map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: false);
-        if (map.AutoBattlerRules != null) map.AutoBattlerRules.BlueDeploymentCells = cells.Blue;
+        if (refreshLayout) map.AutoBattlerRules?.SetZoneCells(faction, cells.Zone);
         if (refreshLayout || previewReserveEntry || rubbleChanged) RefreshMap();
         else paint.Compile();
     }
@@ -997,7 +1001,7 @@ public partial class LevelEditor
         }
         if (parent != RedReserveFormation.ContainerName && !FitsPresetSide(node, point))
         {
-            SetStatus("Place the entire enemy formation or defense on its faction’s side of the deployment line.");
+            SetStatus("Place the entire formation or defense inside its allowed deployment area.");
             return false;
         }
         if (parent == RedReserveFormation.ContainerName && node is CommandUnitPlacement reserve &&

@@ -22,7 +22,7 @@ internal static class LevelLayoutPreview
         }
         if (staging) return preview;
 
-        if (level.AutoBattlerRules is { LineAxis: not AutoBattlerRules.DeploymentAxis.Disabled } rules)
+        if (level.AutoBattlerRules is { MultiFactionDeployment: false, LineAxis: not AutoBattlerRules.DeploymentAxis.Disabled } rules)
         {
             bool alongZ = rules.LineAxis == AutoBattlerRules.DeploymentAxis.X;
             float half = level.MapSize * 0.5f;
@@ -30,60 +30,68 @@ internal static class LevelLayoutPreview
             float blue = rules.FlipBlueSide ? 1 : -1;
             AddDeploymentLine(preview, terrain, alongZ, offset, half, blue);
         }
-        if (level.AutoBattlerRules?.BlueDeploymentCells is not { Count: > 0 } cells) return preview;
-        float cellSize = DeploymentLayout.CellSize;
-        float mapHalfWidth = level.MapSize * 0.5f;
-        var visibleCells = new HashSet<Vector2I>();
-        foreach (var cell in cells)
-        {
-            Vector2 center = ((Vector2)cell + Vector2.One * 0.5f) * cellSize;
-            if (Mathf.Abs(center.X) > mapHalfWidth || Mathf.Abs(center.Y) > mapHalfWidth ||
-                !level.AutoBattlerRules.AllowsSide(new Vector3(center.X, 0f, center.Y), cellSize * 0.5f, blue: true))
-                continue;
-            visibleCells.Add(cell);
-        }
-        if (visibleCells.Count == 0) return preview;
-
-        using var region = new SurfaceTool();
-        region.Begin(Mesh.PrimitiveType.Triangles);
-        if (holographicDeployment)
-        {
-            var hologram = new ShaderMaterial
-            {
-                Shader = GD.Load<Shader>("res://GAMEPLAY/DEPLOYMENT/DeploymentZone.gdshader")
-            };
-            hologram.SetShaderParameter("faction_color", Factions.Color(Factions.Blue));
-            region.SetMaterial(hologram);
-        }
-        else region.SetMaterial(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(0.23f, 0.62f, 1f, 0.4f) });
-
-        foreach (var cell in visibleCells)
-        {
-            Vector2 origin = (Vector2)cell * cellSize;
-            if (holographicDeployment)
-                region.SetColor(new Color(
-                    visibleCells.Contains(cell + Vector2I.Left) ? 0f : 1f,
-                    visibleCells.Contains(cell + Vector2I.Right) ? 0f : 1f,
-                    visibleCells.Contains(cell + Vector2I.Up) ? 0f : 1f,
-                    visibleCells.Contains(cell + Vector2I.Down) ? 0f : 1f));
-
-            Add(Vector2.Zero); Add(Vector2.Right); Add(Vector2.One);
-            Add(Vector2.Zero); Add(Vector2.One); Add(Vector2.Down);
-
-            void Add(Vector2 uv)
-            {
-                Vector2 point = origin + uv * cellSize;
-                region.SetUV(uv);
-                region.AddVertex(new Vector3(point.X, Height(point.X, point.Y) + 0.08f, point.Y));
-            }
-        }
-        preview.AddChild(new MeshInstance3D
-        {
-            Mesh = region.Commit(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+        if (level.AutoBattlerRules is not { } deploymentRules) return preview;
+        foreach (byte faction in Factions.DisplayOrder)
+            if (faction == Factions.Blue || deploymentRules.MultiFactionDeployment)
+                AddZone(faction, deploymentRules.ZoneCells(faction));
         return preview;
+
+        void AddZone(byte faction, Godot.Collections.Array<Vector2I> cells)
+        {
+            if (cells.Count == 0) return;
+            float cellSize = DeploymentLayout.CellSize;
+            float mapHalfWidth = level.MapSize * 0.5f;
+            var visibleCells = new HashSet<Vector2I>();
+            foreach (var cell in cells)
+            {
+                Vector2 center = ((Vector2)cell + Vector2.One * 0.5f) * cellSize;
+                if (Mathf.Abs(center.X) > mapHalfWidth || Mathf.Abs(center.Y) > mapHalfWidth ||
+                    !deploymentRules.AllowsSide(new Vector3(center.X, 0f, center.Y), cellSize * 0.5f, blue: faction == Factions.Blue))
+                    continue;
+                visibleCells.Add(cell);
+            }
+            if (visibleCells.Count == 0) return;
+
+            using var region = new SurfaceTool();
+            region.Begin(Mesh.PrimitiveType.Triangles);
+            if (holographicDeployment)
+            {
+                var hologram = new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://GAMEPLAY/DEPLOYMENT/DeploymentZone.gdshader")
+                };
+                hologram.SetShaderParameter("faction_color", Factions.Color(faction));
+                region.SetMaterial(hologram);
+            }
+            else region.SetMaterial(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                AlbedoColor = new Color(Factions.Color(faction), 0.4f) });
+
+            foreach (var cell in visibleCells)
+            {
+                Vector2 origin = (Vector2)cell * cellSize;
+                if (holographicDeployment)
+                    region.SetColor(new Color(
+                        visibleCells.Contains(cell + Vector2I.Left) ? 0f : 1f,
+                        visibleCells.Contains(cell + Vector2I.Right) ? 0f : 1f,
+                        visibleCells.Contains(cell + Vector2I.Up) ? 0f : 1f,
+                        visibleCells.Contains(cell + Vector2I.Down) ? 0f : 1f));
+
+                Add(Vector2.Zero); Add(Vector2.Right); Add(Vector2.One);
+                Add(Vector2.Zero); Add(Vector2.One); Add(Vector2.Down);
+
+                void Add(Vector2 uv)
+                {
+                    Vector2 point = origin + uv * cellSize;
+                    region.SetUV(uv);
+                    region.AddVertex(new Vector3(point.X, Height(point.X, point.Y) + 0.08f, point.Y));
+                }
+            }
+            preview.AddChild(new MeshInstance3D
+            {
+                Mesh = region.Commit(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
     }
     // The editor retains these batches for the lifetime of the loaded map.
     internal sealed class PlacementBatches

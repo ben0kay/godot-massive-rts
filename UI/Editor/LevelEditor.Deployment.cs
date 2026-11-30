@@ -107,9 +107,46 @@ public partial class LevelEditor
             GetViewport().SetInputAsHandled();
     }
 
+    private void DeploymentZoneTools()
+    {
+        var rules = map.AutoBattlerRules;
+        var toggle = new CheckBox { Text = "Multi-faction deployment", ButtonPressed = rules.MultiFactionDeployment };
+        context.AddChild(toggle);
+        toggle.Toggled += enabled =>
+        {
+            EndPaint();
+            SetValue(rules.MultiFactionDeployment, enabled, value => rules.MultiFactionDeployment = value);
+            UpdateTool();
+        };
+        if (!rules.MultiFactionDeployment)
+        {
+            Heading(context, "Paint the Blue deployment zone within the split.", 15);
+            return;
+        }
+
+        var picker = new OptionButton();
+        foreach (byte faction in Factions.DisplayOrder)
+        {
+            picker.AddItem(Factions.Name(faction), faction);
+            if (faction == zoneFaction) picker.Select(picker.ItemCount - 1);
+        }
+        picker.ItemSelected += index =>
+        {
+            EndPaint();
+            zoneFaction = (byte)picker.GetItemId((int)index);
+        };
+        context.AddChild(picker);
+        Heading(context, "Paint a deployment zone for each faction you use.", 15);
+    }
+
     private void DeploymentLineTools()
     {
         var rules = map.AutoBattlerRules;
+        if (rules.MultiFactionDeployment)
+        {
+            Heading(context, "Multi-faction deployment is enabled. Use Deployment Zones to paint faction areas or restore the split.", 15);
+            return;
+        }
         Heading(context, "Blue and Red occupy opposite sides.", 15);
         Choice(context, "Split along coordinate", new[] { "Off", "X (left / right)", "Z (north / south)" },
             (int)rules.LineAxis, value =>
@@ -132,6 +169,7 @@ public partial class LevelEditor
     private void SetLine(AutoBattlerRules.DeploymentAxis axis, Vector3 point)
     {
         var rules = map.AutoBattlerRules;
+        if (rules.MultiFactionDeployment) return;
         float half = map.MapSize * 0.5f;
         float offset = Mathf.Clamp(axis == AutoBattlerRules.DeploymentAxis.X ? point.X : point.Z, -half + Grid, half - Grid);
         SetValue((rules.LineAxis, rules.LineOffset), (axis, offset), value =>
@@ -272,6 +310,8 @@ public partial class LevelEditor
         float radius = placementCatalog[type].Footprint;
         float half = PaintHalfWidth;
         byte faction = SoldierPaintFaction;
+        var rules = map.AutoBattlerRules;
+        var zone = rules?.MultiFactionDeployment == true && !editingReserve ? new HashSet<Vector2I>(rules.ZoneCells(faction)) : null;
         int subdivisions = DeploymentLayout.SoldierSubdivisions;
         int limit = mode.IsAutoBattler ? 100000 : CommandSandbox.NonWaveUnitCapacity - (map.SpawnDefaultBlueSquad ? CommandMovement.SquadSize : 0);
         int existing = 0;
@@ -299,7 +339,7 @@ public partial class LevelEditor
             var slot = new SoldierPlacement(cell.X, cell.Y, faction, type);
             var point = slot.Position();
             if (Mathf.Abs(point.X) + radius > half || Mathf.Abs(point.Z) + radius > half ||
-                (!editingReserve && map.AutoBattlerRules?.AllowsSide(point, radius, blue: false) == false) ||
+                (!editingReserve && rules?.AllowsFormation(point, radius, faction, zone) == false) ||
                 collision?.IntersectsCircle(ObstacleField.Xz(point), radius) == true ||
                 candidates.TryGet(cell, out _) || !candidates.TryPaint(slot, out _)) continue;
             if (existing + offsets.Count >= limit) throw new InvalidOperationException($"This fill would exceed the level limit of {limit:N0} authored soldiers.");

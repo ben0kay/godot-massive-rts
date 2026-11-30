@@ -622,7 +622,7 @@ public partial class BenchmarkArena : Node3D
             panel.Status.Text = "Place soldiers and at least two teams.\n" + DeploymentCount();
             return;
         }
-        if (HasCitadelObjective && campaignMapError != null) { ReportStartError(campaignMapError); return; }
+        if ((HasCitadelObjective || autoBattlerPlaytestMap?.AutoBattlerRules?.MultiFactionDeployment == true) && campaignMapError != null) { ReportStartError(campaignMapError); return; }
         var orders = settings.Orders;
         if (IsOffense)
         {

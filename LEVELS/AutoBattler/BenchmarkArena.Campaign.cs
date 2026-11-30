@@ -205,29 +205,18 @@ public partial class BenchmarkArena
 
     private bool InsideCampaignPaintedZone(Vector3 position, float radius)
     {
-        if (campaignZoneCells.Count == 0)
-            return IsEditorClashTest || autoBattlerPlaytestMap.AutoBattlerRules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled;
-        var lower = DeploymentCell(position - new Vector3(radius, 0, radius));
-        var upper = DeploymentCell(position + new Vector3(radius, 0, radius));
-        Vector2 point = ObstacleField.Xz(position);
-        float size = DeploymentLayout.CellSize;
-        for (int z = lower.Y; z <= upper.Y; z++)
-        for (int x = lower.X; x <= upper.X; x++)
-        {
-            var cell = new Vector2I(x, z);
-            if (campaignZoneCells.Contains(cell)) continue;
-            var min = new Vector2(x * size, z * size);
-            Vector2 closest = point.Max(min).Min(min + Vector2.One * size);
-            if (point.DistanceSquaredTo(closest) < radius * radius) return false;
-        }
-        return true;
+        var rules = autoBattlerPlaytestMap.AutoBattlerRules;
+        if (campaignZoneCells.Count == 0 && !rules.MultiFactionDeployment)
+            return IsEditorClashTest || rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled;
+        return AutoBattlerRules.InsideZone(position, radius, campaignZoneCells);
     }
 
     private string CampaignStartError()
     {
         if (campaignMapError != null) return campaignMapError;
         if (autoBattlerEnemies.Length == 0 && !autoBattlerDefenses.Any(defense => defense.Faction == Factions.Red) && AuthoredRedReserve == 0 && RedAircraftCount == 0) return "This level has no authored enemy forces.";
-        if (!IsEditorClashTest && campaignZoneCells.Count == 0 && autoBattlerPlaytestMap.AutoBattlerRules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled)
+        if (campaignZoneCells.Count == 0 && (autoBattlerPlaytestMap.AutoBattlerRules.MultiFactionDeployment ||
+            (!IsEditorClashTest && autoBattlerPlaytestMap.AutoBattlerRules.LineAxis == AutoBattlerRules.DeploymentAxis.Disabled)))
             return "This map has no authored Blue deployment area.";
         if (painter.Layout.Placements.Count == 0 && blueReserve.Count == 0 && BlueAircraftCount == 0) return "Deploy or reserve at least one Blue unit.";
         if ((long)painter.Layout.Placements.Count + autoBattlerEnemies.Length + AuthoredRedReserve + blueReserveCount > Config.MaxSoldiers)

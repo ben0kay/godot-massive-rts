@@ -13,16 +13,61 @@ public partial class AutoBattlerRules : Resource
     [Export] public DeploymentAxis LineAxis { get; set; }
     [Export] public float LineOffset { get; set; }
     [Export] public bool FlipBlueSide { get; set; }
+    [Export] public bool MultiFactionDeployment { get; set; }
+    [Export] public Godot.Collections.Dictionary<int, Vector2I[]> EnemyDeploymentCells { get; set; } = new();
+
+    internal Godot.Collections.Array<Vector2I> ZoneCells(byte faction) =>
+        faction == Factions.Blue ? BlueDeploymentCells :
+        new(EnemyDeploymentCells.TryGetValue(faction, out var cells) ? cells : System.Array.Empty<Vector2I>());
+
+    internal void SetZoneCells(byte faction, Godot.Collections.Array<Vector2I> cells)
+    {
+        if (faction == Factions.Blue) BlueDeploymentCells = cells;
+        else if (cells.Count == 0) EnemyDeploymentCells.Remove(faction);
+        else
+        {
+            var points = new Vector2I[cells.Count];
+            for (int i = 0; i < cells.Count; i++) points[i] = cells[i];
+            EnemyDeploymentCells[faction] = points;
+        }
+    }
+
+    internal bool AllowsFormation(Vector3 position, float radius, byte faction, HashSet<Vector2I> zone = null)
+    {
+        if (!MultiFactionDeployment) return AllowsSide(position, radius, faction == Factions.Blue);
+        zone ??= new HashSet<Vector2I>(ZoneCells(faction));
+        return InsideZone(position, radius, zone);
+    }
+
+    internal static bool InsideZone(Vector3 position, float radius, HashSet<Vector2I> zone)
+    {
+        if (zone.Count == 0) return false;
+        const float size = DeploymentLayout.CellSize;
+        Vector2 point = ObstacleField.Xz(position);
+        var lower = ((point - Vector2.One * radius) / size).Floor();
+        var upper = ((point + Vector2.One * radius) / size).Floor();
+        if (!zone.Contains(new Vector2I(Mathf.FloorToInt(point.X / size), Mathf.FloorToInt(point.Y / size)))) return false;
+        for (int z = (int)lower.Y; z <= (int)upper.Y; z++)
+        for (int x = (int)lower.X; x <= (int)upper.X; x++)
+        {
+            var cell = new Vector2I(x, z);
+            if (zone.Contains(cell)) continue;
+            var min = new Vector2(x * size, z * size);
+            if (point.DistanceSquaredTo(point.Max(min).Min(min + Vector2.One * size)) < radius * radius) return false;
+        }
+        return true;
+    }
 
     public bool AllowsSide(Vector3 position, float clearance, bool blue)
     {
-        if (LineAxis == DeploymentAxis.Disabled) return true;
+        if (MultiFactionDeployment || LineAxis == DeploymentAxis.Disabled) return true;
         float coordinate = LineAxis == DeploymentAxis.X ? position.X : position.Z;
         return blue != FlipBlueSide ? coordinate + clearance <= LineOffset : coordinate - clearance >= LineOffset;
     }
 
     public bool AllowsBlueDeployment(Vector3 position, float clearance)
     {
+        if (MultiFactionDeployment) return AllowsFormation(position, clearance, Factions.Blue);
         if (!AllowsSide(position, clearance, blue: true)) return false;
         if (LineAxis != DeploymentAxis.Disabled && BlueDeploymentCells.Count == 0) return true;
         const float grid = DeploymentLayout.CellSize;

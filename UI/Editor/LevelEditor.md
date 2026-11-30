@@ -136,3 +136,5 @@ In the Entity Editor, select a ground unit or aircraft to edit **Credit Price (p
 ### Enemy ground factions
 
 In a Skirmish or Mission, open **Units** and use the faction dropdown beside the palette tabs before painting an enemy ground formation. Each faction with painted troops gets a roster card in the briefing. Factions fight each other and Blue. Blue is deployed by the player. Aircraft, defenses, Red staging and Red opening orders use their existing controls. The recommended credit budget still uses Red strength. The total troop capacity includes every painted faction.
+
+In **Setup → Deployment Zones**, enable **Multi-faction deployment** to hide and suspend the default Blue/Red split. Select a faction and paint its zone. Ground formations must fit entirely within their faction’s painted area, and Blue uses its painted zone during deployment. Turn the toggle off to restore the previous split without clearing any painted zones.

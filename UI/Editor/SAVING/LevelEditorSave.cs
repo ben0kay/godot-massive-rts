@@ -254,12 +254,14 @@ internal static class LevelEditorSave
                 rules.RedDisruptorCells.Any(cell => !DisruptorGrid.Inside(cell, map.MapSize) ||
                     !rules.AllowsSide(DisruptorGrid.Center(cell), DisruptorGrid.Size * 0.5f, blue: false)))
                 throw new InvalidOperationException("Keep Red Disruptor Grid tiles inside the Red side of the map.");
-            if (rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled &&
+            if (rules.MultiFactionDeployment && rules.BlueDeploymentCells.Count == 0)
+                throw new InvalidOperationException("Paint a Blue deployment zone before saving a multi-faction map.");
+            if (!rules.MultiFactionDeployment && rules.LineAxis != AutoBattlerRules.DeploymentAxis.Disabled &&
                 Mathf.Abs(rules.LineOffset) >= map.MapSize * 0.5f)
                 throw new InvalidOperationException("Move the deployment line inside the map boundary.");
             if (groups.Any(group => !group.FitsSide(rules, group.GlobalPosition)) ||
                 towers.Any(tower => tower.Red == CampaignCatalog.IsDefense(mode.CampaignId) || !tower.FitsSide(rules, tower.GlobalPosition)))
-                throw new InvalidOperationException("Keep preplaced units on the Red side and structures on their faction’s side.");
+                throw new InvalidOperationException("Keep preplaced formations entirely inside their faction’s deployment area.");
             if (rules.RedReserveCount < 0 || (rules.RedReserveCount > 0 &&
                 (!roster.Contains(rules.RedReserveUnitId) || !float.IsFinite(rules.RedReserveSeconds) ||
                  rules.RedReserveSeconds < 0f || rules.RedReserveSeconds >= 300f ||

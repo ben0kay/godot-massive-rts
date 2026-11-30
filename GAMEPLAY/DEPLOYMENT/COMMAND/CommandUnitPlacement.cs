@@ -33,8 +33,9 @@ public partial class CommandUnitPlacement : Marker3D
     {
         if (Unit == null) return false;
         float footprint = UnitOutline.FromDefinition(Unit, UnitOutline.EffectiveSize(Unit)).Footprint;
+        var zone = rules.MultiFactionDeployment ? new HashSet<Vector2I>(rules.ZoneCells((byte)Faction)) : null;
         foreach (var position in PositionsAt(center, IsInsideTree() ? GlobalRotation.Y : Rotation.Y, footprint))
-            if (!rules.AllowsSide(position, footprint, Faction == Team.Blue)) return false;
+            if (!rules.AllowsFormation(position, footprint, (byte)Faction, zone)) return false;
         return true;
     }
 

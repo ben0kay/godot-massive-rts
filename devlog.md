@@ -1053,3 +1053,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-29 — MINE1 — Added authored concealed faction proximity mines to Defenses, with fixed-step single-use delayed radial damage, batched dirt markers, existing impact/scorch effects, and exclusion from navigation, targeting, minimap and victory requirements. Reused existing defense caps; detector/clearance and in-battle construction deferred. Source review only; Godot build and owner gameplay/visual validation pending.
 
 - **2026-11-29 | Briefing compile fix.** Typed the mission briefing details as a container for faction roster cards.
+
+- **2026-11-29 | Multi-faction deployment zones | Source implemented.** Added faction-selectable zone painting and a map toggle that suspends the split and requires painted ground deployment zones. Preserved legacy map defaults. Build and in-game validation pending.
