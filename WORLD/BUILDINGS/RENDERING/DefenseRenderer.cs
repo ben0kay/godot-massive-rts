@@ -452,6 +452,65 @@ public partial class DefenseRenderer : Node3D
             new Vector3(side == 0 ? -TwinMinigunTowerMeshes.BarrelOffset : TwinMinigunTowerMeshes.BarrelOffset,
                 0f, -TwinMinigunTowerMeshes.BarrelLength);
 
+    // Capture the actual rendered pieces before hiding the live tower. The wreck
+    // uses the baked face shades but no faction emissives, charge or reactor FX.
+    private static ShaderMaterial wreckArmor;
+    private static ShaderMaterial WreckArmor => wreckArmor ??= new ShaderMaterial
+    {
+        Shader = new Shader
+        {
+            Code = @"shader_type spatial;
+render_mode unshaded;
+varying vec3 mask;
+void vertex() { mask = COLOR.rgb; }
+void fragment() {
+    ALBEDO = vec3(0.21, 0.22, 0.23) * mask.r
+           + vec3(0.27, 0.26, 0.24) * mask.g
+           + vec3(0.35, 0.32, 0.28) * mask.b;
+}"
+        }
+    };
+
+    internal Node3D CaptureTowerWreck(int index, Vector3 groundCenter, float height)
+    {
+        float sign = (index & 1) == 0 ? 1f : -1f;
+        var tilt = new Basis(Vector3.Forward, sign * .14f) * new Basis(Vector3.Right, -.09f);
+        var wreck = new Node3D
+        {
+            Name = "DestroyedTower",
+            Transform = new Transform3D(tilt * Basis.FromScale(new Vector3(1f, .90f, 1f)),
+                groundCenter - Vector3.Up * (height * .16f))
+        };
+
+        if (airSlots[index] > 0) Copy(airBatches[airSlots[index] - 1]);
+        else if (minigunSlots[index]) { Copy(minigunBase); Copy(minigunHead); Copy(minigunBarrels); }
+        else if (shelterSlots[index]) Copy(shelterBatches[shelterVariants[index]]);
+        else if (rocketSlots[index])
+        {
+            Copy(rocketBases); Copy(rocketHeads); Copy(rocketBarrels); Copy(rightRocketBarrels);
+        }
+        else
+        {
+            // Hidden batches have a zero basis. Only the active shield or railgun
+            // parts are copied, never the shield dome or beam.
+            Copy(shieldTowers); Copy(bases); Copy(heads); Copy(barrels);
+        }
+        return wreck;
+
+        void Copy(MultiMesh batch)
+        {
+            if (batch == null || index >= batch.VisibleInstanceCount || batch.Mesh == null) return;
+            var pose = batch.GetInstanceTransform(index);
+            if (Mathf.Abs(pose.Basis.Determinant()) < .000001f) return;
+            pose.Origin -= groundCenter;
+            wreck.AddChild(new MeshInstance3D
+            {
+                Mesh = batch.Mesh, Transform = pose, MaterialOverride = WreckArmor,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+    }
+
     internal void HideTower(int index)
     {
         var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
