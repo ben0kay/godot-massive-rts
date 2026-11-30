@@ -15,7 +15,7 @@ internal sealed class DefenseSystem
         public ObstacleRectangle Footprint;
         public int Target;
         public float Yaw, Cooldown, BeamRemaining, BeamSlope, LeftRecoil, RightRecoil;
-        public byte NextRocketMuzzle;
+        public byte NextGroundMuzzle;
         public int AirAmmo, AirSocket;
         public float AirCooldown, BaseHeight, MineRemaining;
         public bool MineTriggered, MineSpent;
@@ -56,7 +56,7 @@ internal sealed class DefenseSystem
         structures[slot] = structure;
         towers[slot] = CreateTower(structure, stats, height, ground);
         renderer.ShowTower(slot, structure.Area, structure.Faction, height, ground, stats.ProjectileType >= 0, stats.ShieldEmitter.Enabled,
-            stats.ShieldEmitter.Radius, stats.Id == PrefabShelterMeshes.Id, stats.Id == TwinMinigunTowerMeshes.Id,
+            stats.ShieldEmitter.Radius, stats.Id == PrefabShelterMeshes.Id, stats.Visual,
             AntiAirTowerMeshes.Variant(stats.Id), mine: stats.ProximityMine, concealMine: true);
         renderer.SetAirAmmo(slot, stats.AirDefense.Magazine, 0);
         ActiveCount++;
@@ -179,8 +179,8 @@ internal sealed class DefenseSystem
                 tower.BeamRemaining = 0f;
                 continue;
             }
-            bool minigun = tower.Stats.Id == TwinMinigunTowerMeshes.Id && weapon == TowerWeapon.Projectile;
-            bool rocket = weapon == TowerWeapon.Projectile && !minigun;
+            bool directProjectile = tower.Stats.DirectProjectile && weapon == TowerWeapon.Projectile;
+            bool rocket = weapon == TowerWeapon.Projectile && !directProjectile;
             float oldYaw = tower.Yaw, oldSlope = tower.BeamSlope, left = tower.LeftRecoil, right = tower.RightRecoil;
             float returnSpeed = rocket ? 1.25f : 1.8f;
             tower.LeftRecoil = Mathf.MoveToward(left, 0f, returnSpeed * dt);
@@ -215,9 +215,12 @@ internal sealed class DefenseSystem
 
             if (aligned && tower.Cooldown <= 0f && tower.BeamRemaining <= 0f)
             {
-                if (minigun)
+                if (directProjectile)
                 {
-                    Vector3 muzzle = DefenseRenderer.MinigunMuzzle(tower.Pivot, tower.Yaw, tower.BeamSlope, tower.NextRocketMuzzle);
+                    var mounts = tower.Stats.DirectMounts;
+                    var mount = mounts[tower.NextGroundMuzzle];
+                    Basis yaw = new(Vector3.Up, tower.Yaw);
+                    Vector3 muzzle = tower.Pivot + BuildingVisualProvider.WeaponBasis(yaw, tower.BeamSlope) * mount.Muzzle;
                     Vector3 aim = units.Position[tower.Target] + Vector3.Up *
                         (units.Catalog[units.Type[tower.Target]].Height * 0.5f);
                     // The short barrels sit inside the tower footprint. Ignore only
@@ -226,27 +229,29 @@ internal sealed class DefenseSystem
                         tower.Stats.Damage, tower.Stats.DamageType, tower.Footprint, structure, extras: tower.Stats.Extras) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 1.0f);
-                        EjectCasing(in tower, projectiles, tower.NextRocketMuzzle, heavy: false);
-                        tower.NextRocketMuzzle ^= 1;
+                        if (tower.Stats.EjectShellCasings)
+                            projectiles.EmitShellCasing(tower.Pivot + yaw * mount.CasingPort,
+                                yaw * mount.CasingDirection, tower.Stats.ShellCasingScale);
+                        tower.NextGroundMuzzle = (byte)((tower.NextGroundMuzzle + 1) % mounts.Length);
                         tower.Cooldown = Mathf.Max(0f, tower.Cooldown + tower.Stats.Interval);
                     }
                 }
                 else if (rocket)
                 {
-                    bool useLeft = tower.NextRocketMuzzle == 0;
+                    bool useLeft = tower.NextGroundMuzzle == 0;
                     Vector3 muzzle = DefenseRenderer.RocketMuzzle(tower.Pivot, tower.Yaw,
-                        tower.NextRocketMuzzle, useLeft ? tower.LeftRecoil : tower.RightRecoil);
+                        tower.NextGroundMuzzle, useLeft ? tower.LeftRecoil : tower.RightRecoil);
                     if (projectiles?.LaunchFrom(muzzle,
                         units.Position[tower.Target], tower.Faction, tower.Stats.ProjectileType,
                         tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure, extras: tower.Stats.Extras,
                         impactDispersionRadius: tower.Stats.ImpactDispersionRadius, impactTerrain: units.Grounding?.Field) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 2.6f);
-                        EjectCasing(in tower, projectiles, tower.NextRocketMuzzle, heavy: true);
+                        EjectRocketCasing(in tower, projectiles, tower.NextGroundMuzzle);
                         renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field);
                         if (useLeft) tower.LeftRecoil = 0.30f;
                         else tower.RightRecoil = 0.30f;
-                        tower.NextRocketMuzzle ^= 1;
+                        tower.NextGroundMuzzle ^= 1;
                         tower.Cooldown = Mathf.Max(0f, tower.Cooldown + tower.Stats.Interval);
                     }
                 }
@@ -345,13 +350,12 @@ internal sealed class DefenseSystem
     // =========================================================
     // Use the rotating receiver side, not the projectile muzzle. Only successful
     // projectile launches reach this hook. Each alternating barrel has its own side.
-    private static void EjectCasing(in Tower tower, ProjectileSystem projectiles, int barrel, bool heavy)
+    private static void EjectRocketCasing(in Tower tower, ProjectileSystem projectiles, int barrel)
     {
         if (!tower.Stats.EjectShellCasings) return;
         float side = barrel == 0 ? -1f : 1f;
         Basis yaw = new(Vector3.Up, tower.Yaw);
-        Vector3 port = tower.Pivot + yaw * new Vector3(side * (heavy ? 1.96f : 1.10f),
-            heavy ? 0.75f : 0.20f, heavy ? 0.62f : 0.55f);
+        Vector3 port = tower.Pivot + yaw * new Vector3(side * 1.96f, 0.75f, 0.62f);
         projectiles.EmitShellCasing(port, yaw * new Vector3(side, 0f, 0.30f), tower.Stats.ShellCasingScale);
     }
 

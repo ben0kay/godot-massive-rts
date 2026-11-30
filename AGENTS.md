@@ -17,3 +17,7 @@ Apply the relevant guidance from all three documents. Read any additional featur
 ## Sci-fi UI cosmetics
 
 For glowing frames, buttons and sliders, read [UI/SciFi/README.md](UI/SciFi/README.md) and reuse the shared components and styling API.
+
+## Building authoring
+
+Before adding or migrating a building, read [Building Authoring](WORLD/BUILDINGS/BUILDING_AUTHORING.md) and the linked tower implementation standard. Reuse catalog capabilities for compatible buildings.

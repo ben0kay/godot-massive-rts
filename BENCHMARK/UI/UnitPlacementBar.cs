@@ -388,7 +388,7 @@ internal partial class UnitPlacementBar : PanelContainer
         internal void SetDefense(BuildingStats stats)
         {
             if (stats.Id == PrefabShelterMeshes.Id) SetWall();
-            else SetDefense(stats.Weapon == TowerWeapon.Projectile, stats.ShieldEmitter.Enabled, stats.Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(stats.Id));
+            else SetDefense(stats.Weapon == TowerWeapon.Projectile, stats.ShieldEmitter.Enabled, stats.DirectProjectile, AntiAirTowerMeshes.Variant(stats.Id));
         }
 
         internal void SetDefense(bool projectile, bool shield, bool minigun = false, int antiAir = 0)

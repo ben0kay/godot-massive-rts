@@ -218,7 +218,7 @@ public partial class LevelEditor
                     {
                         var defense = defenseDefinitions[i];
                         if (defense.Id == PrefabShelterMeshes.Id || defense.ProximityMine) icon.SetWall();
-                        else icon.SetDefense(defense.Projectile != null, defense.ShieldEmitterEnabled, defense.Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(defense.Id));
+                        else icon.SetDefense(defense.Projectile != null, defense.ShieldEmitterEnabled, defense.DirectProjectile, AntiAirTowerMeshes.Variant(defense.Id));
                     }
                 },
                 i =>

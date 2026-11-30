@@ -6,7 +6,7 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum CommandBuildType { Fabricator, LaserTower, Extractor, RocketTower, ShieldGenerator, TwinMinigunTower, MissileBarrageTower, LongRangeAATower }
+internal enum CommandBuildType { Fabricator, LaserTower, Extractor, RocketTower, ShieldGenerator, MissileBarrageTower, LongRangeAATower, CatalogStart }
 
 internal sealed class CommandBuildings
 {
@@ -14,15 +14,19 @@ internal sealed class CommandBuildings
     private const int LaserTowerLimit = CommandSandbox.MaxStartingTowers;
     internal const int LaserTowerCost = 750;
     internal const int RocketTowerCost = 1450;
-    internal int TwinMinigunTowerCost => Mathf.Max(0, minigunDefinition.BuildCost);
     internal int MissileBarrageTowerCost => Mathf.Max(0, barrageDefinition.BuildCost);
     internal int LongRangeAATowerCost => Mathf.Max(0, heavyAADefinition.BuildCost);
     internal int ShieldGeneratorCost => Mathf.Max(0, shieldDefinition.BuildCost);
     private const float TowerBaseHeight = CommandLaserPlacement.BaseHeight;
-    private readonly BuildingDefinition laserDefinition, rocketDefinition, shieldDefinition, minigunDefinition, barrageDefinition, heavyAADefinition;
-    private readonly BuildingStats laserStats, rocketStats, shieldStats, minigunStats, barrageStats, heavyAAStats;
+    private readonly BuildingDefinition laserDefinition, rocketDefinition, shieldDefinition, barrageDefinition, heavyAADefinition;
+    private readonly BuildingStats laserStats, rocketStats, shieldStats, barrageStats, heavyAAStats;
     internal string RocketTowerName => rocketStats.Name;
     private readonly RuntimeBuildingCatalog defenseCatalog;
+    private readonly Dictionary<CommandBuildType, (BuildingDefinition Definition, BuildingStats Stats)> catalogBuilds = new();
+    internal IEnumerable<(CommandBuildType Type, string Name, int Cost)> CatalogBuildOptions =>
+        catalogBuilds.OrderBy(entry => entry.Value.Definition.FortressBuildOrder)
+            .ThenBy(entry => entry.Key)
+            .Select(entry => (entry.Key, entry.Value.Stats.Name, Cost(entry.Key)));
     private DefenseRenderer defenseRenderer;
     private DefenseSystem defenses;
     private readonly Node3D root;
@@ -79,7 +83,6 @@ internal sealed class CommandBuildings
         laserDefinition = GD.Load<BuildingDefinition>(CommandLaserPlacement.DefinitionPath);
         rocketDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/RocketTower001.tres");
         shieldDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/ShieldGeneratorTower.tres");
-        minigunDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/TwinMinigunTower.tres");
         barrageDefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/MissileBarrageTower.tres");
         heavyAADefinition = GD.Load<BuildingDefinition>("res://WORLD/BUILDINGS/DEFINITIONS/LongRangeAATower.tres");
         defenseCatalog = new RuntimeBuildingCatalog(defenseDefinitions, units.Catalog.DamageRules, units.Catalog.Projectiles);
@@ -92,9 +95,12 @@ internal sealed class CommandBuildings
         if (!defenseCatalog.TryResolve(shieldDefinition.Id, out int shieldType))
             throw new InvalidOperationException("The Shield Generator is missing from the building catalogue.");
         shieldStats = defenseCatalog[shieldType];
-        if (!defenseCatalog.TryResolve(minigunDefinition.Id, out int minigunType))
-            throw new InvalidOperationException("The Twin Minigun Tower is missing from the building catalogue.");
-        minigunStats = defenseCatalog[minigunType];
+        for (int i = 0; i < defenseCatalog.Count; i++)
+        {
+            var definition = defenseDefinitions.Definitions[i];
+            if (definition.FortressBuildOrder < 0) continue;
+            catalogBuilds.Add(CommandBuildType.CatalogStart + i, (definition, defenseCatalog[i]));
+        }
         if (!defenseCatalog.TryResolve(barrageDefinition.Id, out int barrageType) || !defenseCatalog.TryResolve(heavyAADefinition.Id, out int heavyAAType))
             throw new InvalidOperationException("An anti-air tower is missing from the building catalogue.");
         barrageStats = defenseCatalog[barrageType];
@@ -251,15 +257,16 @@ internal sealed class CommandBuildings
 
     public ObstacleRectangle Snap(Vector3 point, CommandBuildType type = CommandBuildType.Fabricator)
     {
-        int width = type == CommandBuildType.LaserTower ? laserStats.Width :
+        bool fromCatalog = catalogBuilds.TryGetValue(type, out var entry);
+        int width = fromCatalog ? entry.Stats.Width :
+            type == CommandBuildType.LaserTower ? laserStats.Width :
             type == CommandBuildType.RocketTower ? rocketStats.Width :
-            type == CommandBuildType.TwinMinigunTower ? minigunStats.Width :
             type == CommandBuildType.MissileBarrageTower ? barrageStats.Width :
             type == CommandBuildType.LongRangeAATower ? heavyAAStats.Width :
             type == CommandBuildType.ShieldGenerator ? shieldStats.Width : CommandStructure.FabricatorCells;
-        int depth = type == CommandBuildType.LaserTower ? laserStats.Depth :
+        int depth = fromCatalog ? entry.Stats.Depth :
+            type == CommandBuildType.LaserTower ? laserStats.Depth :
             type == CommandBuildType.RocketTower ? rocketStats.Depth :
-            type == CommandBuildType.TwinMinigunTower ? minigunStats.Depth :
             type == CommandBuildType.MissileBarrageTower ? barrageStats.Depth :
             type == CommandBuildType.LongRangeAATower ? heavyAAStats.Depth :
             type == CommandBuildType.ShieldGenerator ? shieldStats.Depth : CommandStructure.FabricatorCells;
@@ -288,7 +295,7 @@ internal sealed class CommandBuildings
         if (type == CommandBuildType.Extractor || !FitsMap(area) || Carbon.Amount < Cost(type) || OverlapsPaint(area) ||
             units.Wrecks?.OverlapsBuildingHusk(area) == true) return false;
         int towerCount = defenses?.ActiveCount ?? 0;
-        if ((type is CommandBuildType.LaserTower or CommandBuildType.RocketTower or CommandBuildType.ShieldGenerator or CommandBuildType.TwinMinigunTower or CommandBuildType.MissileBarrageTower or CommandBuildType.LongRangeAATower) &&
+        if ((catalogBuilds.ContainsKey(type) || type is CommandBuildType.LaserTower or CommandBuildType.RocketTower or CommandBuildType.ShieldGenerator or CommandBuildType.MissileBarrageTower or CommandBuildType.LongRangeAATower) &&
             towerCount >= LaserTowerLimit) return false;
 
         FoundationHeight(area, out float relief);
@@ -334,9 +341,9 @@ internal sealed class CommandBuildings
     }
 
     private int Cost(CommandBuildType type) =>
+        catalogBuilds.TryGetValue(type, out var entry) ? Mathf.Max(0, entry.Definition.BuildCost) :
         type == CommandBuildType.LaserTower ? LaserTowerCost :
         type == CommandBuildType.RocketTower ? RocketTowerCost :
-        type == CommandBuildType.TwinMinigunTower ? TwinMinigunTowerCost :
         type == CommandBuildType.MissileBarrageTower ? MissileBarrageTowerCost :
         type == CommandBuildType.LongRangeAATower ? LongRangeAATowerCost :
         type == CommandBuildType.ShieldGenerator ? ShieldGeneratorCost : CommandStructure.FabricatorCost;
@@ -345,12 +352,12 @@ internal sealed class CommandBuildings
     {
         if (!CanPlace(area, type) || !Carbon.TrySpend(Cost(type))) return false;
         float height = FoundationHeight(area, out _);
-        if (type == CommandBuildType.LaserTower)
+        if (catalogBuilds.TryGetValue(type, out var entry))
+            AddTower(area, Factions.Blue, height, entry.Definition, entry.Stats);
+        else if (type == CommandBuildType.LaserTower)
             AddTower(area, Factions.Blue, height, laserDefinition, laserStats);
         else if (type == CommandBuildType.RocketTower)
             AddTower(area, Factions.Blue, height, rocketDefinition, rocketStats);
-        else if (type == CommandBuildType.TwinMinigunTower)
-            AddTower(area, Factions.Blue, height, minigunDefinition, minigunStats);
         else if (type == CommandBuildType.MissileBarrageTower)
             AddTower(area, Factions.Blue, height, barrageDefinition, barrageStats);
         else if (type == CommandBuildType.LongRangeAATower)
@@ -399,7 +406,7 @@ internal sealed class CommandBuildings
             return;
         }
         var tower = new CommandStructure(area, stats.Health, faction, definition,
-            units.Catalog.DamageRules, readyView: new Node3D { Name = stats.AirDefense.Enabled ? stats.Id : stats.Id == TwinMinigunTowerMeshes.Id ? "TwinMinigunTower" : stats.ShieldEmitter.Enabled ? "ShieldGenerator" : stats.ProjectileType >= 0 ? "RocketTower" : "RailgunTower" }, groundHeight: height) { IsTower = true };
+            units.Catalog.DamageRules, readyView: new Node3D { Name = stats.AirDefense.Enabled ? stats.Id : stats.Visual != null ? stats.Id : stats.ShieldEmitter.Enabled ? "ShieldGenerator" : stats.ProjectileType >= 0 ? "RocketTower" : "RailgunTower" }, groundHeight: height) { IsTower = true };
         defenses.AddTower(tower, stats, TowerBaseHeight, height, units);
         Add(tower);
     }

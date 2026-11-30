@@ -4,13 +4,20 @@ using static MassiveRts.TowerArmorGeometry;
 
 namespace MassiveRts;
 
-internal static class TwinMinigunTowerMeshes
+[Tool]
+[GlobalClass]
+public partial class TwinMinigunTowerMeshes : BuildingVisualProvider
 {
-    internal const string Id = "twin_minigun_tower";
     internal const float BarrelOffset = 0.48f;
     internal const float BarrelLength = 1.65f;
 
-    internal static Mesh CreateBase()
+    internal override int MuzzleCount => 2;
+    internal override Vector3 Muzzle(int index) => new(Side(index) * BarrelOffset, 0f, -BarrelLength);
+    internal override Vector3 CasingPort(int index) => new(Side(index) * 1.10f, 0.20f, 0.55f);
+    internal override Vector3 CasingDirection(int index) => new(Side(index), 0f, 0.30f);
+    private static float Side(int index) => index == 0 ? -1f : 1f;
+
+    protected override Mesh CreateBase()
     {
         using var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
@@ -32,7 +39,7 @@ internal static class TwinMinigunTowerMeshes
         return s.Commit();
     }
 
-    internal static Mesh CreateHead()
+    protected override Mesh CreateHead()
     {
         using var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
@@ -52,7 +59,7 @@ internal static class TwinMinigunTowerMeshes
         return s.Commit();
     }
 
-    internal static Mesh CreateBarrels()
+    protected override Mesh CreateWeapon()
     {
         using var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);

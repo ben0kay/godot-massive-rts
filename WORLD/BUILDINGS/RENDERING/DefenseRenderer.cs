@@ -71,9 +71,9 @@ public partial class DefenseRenderer : Node3D
     private BeamGroundGlow beamGround;
     private int liveBeams, liveFlashes;
     private MultiMesh shieldTowers;
-    private MultiMesh minigunBase, minigunHead, minigunBarrels;
-    private static Mesh minigunBaseMesh, minigunHeadMesh, minigunBarrelMesh;
-    private readonly bool[] minigunSlots = new bool[DeploymentLayout.MaxBuildings];
+    private sealed record VisualBatch(MultiMesh Base, MultiMesh Head, MultiMesh Weapon);
+    private readonly Dictionary<BuildingVisualProvider, VisualBatch> visualBatches = new();
+    private readonly VisualBatch[] visualSlots = new VisualBatch[DeploymentLayout.MaxBuildings];
     private readonly int[] airSlots = new int[DeploymentLayout.MaxBuildings];
     private readonly MultiMesh[] airBatches = new MultiMesh[2];
     private static readonly Mesh[] AirMeshes = new Mesh[2];
@@ -207,11 +207,15 @@ public partial class DefenseRenderer : Node3D
         beamGround?.Clear();
         if (groundFlashes != null) groundFlashes.VisibleInstanceCount = 0;
         shieldDomes?.Clear();
-        ResetMinigunBatch(mineMarkers);
-        ResetMinigunBatch(minigunBase);
-        ResetMinigunBatch(minigunHead);
-        ResetMinigunBatch(minigunBarrels);
-        foreach (var batch in airBatches) ResetMinigunBatch(batch);
+        ResetSparseBatch(mineMarkers);
+        foreach (var batch in visualBatches.Values)
+        {
+            ResetSparseBatch(batch.Base);
+            ResetSparseBatch(batch.Head);
+            ResetSparseBatch(batch.Weapon);
+        }
+        Array.Clear(visualSlots, 0, visualSlots.Length);
+        foreach (var batch in airBatches) ResetSparseBatch(batch);
         foreach (var batch in shelterBatches)
         {
             if (batch == null) continue;
@@ -232,7 +236,7 @@ public partial class DefenseRenderer : Node3D
             ShowTower(i, area, placement.Faction, height, terrain?.FootprintHeight(area.Min, area.Max, out _) ?? 0f,
                 catalog[placement.Type].ProjectileType >= 0, catalog[placement.Type].ShieldEmitter.Enabled,
                 catalog[placement.Type].ShieldEmitter.Radius, catalog[placement.Type].Id == PrefabShelterMeshes.Id,
-                catalog[placement.Type].Id == TwinMinigunTowerMeshes.Id, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id),
+                catalog[placement.Type].Visual, AntiAirTowerMeshes.Variant(catalog[placement.Type].Id),
                 mine: catalog[placement.Type].ProximityMine, concealMine: battle, objective: catalog[placement.Type].Id == "citadel");
         }
         if (battle)
@@ -258,10 +262,10 @@ public partial class DefenseRenderer : Node3D
     }
 
     internal void ShowTower(int index, ObstacleRectangle area, byte faction, float height, float ground = 0f,
-        bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, bool minigun = false, int antiAir = 0,
+        bool rocket = false, bool shield = false, float shieldRadius = 0f, bool shelter = false, BuildingVisualProvider visual = null, int antiAir = 0,
         bool mine = false, bool concealMine = false, bool objective = false)
     {
-        ShowTowerModel(index, area, faction, height, ground, rocket, shield, shieldRadius, shelter, minigun, antiAir, mine, concealMine);
+        ShowTowerModel(index, area, faction, height, ground, rocket, shield, shieldRadius, shelter, visual, antiAir, mine, concealMine);
         if (mine) return;
         strategicPoses[index] = new Transform3D(objective ? Basis.Identity.Scaled(Vector3.One * 1.65f) : Basis.Identity,
             Pivot(area, height) + Vector3.Up * ground);
@@ -273,12 +277,11 @@ public partial class DefenseRenderer : Node3D
     }
 
     private void ShowTowerModel(int index, ObstacleRectangle area, byte faction, float height, float ground,
-        bool rocket, bool shield, float shieldRadius, bool shelter, bool minigun, int antiAir, bool mine, bool concealMine)
+        bool rocket, bool shield, float shieldRadius, bool shelter, BuildingVisualProvider visual, int antiAir, bool mine, bool concealMine)
     {
         crackStages[index] = 0;
         railChargeSteps[index] = 16;
         shelterSlots[index] = shelter;
-        minigunSlots[index] = minigun;
         airSlots[index] = antiAir;
         mineMarkers?.SetInstanceTransform(index, Hidden);
         if (mine)
@@ -294,13 +297,13 @@ public partial class DefenseRenderer : Node3D
             return;
         }
         HideAntiAir(index);
-        if (minigun)
+        if (visual != null)
         {
             HideTower(index);
-            ShowMinigun(index, area, faction, height, ground);
+            ShowRegisteredVisual(index, area, faction, height, ground, visual);
             return;
         }
-        HideMinigun(index);
+        HideRegisteredVisual(index);
         if (shelter)
         {
             HideTower(index);
@@ -359,7 +362,7 @@ public partial class DefenseRenderer : Node3D
         int stage = fraction <= 0.25f ? 3 : fraction <= 0.50f ? 2 : fraction <= 0.75f ? 1 : 0;
         if (crackStages[index] == stage) return;
         crackStages[index] = stage;
-        MultiMesh batch = airSlots[index] > 0 ? airBatches[airSlots[index] - 1] : minigunSlots[index] ? minigunBase : shelterSlots[index] ? shelterBatches[shelterVariants[index]] : shield ? shieldTowers : rocketSlots[index] ? rocketBases : bases;
+        MultiMesh batch = airSlots[index] > 0 ? airBatches[airSlots[index] - 1] : visualSlots[index] is { } visual ? visual.Base : shelterSlots[index] ? shelterBatches[shelterVariants[index]] : shield ? shieldTowers : rocketSlots[index] ? rocketBases : bases;
         Color data = batch.GetInstanceCustomData(index);
         data.A = stage / 3f;
         batch.SetInstanceCustomData(index, data);
@@ -448,14 +451,14 @@ public partial class DefenseRenderer : Node3D
     }
 
     // Three lazy shared batches, with both barrels baked into the pitched assembly.
-    private static void ResetMinigunBatch(MultiMesh batch)
+    private static void ResetSparseBatch(MultiMesh batch)
     {
         if (batch == null) return;
         for (int i = 0; i < batch.VisibleInstanceCount; i++) batch.SetInstanceTransform(i, Hidden);
         batch.VisibleInstanceCount = 0;
     }
 
-    private MultiMesh CreateMinigunBatch(Mesh mesh, Material material = null)
+    private MultiMesh CreateSparseBatch(Mesh mesh, Material material = null)
     {
         MultiMesh batch = Batch(mesh, DeploymentLayout.MaxBuildings, material ?? TwoToneTowerMaterial, useCustomData: true);
         for (int i = 0; i < batch.InstanceCount; i++) batch.SetInstanceTransform(i, Hidden);
@@ -463,22 +466,34 @@ public partial class DefenseRenderer : Node3D
         return batch;
     }
 
-    private void ShowMinigun(int index, ObstacleRectangle area, byte faction, float height, float ground)
+    internal void ShowRegisteredVisual(int index, ObstacleRectangle area, byte faction, float height, float ground,
+        BuildingVisualProvider visual)
     {
-        minigunBase ??= CreateMinigunBatch(minigunBaseMesh ??= TwinMinigunTowerMeshes.CreateBase());
-        minigunHead ??= CreateMinigunBatch(minigunHeadMesh ??= TwinMinigunTowerMeshes.CreateHead());
-        minigunBarrels ??= CreateMinigunBatch(minigunBarrelMesh ??= TwinMinigunTowerMeshes.CreateBarrels());
+        if (!visualBatches.TryGetValue(visual, out var batch))
+        {
+            batch = new VisualBatch(CreateSparseBatch(visual.BaseMesh),
+                visual.HeadMesh is { } head ? CreateSparseBatch(head) : null,
+                visual.WeaponMesh is { } weapon ? CreateSparseBatch(weapon) : null);
+            visualBatches.Add(visual, batch);
+        }
+        if (visualSlots[index] != batch) HideRegisteredVisual(index);
+        visualSlots[index] = batch;
         Vector2 size = area.Max - area.Min;
         Vector3 pivot = Pivot(area, height) + Vector3.Up * ground;
-        minigunBase.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
+        batch.Base.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
             new Vector3(pivot.X, ground + height * 0.5f, pivot.Z)));
         Color color = ArmyRenderer.FactionColor(faction);
-        SetArmorTint(minigunBase, index, color);
-        SetArmorTint(minigunHead, index, color);
-        SetArmorTint(minigunBarrels, index, color);
+        WritePart(batch.Base);
+        WritePart(batch.Head);
+        WritePart(batch.Weapon);
         Aim(index, pivot, 0f);
-        int count = Mathf.Max(minigunBase.VisibleInstanceCount, index + 1);
-        minigunBase.VisibleInstanceCount = minigunHead.VisibleInstanceCount = minigunBarrels.VisibleInstanceCount = count;
+
+        void WritePart(MultiMesh part)
+        {
+            if (part == null) return;
+            SetArmorTint(part, index, color);
+            part.VisibleInstanceCount = Mathf.Max(part.VisibleInstanceCount, index + 1);
+        }
     }
 
     // =========================================================
@@ -486,7 +501,7 @@ public partial class DefenseRenderer : Node3D
     private void ShowAntiAir(int index, ObstacleRectangle area, byte faction, float height, float ground, int variant)
     {
         int kind = variant - 1;
-        var batch = airBatches[kind] ??= CreateMinigunBatch(AirMeshes[kind] ??= AntiAirTowerMeshes.Create(variant),
+        var batch = airBatches[kind] ??= CreateSparseBatch(AirMeshes[kind] ??= AntiAirTowerMeshes.Create(variant),
             variant == 1 ? BarrageAmmoMaterial : TwoToneTowerMaterial);
         Vector2 size = area.Max - area.Min;
         Vector2 center = (area.Max + area.Min) * 0.5f;
@@ -518,17 +533,15 @@ public partial class DefenseRenderer : Node3D
         foreach (var batch in airBatches) batch?.SetInstanceTransform(index, Hidden);
     }
 
-    private void HideMinigun(int index)
+    internal void HideRegisteredVisual(int index)
     {
-        minigunBase?.SetInstanceTransform(index, Hidden);
-        minigunHead?.SetInstanceTransform(index, Hidden);
-        minigunBarrels?.SetInstanceTransform(index, Hidden);
+        var batch = visualSlots[index];
+        if (batch == null) return;
+        batch.Base.SetInstanceTransform(index, Hidden);
+        batch.Head?.SetInstanceTransform(index, Hidden);
+        batch.Weapon?.SetInstanceTransform(index, Hidden);
+        visualSlots[index] = null;
     }
-
-    internal static Vector3 MinigunMuzzle(Vector3 pivot, float yaw, float slope, int side) =>
-        pivot + RailBarrelBasis(new Basis(Vector3.Up, yaw), slope) *
-            new Vector3(side == 0 ? -TwinMinigunTowerMeshes.BarrelOffset : TwinMinigunTowerMeshes.BarrelOffset,
-                0f, -TwinMinigunTowerMeshes.BarrelLength);
 
     // Capture the actual rendered pieces before hiding the live tower. The wreck
     // uses the baked face shades but no faction emissives, charge or reactor FX.
@@ -544,7 +557,7 @@ public partial class DefenseRenderer : Node3D
         };
 
         if (airSlots[index] > 0) Copy(airBatches[airSlots[index] - 1]);
-        else if (minigunSlots[index]) { Copy(minigunBase); Copy(minigunHead); Copy(minigunBarrels); }
+        else if (visualSlots[index] is { } visual) { Copy(visual.Base); Copy(visual.Head); Copy(visual.Weapon); }
         else if (shelterSlots[index]) Copy(shelterBatches[shelterVariants[index]]);
         else if (rocketSlots[index])
         {
@@ -605,7 +618,7 @@ public partial class DefenseRenderer : Node3D
         mineMarkers?.SetInstanceTransform(index, Hidden);
         var hidden = new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero);
         HideShelter(index);
-        HideMinigun(index);
+        HideRegisteredVisual(index);
         HideAntiAir(index);
         bases.SetInstanceTransform(index, hidden);
         heads.SetInstanceTransform(index, hidden);
@@ -623,10 +636,10 @@ public partial class DefenseRenderer : Node3D
     {
         if (airSlots[index] > 0) return;
         Basis basis = new Basis(Vector3.Up, yaw);
-        if (minigunSlots[index])
+        if (visualSlots[index] is { } visual)
         {
-            minigunHead.SetInstanceTransform(index, new Transform3D(basis, pivot));
-            minigunBarrels.SetInstanceTransform(index, new Transform3D(RailBarrelBasis(basis, beamSlope), pivot));
+            visual.Head?.SetInstanceTransform(index, new Transform3D(basis, pivot));
+            visual.Weapon?.SetInstanceTransform(index, new Transform3D(BuildingVisualProvider.WeaponBasis(basis, beamSlope), pivot));
         }
         else if (rocketSlots[index])
         {

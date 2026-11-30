@@ -30,7 +30,23 @@ public sealed class RuntimeBuildingCatalog
         {
             if (definition == null || string.IsNullOrWhiteSpace(definition.Id) ||
                 !ids.TryAdd(definition.Id, types.Count))
-                throw new ArgumentException("Building definitions require unique, nonempty IDs.");
+                throw new ArgumentException($"Duplicate or missing building ID '{definition?.Id}' at '{definition?.ResourcePath}'.");
+            var visual = definition.VisualProvider;
+            if ((visual != null && (visual.BaseMesh == null || definition.ShieldEmitterEnabled ||
+                    definition.ProximityMine || definition.AirMissileMagazine > 0 ||
+                    (definition.AttacksSoldiers && !definition.DirectProjectile))) ||
+                (definition.DirectProjectile && (visual == null || visual.MuzzleCount is < 1 or > 8 ||
+                    visual.HeadMesh == null || visual.WeaponMesh == null || definition.Projectile == null ||
+                    !definition.AttacksSoldiers)))
+                throw new ArgumentException($"Invalid visual or direct projectile configuration for '{definition.Id}' at '{definition.ResourcePath}'.");
+            if (definition.FortressBuildOrder >= 0 && (visual == null || definition.ProximityMine))
+                throw new ArgumentException($"Invalid Fortress build option '{definition.Id}' at '{definition.ResourcePath}'.");
+            var mounts = definition.DirectProjectile ? new BuildingWeaponMount[visual.MuzzleCount] : null;
+            if (mounts != null)
+            {
+                for (int i = 0; i < mounts.Length; i++)
+                    mounts[i] = new BuildingWeaponMount(visual.Muzzle(i), visual.CasingPort(i), visual.CasingDirection(i));
+            }
             float range = Clamp(definition.MaximumRange, 0.1f, 100f, 30f);
             int projectileType = -1;
             if (definition.Projectile != null)
@@ -68,7 +84,7 @@ public sealed class RuntimeBuildingCatalog
                 Clamp(definition.ImpactDispersionRadius, 0f, 5f, 0f),
                 definition.ProximityMine, Clamp(definition.MineActivationDelay, 0.05f, 5f, 0.5f),
                 Clamp(definition.MineBlastRadius, 0.1f, 10f, 2.5f),
-                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f)));
+                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f), visual, mounts));
         }
     }
 
@@ -85,11 +101,15 @@ public readonly record struct AirDefenseStats(int Magazine, float ReloadSeconds,
 
 public readonly record struct BurningStats(float DamagePerSecond, float Duration, float Interval, float Chance);
 
+public readonly record struct BuildingWeaponMount(Vector3 Muzzle, Vector3 CasingPort, Vector3 CasingDirection);
+
 public readonly record struct BuildingStats(string Id, string Name, int Width, int Depth, float MinimumRange,
     float MaximumRange, float Damage, float Interval, float TurnRate, float BeamSeconds, bool RequiresLineOfSight, bool AttacksSoldiers, int DamageType, float Health, DamageResistances Resistances, int ProjectileType, ShieldEmitterStats ShieldEmitter, AirDefenseStats AirDefense,
     bool EjectShellCasings = false, float ShellCasingScale = 0.4f, BurningStats Burning = default, WeaponHitExtras Extras = default, float ImpactDispersionRadius = 0f,
-    bool ProximityMine = false, float MineActivationDelay = 0.5f, float MineBlastRadius = 2.5f, float MineEdgeDamageFraction = 0.3f)
+    bool ProximityMine = false, float MineActivationDelay = 0.5f, float MineBlastRadius = 2.5f, float MineEdgeDamageFraction = 0.3f,
+    BuildingVisualProvider Visual = null, BuildingWeaponMount[] DirectMounts = null)
 {
+    internal bool DirectProjectile => DirectMounts != null;
     internal TowerWeapon Weapon => ProximityMine ? TowerWeapon.ProximityMine : AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None
         : ProjectileType >= 0 ? TowerWeapon.Projectile : TowerWeapon.DirectBeam;
 }

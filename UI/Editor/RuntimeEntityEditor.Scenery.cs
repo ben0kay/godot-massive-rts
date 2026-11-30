@@ -21,10 +21,15 @@ public partial class RuntimeEntityEditor
         var selector = new OptionButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         selector.AddItem("Units");
         selector.AddItem("Scenery");
+        selector.AddItem("Defenses");
         SciFiUI.StyleButton(selector, SciFiButtonStyle.Compact);
         editScreen.AddChild(selector);
         editScreen.MoveChild(selector, unitChoice.GetIndex());
         var pickers = new HBoxContainer { Visible = false };
+        defenseChoice = new OptionButton { Visible = false };
+        editScreen.AddChild(defenseChoice);
+        SciFiUI.StyleButton(defenseChoice, SciFiButtonStyle.Compact);
+        defenseChoice.ItemSelected += _ => SelectDefense();
         editScreen.AddChild(pickers);
         sceneryCategory = new OptionButton();
         sceneryChoice = new OptionButton();
@@ -40,17 +45,22 @@ public partial class RuntimeEntityEditor
         selector.ItemSelected += index =>
         {
             showScenery = index == 1;
-            unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = !showScenery;
-            pickers.Visible = sceneryLight.Visible = showScenery;
+            showDefenses = index == 2;
+            unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = index == 0;
+            pickers.Visible = showScenery;
+            sceneryLight.Visible = index != 0;
+            defenseChoice.Visible = showDefenses;
+            defenseRenderer.Visible = showDefenses;
             sceneryMesh.Visible = sceneryTrunk.Visible = false;
-            if (showScenery)
+            if (showScenery || showDefenses)
             {
                 saveButton.Disabled = true;
-                status.Text = "Scenery preview";
+                status.Text = showScenery ? "Scenery preview" : "Defense preview";
                 detectionRing.Hide();
                 attackRing.Hide();
                 previewTags.Hide();
-                PopulateScenery();
+                if (showScenery) PopulateScenery();
+                else PopulateDefenses();
             }
             else
             {
@@ -71,6 +81,8 @@ public partial class RuntimeEntityEditor
         world.AddChild(sceneryMesh);
         world.AddChild(sceneryTrunk);
         world.AddChild(sceneryLight);
+        defenseRenderer = new DefenseRenderer { Visible = false, ProcessMode = ProcessModeEnum.Disabled };
+        world.AddChild(defenseRenderer);
     }
 
     private void PopulateScenery()
