@@ -50,7 +50,32 @@ Campaign is the only fixed mission progression. The owner authors the sequence, 
 
 Open the existing Headquarters directly from Main. Title it **Campaign**, with a compact profile/credit/owned-army summary, an ordered mission list grouped by authored chapters if metadata exists, and a selected-mission detail panel (name, map preview if cheap, description, primary objective, status and briefing button). Highlight the next available mission using existing progress rules. Keep completed missions replayable; do not pretend sequential unlocks or rewards are implemented where they are still planned. Retain functional Recruitment as a tab; Research and Army Overview may be added as existing functionality becomes available, not fake working controls. Back/Escape returns to Main. First UI pass is navigation/presentation only; no save migration, new maps, objectives, research or economy implementation.
 
-The first UI pass is source implemented. The current catalogue has no authored chapter metadata, so the mission list follows MissionSequence directly.
+The first UI pass is source implemented. The current catalogue has no authored chapter metadata, so the mission list follows MissionSequence directly. The owner wants the next development priority to be the full Headquarters home page, before new Campaign progression, research, deployment-limit or objective systems. See CAMPAIGN-HQ1 below.
+
+### CAMPAIGN-HQ1 — Headquarters home page (next priority)
+
+Refine the existing Campaign screen, not the already-completed main menu routing. Reuse `AutoBattlerCampaignHeadquarters`, `AutoBattlerCampaignLevelPicker`, `AutoBattlerRecruitmentPage`, `MenuLayout`, `UIButtonFactory`, `UIMasterConfig` and the existing `LevelBriefing` map-preview and launch paths. This is a presentation milestone; no new reward, research, objective, deployment enforcement or save systems.
+
+```text
+CAMPAIGN HQ                                 Profile | Credits | Owned troops
+[Headquarters] [Unit Roster] [Recruitment] [Research - coming soon]
++----------------------+----------------------------------------------------+
+| OPERATIONS           | COMMAND BRIEFING                                   |
+| Mission 01 / state   | Selected mission title, type, status               |
+| Mission 02 / state   | Authored briefing message                          |
+| Mission 03 / state   | Lightweight selected-map preview                   |
+| ... (scrollable)     | Objective, available intel, deployment and rewards |
+|                      | [Mission Briefing]                                 |
++----------------------+----------------------------------------------------+
+[Back to Main]
+```
+
+- **Header:** Campaign HQ title, compact persistent profile/Credit/owned-army/strength summary and top-level tabs. Headquarters is the default; Recruitment remains fully functional. Unit Roster is a read-only overview of actual permanently owned counts and existing unit catalogue stats, separate from recruitment purchases. Research is a clearly disabled/coming-soon tab until MISSIONS3; no fake research tree or purchase buttons.
+- **Left column:** vertically scrollable ordered mission cards using the existing catalogue and completion/availability checks. Show mission number, authored title, battle type and available/completed/locked/disabled status. Default to the next available unfinished mission; maintain selection when switching tabs where practical. Completed missions are replayable under existing rules. Group by chapters only if real metadata exists; do not invent names or add new unlock rules.
+- **Main column:** present the selected mission like an incoming command briefing: title and status, authored description/briefing message prominently above or alongside the existing map preview, primary objective and real known enemy intelligence if cheaply available. Use the current metadata and objective text; do not invent dialogue, objectives or force estimates. Display deployment allowance and victory reward only when their underlying systems expose authoritative data; otherwise omit them or clearly mark them as not yet configured. A single Mission Briefing action opens the existing detailed briefing, never directly starts combat. Locked or unavailable missions cannot launch, and their preview/intel respects current visibility rules.
+- **Presentation:** dark military-interface styling using shared UI theme, subtle faction accents, consistent panels, clear hierarchy and generous central briefing space. Use responsive Godot containers, a roughly 25–30% mission sidebar and flexible central pane at desktop widths; independent scrolling where needed, no overlap at supported resolutions. Keep existing live preview only for the selected available mission; release previous previews when selection changes, avoid running combat or per-mission SubViewports. No external artwork required for this pass.
+- **Navigation and safety:** Back/Escape returns to Main; mission briefing cancellation and battle results return to the Headquarters via existing routes. Retain existing profile saves, recruitment transactions, MissionSequence, level IDs and all other modes. Do not make unsupported chapter progress, rewards or deployment caps look functional.
+- **Acceptance:** actual registered missions populate the left list; selected mission updates central briefing/preview; locked missions cannot launch; roster and Credits reflect actual saved state after recruitment; Recruitment still works; Research clearly unavailable; back/return behavior and existing profiles remain intact. Source review and one practical build per CodePreferences.md; owner visual checks at normal resolutions. Append devlog only on implementation.
 
 Headquarters is the central home for:
 - **Missions:** ordered campaign chapters, mission names, battle type, completed/available/locked state, next mission and replay.
@@ -255,12 +280,13 @@ These are independently authorized stages. They supersede the scope/order of the
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | MISSIONS1 — Unified campaign foundation | One ordered mixed-type mission sequence and shared Headquarters, persistent roster deployment across Clash/Offense/Defense, stable IDs and compatibility. | Source Implemented / Awaiting Owner Validation |
+| CAMPAIGN-HQ1 — Headquarters home page | Refine the existing mission sidebar and central command briefing, top navigation, read-only unit roster and truthful future-system placeholders. Next priority before remaining Campaign systems. | Planned / owner requested priority |
 | MISSIONS2 — Credits, rewards and progression | First-clear and optional incremental survival rewards, results, banked Credits, true sequential unlocks and safe replays. Reuses unfinished CAMPAIGN2. | Planned |
 | CAMPAIGN-DEPLOY1 — Mission deployment allowances | Author unrestricted or capped troop deployment per mission; enforce the cap across owned ground units, aircraft and reserves, with briefing/painter feedback, launch validation and legacy compatibility. | Planned |
 | MISSIONS3 — Research tree | Persistent Credit-funded unit unlocks, stat modifiers and supported ability unlocks/upgrades; efficient player-only runtime application. Reuses and expands CAMPAIGN3-A. | Planned |
 | MISSIONS4 — Mission authoring and balance | Editor metadata, chapter/order, story/rewards, cumulative economy estimator and authoring workflows. Reuses CAMPAIGN3-B as applicable. | Planned |
 | MISSIONS5 — Tutorial and narrative | Guided first missions, gradual mechanic introduction, story briefings/chapter presentation and owner-authored content. | Planned |
-| MISSIONS6 — Presentation and polish | Headquarters/research presentation, army overview, useful deployment templates and results refinements. | Planned |
+| MISSIONS6 — Presentation and polish | Later research presentation, advanced army overview, useful deployment templates and results refinements, building on CAMPAIGN-HQ1. | Planned |
 | MISSIONS7 — Custom objectives and event authoring | Per-mission .tres resources, objective tracker/evaluator, Mission Event Editor, timed waves and custom win/failure conditions. See Section 7.1. | Planned |
 | MISSIONS8 — Live tactical command foundation | Reuse Fortress Defense selection/movement, contextual orders and batched order indicators in Missions. See Sections 7.2–7.3. | Source implemented in TACTICAL-COMMANDS1 / awaiting owner validation |
 | MISSIONS9 — Advanced tactical commands | Flank, Pincer and Focus Target with shared navigation, target overrides, order previews and safe cancellation/invalidity. See Sections 7.2–7.3. | Source implemented in TACTICAL-COMMANDS1 / awaiting owner validation |
@@ -270,6 +296,8 @@ These are independently authorized stages. They supersede the scope/order of the
 **MISSIONS1:** inspect existing catalogues and old completion identity; make all battle types reachable through one Headquarters and permanent roster with correct objective routing. Existing authored maps and profile assets remain intact. Verify switching battle types retains Credits/roster and does not accidentally use a Skirmish budget or decrement casualties. Until MISSIONS2, do not pretend rewards/unlocks are finished or award placeholder Credits; retain a safe debug/validation path.
 
 The Headquarters lists registered missions from the three existing Missions catalogs. To set a cross-type storyline order, edit `MissionSequence` in `LEVELS/Catalog/DefaultCampaignCatalog.tres` with entries such as `Campaign001/Level001` and `CampaignDefense/Level001` once those levels exist. Entries omitted from the list follow by authored level Order, using catalog order for ties. The current catalog contains six Clash maps. Defense and Offense appear once missions of those types are registered through the existing editor workflow. The first enabled mission and existing Level001 entries are available to ordinary profiles. The debug profile can open any enabled mission. Completion display uses the original campaign/level pair and only reads legacy permanent-roster completions for Clash.
+
+**CAMPAIGN-HQ1:** implement the presentation and acceptance contract in Section 3 before further Campaign gameplay systems. Preserve existing availability and launch logic; use real profile/catalogue data. Research, reward and deployment-limit mechanics remain separately authorized milestones.
 
 **MISSIONS2:** use genuine objective victory to atomically pay once and unlock the next mixed-type mission. Retry, replay, defeat and reload cannot duplicate Credits or consume ownership. Expose minimum editable reward values needed for this stage even if full editor UX waits for MISSIONS4. Verify a profile can finish Clash, progress to Defense/Offense, bank Credits and spend them after returning.
 
