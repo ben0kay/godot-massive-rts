@@ -75,7 +75,7 @@ The roster spans basic infantry through Tier 5 super-heavy units. Roles include 
 
 Unit size, footprint, health, damage, attack timing, speed, range, weapons and visual settings are data-driven. Edit definitions in `GAMEPLAY/UNITS/DEFINITIONS/` or use the Entity Editor as appropriate. Not every unit is available for recruitment, fabrication or authored waves in every mode; eligibility and production recipes are separate from catalogue registration.
 
-For implementation and tuning, see the [unit guide](GAMEPLAY/UNITS/README.md) and mandatory [Unit Implementation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md).
+For implementation and tuning, see the [unit guide](GAMEPLAY/UNITS/README.md) and mandatory [Unit Creation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md).
 
 ## Combat and tactical systems
 
@@ -191,7 +191,7 @@ See [endgoal.md](endgoal.md) for the authoritative future design. Historical mil
 Before editing, read this README, [CodePreferences.md](CodePreferences.md), any applicable AGENTS.md and the relevant feature documentation/source.
 
 - Confirm repository, branch and requested scope; default branch is `main`.
-- For new or materially changed units, follow the [Unit Implementation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md). For structures, follow the [Tower Implementation Standard](WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md). For visual changes, consult [VISUALS/authoring.md](VISUALS/authoring.md).
+- For new or materially changed units, follow the [Unit Creation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md). For structures, follow the [Tower Implementation Standard](WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md). For visual changes, consult [VISUALS/authoring.md](VISUALS/authoring.md).
 - Reuse existing systems; keep changes focused, modular, performance-conscious and compatible with existing authored content.
 - Follow the owner's minimal validation policy. Prefer source/diff review and one basic C# build where practical; extensive gameplay, visual and performance testing belongs to the owner unless explicitly requested.
 - Append one concise entry to [devlog.md](devlog.md) for completed source implementations or bug fixes, in the same commit. Documentation-only housekeeping does not require a log entry.

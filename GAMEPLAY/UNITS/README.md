@@ -1,6 +1,6 @@
 # UNITS — Soldier Catalogue
 
-For new units and material unit changes, follow the mandatory [Unit Implementation Standard](UNIT_IMPLEMENTATION_STANDARD.md). For unit appearance and shared faction coloring, read [Faction Visual Authoring Guide](../../VISUALS/authoring.md) before modifying meshes or materials.
+For new units and material unit changes, follow the mandatory [Unit Creation Standard](UNIT_IMPLEMENTATION_STANDARD.md). Its numbered quick reference is the required entry point for unit creation. Standard Tank (`tank`) is the adaptive ground-visual reference for canonical mesh, registered LOD1/LOD2, strategic artwork and casing effect LOD; other unit archetypes remain the gameplay references. For unit appearance and shared faction coloring, read [Faction Visual Authoring Guide](../../VISUALS/authoring.md) before modifying meshes or materials.
 
 **Status:** UNIT0–UNIT3 source implemented. Awaiting owner validation.
 

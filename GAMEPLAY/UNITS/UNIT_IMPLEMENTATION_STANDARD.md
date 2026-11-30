@@ -1,8 +1,278 @@
-# Unit Implementation Standard (UNIT-STD1)
+# Unit Creation Standard (UNIT-STD1)
 
-> **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-28 (BATTLE-RATING2 and SKIRMISH-BALANCE1)
+> **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-30 (creation requirements, UNIT-LOD1/2, strategic icons and unit tags)
 >
 > **Status:** Authoring standard for future approved unit work. This is not authorization to add units, rebalance the roster, or refactor the catalogue. Live code and resources take precedence over historical plans and example values. Source implementation is not owner acceptance.
+
+## Quick reference — what a complete unit requires
+
+Use this document as the single entry point for creating a unit. Read the mandatory sources in section 0 before editing. For a new unit, review all 26 requirements in order; for a material change, review all affected requirements and preserve the others. The table links directly to the detailed requirement, which identifies the implementation owner and further technical instructions. The existing technical reference sections below remain authoritative for exact resource/runtime contracts.
+
+**Required** means author, deliberately reuse or verify the item; **required decision/assessment** means make and report an explicit choice, even if a capability is not appropriate; **where applicable/authorized** does not grant permission to add unrelated systems or change availability. For incompatible existing renderers or missing shared capabilities, report the exception and reason; do not silently omit an item, fake support or implement an unapproved roadmap. Source implementation and owner acceptance remain separate.
+
+| # | Creation requirement | Obligation |
+| --- | --- | --- |
+| 01 | [Identity and role](#01-identity-and-role) | Required |
+| 02 | [Unit classification and tags](#02-unit-classification-and-tags) | Required |
+| 03 | [Physical size and tier](#03-physical-size-and-tier) | Required |
+| 04 | [Health armour and resistances](#04-health-armour-and-resistances) | Required |
+| 05 | [Movement speed and turning](#05-movement-speed-and-turning) | Required |
+| 06 | [Attack damage range and cadence](#06-attack-damage-range-and-cadence) | Required decision |
+| 07 | [Target eligibility and priorities](#07-target-eligibility-and-priorities) | Required |
+| 08 | [Battle Rating and Credit price](#08-battle-rating-and-credit-price) | Required |
+| 09 | [Full detail mesh LOD0](#09-full-detail-mesh-lod0) | Required |
+| 10 | [Color palette and faction identity](#10-color-palette-and-faction-identity) | Required |
+| 11 | [Reduced and minimal mesh LOD](#11-reduced-and-minimal-mesh-lod) | Required for supported ground meshes |
+| 12 | [Strategic battlefield icon](#12-strategic-battlefield-icon) | Required |
+| 13 | [Menu thumbnails and previews](#13-menu-thumbnails-and-previews) | Required |
+| 14 | [Collision footprint and vertical hitbox](#14-collision-footprint-and-vertical-hitbox) | Required |
+| 15 | [Weapons and mounts](#15-weapons-and-mounts) | Where applicable |
+| 16 | [Movement and attack animations](#16-movement-and-attack-animations) | Where applicable |
+| 17 | [Projectiles and visual effects](#17-projectiles-and-visual-effects) | Where applicable |
+| 18 | [Cosmetic effect LOD](#18-cosmetic-effect-lod) | Required assessment; register supported effects |
+| 19 | [Death effects and wreckage](#19-death-effects-and-wreckage) | Where applicable |
+| 20 | [Special abilities](#20-special-abilities) | Where applicable |
+| 21 | [Catalogue registration](#21-catalogue-registration) | Required |
+| 22 | [Editor and deployment integration](#22-editor-and-deployment-integration) | Required for supported workflows |
+| 23 | [Recruitment and production](#23-recruitment-and-production) | Where authorized |
+| 24 | [Performance and lifecycle](#24-performance-and-lifecycle) | Required |
+| 25 | [Validation and completion criteria](#25-validation-and-completion-criteria) | Required |
+| 26 | [Documentation and AI handoff](#26-documentation-and-ai-handoff) | Required |
+
+## Choose a reference unit before designing
+
+Use the nearest existing archetype for gameplay and the standard Tank for adaptive ground visual integration. Read its live definition, catalog registration and rendering paths before copying any values.
+
+| New unit type | Starting reference |
+| --- | --- |
+| Basic / strong melee infantry | Circle / Square Infantry |
+| Heavy melee infantry | Pentagon Elite / Hexagon Siege |
+| Ranged infantry / precision | Triangle Archer / Long Triangle Marksman |
+| Cavalry / charge | Diamond Cavalry |
+| Standard / light armored unit | Tank / Light Tank |
+| Anti-tank casemate | Tank Destroyer |
+| Super-heavy / multi-weapon vehicle | Dreadnaught |
+| Indirect artillery / rockets | Chevron Artillery / Twin Rocket Launcher |
+| Shield / rally support | Mobile Generator / Rally Commander |
+| Ground anti-air | Interceptor |
+| Fighter / bomber | V-wing / Heavy Bomber |
+| Noncombat utility | Worker |
+
+**Standard Tank (`tank`) adaptive visual reference:** `DEFINITIONS/Tank.tres` is a Tier 4 ranged armored vehicle with stable tags, independent primary cannon, nested roof minigun, canonical mesh, registered LOD1/LOD2, custom strategic symbol and shell-casing suppression at reduced cosmetic quality. It is a reference for *integration*, not a mandate to copy stats, weapons, visual effects or recruitment eligibility. The shared mesh/effect LOD policies currently opt in this Tank only; strategic artwork has other registered references and category fallbacks.
+
+## Detailed creation requirements
+
+### 01. Identity and role
+
+**Requirement:** Required.
+
+Author a unique stable snake_case `Id`, PascalCase resource filename, human-readable `DisplayName` and concise `Role`. Define its battlefield purpose, strengths, weaknesses and intended counters; compare against two or three existing units. Keep a single faction-neutral definition. Do not rename or recycle existing IDs. Use the typed resource and existing editor fields; do not invent an unsupported description property.
+
+**Implementation references:** [Typed resources](#a-author-a-typed-resource), [roster references](#2-existing-roster-as-reference).
+
+### 02. Unit classification and tags
+
+**Requirement:** Required.
+
+Explicitly set the existing UnitTags bitmask: class (Infantry, Vehicle, Tank, Aircraft), combat style (Melee, Ranged) and utility (Fighter, Support, Anti-Air), as applicable. Tanks must have Vehicle and Tank; noncombat units must not receive a combat-style tag merely for classification. Verify enum values in live code, Entity Editor display, tactical targeting and damage bonuses. Tags do not grant attack permissions. Tank's current `Tags = 102` represents Vehicle, Tank, Ranged, Fighter; use the actual enum, not a copied integer.
+
+**Implementation references:** [Unit tags](#unit-tags), `UnitDefinition.cs`, `UI/GameplayHUD/UnitTagPresentation.cs`.
+
+### 03. Physical size and tier
+
+**Requirement:** Required.
+
+Author Shape, Width, Height, SizeMultiplier and SizeTier deliberately. Tier is physical interaction/weight class, independent of price and BattleRating. Compare the compiled dimensions with nearby archetypes; reuse the outline unless new geometry requires an approved shape. Never apply the compiled scale twice.
+
+**Implementation references:** [Physical size, movement and collision](#4-physical-size-movement-and-collision).
+
+### 04. Health armour and resistances
+
+**Requirement:** Required.
+
+Choose Health, ArmourClass, Armour and relevant resistances (for example ChargeResistance) consistent with the role and nearby units. Use existing defaults where appropriate and state them; armor fraction is 0–1. Shield emitters or personal shields are optional gameplay capabilities, not automatic requirements. Preserve the shared damage and shield resolution paths.
+
+**Implementation references:** [Combat and weapon selection](#5-combat-and-weapon-selection), `DamageMatrix`, `UnitDefinition.cs`.
+
+### 05. Movement speed and turning
+
+**Requirement:** Required.
+
+Specify Speed, acceleration and turn rate (including inherited defaults), and review the compiled movement multiplier, terrain access and separation. For aircraft inspect the separate flight/turn/altitude behavior instead of copying ground settings. Compare mobility against its class and price. No individual movement nodes, timers or path searches.
+
+**Implementation references:** [Physical size, movement and collision](#4-physical-size-movement-and-collision), [navigation](../NAVIGATION/README.md).
+
+### 06. Attack damage range and cadence
+
+**Requirement:** Required decision.
+
+For armed units author attack Style, Damage, DamageType, Interval in seconds, Reach, minimum range where applicable, facing/alignment and relevant accuracy or splash behavior. Report effective shots per second (1 / Interval for ordinary attacks), considering charge, recovery, alternate mounts and independent weapons. Use the appropriate projectile/beam/melee path. For noncombat units explicitly disable attack eligibility; do not fake zero damage if the runtime clamps it.
+
+**Implementation references:** [Combat and weapon selection](#5-combat-and-weapon-selection), [weapon mounts](#weapon-mounts-fixed-primary-independent-secondary-nested).
+
+### 07. Target eligibility and priorities
+
+**Requirement:** Required.
+
+Set ground unit/structure AllowedTargets, PreferredTarget and structure detection range deliberately; ground flags do not authorize attacking aircraft. Review air-target capability through the separate existing air/AA path and tag-based priority/bonus behavior. Test prohibited targets as well as intended targets. Do not give a unit extra targeting just because it carries a tag.
+
+**Implementation references:** [Combat and weapon selection](#5-combat-and-weapon-selection), [unit tags](#unit-tags).
+
+### 08. Battle Rating and Credit price
+
+**Requirement:** Required.
+
+Use the existing BattleRatingCalculator, evaluate effective damage and role-specific modifiers, round according to the existing standard, and save an explicit rating. Author a positive CreditPrice even for units that are not currently recruitable. Compare rating per Credit against two or three relevant units. Carbon recipes and mode eligibility are separate; never change existing prices or budgets without authorization.
+
+**Implementation references:** [Rating and price workflow](#d-choose-an-appropriate-battle-rating-and-credit-cost-mandatory-for-new-units), [Battle Rating audit](BATTLE_RATING.md).
+
+### 09. Full detail mesh LOD0
+
+**Requirement:** Required.
+
+Create or deliberately reuse a distinct, recognizable canonical low-poly 3D mesh. Use compiled dimensions and the correct local axes, origin and ground contact. Reuse cached mesh factories, shared material/UV conventions and MultiMesh batches. Preserve weapon pivots, muzzle points, animation tags, shader channels and all supported lighting/preview paths. A new unit should not simply be an indistinguishable scaled copy of another.
+
+**Implementation references:** [Visual authoring](#6-visual-authoring-and-optional-feature-checklist), [Faction Visual Authoring](../../VISUALS/authoring.md), `VISUALS/RENDERING/FacetedSoldierMeshes.cs`.
+
+### 10. Color palette and faction identity
+
+**Requirement:** Required.
+
+Use the shared faction palette; no hardcoded team colors or per-unit materials. Infantry should remain strongly faction-readable. Armored vehicles should favor neutral gunmetal/charcoal/steel, with meaningful primary faction panels and restrained secondary paint, not a fully team-colored hull. Preserve baked shading, armor UV masks and supported emissive/animation channels across meshes and previews. Do not assume the Tank Destroyer's experimental six-finish palette is universal.
+
+**Implementation references:** [Unit Visual](UNIT_VISUAL.md), [Faction Visual Authoring](../../VISUALS/authoring.md#6-mobile-unit-visual-authoring).
+
+### 11. Reduced and minimal mesh LOD
+
+**Requirement:** Required for supported ground meshes.
+
+Provide LOD1 (simplified geometry) and LOD2 (minimal recognizable geometry) for every newly created compatible ground unit. Register its stable ID and builder in `UnitLodMeshes.cs`; do not rely on the fallback to LOD0. Return one nonempty triangle surface per tier with the canonical material, preserve silhouette/origin/faction masks and relevant motion tags, and verify triangle counts decrease from LOD0 to LOD1 to LOD2 (if a very simple mesh cannot be further reduced, document the justified exception). Keep the shared projected-size policy/hysteresis and existing type/faction buffers; no independent per-unit LOD checks. Canonical LOD0 remains the source for static previews, wrecks, shield fitting and combat mounts. Standard Tank is the current registered reference. For aircraft or unsupported mesh architectures, record the limitation and obtain approval before adding a new LOD renderer; do not claim a fallback is a completed LOD.
+
+**Implementation references:** [Live LOD authoring](../../VISUALS/authoring.md#adding-a-live-unit-lod-mesh), `VISUALS/RENDERING/UnitLodMeshes.cs`, `UnitLodPolicy.cs`, `FacetedSoldierMeshes.CreateTankLod`.
+
+### 12. Strategic battlefield icon
+
+**Requirement:** Required.
+
+Author a dedicated or deliberately reused role-appropriate strategic symbol for every new ground unit and aircraft. Add the stable ID to `StrategicSymbols.Custom` unless an explicitly justified shared category symbol is suitable. Choose the appropriate size profile, simple centered normalized X/Z perimeter, correct winding and negative-Z nose; use minimal interior markings. Keep shared faction tint, outlines, concealment and icon batching; no individual sprite nodes. Verify strategic view hides the appropriate 3D representations and restores the active 3D LOD on zoom-in. Category fallback is supported by code but must not be silently treated as finished custom artwork.
+
+**Implementation references:** [Strategic icon authoring](../../VISUALS/authoring.md#adding-a-strategic-unit-icon), `VISUALS/RENDERING/StrategicSymbols.cs`, `VISUALS/CAMERA/StrategicViewSettings.tres`.
+
+### 13. Menu thumbnails and previews
+
+**Requirement:** Required.
+
+Check the canonical full-detail static/rest-pose mesh and faction tint in Entity Editor, level painting and deployment, Skirmish briefing, Campaign roster/recruitment, tactical selection and Benchmark selectors wherever the unit is available. Include applicable mounted geometry in static previews. Ground thumbnails use existing mesh/silhouette paths; aircraft have separate AircraftMesh/AircraftIcon options. Strategic symbols are not menu thumbnails; do not create redundant textures for ground units where the shared thumbnail renders the model.
+
+**Implementation references:** [Editors and placement](#7-editors-placement-recruitment-and-production), `BENCHMARK/UI/UnitPlacementBar.cs`, `UI/Menus/LevelBriefing.cs`, unit editor preview.
+
+### 14. Collision footprint and vertical hitbox
+
+**Requirement:** Required.
+
+Confirm the compiled outline/footprint, height and grounded body agree with the authored model. Review the shared height-aware projectile collision path for tall/short models, terrain and both direct/splash behavior as applicable. Decorative barrels and aerial antennas need not become hitboxes. Check clearance, bridge limits, movement/separation and muzzle alignment; do not change collision when switching LODs or tactical icons.
+
+**Implementation references:** [Physical size, movement and collision](#4-physical-size-movement-and-collision), [projectiles](../PROJECTILES/README.md), `GAMEPLAY/PROJECTILES/Shared/ProjectileSystem.cs`, `GAMEPLAY/SIMULATION/SpatialGrid.cs`.
+
+### 15. Weapons and mounts
+
+**Requirement:** Where applicable.
+
+Reuse existing typed mount resources and authored pivots, muzzle/casing port, facing, traverse, alignment, minimum/maximum range, cooldown, recoil and target masks. Distinguish replacement primary from independent secondary or alternating barrels; no duplicate shots. Check projectile origin against the actual barrel at rest and while aimed/recoiling, and preserve static preview completeness.
+
+**Implementation references:** [Weapon mounts](#weapon-mounts-fixed-primary-independent-secondary-nested), `DEFINITIONS/RocketMount.cs`, `Tank.tres` (primary cannon and roof minigun).
+
+### 16. Movement and attack animations
+
+**Requirement:** Where applicable.
+
+Select existing applicable walking/gait, melee attack, turret aim, barrel recoil, chassis motion and flight feedback. Preserve visual/simulation separation and use accepted attack events, shared shaders, cached meshes and instance data. Do not create per-unit animation nodes/timers. Reuse shared animation rate LOD once actually implemented; until then do not claim ANIMLOD1 support or introduce a separate scheduler. Assess hidden/strategic cosmetic work and report unsupported cases.
+
+**Implementation references:** [Visual feature checklist](#6-visual-authoring-and-optional-feature-checklist), [feedback](../../VISUALS/FEEDBACK/README.md).
+
+### 17. Projectiles and visual effects
+
+**Requirement:** Where applicable.
+
+Reuse existing projectile resources or author a typed projectile only for a genuine distinct requirement. Choose applicable muzzle flash, impact, trail, smoke, glow, shield ricochet, casing and movement effects; use existing shared bounded pools and parameters. Verify gameplay and cosmetic paths separately, including successful-launch/hit triggers. VFX-MODULAR1 is not permission to implement a new global provider or assume planned APIs exist.
+
+**Implementation references:** [Combat selection](#5-combat-and-weapon-selection), [projectiles](../PROJECTILES/README.md), [visual feature checklist](#6-visual-authoring-and-optional-feature-checklist).
+
+### 18. Cosmetic effect LOD
+
+**Requirement:** Required assessment; register supported effects.
+
+Assess the cost and relevance of each enabled cosmetic effect at Full, Reduced, Minimal and strategic zoom. Reuse `UnitEffectLod.cs` for supported kinds. At this review ShellCasing is the only registered kind and standard Tank suppresses new casing emissions at Reduced and Minimal; compatible newly authored casing emitters should register the same or deliberately chosen threshold. Keep existing authored toggle and valid event checks, gate before allocation/randomization, let existing pooled effects finish normally, and never change gameplay, damage, targeting, simulation RNG or essential combat indicators. For unsupported kinds record the limitation and request a separately scoped shared integration rather than inventing an effect system.
+
+**Implementation references:** [Effect LOD authoring](../../VISUALS/authoring.md#opting-a-cosmetic-effect-into-unit-lod), `VISUALS/RENDERING/UnitEffectLod.cs`, `UnitVisualConfig.tres`.
+
+### 19. Death effects and wreckage
+
+**Requirement:** Where applicable.
+
+Use the shared death feedback path and select ordinary fragments, cosmetic wreck, navigation-blocking wreck, burning wreck or aircraft crash according to the role and current support. Review tier, footprint, burial/scale, clearance, crushing and cleanup. Tread marks and wreck fires are deliberate opt-ins, not required for infantry. Keep existing capped pools and distinguish visual wrecks from navigation collisions; no permanent unbounded clutter.
+
+**Implementation references:** [Visual feature checklist](#6-visual-authoring-and-optional-feature-checklist), [feedback](../../VISUALS/FEEDBACK/README.md).
+
+### 20. Special abilities
+
+**Requirement:** Where applicable.
+
+Reuse data-driven cleave, charge/trample, target-tag bonuses, shields, beams and other existing mechanics. Check actual feature registration for ID-specific support (rally, anti-air, some mounts). Do not enable all abilities by default or copy an incompatible scheduler. New substantial mechanics require separately authorized scope and an appropriate shared master toggle with dormant disabled behavior.
+
+**Implementation references:** [Combat and weapon selection](#5-combat-and-weapon-selection), [CodePreferences](../../CodePreferences.md).
+
+### 21. Catalogue registration
+
+**Requirement:** Required.
+
+Add the definition to the default catalogue and the correct ground or aircraft registration path. Ground units append stable ID/index/OrderedIds without reordering existing values; aircraft use the Aircraft array. Inspect compatibility fallback, compiled arrays and counts, any ID/shape-specific logic and reinforcement append path. Register meshes, icons and effect LOD separately; a `.tres` alone is not a complete unit.
+
+**Implementation references:** [Ground registration](#b-register-ground-units-correctly), [aircraft registration](#c-aircraft-are-a-separate-registration-path).
+
+### 22. Editor and deployment integration
+
+**Requirement:** Required for supported workflows.
+
+Confirm catalog-driven unit list, editable fields, mesh previews, tags, save/reload, placement clearance, faction painting, deployment, formation/opening orders, strength reporting and reinforcement lifecycle. Check Benchmark and Test Clash; inspect separate aircraft workflows. Preserve old levels and stable IDs; document unavailable paths rather than expanding scope automatically.
+
+**Implementation references:** [Editors and placement](#7-editors-placement-recruitment-and-production).
+
+### 23. Recruitment and production
+
+**Requirement:** Where authorized.
+
+Give the unit a valid individual Credit price regardless of eligibility; only add recruitment/unlocks, Conquest availability or Fortress Defense Carbon recipes when requested or explicitly part of the approved design. Do not silently add a unit to starting forces or alter existing level budgets. Check existing Skirmish eligibility and estimator behavior. State which modes can currently use or purchase it.
+
+**Implementation references:** [Rating and price workflow](#d-choose-an-appropriate-battle-rating-and-credit-cost-mandatory-for-new-units), [mode integration](#7-editors-placement-recruitment-and-production).
+
+### 24. Performance and lifecycle
+
+**Requirement:** Required.
+
+Use shared compact simulation arrays, cached meshes/materials, existing MultiMesh batches, spatial queries and bounded effect pools. No per-soldier nodes, lights, materials, timers, new unbounded scans or independent per-frame work. Ensure spawn, reinforcement, death, reset, pause and scene-exit behavior remain coherent. New substantial optional features use existing config/master-toggle conventions; disable collection and updates early when off. Report measured performance only when actually measured.
+
+**Implementation references:** [Performance and validation](#8-performance-lifecycle-and-validation), [CodePreferences](../../CodePreferences.md).
+
+### 25. Validation and completion criteria
+
+**Requirement:** Required.
+
+Source-check the definition, enum values, registration, tags, stats, mesh material and LOD assets, strategic symbol and effect rules. In owner-side Godot checks force LOD0/1/2 and effect Full/Reduced/Minimal, compare strategic icons vs 3D at the same zoom, verify faction colors, concealment, return to 3D, preview/weapon/footprint alignment and relevant combat. Use Shift+F4 for LOD/icon/effect diagnostics; compare only like-for-like workloads. AI performs focused review and at most one practical C# build per CodePreferences; owner visual/gameplay/FPS validation remains pending unless actually performed.
+
+**Implementation references:** [Performance and validation](#8-performance-lifecycle-and-validation), [visual guide](../../VISUALS/authoring.md).
+
+### 26. Documentation and AI handoff
+
+**Requirement:** Required.
+
+Update the unit README and affected feature notes; append one concise devlog entry for source implementation. Report stable ID, reference unit, key authored stats/tags, price and rating, all visual representations and registration, optional capabilities, availability by mode, validation performed and remaining checks. For every requirement mark Implemented/Existing reuse, Not applicable (reason), or Blocked/Not verified (reason). Do not silently skip required items; ask for scope approval before solving unsupported infrastructure. Commit/push as authorized and preserve unrelated work.
+
+**Implementation references:** [AI delivery checklist](#9-ai-delivery-checklist), [CodePreferences](../../CodePreferences.md).
+
+## Technical implementation reference
+
+The following original technical sections retain the detailed resource fields, registration rules, calculator workflow, feature owners and integration constraints. Use them alongside the numbered requirements above.
 
 ## 0. Mandatory reading and scope
 
@@ -33,7 +303,7 @@ Prefer the smallest change: copy a nearby definition, reuse an existing outline 
 
 ## 2. Existing roster as reference
 
-The following is the reviewed catalogue, not a balance prescription. Ground types have 20 dense runtime indices; aircraft have a separate array. Use the current resources for exact values. The tier is physical interaction class, not purchase price or automatic power ranking.
+The following is the reviewed catalogue, not a balance prescription. Ground types have 22 dense runtime indices (0–21) at this review; aircraft have a separate array. Use the current resources for exact values. The tier is physical interaction class, not purchase price or automatic power ranking.
 
 | Definition file (under DEFINITIONS/) | Stable ID | Tier | Design / reuse reference |
 | --- | --- | ---: | --- |
@@ -88,7 +358,7 @@ Use `RuntimeUnitCatalog.HasTag`, `HasAnyTags` or `HasAllTags` with a compiled ty
 The current catalogue is **not fully dynamic**: adding a .tres alone is insufficient.
 
 1. Add the resource to DefaultUnitCatalog.tres's Definitions array (unique ext_resource ID; maintain resource counts).
-2. Append the new stable ID constant, byte index and OrderedIds entry in RuntimeUnitCatalog. Never renumber or reorder existing runtime indices or serialized UnitShape values. Existing ground indices are 0–19 at this review. Keep arrays based on Count/OrderedIds.Length; audit any fixed counts and byte limits.
+2. Append the new stable ID constant, byte index and OrderedIds entry in RuntimeUnitCatalog. Never renumber or reorder existing runtime indices or serialized UnitShape values. Existing ground indices are 0–21 at this review. Keep arrays based on Count/OrderedIds.Length; audit any fixed counts and byte limits.
 3. Follow the existing missing-definition fallback for older/custom catalogues. Do not overwrite custom overrides. The constructor requires unique IDs, a complete known ground set and at least one melee unit; Dreadnaught shape is reserved for its own ID.
 4. Compile settings once at battle start. Check MaxFootprint, MaxSpeed, mesh array order, feature-state allocation and reinforcement append paths. Save formats reference textual IDs, not new numeric indices.
 5. If a new UnitShape is approved, append its enum entry; update UnitOutline construction/vertices/footprint and rendering dispatch together. Inspect all shape-special cases, not only the preview.
@@ -172,6 +442,8 @@ Read [combat guide](../COMBAT/README.md), RocketMount.cs, UnitCatalog.cs, [proje
 
 ## 6. Visual authoring and optional feature checklist
 
+New units must also follow requirements [09–13](#09-full-detail-mesh-lod0) and [16–19](#16-movement-and-attack-animations) above. Mesh LOD registration, strategic artwork and cosmetic effect LOD assessment are explicit creation deliverables, not optional omissions. See the linked visual guide for implementation; unsupported capabilities must be reported.
+
 The [visual guide](../../VISUALS/authoring.md) remains the authority for geometry and shaders. Prefer original, recognizable low-poly hard-surface silhouettes, layered armor, bevels, strong top/side contrast, gunmetal mechanisms and recognizable faction panels. Infantry and small units should retain strong faction identity. Tanks and armored military vehicles should favor a predominantly metal finish, using primary faction paint as the main colored accent and secondary faction paint more sparingly, with neutral gunmetal/charcoal/steel chassis and meaningful faction-colored glacis, roof or skirt plates visible at normal zoom. See [Unit Visual](UNIT_VISUAL.md) for the flexible vehicle color balance and six-finish experiment. Avoid exact percentage claims unless measured. Use the shared faction palette, not red/blue literals.
 
 Use the same cached mesh builder for combat, placement preview and Entity Editor. Preserve existing enhanced/legacy switches when changing existing units. Unit armor encodes material kind and baked brightness in UVs; tower RGB masks are a different contract. Preserve animation tags, fracture/attack alpha packing, optional instance custom channels, and lit/unlit/reinforcement/shield-shell paths. Do not add a draw call or custom data channel just to recolor one plate.
@@ -231,9 +503,11 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - [ ] Confirm role, scope, tier, proposed stats, target categories and modes; assign the appropriate shared Unit Tags and verify their intended effects on tag-based targeting and damage rules.
 - [ ] Author resource and append stable registration; preserve old IDs/indices.
 - [ ] Use the shared rating calculator, review specialist assumptions, round and save the final BattleRating; report the comparison with nearby units.
-- [ ] Where purchasing is authorized, choose an individual Credit price, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
+- [ ] Author a positive individual Credit price for every new unit, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
 - [ ] Reuse existing combat, targeting, movement and visual paths; add only missing approved behavior.
-- [ ] Verify mesh/outline, muzzle, mounts, faction tint and appropriate opt-ins.
+- [ ] Verify canonical LOD0, registered LOD1/LOD2 where supported, strategic artwork, menu thumbnails, faction palette and mesh/outline/vertical hitbox alignment.
+- [ ] Verify weapon/mount/animation feedback and applicable cosmetic effect LOD registrations, including explicit limitations for unsupported effects or renderer paths.
+- [ ] Account for all 26 creation requirements as implemented/existing reuse, not applicable with reason, or blocked/not verified with reason; distinguish source implementation from owner acceptance.
 - [ ] Verify editor fields, placement, save/load and reinforcement lifecycle; recruitment/production if authorized.
 - [ ] Update unit README, relevant feature docs and devlog; document any restrictions or unconnected features.
 - [ ] Perform focused source/diff review and practical build if applicable.
@@ -241,5 +515,5 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 
 ### Example instruction to a future AI
 
-> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md and VISUALS/authoring.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare effective Fabricator credit cost and rating per credit, and report provisional choices. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
+> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md and VISUALS/authoring.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare individual Credit price and rating per Credit; inspect independent Carbon recipes only where authorized, and report provisional choices. Fulfill all 26 numbered creation requirements, including canonical LOD0, registered reduced/minimal meshes where supported, an appropriate strategic icon, explicit tags, thumbnails, cosmetic effect LOD assessment and hitbox alignment. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
 

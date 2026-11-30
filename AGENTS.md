@@ -21,3 +21,7 @@ For glowing frames, buttons and sliders, read [UI/SciFi/README.md](UI/SciFi/READ
 ## Building authoring
 
 Before adding or migrating a building, read [Building Authoring](WORLD/BUILDINGS/BUILDING_AUTHORING.md) and the linked tower implementation standard. Reuse catalog capabilities for compatible buildings.
+
+## Unit creation
+
+Before adding or materially changing any ground unit or aircraft, read the [Unit Creation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) in full and follow its numbered creation requirements and technical reference. Read the linked [visual authoring guide](VISUALS/authoring.md) and inspect the closest live unit. New compatible ground units require LOD0/1/2, an appropriate strategic symbol, explicit tags, canonical previews and applicable cosmetic effect LOD integration; every unit requires a recorded assessment of all creation items. Do not silently skip unsupported features or expand scope into unapproved infrastructure, balance or mode unlocks. The standard Tank is the reference for adaptive ground visuals.

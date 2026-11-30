@@ -2,7 +2,7 @@
 
 > **Status:** Shared faction art direction established by owner feedback on Broadside and Light Artillery. Railgun, Shield Generator and the refined Light Artillery are source implemented; individual visual and FPS acceptance remains with the owner. This guide applies to future approved visual work, not permission to redesign the entire roster.
 >
-> **Read first:** root [README](../README.md), [CodePreferences](../CodePreferences.md), [endgoal](../endgoal.md), [battlefield visual plan](visual.md), [Tower Implementation Standard](../WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md) for structures, and [Unit Implementation Standard](../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) and [unit catalogue guide](../GAMEPLAY/UNITS/README.md) for units. Those documents govern gameplay, placement and lifecycle; this guide governs faction appearance.
+> **Read first:** root [README](../README.md), [CodePreferences](../CodePreferences.md), [endgoal](../endgoal.md), [battlefield visual plan](visual.md), [Tower Implementation Standard](../WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md) for structures, and [Unit Creation Standard](../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) and [unit catalogue guide](../GAMEPLAY/UNITS/README.md) for units. Those documents govern gameplay, placement and lifecycle; this guide governs faction appearance.
 
 ## 1. Shared art direction and faction identity
 
@@ -224,12 +224,16 @@ The enhanced Circle and Square use a 45-degree total whole-body visual yaw sweep
 
 ## Adding a live unit LOD mesh
 
+The Unit Creation Standard requires LOD1 and LOD2 for newly authored compatible ground units, with explicit exceptions for unsupported paths or genuinely irreducible geometry. This does not authorize bulk migration of existing units or a new aircraft LOD renderer. Standard Tank is the reference; ensure triangle counts actually decrease and keep canonical previews independent.
+
 1. Author reduced and minimal geometry in the existing mesh factory or a feature-local builder. Use compiled dimensions, centered origin, existing forward axis and ground contact. Return a single triangle surface with the canonical material supplied by the registry. Preserve the shader's vertex color armor masks, UV tags and any supported turret/animation tags. The standard Tank example is `FacetedSoldierMeshes.CreateTankLod`; its turret housing and barrel use tags 1 and 2. The reduced meshes omit the roof minigun model while its shot and aim logic continues as authored.
 2. Add one stable unit ID entry to `VISUALS/RENDERING/UnitLodMeshes.cs`. The builder receives `UnitStats`, the full mesh material and a minimal-tier flag. Return null for any unprovided tier. An optional reference width overrides the default compiled outline diameter. Missing tiers fall back toward full detail. The builder is cached per canonical mesh.
 3. Keep full geometry, deployment cards, thumbnails, wrecks, shield fitting and combat mounts on their canonical paths. The live renderer swaps only the mesh reference on existing type/faction batches.
 4. In Benchmark **Rendering → Unit Mesh LOD** or Test Clash **DEBUG → Rendering & Effects → Unit Mesh LOD**, force each tier and check both factions, lighting, entry clipping, and aim/recoil. Automatic uses projected size and the thresholds in `GAMEPLAY/UNITS/UnitVisualConfig.tres`. Turning off **Enable Adaptive Unit Mesh LOD** restores full detail in Automatic. Force options take precedence for comparison. **Shift+F4** reports requested/effective tiers and live instance counts.
 
 ## Opting a cosmetic effect into unit LOD
+
+Assess every new unit's applicable cosmetic effects as part of creation. Register supported effects deliberately (currently ShellCasing); document unsupported kinds rather than assuming the shared policy covers them. Preserve authoritative combat and existing feature switches.
 
 1. Add the cosmetic kind to `UnitCosmeticEffect` and register a stable unit ID, effect kind and first suppressed quality in `VISUALS/RENDERING/UnitEffectLod.cs`. The reference row registers `tank` shell casings at Reduced. Minimal also suppresses rules registered at Reduced.
 2. At the existing emission hook, preserve its authored toggle and launch/hit checks. Before any cosmetic allocation or randomization, call `units.EffectLod?.AllowsEmission(type, kind) != false`. Apply it only to cosmetic emission. A caller with no policy retains its normal behavior.
@@ -239,6 +243,8 @@ The enhanced Circle and Square use a 45-degree total whole-body visual yaw sweep
 Dreadnaught verticality pass: keep the three distinct chassis/shoulder/citadel tiers, expose dark tracks rather than burying them inside a full-width hull, and use faction paint on the glacis, skirts and turret roofs. The authored height and weapon mount Y positions are coordinated with the geometry; preserve width/length and existing hull contact. Deployment uses a single complete instanced rest-pose mesh; independently aimed weapons are only separate objects during combat. The standard static preview builder remains the common geometry source. No extra live weapon nodes or acquisition logic.
 
 ## Adding a strategic unit icon
+
+New units require a deliberately authored or explicitly justified shared strategic symbol. A silent category fallback is not a completed custom icon. Keep these symbols separate from full-detail menu thumbnails.
 
 Strategic icons are flat symbols on the live type/faction MultiMeshes. The close-up model, selection footprint, and Unit LOD assets have their own authoring paths.
 
