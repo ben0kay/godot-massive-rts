@@ -9,6 +9,7 @@ internal sealed partial class WreckField : Node3D
     // The corner route graph has quadratic edge construction. Bound this first pass.
     internal const int Capacity = 32;
     private const float UnitWreckCollisionScale = 0.32f;
+    private const float UnitWreckMeshScale = 0.90f;
     private const float SettleSeconds = 0.24f;
     private const float RefreshInterval = 0.15f;
     private readonly List<Wreck> wrecks = new(Capacity);
@@ -270,7 +271,9 @@ internal sealed partial class WreckField : Node3D
         float t = Mathf.Clamp(wreck.Age / SettleSeconds, 0f, 1f);
         float ease = t * (2f - t);
         var basis = new Basis(Vector3.Up, wreck.Yaw) * new Basis(Vector3.Forward, wreck.Tilt * (0.5f + ease * 0.5f));
-        Vector3 center = wreck.Ground + Vector3.Up * (wreck.Height * Mathf.Lerp(0.39f, 0.13f, ease));
+        float heightOffset = wreck.Height * UnitWreckMeshScale * Mathf.Lerp(0.39f, 0.13f, ease);
+        Vector3 center = wreck.Ground + Vector3.Up * heightOffset;
+        basis = basis.Scaled(Vector3.One * UnitWreckMeshScale);
         meshes[wreck.Type].SetInstanceTransform(wreck.Slot, new Transform3D(basis, center));
     }
 
