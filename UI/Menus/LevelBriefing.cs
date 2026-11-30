@@ -282,50 +282,13 @@ public partial class LevelBriefing : Control
                 label.CustomMinimumSize = new Vector2(width, 0);
         }
 
-        var cardStyle = BriefingBox(new Color("101f2c"), BriefingMuted.Darkened(.35f), 5, 6);
         foreach (var offer in armyBudget.Offers)
         {
-            var card = new PanelContainer();
-            card.AddThemeStyleboxOverride("panel", cardStyle);
-            list.AddChild(card);
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 8);
-            card.AddChild(row);
-            var icon = new UnitPlacementBar.UnitSilhouette();
-            SetUnitThumbnail(icon, offer.Unit);
-            icon.CustomMinimumSize = new Vector2(28, 24);
-            row.AddChild(icon);
-            var name = new Label { Text = offer.Unit.DisplayName, CustomMinimumSize = new Vector2(130, 0),
-                ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                TooltipText = $"{offer.Unit.DisplayName}\n{offer.Unit.Role}" };
-            name.AddThemeFontSizeOverride("font_size", 14);
-            row.AddChild(name);
-            if (offer.Unavailable != null)
-            {
-                row.AddChild(TacticalHudStyle.Label(offer.Unavailable, 13, BriefingMuted));
-                continue;
-            }
-
-            string quote = $"{offer.Price:N0} CR/u";
-            var unitPrice = TacticalHudStyle.Label(quote, 12, creditGreen, HorizontalAlignment.Right);
-            row.AddChild(unitPrice);
+            var (icon, slider, count, cost, unitPrice) = AddArmyOfferRow(list, offer.Unit, offer.Unit.DisplayName,
+                offer.Unit.Role, offer.Price, offer.Unavailable, armyBudget.Maximum(offer));
+            if (slider == null) continue;
             priceColumn.Add(unitPrice);
-
-            // The track represents the same quantity range throughout the briefing.
-            // Only the requested quantity is clamped against the live shared budget.
-            var slider = new HSlider { Step = 1, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(56, 0), MaxValue = armyBudget.Maximum(offer),
-                AccessibilityName = $"{offer.Unit.DisplayName} quantity",
-                TooltipText = $"Each unit costs {offer.Price:N0} Credits. The remaining budget limits how many you can add." };
-            slider.Editable = slider.MaxValue > 0;
-            row.AddChild(slider);
-            var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);
-            count.CustomMinimumSize = new Vector2(44, 0);
-            row.AddChild(count);
             quantityColumn.Add(count);
-            var cost = TacticalHudStyle.Label("0 CR", 14, creditGreen, HorizontalAlignment.Right);
-            cost.CustomMinimumSize = new Vector2(72, 0);
-            row.AddChild(cost);
             costColumn.Add(cost);
             var (tile, rosterIcon, rosterCount) = AddRosterChip(blueRosterGrid, offer.Unit, 0, Factions.Color(Factions.Blue));
             tile.Hide();
@@ -379,6 +342,52 @@ public partial class LevelBriefing : Control
         catch (InvalidOperationException error) { AddLabel(builder, error.Message, 14); }
     }
 
+    // =========================================================
+    // Shared Skirmish and Campaign purchase row. The caller owns the budget
+    // and purchase semantics; the slider track retains its original range.
+    internal static (UnitPlacementBar.UnitSilhouette Icon, HSlider Slider, Label Count, Label Cost, Label Price)
+        AddArmyOfferRow(Container list, UnitDefinition unit, string displayName, string role,
+            int price, string unavailable, int maximum)
+    {
+        var creditGreen = new Color("79e4a6");
+        var card = new PanelContainer();
+        card.AddThemeStyleboxOverride("panel", BriefingBox(new Color("101f2c"), BriefingMuted.Darkened(.35f), 5, 6));
+        list.AddChild(card);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        card.AddChild(row);
+        var icon = new UnitPlacementBar.UnitSilhouette();
+        if (unit != null) SetUnitThumbnail(icon, unit);
+        icon.CustomMinimumSize = new Vector2(28, 24);
+        row.AddChild(icon);
+        var name = new Label { Text = displayName, CustomMinimumSize = new Vector2(130, 0),
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            TooltipText = $"{displayName}\n{role}" };
+        name.AddThemeFontSizeOverride("font_size", 14);
+        row.AddChild(name);
+        if (unavailable != null)
+        {
+            row.AddChild(TacticalHudStyle.Label(unavailable, 13, BriefingMuted));
+            return (icon, null, null, null, null);
+        }
+
+        var unitPrice = TacticalHudStyle.Label($"{price:N0} CR/u", 12, creditGreen, HorizontalAlignment.Right);
+        row.AddChild(unitPrice);
+        var slider = new HSlider { Step = 1, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(56, 0), MaxValue = maximum,
+            AccessibilityName = $"{displayName} quantity",
+            TooltipText = $"Each unit costs {price:N0} Credits. The remaining budget limits how many you can add." };
+        slider.Editable = maximum > 0;
+        row.AddChild(slider);
+        var count = TacticalHudStyle.Label("×0", 15, TacticalHudStyle.Text, HorizontalAlignment.Right);
+        count.CustomMinimumSize = new Vector2(44, 0);
+        row.AddChild(count);
+        var cost = TacticalHudStyle.Label("0 CR", 14, creditGreen, HorizontalAlignment.Right);
+        cost.CustomMinimumSize = new Vector2(72, 0);
+        row.AddChild(cost);
+        return (icon, slider, count, cost, unitPrice);
+    }
+
     private static void AddAbility(Container parent, string title, string description)
     {
         var chip = new PanelContainer { TooltipText = description, MouseFilter = MouseFilterEnum.Pass };
@@ -416,7 +425,7 @@ public partial class LevelBriefing : Control
 
     // =========================================================
     // Shared enemy, preset and live purchased-army roster treatment.
-    private static (HFlowContainer Grid, Label Total, Label Empty) BuildRoster(Container parent, string title, Color color)
+    internal static (HFlowContainer Grid, Label Total, Label Empty) BuildRoster(Container parent, string title, Color color, bool scrollRoster = false)
     {
         var panel = BriefingPanel(parent, color);
         var heading = new HBoxContainer();
@@ -431,7 +440,15 @@ public partial class LevelBriefing : Control
         var grid = new HFlowContainer { Visible = false };
         grid.AddThemeConstantOverride("h_separation", 6);
         grid.AddThemeConstantOverride("v_separation", 5);
-        panel.AddChild(grid);
+        if (scrollRoster)
+        {
+            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 48) };
+            panel.AddChild(scroll);
+            grid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            scroll.AddChild(grid);
+        }
+        else panel.AddChild(grid);
         return (grid, total, empty);
     }
 
@@ -443,13 +460,13 @@ public partial class LevelBriefing : Control
             icon.SetUnit(unit);
     }
 
-    private static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
-        HFlowContainer grid, UnitDefinition unit, long count, Color color)
+    internal static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
+        HFlowContainer grid, UnitDefinition unit, long count, Color color, bool detailed = false)
     {
         var normal = BriefingBox(BriefingInk.Lerp(color, .12f), color.Darkened(.36f), 4, 7);
         var hover = BriefingBox(BriefingInk.Lerp(color, .25f), color.Lightened(.3f), 4, 7);
         var tile = new PanelContainer { TooltipText = unit.DisplayName, MouseFilter = MouseFilterEnum.Pass,
-            CustomMinimumSize = new Vector2(100, 38) };
+            CustomMinimumSize = detailed ? new Vector2(176, 46) : new Vector2(100, 38) };
         tile.AddThemeStyleboxOverride("panel", normal);
         tile.MouseEntered += () => tile.AddThemeStyleboxOverride("panel", hover);
         tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
@@ -462,7 +479,21 @@ public partial class LevelBriefing : Control
         row.AddChild(icon);
         var quantity = TacticalHudStyle.Label($"×{count:N0}", 14, TacticalHudStyle.Text, HorizontalAlignment.Right);
         quantity.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(quantity);
+        if (detailed)
+        {
+            icon.CustomMinimumSize = new Vector2(38, 30);
+            var labels = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            labels.AddThemeConstantOverride("separation", 0);
+            row.AddChild(labels);
+            var name = TacticalHudStyle.Label(unit.DisplayName, 13, TacticalHudStyle.Text);
+            name.ClipText = true;
+            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            labels.AddChild(name);
+            quantity.HorizontalAlignment = HorizontalAlignment.Left;
+            labels.AddChild(quantity);
+            tile.TooltipText = $"{unit.DisplayName}\n{unit.Role}\nTier {unit.SizeTier:0.#} · {count * (long)unit.BattleRating:N0} total strength";
+        }
+        else row.AddChild(quantity);
         grid.AddChild(tile);
         return (tile, icon, quantity);
     }
@@ -536,7 +567,7 @@ public partial class LevelBriefing : Control
         return box;
     }
 
-    private static VBoxContainer BriefingPanel(Container parent, Color accent)
+    internal static VBoxContainer BriefingPanel(Container parent, Color accent)
     {
         var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         frame.AddThemeStyleboxOverride("panel", BriefingBox(BriefingInk.Lerp(accent, .065f), accent, 10, 12));
@@ -595,7 +626,7 @@ public partial class LevelBriefing : Control
                     Factions.Color(faction).Lightened(.35f)));
     }
 
-    private static void StyleBriefingButton(Button button, bool primary)
+    internal static void StyleBriefingButton(Button button, bool primary)
     {
         var accent = primary ? BriefingCyan : BriefingMuted;
         var fill = primary ? new Color("10465b") : new Color("112536");

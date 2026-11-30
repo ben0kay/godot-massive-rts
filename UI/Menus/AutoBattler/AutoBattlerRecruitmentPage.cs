@@ -1,4 +1,4 @@
-// Displays permanent ownership and quotes batch recruitment from the campaign catalog.
+// Stages a permanent Campaign purchase using the same quantity rows as Skirmishes.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,153 +8,150 @@ namespace MassiveRts;
 
 internal sealed partial class AutoBattlerRecruitmentPage : VBoxContainer
 {
-    private const int CardWidth = 224;
-    private const int MaxColumns = 7;
+    private sealed record Row(string Id, int Price, HSlider Slider, Label Count, Label Cost, Label UnitPrice);
     private readonly AutoBattlerRecruitment recruitment;
-    private readonly List<(AutoBattlerRecruitment.Offer Offer, Label Owned, Button Buy)> cards = new();
-    private readonly SpinBox quantity;
+    private readonly List<Row> rows = new();
+    private readonly Dictionary<string, int> selection = new(StringComparer.Ordinal);
+    private readonly Label balance, totals, trapStock;
+    private readonly Button recruit;
     private AutoBattlerCampaignState state;
-    private readonly Button buyTrap;
-    private readonly Label trapStock;
+    private long spent;
 
-    public AutoBattlerRecruitmentPage(AutoBattlerRecruitment recruitment, Action<string, int> buy)
+    public AutoBattlerRecruitmentPage(AutoBattlerRecruitment recruitment, Action<Dictionary<string, int>> buy)
     {
         this.recruitment = recruitment;
-        int spacing = UIMasterConfig.Current.Spacing;
-        AddThemeConstantOverride("separation", spacing);
-        var batch = new HFlowContainer();
-        batch.AddThemeConstantOverride("h_separation", 8);
-        batch.AddThemeConstantOverride("v_separation", 6);
-        AddChild(batch);
-        var caption = CardLabel("Quantity", 18);
-        caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        batch.AddChild(caption);
-        quantity = new SpinBox
-        {
-            MinValue = 1, MaxValue = int.MaxValue, Step = 1, Value = 1,
-            CustomMinimumSize = new Vector2(112, 32), SizeFlagsVertical = SizeFlags.ShrinkCenter
-        };
-        batch.AddChild(quantity);
-        foreach (int size in new[] { 1, 10, 50, 100 })
-        {
-            var shortcut = UIButtonFactory.Create(size.ToString(), () => quantity.Value = size, UIButtonStyle.Compact);
-            CompactButton(shortcut);
-            batch.AddChild(shortcut);
-        }
-        quantity.ValueChanged += _ => RefreshOffers();
+        AddThemeConstantOverride("separation", 6);
+        var content = LevelBriefing.BriefingPanel(this, new Color("35cde9"));
+        content.GetParent<Control>().SizeFlagsVertical = SizeFlags.ExpandFill;
+        var heading = new HBoxContainer();
+        content.AddChild(heading);
+        var title = TacticalHudStyle.Label("RECRUITMENT", 16, new Color("35cde9"));
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(title);
+        balance = TacticalHudStyle.Label("", 17, new Color("79e4a6"));
+        heading.AddChild(balance);
+        content.AddChild(TacticalHudStyle.Label("Choose quantities with the sliders. Recruits join your permanent army only after purchase.",
+            14, new Color("86afc3")));
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        content.AddChild(scroll);
+        var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(list);
 
         var offers = recruitment.Offers.ToArray();
-        AddSection("Available to recruit", offers.Where(offer => offer.Available).ToArray(), buy, spacing);
-        AddSection("Locked units", offers.Where(offer => !offer.Available).ToArray(), buy, spacing);
-        AddChild(CardLabel("Defenses", 19));
-        AddChild(CardLabel("Traps", 16));
-        trapStock = CardLabel("", 16);
-        AddChild(trapStock);
-        buyTrap = UIButtonFactory.Create("", () => buy(DisruptorGrid.Id, (int)quantity.Value), UIButtonStyle.Compact);
-        AddChild(buyTrap);
+        AddSection(list, "AVAILABLE TO RECRUIT", offers.Where(offer => offer.Available));
+        AddSection(list, "LOCKED UNITS", offers.Where(offer => !offer.Available));
+        list.AddChild(TacticalHudStyle.Label("DEFENSES / TRAPS", 15, new Color("35cde9")));
+        trapStock = TacticalHudStyle.Label("", 14, new Color("86afc3"));
+        list.AddChild(trapStock);
+        AddRow(list, DisruptorGrid.Id, null, DisruptorGrid.Name, "Permanent trap inventory", DisruptorGrid.Price, null);
+
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", 12);
+        content.AddChild(footer);
+        totals = TacticalHudStyle.Label("", 17, TacticalHudStyle.Text);
+        totals.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        footer.AddChild(totals);
+        var clear = UIButtonFactory.Create("Clear", () => { ClearSelection(); RefreshSummary(); }, UIButtonStyle.Compact);
+        footer.AddChild(clear);
+        recruit = UIButtonFactory.Create("Recruit", () => buy(new Dictionary<string, int>(selection)), UIButtonStyle.Primary);
+        LevelBriefing.StyleBriefingButton(recruit, true);
+        recruit.Disabled = true;
+        footer.AddChild(recruit);
     }
 
-    private void AddSection(string title, AutoBattlerRecruitment.Offer[] offers, Action<string, int> buy, int spacing)
+    private void AddSection(Container list, string title, IEnumerable<AutoBattlerRecruitment.Offer> offers)
     {
-        if (offers.Length == 0) return;
-        var section = new VBoxContainer();
-        section.AddThemeConstantOverride("separation", 6);
-        AddChild(section);
-        var heading = CardLabel(title, 19);
-        heading.AddThemeColorOverride("font_color", UIMasterConfig.Current.Accent);
-        section.AddChild(heading);
+        var entries = offers.ToArray();
+        if (entries.Length == 0) return;
+        list.AddChild(TacticalHudStyle.Label(title, 15, new Color("35cde9")));
+        foreach (var offer in entries)
+            AddRow(list, offer.Unit.Id, offer.Unit, offer.Unit.DisplayName, offer.Unit.Role, offer.Price,
+                offer.Available ? null : offer.Price <= 0 ? "Price unconfigured" : "Locked for recruitment");
+    }
 
-        var grid = new GridContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        grid.AddThemeConstantOverride("h_separation", spacing);
-        grid.AddThemeConstantOverride("v_separation", spacing);
-        section.AddChild(grid);
-        Resized += () =>
+    private void AddRow(Container list, string id, UnitDefinition unit, string name, string role, int price, string unavailable)
+    {
+        var (_, slider, count, cost, unitPrice) = LevelBriefing.AddArmyOfferRow(list, unit, name, role, price, unavailable, 0);
+        if (slider == null) return;
+        var row = new Row(id, price, slider, count, cost, unitPrice);
+        rows.Add(row);
+        slider.ValueChanged += value =>
         {
-            int columns = Mathf.Clamp(Mathf.FloorToInt((Size.X + spacing) / (CardWidth + spacing)),
-                1, Math.Min(MaxColumns, offers.Length));
-            if (grid.Columns != columns) grid.Columns = columns;
+            if (state == null) return;
+            int previous = selection.GetValueOrDefault(id);
+            int quantity = Math.Clamp((int)value, 0, Maximum(row, spent - (long)previous * price));
+            slider.SetValueNoSignal(quantity);
+            spent += (long)(quantity - previous) * price;
+            if (quantity == 0) selection.Remove(id);
+            else selection[id] = quantity;
+            UpdateRow(row);
+            RefreshSummary();
         };
+    }
 
-        var config = UIMasterConfig.Current;
-        var availableStyle = UIButtonFactory.Box(config.Panel.Lightened(0.035f), config.Accent.Darkened(0.48f), 10);
-        var lockedStyle = UIButtonFactory.Box(config.Panel.Darkened(0.12f), config.Button, 10);
-        foreach (var offer in offers)
+    private int Maximum(Row row, long otherSpent)
+    {
+        if (state == null || row.Price <= 0) return 0;
+        long affordable = Math.Max(0, state.Credits - otherSpent) / row.Price;
+        if (row.Id == DisruptorGrid.Id)
+            return (int)Math.Min(affordable, DisruptorGrid.MaxTiles - state.OwnedDisruptorTiles);
+        if (!state.OwnedUnits.ContainsKey(row.Id) && state.OwnedUnits.Count >= AutoBattlerCampaignState.MaxIds)
+            return 0;
+        return (int)Math.Min(affordable, int.MaxValue - (long)state.Owned(row.Id));
+    }
+
+    private void UpdateRow(Row row)
+    {
+        int quantity = selection.GetValueOrDefault(row.Id);
+        row.Count.Text = $"×{quantity:N0}";
+        row.Cost.Text = $"{(long)quantity * row.Price:N0} CR";
+        // Match the briefing's aligned columns as the quantity and cost grow.
+        foreach (var column in new[] { rows.Select(entry => entry.Count), rows.Select(entry => entry.Cost),
+                     rows.Select(entry => entry.UnitPrice) })
         {
-            var unit = offer.Unit;
-            var panel = new PanelContainer
-            {
-                CustomMinimumSize = new Vector2(CardWidth, 0),
-                TooltipText = $"{unit.DisplayName}\n{unit.Role}\nTier {unit.SizeTier:0.#} · Battle Rating {recruitment.Rating(unit.Id):N0}"
-            };
-            panel.AddThemeStyleboxOverride("panel", offer.Available ? availableStyle : lockedStyle);
-            grid.AddChild(panel);
-            var details = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            details.AddThemeConstantOverride("separation", 6);
-            panel.AddChild(details);
-            var name = CardLabel(unit.DisplayName, 18);
-            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            details.AddChild(name);
-
-            var stats = new HBoxContainer();
-            stats.AddThemeConstantOverride("separation", 8);
-            details.AddChild(stats);
-            var owned = CardLabel("", 16);
-            owned.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            owned.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            stats.AddChild(owned);
-            var price = CardLabel(offer.Price > 0 ? $"{offer.Price:N0} cr / unit" : "Price unconfigured", 15, muted: !offer.Available);
-            if (offer.Available) price.AddThemeColorOverride("font_color", new Color("#ffda93"));
-            stats.AddChild(price);
-
-            Button button = null;
-            if (offer.Available)
-            {
-                button = UIButtonFactory.Create("", () => buy(unit.Id, (int)quantity.Value), UIButtonStyle.Primary);
-                CompactButton(button);
-                button.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-                details.AddChild(button);
-            }
-            cards.Add((offer, owned, button));
+            float width = column.Max(label => label.GetCombinedMinimumSize().X);
+            foreach (var label in column) label.CustomMinimumSize = new Vector2(width, 0);
         }
     }
 
-    private static Label CardLabel(string text, int size, bool muted = false)
+    internal void ClearSelection()
     {
-        var label = MenuLayout.Label(text, muted);
-        label.AutowrapMode = TextServer.AutowrapMode.Off;
-        label.AddThemeFontSizeOverride("font_size", size);
-        return label;
-    }
-
-    private static void CompactButton(Button button)
-    {
-        button.CustomMinimumSize = new Vector2(0, 34);
-        button.AddThemeFontSizeOverride("font_size", 16);
+        selection.Clear();
+        spent = 0;
+        foreach (var row in rows)
+        {
+            row.Slider.SetValueNoSignal(0);
+            row.Count.Text = "×0";
+            row.Cost.Text = "0 CR";
+        }
     }
 
     internal void Refresh(AutoBattlerCampaignState saved)
     {
         state = saved;
-        foreach (var card in cards)
-            card.Owned.Text = $"Owned {state.Owned(card.Offer.Unit.Id):N0}";
-        RefreshOffers();
+        ClearSelection();
+        foreach (var row in rows)
+        {
+            // Stable full-wallet range, as in Skirmish; clamp live requests separately.
+            row.Slider.MaxValue = Maximum(row, 0);
+            row.Slider.Editable = row.Slider.MaxValue > 0;
+            UpdateRow(row);
+        }
+        trapStock.Text = $"{state.OwnedDisruptorTiles:N0} Disruptor tiles owned · {DisruptorGrid.Price:N0} CR / tile";
+        RefreshSummary();
     }
 
-    private void RefreshOffers()
+    private void RefreshSummary()
     {
         if (state == null) return;
-        long costForTiles = (long)quantity.Value * DisruptorGrid.Price;
-        trapStock.Text = $"Disruptor Grid · {state.OwnedDisruptorTiles:N0} owned · {DisruptorGrid.Price} credits per tile";
-        buyTrap.Text = $"Buy tiles · {costForTiles:N0} cr";
-        buyTrap.Disabled = costForTiles > state.Credits || quantity.Value > DisruptorGrid.MaxTiles - state.OwnedDisruptorTiles;
-        foreach (var card in cards)
-        {
-            if (card.Buy == null) continue;
-            bool affordable = recruitment.TryQuote(state, card.Offer.Unit.Id, (int)quantity.Value,
-                out long cost, out string reason);
-            card.Buy.Text = $"Recruit · {cost:N0} cr";
-            card.Buy.Disabled = !affordable;
-            card.Buy.TooltipText = affordable ? $"Recruit {quantity.Value:N0} for {cost:N0} Credits" : reason;
-        }
+        long count = selection.Where(entry => entry.Key != DisruptorGrid.Id).Sum(entry => (long)entry.Value);
+        long strength = selection.Where(entry => entry.Key != DisruptorGrid.Id)
+            .Sum(entry => (long)entry.Value * recruitment.Rating(entry.Key));
+        balance.Text = $"{state.Credits - spent:N0} / {state.Credits:N0} CR left";
+        totals.Text = $"{count:N0} recruits · +{strength:N0} strength · {selection.GetValueOrDefault(DisruptorGrid.Id):N0} tiles · {spent:N0} CR total";
+        recruit.Disabled = selection.Count == 0 || spent > state.Credits;
     }
 }

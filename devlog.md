@@ -1113,3 +1113,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UNIT-TAGS-ROSTER1. Added Anti-Air as a stable utility tag, exposed it through shared Entity Editor and tactical targeting presentation, and classified all 24 stock units (Light Tank unchanged). Ground Interceptor is the initial Anti-Air specialist. Updated the unit authoring standard. Source reviewed; Godot build and gameplay validation pending.
 
 - 2026-11-30 — Added opt-out single-selected-unit primary combat target feedback to the tactical overlay, using existing ground/structure target state and red arrow styling. No targeting or combat behavior changes. Source reviewed; owner visual validation pending.
+
+- 2026-11-30 — CAMPAIGN-HQ2: Combined owned roster and recruitment into Army, sharing Skirmish briefing roster chips and quantity slider rows. Compact wrapping cards, live shared Credit quote and atomic batch purchase; preserved locked offers, Disruptor inventory and save format. Source reviewed; owner Godot validation pending.

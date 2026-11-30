@@ -1,6 +1,7 @@
 // Composes the AutoBattler level picker and recruitment page around one profile save.
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -13,11 +14,13 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     private AutoBattlerCampaignState state;
     private AutoBattlerRecruitment recruitment;
     private Label summary, status;
-    private enum Page { Headquarters, Roster, Recruitment }
-    private Button levelsTab, rosterTab, recruitmentTab;
-    private Control rosterScroll;
-    private VBoxContainer rosterRows;
-    private Control levelsPage, recruitmentScroll;
+    private enum Page { Headquarters, Army }
+    private Button levelsTab, armyTab;
+    private VBoxContainer armyPage;
+    private HFlowContainer rosterRows;
+    private Label rosterTotal, rosterEmpty;
+    private ScrollContainer rosterScroll;
+    private Control levelsPage;
     private AutoBattlerRecruitmentPage recruitmentPage;
 
     public override void _Ready()
@@ -51,10 +54,9 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
         tabs.AddThemeConstantOverride("separation", config.Spacing);
         body.AddChild(tabs);
         levelsTab = UIButtonFactory.Create("Headquarters", () => SelectPage(Page.Headquarters), UIButtonStyle.Primary);
-        rosterTab = UIButtonFactory.Create("Unit Roster", () => SelectPage(Page.Roster));
-        recruitmentTab = UIButtonFactory.Create("Recruitment", () => SelectPage(Page.Recruitment));
+        armyTab = UIButtonFactory.Create("Army", () => SelectPage(Page.Army));
         var tabGroup = new ButtonGroup();
-        foreach (var tab in new[] { levelsTab, rosterTab, recruitmentTab })
+        foreach (var tab in new[] { levelsTab, armyTab })
         {
             tab.ToggleMode = true;
             tab.ButtonGroup = tabGroup;
@@ -86,23 +88,22 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
                 (campaignId, levelId) => legacy.IsComplete(campaignId, levelId) ||
                     (campaignId == AutoBattlerCampaignStore.CampaignId && state.CompletedLevelIds.Contains(levelId)),
                 (campaignId, levelId) => Run(() => LevelLauncher.Brief(this, campaignId, levelId)));
-            recruitmentPage = new AutoBattlerRecruitmentPage(recruitment, Recruit);
             pages.AddChild(levelsPage);
-            rosterRows = MenuLayout.ScrollList(pages, expand: true);
-            rosterScroll = (Control)rosterRows.GetParent();
-            var scroll = new ScrollContainer
-            {
-                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-                SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true
-            };
-            recruitmentScroll = scroll;
-            pages.AddChild(scroll);
-            recruitmentPage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            scroll.AddChild(recruitmentPage);
+            armyPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            armyPage.AddThemeConstantOverride("separation", 8);
+            pages.AddChild(armyPage);
+            (rosterRows, rosterTotal, rosterEmpty) = LevelBriefing.BuildRoster(armyPage,
+                "OWNED ROSTER", Factions.Color(Factions.Blue), scrollRoster: true);
+            rosterScroll = rosterRows.GetParent<ScrollContainer>();
+            rosterEmpty.Text = "No troops owned yet. Recruit below to build your army.";
+            armyPage.Resized += FitRoster;
+            recruitmentPage = new AutoBattlerRecruitmentPage(recruitment, Recruit);
+            recruitmentPage.SizeFlagsVertical = SizeFlags.ExpandFill;
+            armyPage.AddChild(recruitmentPage);
             Refresh();
-            levelsTab.Disabled = rosterTab.Disabled = recruitmentTab.Disabled = false;
-            SelectPage(OpenRecruitment ? Page.Recruitment : Page.Headquarters);
-            (OpenRecruitment ? recruitmentTab : levelsTab).GrabFocus();
+            levelsTab.Disabled = armyTab.Disabled = false;
+            SelectPage(OpenRecruitment ? Page.Army : Page.Headquarters);
+            (OpenRecruitment ? armyTab : levelsTab).GrabFocus();
             if (recovered || legacyRecovered) Report("Recovered campaign data from the previous backup.");
         });
     }
@@ -110,11 +111,10 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
     private void SelectPage(Page page)
     {
         levelsPage.Visible = page == Page.Headquarters;
-        rosterScroll.Visible = page == Page.Roster;
-        recruitmentScroll.Visible = page == Page.Recruitment;
+        armyPage.Visible = page == Page.Army;
         levelsTab.SetPressedNoSignal(page == Page.Headquarters);
-        rosterTab.SetPressedNoSignal(page == Page.Roster);
-        recruitmentTab.SetPressedNoSignal(page == Page.Recruitment);
+        armyTab.SetPressedNoSignal(page == Page.Army);
+        if (page == Page.Army) FitRoster();
     }
 
     private void RefreshRoster()
@@ -127,32 +127,45 @@ internal sealed partial class AutoBattlerCampaignHeadquarters : Control
 
         var owned = state.OwnedUnits.Where(entry => entry.Value > 0)
             .OrderBy(entry => recruitment.Name(entry.Key), StringComparer.OrdinalIgnoreCase).ToArray();
-        if (owned.Length == 0)
-        {
-            rosterRows.AddChild(MenuLayout.Label("No troops owned yet. Visit Recruitment to build your army.", muted: true));
-            return;
-        }
-
+        rosterTotal.Text = $"{owned.Sum(entry => (long)entry.Value):N0} units  ·  {owned.Sum(entry => (long)entry.Value * recruitment.Rating(entry.Key)):N0} strength";
+        rosterEmpty.Visible = owned.Length == 0;
+        rosterRows.Visible = rosterScroll.Visible = owned.Length > 0;
         foreach (var entry in owned)
         {
-            var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
-            rosterRows.AddChild(panel);
-            var row = new VBoxContainer();
-            panel.AddChild(row);
             var unit = recruitment.FindUnit(entry.Key);
-            row.AddChild(MenuLayout.Label($"{recruitment.Name(entry.Key)}  ·  {entry.Value:N0} owned"));
-            long strength = (long)entry.Value * recruitment.Rating(entry.Key);
             if (unit != null)
-                row.AddChild(MenuLayout.Label($"Tier {unit.SizeTier:0.#}  ·  {unit.Health:0.#} HP  ·  {unit.Damage:0.#} damage  ·  {strength:N0} total strength", muted: true));
+                LevelBriefing.AddRosterChip(rosterRows, unit, entry.Value, Factions.Color(Factions.Blue), detailed: true);
+            else
+            {
+                var tile = new PanelContainer { CustomMinimumSize = new Vector2(176, 46), TooltipText = entry.Key };
+                tile.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
+                var label = TacticalHudStyle.Label($"{entry.Key} ×{entry.Value:N0}", 13, TacticalHudStyle.Text);
+                label.ClipText = true;
+                tile.AddChild(label);
+                rosterRows.AddChild(tile);
+            }
         }
+        FitRoster();
     }
 
-    private void Recruit(string unitId, int quantity) => Run(() =>
+    // Keep the roster above recruitment, wrapping across the full width.
+    // On narrow viewports or unusually large rosters, scroll after three rows.
+    private void FitRoster()
     {
-        state = AutoBattlerCampaignStore.Recruit(profile.Id, recruitment, unitId, quantity);
+        if (rosterScroll == null || rosterRows == null) return;
+        int columns = Math.Max(1, (int)((armyPage.Size.X - 54) / 182));
+        int rows = Math.Clamp((rosterRows.GetChildCount() + columns - 1) / columns, 1, 3);
+        rosterScroll.CustomMinimumSize = new Vector2(0, rows * 52);
+    }
+
+    private void Recruit(Dictionary<string, int> selection) => Run(() =>
+    {
+        state = AutoBattlerCampaignStore.RecruitBatch(profile.Id, recruitment, selection);
+        recruitmentPage.ClearSelection();
         Refresh();
-        Report($"Recruited {quantity:N0} × {(unitId == DisruptorGrid.Id ? DisruptorGrid.Name : recruitment.Name(unitId))}.");
+        long units = selection.Where(entry => entry.Key != DisruptorGrid.Id).Sum(entry => (long)entry.Value);
+        int tiles = selection.GetValueOrDefault(DisruptorGrid.Id);
+        Report($"Recruited {units:N0} soldiers" + (tiles > 0 ? $" and purchased {tiles:N0} Disruptor tiles." : "."));
     });
 
     private void Refresh()
