@@ -7,6 +7,7 @@ namespace MassiveRts;
 internal sealed class ForestCover
 {
     private const float CrownRadius = 0.56f;
+    private const float MaxTreeLeanDegrees = 3f;
     private const float PineWidthScale = 1.11f, PineHeightScale = 1.5f;
     // Maximum canopy spill beyond a painted cell with the current width and jitter bounds.
     private const float CanopyEdgeMargin = 0.20f;
@@ -314,10 +315,17 @@ internal sealed class ForestCover
             var trunks = slot.Batch.Trunks.Multimesh;
             var crowns = slot.Batch.Crowns.Multimesh;
             var shadows = slot.Batch.Shadows.Multimesh;
-            trunks.SetInstanceTransform(local, new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
-                new Vector3(center.X, ground + height * 0.5f, center.Y)));
-            crowns.SetInstanceTransform(local, new Transform3D(crownBasis,
-                new Vector3(center.X, ground + height + 0.25f * heightScale, center.Y)));
+            // Seeded cosmetic lean around the shared ground pivot, never the navigation footprint.
+            uint leanSeed = unchecked(shape * 0x7FEB352Du + 0x846CA68Bu);
+            leanSeed ^= leanSeed >> 16;
+            float leanHeading = (leanSeed & 0xffffu) / 65535f * Mathf.Tau;
+            float leanAngle = Mathf.DegToRad(MaxTreeLeanDegrees * (leanSeed >> 16) / 65535f);
+            var lean = new Basis(new Vector3(Mathf.Cos(leanHeading), 0f, Mathf.Sin(leanHeading)), leanAngle);
+            var pivot = new Vector3(center.X, ground, center.Y);
+            trunks.SetInstanceTransform(local, Rotate(new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
+                pivot + Vector3.Up * (height * 0.5f)), pivot, lean));
+            crowns.SetInstanceTransform(local, Rotate(new Transform3D(crownBasis,
+                pivot + Vector3.Up * (height + 0.25f * heightScale)), pivot, lean));
             Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * heightScale);
             Vector2 along = cast.Normalized();
             var shadowBasis = new Basis(new Vector3(along.X, 0f, along.Y) * (cast.Length() + radius * 0.55f),
