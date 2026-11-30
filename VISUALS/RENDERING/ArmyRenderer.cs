@@ -353,7 +353,7 @@ public partial class ArmyRenderer : Node3D
         (animateTriangleFire && type == RuntimeUnitCatalog.Triangle) ||
         (animatePentagonAttack && type == RuntimeUnitCatalog.Pentagon) ||
         (animateDiamondAttack && type == RuntimeUnitCatalog.Diamond) ||
-        type == RuntimeUnitCatalog.SiegeRam || type == RuntimeUnitCatalog.Tank || type == RuntimeUnitCatalog.LightTank ||
+        type == RuntimeUnitCatalog.SiegeRam || type == RuntimeUnitCatalog.Tank || type == RuntimeUnitCatalog.LightTank || type == RuntimeUnitCatalog.TankDestroyer ||
         (animateBreacherAttack && type == RuntimeUnitCatalog.Breacher) ||
         (animateLongMarksmanFire && type == RuntimeUnitCatalog.LongTriangle) ||
         (animatePikemanAttack && type == RuntimeUnitCatalog.Pikeman) ||
@@ -490,7 +490,9 @@ public partial class ArmyRenderer : Node3D
             float hullYaw = Mathf.Atan2(sine, cosine);
             float yaw = units.PrimaryTurrets?.WorldYaw(units, id, turret, hasPreviousPose ? poseBlend : 1f)
                 ?? hullYaw + turret.RestYaw;
-            buffer[offset + 16] = TurretAiming.Wrap(yaw - hullYaw);
+            buffer[offset + 16] = turret.HalfArc < Mathf.Pi
+                ? (units.PrimaryTurrets?.LocalYaw(id, turret, hasPreviousPose ? poseBlend : 1f) ?? turret.RestYaw)
+                : TurretAiming.Wrap(yaw - hullYaw);
             if (units.Catalog.RoofWeaponFor(type).HasValue)
             {
                 float roofYaw = units.RoofWeapons?.WorldYaw(id, yaw, hasPreviousPose ? poseBlend : 1f) ?? yaw;

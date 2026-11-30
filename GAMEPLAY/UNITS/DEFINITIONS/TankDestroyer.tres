@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Types/TankDestroyerShell/TankDestroyerShell.tres" id="2"]
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/RocketMount.cs" id="3"]
+
+[sub_resource type="Resource" id="PrimaryCannon"]
+script = ExtResource("3")
+DamageType = "Kinetic"
+IndependentAim = true
+ReplacePrimaryWeapon = true
+Position = Vector3(0, 0.23, -0.65)
+MuzzleOffset = Vector3(0, 0.025, -2.8)
+CasingPortOffset = Vector3(0.43, 0, 0.08)
+RotationSpeed = 90.0
+RotationArc = 30.0
+AlignmentTolerance = 2.0
+FireWhileMoving = false
+BarrelRecoilEnabled = true
+RecoilDistance = 0.36
+RecoilRecoverySeconds = 0.38
+
+[resource]
+script = ExtResource("1")
+Id = "tank_destroyer"
+CreditPrice = 1400
+DamageType = "Kinetic"
+DisplayName = "Tank Destroyer"
+Role = "Long-range direct-fire armor"
+BattleRating = 7400
+Shape = 15
+Width = 2.0
+Height = 1.0
+SizeMultiplier = 1.20
+SizeTier = 5.0
+LeavesNavigationWreck = true
+BurningWreckEnabled = true
+LeavesTreadMarks = true
+EjectShellCasings = true
+ShellCasingScale = 0.9
+Speed = 1.45
+AccelerationSecondsOverride = 1.4
+TurnDegreesPerSecond = 60.0
+Health = 1450.0
+ChargeResistance = 1.2
+Style = 1
+Damage = 300.0
+Interval = 3.6
+Reach = 52.0
+AllowedTargets = 3
+StructureDetectionRange = 52.0
+Projectile = ExtResource("2")
+PulseOnAttack = false
+RocketMounts = Array[ExtResource("3")]([SubResource("PrimaryCannon")])

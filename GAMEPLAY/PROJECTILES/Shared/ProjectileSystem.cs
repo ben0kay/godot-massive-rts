@@ -93,7 +93,7 @@ public sealed class ProjectileSystem
     private static Vector3 UnitAim(UnitState units, int shooter, int target, int projectile)
     {
         Vector3 aim = units.Position[target];
-        if (units.Catalog.Projectiles.Flight(projectile).ExplosionRadius <= 0f || units.Type[shooter] == RuntimeUnitCatalog.Tank || units.Type[shooter] == RuntimeUnitCatalog.LightTank)
+        if (units.Catalog.Projectiles.Flight(projectile).ExplosionRadius <= 0f || units.Type[shooter] == RuntimeUnitCatalog.Tank || units.Type[shooter] == RuntimeUnitCatalog.LightTank || units.Type[shooter] == RuntimeUnitCatalog.TankDestroyer)
             aim.Y += units.Catalog[units.Type[target]].Height * 0.5f;
         return aim;
     }
@@ -205,7 +205,7 @@ public sealed class ProjectileSystem
         if (launched)
         {
             units.RevealFromTrench(shooter);
-            if ((units.Type[shooter] == RuntimeUnitCatalog.Tank || units.Type[shooter] == RuntimeUnitCatalog.LightTank) && MuzzleSmokeRequested != null)
+            if ((units.Type[shooter] == RuntimeUnitCatalog.Tank || units.Type[shooter] == RuntimeUnitCatalog.LightTank || units.Type[shooter] == RuntimeUnitCatalog.TankDestroyer) && MuzzleSmokeRequested != null)
             {
                 Vector2 heading = units.Facing[shooter];
                 Vector3 lateral = new(-heading.Y, 0f, heading.X);

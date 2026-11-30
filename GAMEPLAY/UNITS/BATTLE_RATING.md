@@ -43,3 +43,5 @@ Light Tank (`light_tank`): 800 HP, primary 50 DPS, expected splash 9.92 DPS, no 
 LIGHT-TANK2: Primary DPS remains 50 (50 damage per second), but the smaller 1.6 splash radius reduces estimated extra DPS to 5.67 and the formula's recommendation to 3,500. Existing authored 3,600 BattleRating and 650 Credits retained pending owner balance review.
 
 Light Tank cadence tuning (2026-11-30): 1.15 shots/s at 50 damage gives 57.5 primary DPS and approximately 6.52 expected splash DPS. Saved BattleRating 3,600 and 650 Credits deliberately retained for this narrow tuning pass; no roster-wide rebalance.
+
+Tank Destroyer (`tank_destroyer`): 1,450 HP, 83.33 primary DPS, 12.99 estimated splash DPS, no secondary weapon; range factor 1.18 and provisional 0.80 alignment/stop factor yield 7,400 rounded BattleRating. Price 1,400 Credits. No future anti-tank tag bonus included.

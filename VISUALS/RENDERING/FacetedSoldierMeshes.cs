@@ -156,10 +156,10 @@ public static class FacetedSoldierMeshes
         material.SetShaderParameter("obliterator_assault", assault);
         material.SetShaderParameter("prism_lance", prism);
         material.SetShaderParameter("siege_ram", ram);
-        bool tank = id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId;
+        bool tank = id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId;
         material.SetShaderParameter("tank", tank);
         // The light autocannon retains barrel recoil without the heavy cannon body kick.
-        if (tank) material.SetShaderParameter("tank_fire_pitch_multiplier", id == RuntimeUnitCatalog.LightTankId ? 0.20f : 1f);
+        if (tank) material.SetShaderParameter("tank_fire_pitch_multiplier", id == RuntimeUnitCatalog.LightTankId ? 0.20f : id == RuntimeUnitCatalog.TankDestroyerId ? 0.60f : 1f);
         material.SetShaderParameter("infantry_attack", tank || ram || (circle && visuals.AnimateCircleSword) ||
             (square && visuals.AnimateSquareAttack) || (siege && visuals.AnimateHexagonAttack) ||
             (archer && visuals.AnimateTriangleFire) || (elite && visuals.AnimatePentagonAttack) ||
@@ -184,7 +184,7 @@ public static class FacetedSoldierMeshes
     }
 
     internal static bool UsesTwoToneArmor(string id, UnitOutline outline, UnitVisualConfig visuals) =>
-        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.RallyCommanderId ||
+        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.RallyCommanderId ||
         id == RuntimeUnitCatalog.MobileGeneratorId ||
         (visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId) ||
         (visuals.UsePrismLanceMesh && id == RuntimeUnitCatalog.PrismLanceId) ||
@@ -228,7 +228,7 @@ public static class FacetedSoldierMeshes
         var turretMount = PrimaryMount(unit);
         bool compactTurret = turretMount != null &&
             (turretMount.Model == TurretModel.CompactCannon ||
-                (unit.Id != RuntimeUnitCatalog.TankId && unit.Id != RuntimeUnitCatalog.LightTankId));
+                (unit.Id != RuntimeUnitCatalog.TankId && unit.Id != RuntimeUnitCatalog.LightTankId && unit.Id != RuntimeUnitCatalog.TankDestroyerId));
         if (compactTurret) AppendCompactTurret(surface, turretMount, UnitOutline.EffectiveSize(unit));
         if (turretMount != null && RoofMount(unit) is RocketMount roof)
             AppendRoofMinigun(surface, roof, turretMount, UnitOutline.EffectiveSize(unit));
@@ -253,6 +253,8 @@ public static class FacetedSoldierMeshes
             else if (unit.Id == RuntimeUnitCatalog.PikemanId) AppendPikeman(surface, outline, height);
             else if (unit.Id == RuntimeUnitCatalog.ObliteratorId) AppendObliteratorAssault(surface, outline, height);
             else if (unit.Id == RuntimeUnitCatalog.PrismLanceId) AppendPrismLance(surface, outline, height);
+            else if (unit.Id == RuntimeUnitCatalog.TankDestroyerId)
+                AppendTankDestroyer(surface, outline, height, unit, compactTurret ? null : turretMount);
             else if (unit.Id == RuntimeUnitCatalog.LightTankId)
                 AppendLightTank(surface, outline, height, unit, compactTurret ? null : turretMount);
             else if (unit.Id == RuntimeUnitCatalog.TankId)
@@ -811,6 +813,64 @@ public static class FacetedSoldierMeshes
             new Vector3(.12f,.12f,.09f)*size,Steel(.65f),2);
         Block(pivot + mount.CasingPortOffset*size,
             new Vector3(.10f,.08f,.18f)*size,Steel(.32f),1);
+    }
+
+    // Fixed low casemate with a narrow-traverse gun and moving mantlet.
+    private static void AppendTankDestroyer(SurfaceTool surface, UnitOutline outline, float height,
+        UnitDefinition unit, RocketMount mount)
+    {
+        const float diagonal = .70710678f;
+        float x = outline.RadiusX * diagonal, z = outline.RadiusZ * diagonal;
+        Color Steel(float shade) => new(shade, 0f, 0f);
+        Color Paint(float shade) => new(0f, shade, 0f);
+        Color Trim(float shade) => new(0f, 0f, shade);
+        Vector2[] hull = { new(-.53f,-1f), new(.53f,-1f), new(1f,-.48f),
+            new(1f,.62f), new(.70f,1f), new(-.70f,1f), new(-1f,.62f), new(-1f,-.48f) };
+        Vector2[] roof = { new(-.46f,-1f), new(.46f,-1f), new(1f,-.25f),
+            new(.80f,.76f), new(.56f,1f), new(-.56f,1f), new(-.80f,.76f), new(-1f,-.25f) };
+        void Plate(float px, float py, float pz, float rx, float h, float rz, Color mask, Vector2[] points) =>
+            AppendPrism(surface, points.Length, rx*x, rz*z, h*height, 0f,
+                new Vector3(px*x, py*height, pz*z), mask, sideShade: SoldierSideShade,
+                armorMask: true, visualOutline: points);
+        void Block(Vector3 center, Vector3 dimensions, Color mask, int part = 0) =>
+            AppendPrism(surface, 4, dimensions.X*diagonal, dimensions.Z*diagonal, dimensions.Y,
+                Mathf.Pi*.25f, center, mask, sideShade: SoldierSideShade, armorMask: true, turretPart: part);
+
+        Plate(0,-.23f,.02f,.86f,.42f,.90f,Steel(.83f),hull);
+        Plate(0,.035f,0,.79f,.28f,.89f,Paint(.94f),hull);
+        Plate(0,.21f,-.18f,.68f,.32f,.65f,Paint(.98f),roof);
+        Plate(0,.375f,-.12f,.50f,.12f,.48f,Steel(.91f),roof);
+        Plate(0,.44f,.06f,.30f,.06f,.25f,Paint(.91f),roof);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Plate(side*.76f,-.31f,.02f,.24f,.38f,.96f,Steel(.39f),hull);
+            Plate(side*.76f,-.065f,.03f,.23f,.18f,.90f,Steel(.85f),hull);
+            for (int segment = 0; segment < 3; segment++)
+                Plate(side*.76f,.045f,-.53f+segment*.51f,.22f,.11f,.235f,
+                    segment == 1 ? Steel(.92f) : Paint(.92f),hull);
+            Block(new Vector3(side*.51f*x,.18f*height,-.74f*z),
+                new Vector3(.20f*x,.065f*height,.08f*z),Trim(.92f));
+            for (int vent = 0; vent < 3; vent++)
+                Block(new Vector3(side*.36f*x,.18f*height,(.51f+vent*.12f)*z),
+                    new Vector3(.24f*x,.04f*height,.045f*z),Steel(.42f));
+        }
+        if (mount == null) return;
+        float size = UnitOutline.EffectiveSize(unit);
+        Vector3 pivot = mount.Position*size, muzzle = mount.MuzzleOffset*size;
+        Block(pivot, new Vector3(.76f,.46f,.56f)*size,Steel(.67f),1);
+        Block(pivot + new Vector3(0,.08f,-.22f)*size,
+            new Vector3(.54f,.24f,.18f)*size,Paint(.93f),1);
+        float length = Mathf.Max(.05f,-muzzle.Z);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.5f),
+            new Vector3(.22f*size,.20f*size,length),Steel(.97f),2);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.22f),
+            new Vector3(.36f*size,.31f*size,length*.34f),Steel(.82f),2);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length*.65f),
+            new Vector3(.28f*size,.26f*size,length*.12f),Steel(.88f),2);
+        Block(pivot + new Vector3(muzzle.X,muzzle.Y,-length+.115f*size),
+            new Vector3(.40f,.32f,.23f)*size,Steel(.58f),2);
+        Block(pivot + mount.CasingPortOffset*size,
+            new Vector3(.10f,.09f,.18f)*size,Steel(.31f),1);
     }
 
     private static void AppendTank(SurfaceTool surface, UnitOutline outline, float height, bool integratedTurret)

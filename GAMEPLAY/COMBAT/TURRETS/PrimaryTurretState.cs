@@ -20,9 +20,18 @@ internal sealed class PrimaryTurretState
 
     internal float WorldYaw(UnitState units, int id, in PrimaryTurret mount, float blend = 1f)
     {
+        if (mount.HalfArc < Mathf.Pi)
+            return HullYaw(units, id) + LocalYaw(id, mount, blend);
         if (poses.TryGetValue(id, out var pose))
             return blend >= 1f ? pose.Yaw : Mathf.LerpAngle(pose.Before, pose.Yaw, blend);
         return HullYaw(units, id) + mount.RestYaw;
+    }
+
+    // Limited mounts retain hull-relative yaw even while moving.
+    internal float LocalYaw(int id, in PrimaryTurret mount, float blend = 1f)
+    {
+        if (!poses.TryGetValue(id, out var pose)) return mount.RestYaw;
+        return mount.RestYaw + Mathf.Clamp(Mathf.Lerp(pose.Before, pose.Yaw, blend), -mount.HalfArc, mount.HalfArc);
     }
 
     internal static float HullYaw(UnitState units, int id)
@@ -37,15 +46,36 @@ internal sealed class PrimaryTurretState
         if (heading.LengthSquared() < .00001f) return false;
         float neutral = HullYaw(units, id) + mount.RestYaw;
         float desired = TurretAiming.Yaw(heading);
-        var pose = poses.TryGetValue(id, out var existing) ? existing : (Before: neutral, Yaw: neutral);
-        float yaw = pose.Yaw;
         if (mount.HalfArc < Mathf.Pi)
         {
-            float local = Mathf.Clamp(TurretAiming.Wrap(yaw - neutral), -mount.HalfArc, mount.HalfArc);
-            float targetLocal = Mathf.Clamp(TurretAiming.Wrap(desired - neutral), -mount.HalfArc, mount.HalfArc);
-            yaw = TurretAiming.Wrap(neutral + Mathf.MoveToward(local, targetLocal, mount.TurnSpeed * dt));
+            float error = TurretAiming.Wrap(desired - neutral);
+            // Movement owns hull steering while travelling; once stopped,
+            // rotate the chassis to bring an out-of-arc target into traverse.
+            if (Mathf.Abs(error) > mount.HalfArc && units.MoveSpeed[id] <= .001f)
+            {
+                Vector2 facing = units.Facing[id];
+                if (facing == Vector2.Zero) facing = Vector2.Up;
+                SoldierFacing.Turn(units, id, facing.Rotated(-error), units.TurnSteps(dt)[units.Type[id]]);
+                units.Dirty[id] = true;
+                neutral = HullYaw(units, id) + mount.RestYaw;
+                heading = ObstacleField.Xz(target - TurretAiming.Mount(units, id, mount.Weapon.Pose.Origin));
+                if (heading.LengthSquared() < .00001f) return false;
+                desired = TurretAiming.Yaw(heading);
+                error = TurretAiming.Wrap(desired - neutral);
+            }
+            var localPose = poses.TryGetValue(id, out var stored) ? stored : (Before: 0f, Yaw: 0f);
+            float local = Mathf.MoveToward(Mathf.Clamp(localPose.Yaw, -mount.HalfArc, mount.HalfArc),
+                Mathf.Clamp(error, -mount.HalfArc, mount.HalfArc), mount.TurnSpeed * dt);
+            poses[id] = (localPose.Before, local);
+            if (local != localPose.Yaw) units.Dirty[id] = true;
+            return Mathf.Abs(error) <= mount.HalfArc + .0001f &&
+                Mathf.Abs(error - local) <= mount.Tolerance &&
+                (mount.FireWhileMoving || units.MoveSpeed[id] <= .001f);
         }
-        else TurretAiming.Turn(ref yaw, desired, mount.TurnSpeed * dt);
+
+        var pose = poses.TryGetValue(id, out var existing) ? existing : (Before: neutral, Yaw: neutral);
+        float yaw = pose.Yaw;
+        TurretAiming.Turn(ref yaw, desired, mount.TurnSpeed * dt);
         poses[id] = (pose.Before, yaw);
         if (yaw != pose.Yaw) units.Dirty[id] = true;
         return Mathf.Abs(TurretAiming.Wrap(desired - yaw)) <= mount.Tolerance &&

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
+[ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
+
+[resource]
+script = ExtResource("1")
+Speed = 105.0
+ArcHeight = 0.0
+ArcHeightPerDistance = 0.0
+DomeImpactWeight = 2
+BlocksOnObstacles = true
+VisualMesh = ExtResource("2")
+VisualSizeMultiplier = 0.55
+ExplodesOnImpact = true
+ExplosionRadius = 2.2
+ExplosionEdgeFraction = 0.35
+UseGroundGlow = true
+UseLaunchEffects = true

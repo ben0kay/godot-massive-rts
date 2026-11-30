@@ -1091,3 +1091,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Armored/ranged tuning: Broadside dedicated warhead speed +25% (38 to 47.5); Light Tank fire rate +15% (1.15 shots/s, 50 damage); Twin Rocket receives two larger 35-degree raised fixed launch tubes with shared visual/launch transforms. Existing projectile arcs, other weapons, prices and Tank Destroyer/tag plans unchanged. Source reviewed; owner Godot validation pending.
 
 - 2026-11-30 — MEDALS1: Added six universal battle-local medals, shared rules and artwork, accepted-order tracking, and results Overview slots for Campaign, Skirmishes and Test Clash. Runtime validation pending.
+
+- 2026-11-30 — TANK-DESTROYER1: Added Tier 5 low casemate Tank Destroyer with 30° total frontal gun traverse, stopped hull alignment, dedicated direct shell, 1,450 HP/300 damage/3.6s, 7,400 rating and 1,400 Credit budget offer. Shared rendering and projectile systems; anti-tank tag bonus deferred. Source reviewed; owner Godot validation pending.

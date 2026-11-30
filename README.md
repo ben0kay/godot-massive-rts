@@ -4,7 +4,7 @@
 
 Compose armies, paint their formations onto a battlefield, issue opening orders and watch thousands of autonomous ground units and aircraft fight. The emphasis is on mass-army spectacle, tactical experimentation, readable combat and smooth performance rather than intensive individual-unit micromanagement.
 
-> **Development status — 2026-11-28:** The project has progressed beyond the original BENCH0 prototype. Shared battle simulation, a 23-unit catalogue, tactical encounters, Fortress Defense, map/entity authoring, procedural terrain and numerous combat/visual systems are source implemented. Campaign progression is evolving; the first two Conquest milestones are source implemented. Individual features remain subject to owner gameplay, visual and performance validation. No hardware FPS or maximum playable army size is guaranteed.
+> **Development status — 2026-11-28:** The project has progressed beyond the original BENCH0 prototype. Shared battle simulation, a 24-unit catalogue, tactical encounters, Fortress Defense, map/entity authoring, procedural terrain and numerous combat/visual systems are source implemented. Campaign progression is evolving; the first two Conquest milestones are source implemented. Individual features remain subject to owner gameplay, visual and performance validation. No hardware FPS or maximum playable army size is guaranteed.
 
 ## Vision
 
@@ -59,14 +59,14 @@ The future Conquest map will pass participating armies and encounter objectives 
 
 ## Unit catalogue
 
-The [default unit catalogue](GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres) currently registers **22 unit definitions: 20 ground units and 2 aircraft**. Units use shared authored definitions rather than faction-specific copies.
+The [default unit catalogue](GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres) currently registers **24 unit definitions: 22 ground units and 2 aircraft**. Units use shared authored definitions rather than faction-specific copies.
 
 | Category | Units |
 | --- | --- |
 | Core infantry | Circle Infantry, Square Infantry, Pikeman, Triangle Archer, Long Triangle Marksman |
 | Mobile and elite assault | Diamond Cavalry, Pentagon Elite, Obliterator |
 | Siege and ranged specialists | Hexagon Siege Infantry, Light Artillery (Chevron), H Breacher, Twin Rocket Launcher, Prism Lance, Siege Ram |
-| Armored vehicles | Light Tank, Tank, Dreadnaught |
+| Armored vehicles | Light Tank, Tank, Tank Destroyer, Dreadnaught |
 | Support and utility | Mobile Generator, Rally Commander, Worker |
 | Ground anti-air | Interceptor |
 | Aircraft | V-wing, Heavy Bomber |
