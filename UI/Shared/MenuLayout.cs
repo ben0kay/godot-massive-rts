@@ -11,9 +11,9 @@ internal static class MenuLayout
 
     // =========================================================
     // Center the card while allowing the screen to scroll if its height is constrained.
-    public static VBoxContainer Create(Control root, string heading, string subtitle = "", bool wide = false)
+    public static VBoxContainer Create(Control root, string heading, string subtitle = "", bool wide = false, bool sciFi = false)
     {
-        var background = new ColorRect { Color = Config.Background, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var background = new ColorRect { Color = sciFi && SciFiUIConfig.Current.EnableSciFiEffects ? new Color("050e18") : Config.Background, MouseFilter = Control.MouseFilterEnum.Ignore };
         root.AddChild(background);
         background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
@@ -37,12 +37,19 @@ internal static class MenuLayout
             scroll.AddChild(panel);
         }
         else center.AddChild(panel);
+        if (sciFi)
+        {
+            SciFiUI.ApplyTheme(root);
+            SciFiUI.AttachFrame(panel, SciFiFrameStyle.Window, showFill: false);
+        }
         var content = new VBoxContainer();
         content.AddThemeConstantOverride("separation", Config.Spacing);
         panel.AddChild(content);
 
         var title = Label(heading);
         title.AddThemeFontSizeOverride("font_size", Config.HeadingSize);
+        if (sciFi && SciFiUIConfig.Current.EnableSciFiEffects)
+            title.AddThemeColorOverride("font_color", SciFiUIConfig.Current.BorderColor);
         content.AddChild(title);
         if (subtitle.Length > 0) content.AddChild(Label(subtitle, muted: true));
         return content;

@@ -19,6 +19,7 @@ public partial class FrontMenu : Control
     private AcceptDialog createDialog;
     private LineEdit profileName;
     private Label profileError;
+    private bool UseSciFi => Screen is MenuScreen.Boot or MenuScreen.Main;
 
     // =========================================================
     // Build only the active screen and defer redirects until the scene is ready.
@@ -42,7 +43,7 @@ public partial class FrontMenu : Control
             MenuScreen.About => "About",
             _ => "Options"
         };
-        content = MenuLayout.Create(this, title, Screen == MenuScreen.Main ? ProfileStore.Selected?.Name ?? "" : "", wide: Screen == MenuScreen.Skirmishes);
+        content = MenuLayout.Create(this, title, Screen == MenuScreen.Main ? ProfileStore.Selected?.Name ?? "" : "", wide: Screen == MenuScreen.Skirmishes, sciFi: UseSciFi);
         status = MenuLayout.Label("", muted: true);
         status.Hide();
         if (Screen != MenuScreen.Boot && ProfileStore.Selected == null)
@@ -90,6 +91,7 @@ public partial class FrontMenu : Control
             });
         }
 
+        content.AddChild(MenuLayout.Label("COMMAND ACCESS // Choose your commander profile", muted: true));
         Button first = null;
         Run(() =>
         {
@@ -108,6 +110,7 @@ public partial class FrontMenu : Control
                         MenuNavigation.Open(this, MenuNavigation.Main);
                     }));
                     list.AddChild(button);
+                    SciFiUI.StyleButton(button, SciFiButtonStyle.Secondary);
                     first ??= button;
                 }
             }
@@ -131,7 +134,10 @@ public partial class FrontMenu : Control
             AddChild(createDialog);
             createDialog.GetOkButton().Text = "Create";
             UIButtonFactory.Apply(createDialog.GetOkButton(), UIButtonStyle.Primary);
-            UIButtonFactory.Apply(createDialog.AddCancelButton("Cancel"), UIButtonStyle.Compact);
+            var cancel = createDialog.AddCancelButton("Cancel");
+            UIButtonFactory.Apply(cancel, UIButtonStyle.Compact);
+            SciFiUI.StyleButton(createDialog.GetOkButton(), SciFiButtonStyle.Primary);
+            SciFiUI.StyleButton(cancel, SciFiButtonStyle.Compact);
             var form = new VBoxContainer { CustomMinimumSize = new Vector2(360, 0) };
             createDialog.AddChild(form);
             profileName = new LineEdit { PlaceholderText = "Commander name (1–32 characters)" };
@@ -154,6 +160,7 @@ public partial class FrontMenu : Control
 
     private void BuildMain()
     {
+        content.AddChild(MenuLayout.Label("OPERATIONS // Select game mode", muted: true));
         AddMode("Campaign", "Authored missions and permanent army progression", () => MenuNavigation.OpenHeadquarters(this)).GrabFocus();
         AddMode("Conquest", "Territorial warfare", () => MenuNavigation.Open(this, MenuNavigation.Conquest));
         AddMode("Skirmishes", "Instant Action · Standalone battles", () => MenuNavigation.OpenMode(this, MenuScreen.Skirmishes));
@@ -169,9 +176,14 @@ public partial class FrontMenu : Control
         {
             var mode = new VBoxContainer();
             mode.AddThemeConstantOverride("separation", 3);
-            content.AddChild(mode);
+            var card = new PanelContainer();
+            card.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
+            content.AddChild(card);
+            SciFiUI.AttachFrame(card, SciFiFrameStyle.Card, showFill: false);
+            card.AddChild(mode);
             var button = UIButtonFactory.Create(title, () => Run(open), UIButtonStyle.Primary);
             mode.AddChild(button);
+            SciFiUI.StyleButton(button, SciFiButtonStyle.Primary);
             var label = MenuLayout.Label(subtitle, muted: true);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             mode.AddChild(label);
@@ -396,6 +408,9 @@ public partial class FrontMenu : Control
     {
         var button = UIButtonFactory.Create(text, () => Run(action), style);
         content.AddChild(button);
+        if (UseSciFi)
+            SciFiUI.StyleButton(button, style == UIButtonStyle.Danger ? SciFiButtonStyle.Danger :
+                style == UIButtonStyle.Primary ? SciFiButtonStyle.Primary : SciFiButtonStyle.Secondary);
         return button;
     }
 
