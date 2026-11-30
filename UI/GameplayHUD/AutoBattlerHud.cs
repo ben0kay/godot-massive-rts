@@ -35,7 +35,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Action<byte> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
         Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
-        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false)
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false, Func<byte, UnitDefinition> definitionFor = null)
     {
         Layer = 3;
         var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
@@ -192,7 +192,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         tools.AddChild(brushSettings);
         UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
 
-        const int tileWidth = 82, tileHeight = 32, tileGap = 4;
+        const int tileWidth = 82, tileHeight = 44, tileGap = 4;
         int columns = (choices.Length + 1) / 2;
         int rows = (choices.Length + columns - 1) / columns;
         var list = new ScrollContainer { FollowFocus = true,
@@ -242,8 +242,10 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.AddChild(tile);
             tile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = Control.MouseFilterEnum.Ignore };
-            icon.SetOutline(choice.Outline);
-            icon.CustomMinimumSize = new Vector2(24, 0);
+            var definition = definitionFor?.Invoke(choice.Type);
+            if (definition != null) icon.SetUnit(definition);
+            else icon.SetOutline(choice.Outline);
+            icon.CustomMinimumSize = new Vector2(32, 0);
             tile.AddChild(icon);
             var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
