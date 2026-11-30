@@ -1145,3 +1145,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — WINTER1: Added saved winter terrain styles, procedural climate and snow coverage controls, shared snow ground/crown/floor shading, winter preview palette and existing-map selection. Visual-only; source reviewed, Godot compile and owner visual checks pending.
 
 - 2026-11-30 — Procedural dialog layout: Removed conflicting minimum heights, pinned the action footer, enabled an always-visible settings scrollbar and independently scrolling statistics, and collapsed secondary sections initially. Source reviewed; owner window/scroll validation pending.
+
+- 2026-11-30 — Compact tactical selection dock: inline priority/mode controls, single-row tag categories, tighter buttons and portrait; shared live and deployment UI, targeting rules unchanged. Source reviewed; owner visual validation pending.
