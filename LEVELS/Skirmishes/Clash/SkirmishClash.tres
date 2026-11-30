@@ -1,13 +1,14 @@
 [gd_resource type="Resource" script_class="CampaignDefinition" format=3]
 
-[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_3sfee"]
-[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level001/Level001.tres" id="2_3kdlg"]
-[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level002/Level002.tres" id="3_2rkv6"]
-[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level003/Level003.tres" id="4_sc17x"]
-[ext_resource type="Script" path="res://LEVELS/Catalog/CampaignDefinition.cs" id="5_k2pnd"]
+[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_td04y"]
+[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level001/Level001.tres" id="2_k361w"]
+[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level002/Level002.tres" id="3_r4h1o"]
+[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level003/Level003.tres" id="4_124kr"]
+[ext_resource type="Resource" path="res://LEVELS/Skirmishes/Clash/Level004/Level004.tres" id="5_4eav7"]
+[ext_resource type="Script" path="res://LEVELS/Catalog/CampaignDefinition.cs" id="6_tqllh"]
 
 [resource]
-script = ExtResource("5_k2pnd")
+script = ExtResource("6_tqllh")
 Id = "SkirmishClash"
 DisplayName = "Clash"
-Levels = Array[ExtResource("1_3sfee")]([ExtResource("2_3kdlg"), ExtResource("3_2rkv6"), ExtResource("4_sc17x")])
+Levels = Array[ExtResource("1_td04y")]([ExtResource("2_k361w"), ExtResource("3_r4h1o"), ExtResource("4_124kr"), ExtResource("5_4eav7")])
