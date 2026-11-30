@@ -13,6 +13,7 @@ uniform bool diamond_cavalry = false;
 uniform bool h_breacher = false;
 uniform bool siege_ram = false;
 uniform bool tank = false;
+uniform float tank_fire_pitch_multiplier = 1.0;
 uniform bool independent_turret = false;
 uniform bool turret_preview = false;
 uniform float preview_turret_yaw = 0.0;
@@ -62,7 +63,7 @@ void vertex() {
             if (tank && !turret_preview && swing > 0.0) {
                 float age = (swing - 1.0) / 14.0;
                 float kick = 1.0 - smoothstep(0.0, 1.0, age);
-                float angle = 0.075 * kick;
+                float angle = 0.075 * kick * tank_fire_pitch_multiplier;
                 float c = cos(angle), s = sin(angle);
                 mat2 pitch = mat2(vec2(c, s), vec2(-s, c));
                 vec2 pivot = vec2(-infantry_height * 0.5, half_extent.y * 0.6);

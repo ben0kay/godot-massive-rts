@@ -158,6 +158,8 @@ public static class FacetedSoldierMeshes
         material.SetShaderParameter("siege_ram", ram);
         bool tank = id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId;
         material.SetShaderParameter("tank", tank);
+        // The light autocannon retains barrel recoil without the heavy cannon body kick.
+        if (tank) material.SetShaderParameter("tank_fire_pitch_multiplier", id == RuntimeUnitCatalog.LightTankId ? 0.20f : 1f);
         material.SetShaderParameter("infantry_attack", tank || ram || (circle && visuals.AnimateCircleSword) ||
             (square && visuals.AnimateSquareAttack) || (siege && visuals.AnimateHexagonAttack) ||
             (archer && visuals.AnimateTriangleFire) || (elite && visuals.AnimatePentagonAttack) ||

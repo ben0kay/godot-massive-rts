@@ -1083,3 +1083,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Reduced the rendered size of blocking unit wrecks by 10%, preserving their relative burial and collision dimensions. Source review only.
 
 - 2026-11-30 — WEATHER4: Added live rain, depth-based wet surfaces and weather presets to tactical Test and Benchmark. Weather remains temporary and visual. Source reviewed. In-game appearance and FPS validation pending.
+
+- 2026-11-30 — LIGHT-TANK2 visual tuning: reduced Light Tank firing-induced hull pitch by 80% through its shared material; barrel recoil, terrain tilt, hit reactions and standard Tank unchanged. Source reviewed; owner visual validation pending.
