@@ -116,7 +116,7 @@ public partial class BenchmarkArena
             type => { SelectTestAircraft(null); painter.BrushType = type; }, size => painter.SoldierBrushSize = size,
             () => { painter.Clear(); if (IsEditorClashTest) ClearTestAircraft(); }, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
-            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
+            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties, definitionFor: type => catalog.Definition(type));
         AddChild(campaignHud);
         string dialoguePath = autoBattlerPlaytestMap.LevelSettings.MissionDialoguePath;
         if (CampaignCatalog.IsMission(battleCampaignId) && !string.IsNullOrWhiteSpace(dialoguePath))
