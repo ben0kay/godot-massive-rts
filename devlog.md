@@ -1097,3 +1097,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Unit wreck collision: Added global WreckConfig switches, defaulting movement collision off and higher-tier crushing on. Heavy wreck visuals/fire and building obstacles retained; cosmetic-only unit wreck creation/crushing no longer invalidates navigation. Source reviewed; Godot validation pending.
 
 - 2026-11-30 — TANK-DESTROYER1 visual tuning: extended cannon muzzle from -2.8 to -3.35 and added a center-reaching recoiling tube/receiver sleeve behind the existing pivot. Preserved traverse, hull, combat stats and aligned launch origin. Source reviewed; owner visual validation pending.
+
+- 2026-11-30 — Fixed CS0136 in FacetedSoldierMeshes by renaming the inner yaw-rotated vertex local; mesh math unchanged. Source reviewed; build not run.

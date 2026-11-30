@@ -1617,9 +1617,9 @@ public static class FacetedSoldierMeshes
             }
             if (yaw != 0f)
             {
-                Vector2 rotated = new Vector2(x, z).Rotated(yaw);
-                x = rotated.X;
-                z = rotated.Y;
+                Vector2 yawRotated = new Vector2(x, z).Rotated(yaw);
+                x = yawRotated.X;
+                z = yawRotated.Y;
             }
             top[i] = center + new Vector3(Mathf.Lerp(x, cap.X, insetX), half, Mathf.Lerp(z, cap.Z, insetZ));
             shoulder[i] = center + new Vector3(x, half - bevelRise, z);
