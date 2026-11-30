@@ -43,6 +43,7 @@ public partial class AirSquadron : Node3D
     private readonly UnitState.ArmyTotals[] armyStatistics = new UnitState.ArmyTotals[Factions.Count];
     private AirSpatialGrid grid;
     private AirSquadronVisuals visuals;
+    internal int StrategicIconCount => visuals?.StrategicIconCount ?? 0;
     private InterceptorLauncher interceptors;
     internal bool HasInterceptorEffects => interceptors?.HasEffects == true;
     private TerrainHeightField terrain;

@@ -1,4 +1,5 @@
-// Shared flat symbols for the strategic battlefield, instanced by existing renderers.
+// Builds and caches flat tactical symbols for the existing MultiMesh batches.
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -6,56 +7,165 @@ namespace MassiveRts;
 
 internal static class StrategicSymbols
 {
-    internal enum Kind { Infantry, Ranged, Armor, Specialist, Fighter, Bomber, Structure }
-    private static readonly Dictionary<Kind, Mesh> meshes = new();
-    private static ShaderMaterial material, concealedMaterial;
-    internal static Material Material => material ??= new ShaderMaterial
+    internal enum Kind { Infantry, Specialist, Vehicle, Armor, Heavy, Fighter, Bomber, Structure }
+    private sealed class Artwork
     {
-        Shader = GD.Load<Shader>("res://VISUALS/RENDERING/StrategicSymbols.gdshader")
+        internal readonly Kind Size;
+        internal readonly Vector2[] Shape;
+        internal readonly Vector2[][] Marks;
+
+        internal Artwork(Kind size, Vector2[] shape, params Vector2[][] marks)
+        {
+            Size = size;
+            Shape = shape;
+            Marks = marks;
+        }
+    }
+    private static readonly Dictionary<Kind, Artwork> Fallback = new()
+    {
+        [Kind.Infantry] = new(Kind.Infantry, Circle()),
+        [Kind.Specialist] = new(Kind.Specialist, Path(0,-1, .85f,0, 0,1, -.85f,0), Bar(-.25f,-.08f,.25f,.08f)),
+        [Kind.Vehicle] = new(Kind.Vehicle, Path(-.56f,-1, .56f,-1, .84f,-.5f, .84f,.82f, -.84f,.82f, -.84f,-.5f),
+            Bar(-.45f,-.1f,.45f,.17f)),
+        [Kind.Armor] = new(Kind.Armor, Bar(-.88f,-.82f,.88f,.82f), Bar(-.67f,-.57f,-.38f,.57f), Bar(.38f,-.57f,.67f,.57f)),
+        [Kind.Heavy] = new(Kind.Heavy, Path(-.6f,-1,.6f,-1,.95f,-.58f,.95f,.58f,.6f,1,-.6f,1,-.95f,.58f,-.95f,-.58f),
+            Bar(-.7f,-.11f,.7f,.11f), Bar(-.11f,-.65f,.11f,.65f)),
+        [Kind.Fighter] = new(Kind.Fighter, Path(0,-1, .95f,.74f, 0,.38f, -.95f,.74f)),
+        [Kind.Bomber] = new(Kind.Bomber, Path(0,-.96f, .98f,.35f, .66f,.83f, 0,.58f, -.66f,.83f, -.98f,.35f),
+            Bar(-.15f,-.34f,.15f,.48f)),
+        [Kind.Structure] = new(Kind.Structure, Bar(-.9f,-.9f,.9f,.9f), Bar(-.56f,-.12f,.56f,.12f))
     };
 
-    internal static Material GroundMaterial(bool hasCustomData)
+    private static readonly Artwork SquareInfantry = new(Kind.Infantry,
+        Bar(-.88f,-.88f,.88f,.88f), Bar(-.4f,-.12f,.4f,.12f));
+
+    // Add one stable ID here to opt in. The batch renderers resolve this registry only at mesh assignment.
+    private static readonly Dictionary<string, Artwork> Custom = new(StringComparer.Ordinal)
     {
-        if (!hasCustomData) return Material;
-        if (concealedMaterial != null) return concealedMaterial;
-        concealedMaterial = (ShaderMaterial)Material.Duplicate();
-        concealedMaterial.SetShaderParameter("use_concealment", true);
-        return concealedMaterial;
+        [RuntimeUnitCatalog.CircleId] = new(Kind.Infantry, Circle(), Bar(-.37f,-.09f,.37f,.09f)),
+        [RuntimeUnitCatalog.TriangleId] = new(Kind.Infantry, Path(0,-1,.91f,.83f,-.91f,.83f),
+            Path(0,-.36f,.31f,.36f,-.31f,.36f)),
+        [RuntimeUnitCatalog.TankId] = new(Kind.Armor,
+            Path(-.9f,-.69f,-.21f,-.69f,-.21f,-1,.21f,-1,.21f,-.69f,.9f,-.69f,.9f,.84f,-.9f,.84f),
+            Bar(-.71f,-.48f,-.47f,.64f), Bar(.47f,-.48f,.71f,.64f), Bar(-.22f,-.3f,.22f,.38f)),
+        ["v_wing"] = new(Kind.Fighter, Path(0,-1,.96f,.68f,.68f,.84f,0,.41f,-.68f,.84f,-.96f,.68f),
+            Path(0,-.48f,.22f,.32f,-.22f,.32f))
+    };
+
+    private static readonly Dictionary<Artwork, Mesh> Meshes = new();
+    private static ShaderMaterial material, concealedMaterial;
+
+    internal static Material Material => material ??= CreateMaterial(false);
+
+    private static ShaderMaterial CreateMaterial(bool concealment)
+    {
+        var result = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/StrategicSymbols.gdshader") };
+        result.SetShaderParameter("use_concealment", concealment);
+        ApplyStyle(result);
+        return result;
+    }
+
+    internal static Material GroundMaterial(bool hasCustomData) =>
+        hasCustomData ? (concealedMaterial ??= CreateMaterial(true)) : Material;
+
+    internal static void RefreshStyle()
+    {
+        if (material != null) ApplyStyle(material);
+        if (concealedMaterial != null) ApplyStyle(concealedMaterial);
+    }
+
+    private static void ApplyStyle(ShaderMaterial target)
+    {
+        var config = StrategicViewSettings.Current;
+        target.SetShaderParameter("ground_sizes", config.GroundIconPixels);
+        target.SetShaderParameter("heavy_air_structure_sizes", config.HeavyAirStructureIconPixels);
+        target.SetShaderParameter("style", new Vector4(config.GlobalScale, config.OutlinePixels, config.IconMinimum, config.IconMaximum));
     }
 
     internal static bool Active(Viewport viewport) => viewport.GetCamera3D() is IsometricCamera { StrategicIcons: true };
 
-    internal static Kind For(in UnitStats type) => type.SizeTier >= 3f ? Kind.Armor :
-        type.Ranged ? Kind.Ranged : type.Shape == UnitShape.Circle ? Kind.Infantry : Kind.Specialist;
-
-    internal static Mesh MeshFor(Kind kind)
+    // Shader expansion lives outside the mesh AABB. Round up margins to avoid per-frame visual server writes.
+    internal static float CullMargin(Viewport viewport)
     {
-        if (meshes.TryGetValue(kind, out var mesh)) return mesh;
-        Vector2[] points = kind switch
-        {
-            Kind.Infantry => new Vector2[] { new(0,-.75f), new(.55f,-.55f), new(.75f,0), new(.55f,.55f),
-                new(0,.75f), new(-.55f,.55f), new(-.75f,0), new(-.55f,-.55f) },
-            Kind.Ranged => new Vector2[] { new(0,-1), new(.78f,.62f), new(-.78f,.62f) },
-            Kind.Armor => new Vector2[] { new(-.78f,-.7f), new(-.2f,-.7f), new(-.2f,-1), new(.2f,-1),
-                new(.2f,-.7f), new(.78f,-.7f), new(.78f,.8f), new(-.78f,.8f) },
-            Kind.Fighter => new Vector2[] { new(0,-1.15f), new(.95f,.78f), new(0,.32f), new(-.95f,.78f) },
-            Kind.Bomber => new Vector2[] { new(0,-1.05f), new(1.2f,.38f), new(.65f,.83f), new(0,.5f), new(-.65f,.83f), new(-1.2f,.38f) },
-            Kind.Structure => new Vector2[] { new(-1.15f,-1.15f), new(1.15f,-1.15f), new(1.15f,1.15f), new(-1.15f,1.15f) },
-            _ => new Vector2[] { new(0,-.95f), new(.85f,0), new(0,.95f), new(-.85f,0) }
-        };
+        float pixels = OrthographicScale.PixelsPerUnit(viewport, viewport.GetCamera3D());
+        float diameter = StrategicViewSettings.Current.IconMaximum;
+        return float.IsFinite(pixels) && pixels > 0f ? Mathf.Ceil(diameter / pixels) + 2f : 0f;
+    }
+
+    internal static Mesh GroundMesh(in UnitStats type)
+    {
+        var kind = type.SizeTier >= 5f ? Kind.Heavy : type.SizeTier >= 4f ? Kind.Armor :
+            type.SizeTier >= 3f ? Kind.Vehicle : type.Shape == UnitShape.Circle ? Kind.Infantry : Kind.Specialist;
+        if (type.Id == RuntimeUnitCatalog.SquareId && !Custom.ContainsKey(type.Id))
+            return MeshFor(SquareInfantry);
+        return MeshFor(type.Id, kind);
+    }
+
+    internal static Mesh AirMesh(UnitDefinition unit) => MeshFor(unit.Id, unit.CanBombGround ? Kind.Bomber : Kind.Fighter);
+    internal static Mesh MeshFor(Kind kind) => MeshFor(string.Empty, kind);
+
+    private static Mesh MeshFor(string id, Kind fallback)
+    {
+        return MeshFor(Custom.TryGetValue(id, out var custom) ? custom : Fallback[fallback]);
+    }
+
+    private static Mesh MeshFor(Artwork art)
+    {
+        if (Meshes.TryGetValue(art, out var mesh)) return mesh;
+
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(Material);
-        for (int i = 0; i < points.Length; i++)
+        Fill(art.Shape, 0f, 0f);
+        for (int i = 0; i < art.Shape.Length; i++)
         {
-            surface.AddVertex(Vector3.Zero);
-            Add(points[i]);
-            Add(points[(i + 1) % points.Length]);
+            int j = (i + 1) % art.Shape.Length;
+            var a = art.Shape[i];
+            var b = art.Shape[j];
+            var da = Miter(i);
+            var db = Miter(j);
+            Vertex(a, Vector2.Zero, 1f); Vertex(a, da, 1f); Vertex(b, db, 1f);
+            Vertex(a, Vector2.Zero, 1f); Vertex(b, db, 1f); Vertex(b, Vector2.Zero, 1f);
         }
+        foreach (var mark in art.Marks) Fill(mark, 2f, .015f);
         mesh = surface.Commit();
-        meshes.Add(kind, mesh);
+        Meshes.Add(art, mesh);
         return mesh;
 
-        void Add(Vector2 point) => surface.AddVertex(new Vector3(point.X, 0f, point.Y));
+        void Fill(Vector2[] polygon, float ink, float depth)
+        {
+            foreach (int i in Geometry2D.TriangulatePolygon(polygon))
+                Vertex(polygon[i], Vector2.Zero, ink, depth);
+        }
+
+        Vector2 Miter(int index)
+        {
+            var points = art.Shape;
+            var previous = (points[index] - points[(index + points.Length - 1) % points.Length]).Normalized();
+            var next = (points[(index + 1) % points.Length] - points[index]).Normalized();
+            var normal = new Vector2(previous.Y, -previous.X);
+            var other = new Vector2(next.Y, -next.X);
+            return ((normal + other) / Mathf.Max(.5f, 1f + normal.Dot(other))).LimitLength(2f);
+        }
+
+        void Vertex(Vector2 point, Vector2 expansion, float ink, float depth = 0f)
+        {
+            surface.SetUV(expansion);
+            surface.SetUV2(new Vector2(ink, (int)art.Size));
+            surface.AddVertex(new Vector3(point.X, depth, point.Y));
+        }
     }
+
+    // Draw perimeter points in positive signed-area order, with the nose toward negative Y.
+    private static Vector2[] Path(params float[] coordinates)
+    {
+        var result = new Vector2[coordinates.Length / 2];
+        for (int i = 0; i < result.Length; i++) result[i] = new Vector2(coordinates[i * 2], coordinates[i * 2 + 1]);
+        return result;
+    }
+
+    private static Vector2[] Bar(float left, float top, float right, float bottom) =>
+        Path(left, top, right, top, right, bottom, left, bottom);
+
+    private static Vector2[] Circle() => Path(0,-1,.71f,-.71f,1,0,.71f,.71f,0,1,-.71f,.71f,-1,0,-.71f,-.71f);
 }

@@ -1181,3 +1181,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Skirmish briefing UI: Opted the existing pre-deployment panels, faction rosters, purchase rows/sliders and Back/Deploy buttons into UI-FX1. Preserved faction tints, layout, budget/transfer logic and other menus' default styles. Source reviewed; Godot build/visual validation pending.
 
 - 2026-11-30 — Campaign HQ/Army UI: Applied shared UI-FX1 frames, navigation/mission buttons, faction-blue owned roster cards and recruitment row/slider cosmetics. Preserved selection, purchases, unlocks and save behavior; source reviewed, Godot build/visual validation pending.
+
+- 2026-11-30 — STRATEGIC-VIEW3: Added outlined, screen-space tactical icons, stable-ID artwork registration and live sizing controls for strategic view. Owner visual and performance validation pending.

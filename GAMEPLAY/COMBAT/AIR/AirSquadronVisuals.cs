@@ -25,6 +25,8 @@ internal sealed partial class AirSquadronVisuals : Node3D
     private readonly int[] trailHeads, trailCounts;
     private float trailTimer;
     private bool strategic;
+    private float iconCullMargin;
+    internal int StrategicIconCount { get; private set; }
     private TerrainHeightField lastTerrain;
     private readonly AirSquadron.Fighter[] liveFighters;
 
@@ -176,15 +178,22 @@ internal sealed partial class AirSquadronVisuals : Node3D
     public override void _Process(double delta)
     {
         bool next = StrategicSymbols.Active(GetViewport());
-        if (next == strategic) return;
+        float margin = next ? StrategicSymbols.CullMargin(GetViewport()) : 0f;
+        if (next == strategic)
+        {
+            if (next && margin != iconCullMargin)
+                foreach (var batch in aircraft.Values) batch.View.ExtraCullMargin = margin;
+            iconCullMargin = margin;
+            return;
+        }
+        iconCullMargin = margin;
         strategic = next;
         if (strategic) exhaust?.SuspendRendering();
         foreach (var (unit, batch) in aircraft)
         {
-            batch.Mesh.Mesh = strategic ? StrategicSymbols.MeshFor(unit.CanBombGround
-                ? StrategicSymbols.Kind.Bomber : StrategicSymbols.Kind.Fighter) : batch.Full;
+            batch.Mesh.Mesh = strategic ? StrategicSymbols.AirMesh(unit) : batch.Full;
             batch.View.MaterialOverride = strategic ? StrategicSymbols.Material : batch.FullMaterial;
-            batch.View.ExtraCullMargin = strategic ? 16f : 0f;
+            batch.View.ExtraCullMargin = iconCullMargin;
         }
         Sync(liveFighters, lastTerrain);
     }
@@ -192,6 +201,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
     internal void Sync(AirSquadron.Fighter[] fighters, TerrainHeightField terrain)
     {
         lastTerrain = terrain;
+        StrategicIconCount = 0;
         foreach (var batch in aircraft.Values) batch.Visible = 0;
         streaks.ClearSurfaces();
         bool drawing = false;
@@ -207,6 +217,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
             if (strategic)
             {
                 batch.Visible++;
+                StrategicIconCount++;
                 continue;
             }
             float groundY = terrain?.At(position.X, position.Z) ?? 0f;

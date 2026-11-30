@@ -63,3 +63,7 @@ In a supported battlefield, zoom out to tilt the orthographic camera smoothly to
 Extreme zoom swaps the live army and aircraft batches to role symbols, flattens trees and rocks, and shows faction markers for tower batches and Citadels. The army shader retains the dense-forest concealment pattern. Mine slots do not get markers. Existing terrain and crossings remain visible. Reserve entry batches retain their clipping shader and switch when their units join the live army.
 
 Benchmark **Rendering → Strategic View** and Test Clash **DEBUG → Rendering & Effects → Strategic View** provide comparison overrides. **Force Icons** applies at overhead pitch. Use **Force 3D** at the same zoom to compare submissions. **Shift+F4** includes camera pitch, zoom, active presentation and ground icon count. Aircraft shadows, exhaust and trails are suppressed in overhead icon mode. Other combat effects and structure animation state retain their existing lifecycles.
+
+### Strategic icon artwork and size
+
+Strategic unit icons use a single unlit surface per batch with a dark border and optional internal markings. Icon size is measured in viewport pixels, with a configurable scale, outline thickness and limits. The optional density policy reduces ground icon size using the existing live count. See [strategic icon authoring](../authoring.md#adding-a-strategic-unit-icon) for the four reference icons and stable-ID registration.

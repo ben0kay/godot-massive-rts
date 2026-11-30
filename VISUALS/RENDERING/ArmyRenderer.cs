@@ -18,10 +18,12 @@ public partial class ArmyRenderer : Node3D
     private Mesh[] batchShapes;
     private Mesh[] activeBatchShapes;
     private bool strategic;
+    private float iconCullMargin;
+    internal float StrategicDensityScale { get; private set; } = 1f;
     internal int StrategicIconCount => strategic ? InstanceCount : 0;
 
     private Mesh DisplayMesh(int type) => strategic
-        ? StrategicSymbols.MeshFor(StrategicSymbols.For(units.Catalog[type])) : activeBatchShapes[type];
+        ? StrategicSymbols.GroundMesh(units.Catalog[type]) : activeBatchShapes[type];
 
     // Swap only the mesh and material on the existing packed batches.
     private void UpdateStrategicView()
@@ -29,8 +31,23 @@ public partial class ArmyRenderer : Node3D
         if (batches == null) return;
         // Reserve-entry batches keep their authored clipping material until entry completes.
         bool next = batchMaterialOverride == null && StrategicSymbols.Active(GetViewport());
-        if (strategic == next) return;
+        float margin = next ? StrategicSymbols.CullMargin(GetViewport()) : 0f;
+        float density = next ? StrategicViewSettings.Current.DensityScale(InstanceCount) : 1f;
+        if (strategic == next)
+        {
+            if (next && (iconCullMargin != margin || StrategicDensityScale != density))
+            {
+                iconCullMargin = margin;
+                StrategicDensityScale = density;
+                foreach (var view in unitViews)
+                    if (view != null) ApplyIconSizing(view);
+            }
+            return;
+        }
+        iconCullMargin = margin;
+        StrategicDensityScale = density;
         strategic = next;
+        if (strategic && hexagonHeadlights != null) hexagonHeadlights.VisibleInstanceCount = 0;
         for (int batch = 0; batch < batches.Length; batch++)
         {
             if (batches[batch] == null) continue;
@@ -95,8 +112,8 @@ public partial class ArmyRenderer : Node3D
     // Changing a MultiMesh's mesh preserves its allocated instance data and format.
     public override void _Process(double delta)
     {
-        UpdateStrategicView();
         UpdateVisualLod();
+        UpdateStrategicView();
     }
 
     private void UpdateVisualLod()
@@ -336,9 +353,15 @@ public partial class ArmyRenderer : Node3D
         var view = unitViews[batch];
         view.MaterialOverride = strategic ? StrategicSymbols.GroundMaterial(batchStrides[batch] == InfantryWalkStride)
             : lightingMaterials?[batch % typeCount] ?? batchMaterialOverride;
-        view.ExtraCullMargin = strategic ? 16f : 0f;
+        ApplyIconSizing(view);
         view.CastShadow = castUnitShadows && !strategic ? GeometryInstance3D.ShadowCastingSetting.On :
             GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    private void ApplyIconSizing(MultiMeshInstance3D view)
+    {
+        view.ExtraCullMargin = iconCullMargin;
+        if (strategic) view.SetInstanceShaderParameter("density_scale", StrategicDensityScale);
     }
 
     private void EnsureShadowBatch(int batch)
@@ -976,7 +999,7 @@ public partial class ArmyRenderer : Node3D
         }
         SyncPrismCharge();
         SyncGroundAuras();
-        SyncHexagonHeadlights();
+        if (!strategic) SyncHexagonHeadlights();
         SyncShieldShells();
         DenseUploads = SparseUploads = ChangedWrites = 0;
         long uploadStart = Stopwatch.GetTimestamp();

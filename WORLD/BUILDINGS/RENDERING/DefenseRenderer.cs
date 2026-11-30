@@ -143,6 +143,9 @@ public partial class DefenseRenderer : Node3D
     public override void _Process(double delta)
     {
         bool next = StrategicSymbols.Active(GetViewport());
+        float margin = next ? StrategicSymbols.CullMargin(GetViewport()) : 0f;
+        if (strategicView != null && strategicView.ExtraCullMargin != margin)
+            strategicView.ExtraCullMargin = margin;
         if (strategic == next) return;
         strategic = next;
         foreach (var view in modelViews) view.Visible = !strategic;
@@ -156,7 +159,7 @@ public partial class DefenseRenderer : Node3D
             };
             strategicView = new MultiMeshInstance3D
             {
-                Multimesh = strategicMarkers, ExtraCullMargin = 16f,
+                Multimesh = strategicMarkers, ExtraCullMargin = margin,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
             AddChild(strategicView);

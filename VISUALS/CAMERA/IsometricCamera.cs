@@ -31,8 +31,8 @@ public partial class IsometricCamera : Camera3D
     internal float StrategicMapSize { get; set; }
     internal bool StrategicOverhead { get; private set; }
     internal float CurrentPitch { get; private set; }
-    internal bool StrategicIcons => StrategicOverhead && !FreeRoam && (StrategicViewSettings.Representation == StrategicRepresentation.Icons ||
-        StrategicViewSettings.Representation == StrategicRepresentation.Automatic && StrategicViewSettings.Current.EnableStrategicIcons);
+    internal bool StrategicIcons => StrategicOverhead && !FreeRoam && StrategicViewSettings.Current.EnableStrategicIcons &&
+        StrategicViewSettings.Representation != StrategicRepresentation.Full3D;
 
     private float StrategicBlend()
     {

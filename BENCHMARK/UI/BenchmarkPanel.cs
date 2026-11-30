@@ -641,7 +641,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		Field(section, "Camera", camera);
 		camera.ItemSelected += index => StrategicViewSettings.Camera = (StrategicCameraMode)index;
 		var representation = new OptionButton { FocusMode = Control.FocusModeEnum.None };
-		foreach (var name in new[] { "Automatic", "Force 3D", "Force Icons" }) representation.AddItem(name);
+		foreach (var name in new[] { "Automatic", "Force 3D", "Force Strategic Icons" }) representation.AddItem(name);
 		Field(section, "Representation", representation);
 		representation.ItemSelected += index => StrategicViewSettings.Representation = (StrategicRepresentation)index;
 		var start = LabeledSlider(section, "Tilt starts (% of map)", 200, StrategicViewSettings.Current.StartMapScale * 100f, 1, "%");
@@ -649,8 +649,39 @@ public partial class BenchmarkPanel : CanvasLayer
 		start.MinValue = end.MinValue = 10;
 		start.ValueChanged += value => StrategicViewSettings.Current.StartMapScale = (float)value / 100f;
 		end.ValueChanged += value => StrategicViewSettings.Current.EndMapScale = (float)value / 100f;
+		var settings = StrategicViewSettings.Current;
+		var enabled = new CheckButton { Text = "Enable strategic icons" };
+		var adaptive = new CheckButton { Text = "Reduce icon size for dense armies" };
+		section.AddChild(enabled);
+		enabled.Toggled += value => settings.EnableStrategicIcons = value;
+		section.AddChild(adaptive);
+		adaptive.Toggled += value => settings.AdaptiveIconDensity = value;
+		var scale = LabeledSlider(section, "Icon scale", 300, settings.GlobalScale * 100f, 5, "%", 25);
+		var outline = LabeledSlider(section, "Icon outline", 4, settings.OutlinePixels, .1, " px");
+		var minimum = LabeledSlider(section, "Minimum icon size", 64, settings.IconMinimum, 1, " px", 3);
+		var maximum = LabeledSlider(section, "Maximum icon size", 64, settings.IconMaximum, 1, " px", 3);
+		scale.ValueChanged += value => { settings.IconScale = (float)value / 100f; StrategicSymbols.RefreshStyle(); };
+		outline.ValueChanged += value => { settings.IconOutlinePixels = (float)value; StrategicSymbols.RefreshStyle(); };
+		minimum.ValueChanged += value =>
+		{
+			settings.MinimumIconPixels = (float)value;
+			if (maximum.Value < value) maximum.Value = value;
+			StrategicSymbols.RefreshStyle();
+		};
+		maximum.ValueChanged += value =>
+		{
+			settings.MaximumIconPixels = (float)value;
+			if (minimum.Value > value) minimum.Value = value;
+			StrategicSymbols.RefreshStyle();
+		};
 		void Refresh()
 		{
+			enabled.SetPressedNoSignal(settings.EnableStrategicIcons);
+			adaptive.SetPressedNoSignal(settings.AdaptiveIconDensity);
+			scale.SetValueNoSignal(settings.GlobalScale * 100f);
+			outline.SetValueNoSignal(settings.OutlinePixels);
+			minimum.SetValueNoSignal(settings.IconMinimum);
+			maximum.SetValueNoSignal(settings.IconMaximum);
 			camera.Select((int)StrategicViewSettings.Camera);
 			representation.Select((int)StrategicViewSettings.Representation);
 			start.SetValueNoSignal(StrategicViewSettings.Current.StartMapScale * 100f);
