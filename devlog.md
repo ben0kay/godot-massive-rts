@@ -1224,3 +1224,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-11-30 — SCENERY-TREES2. Refined full-detail oak crowns with irregular flat-shaded foliage hulls and baked tonal variation, and added a subtle seeded brightness shift for ordinary pines. Existing lower oak LODs, seasonal palette, batching and forest gameplay retained; awaiting owner visual validation.
 - 2026-11-30 — UNIT-PALETTE1: Shifted Twin Rocket Launcher and Prism Lance upper hulls and selected weapon armor to existing gunmetal masks while retaining faction accents, geometry and animation tags. Source reviewed; owner visual validation pending.
+- 2026-11-30 — Fixed the shared unit Battle Rating recommendation row: non-wrapping caption, compact multiplier and full-width estimate in both entity authoring interfaces. Visual validation pending.

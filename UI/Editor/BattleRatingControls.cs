@@ -8,12 +8,24 @@ internal static class BattleRatingControls
 {
     internal static void Add(Container parent, UnitDefinition unit, SpinBox rating)
     {
-        var controls = new HBoxContainer();
+        // MenuLayout labels wrap by default. A compact field caption must keep
+        // its natural width instead of collapsing to a single character column.
+        var controls = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        controls.AddThemeConstantOverride("separation", 8);
         parent.AddChild(controls);
-        controls.AddChild(MenuLayout.Label("Recommendation ×"));
-        var multiplier = new SpinBox { MinValue = .1, MaxValue = 5, Step = .05, Value = 1 };
+        var caption = MenuLayout.Label("Recommendation ×");
+        caption.AutowrapMode = TextServer.AutowrapMode.Off;
+        caption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        controls.AddChild(caption);
+        var multiplier = new SpinBox
+        {
+            MinValue = .1, MaxValue = 5, Step = .05, Value = 1,
+            CustomMinimumSize = new Vector2(120, 0),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+        };
         controls.AddChild(multiplier);
         var estimate = MenuLayout.Label("Calculate from current draft stats.", muted: true);
+        estimate.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         parent.AddChild(estimate);
 
         void Calculate(bool apply)
