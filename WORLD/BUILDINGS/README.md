@@ -95,3 +95,7 @@ Broadside Artillery projectile tuning: its dedicated `BroadsideWarhead.tres` fli
 ## Catalog-driven building authoring
 
 Tower and shelter definitions select their visual provider. Fortress Defense reads its tower prices and ordering from the definitions. The Entity Editor's Defenses section uses the production meshes, including the Prefab Shelter variants. See [Building Authoring](BUILDING_AUTHORING.md) for the current workflow and supported capabilities.
+
+### Air-defense mesh LOD
+
+Missile Barrage and Long-Range AA use the shared structure LOD provider with authored Reduced and Minimal meshes. Barrage retains its wide magazine silhouette and Long-Range AA its raised single silo. Full meshes, launch sockets, gameplay and strategic markers are unchanged. Owner visual validation pending.

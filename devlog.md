@@ -1212,3 +1212,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — STRUCTURE-LOD1: added shared projected structure quality, wall and strategic rendering tiers, cosmetic pose sampling, debug controls and Entity Editor inspection. Twin Minigun supplies the reference geometry tiers. Godot .NET gameplay and visual acceptance pending.
 
 - 2026-11-30 — Migrated projectile muzzle flashes, directional tower flashes and projectile explosion bursts to optional compiled styles. Added production projectile flash and burst previews to the Entity Editor.
+- 2026-11-30 — AA-LOD1: Added Reduced and Minimal geometry for Missile Barrage and Long-Range AA through their existing shared visual provider. Canonical launch positions and gameplay unchanged; Godot build/visual checks pending.
