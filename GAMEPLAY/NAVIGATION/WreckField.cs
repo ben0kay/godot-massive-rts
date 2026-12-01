@@ -31,6 +31,7 @@ internal sealed partial class WreckField : Node3D
     private CosmeticWrecks cosmetic;
     private MultiMesh[] meshes;
     private int[] meshCounts;
+    private UnitLodMeshes.WreckBatch[] meshLods;
     private bool changed;
     private float refreshDelay;
 
@@ -48,7 +49,8 @@ internal sealed partial class WreckField : Node3D
         {
             unitCollision = settings.UnitWreckCollision, unitCrushing = settings.UnitWreckCrushing,
             catalog = catalog, enabledTypes = enabled, terrain = terrain,
-            meshes = new MultiMesh[catalog.Count], meshCounts = new int[catalog.Count]
+            meshes = new MultiMesh[catalog.Count], meshCounts = new int[catalog.Count],
+            meshLods = new UnitLodMeshes.WreckBatch[catalog.Count]
         };
         parent.AddChild(wrecks);
         wrecks.SetProcess(false);
@@ -56,6 +58,17 @@ internal sealed partial class WreckField : Node3D
     }
 
     internal void AdvanceCosmetic(float delta) => cosmetic?.Advance(delta);
+
+    // Called by the existing ArmyRenderer LOD update, even while simulation is
+    // paused. Only active type batches change mesh; obstacle state is untouched.
+    internal void UpdateMeshLod(UnitLodThresholds thresholds, bool enabled, float pixelsPerUnit)
+    {
+        if (wrecks.Count > 0)
+            for (int type = 0; type < meshes.Length; type++)
+                if (meshCounts[type] > 0)
+                    meshLods[type]?.Update(meshes[type], thresholds, enabled, pixelsPerUnit);
+        cosmetic?.UpdateMeshLod(thresholds, enabled, pixelsPerUnit);
+    }
 
     internal bool TryAddCosmetic(Vector3 ground, byte type, Vector2 facing)
     {
@@ -251,6 +264,7 @@ internal sealed partial class WreckField : Node3D
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             InstanceCount = Capacity, VisibleInstanceCount = 0
         };
+        meshLods[type] = new UnitLodMeshes.WreckBatch(catalog[type], mesh.Mesh);
         AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return mesh;
     }

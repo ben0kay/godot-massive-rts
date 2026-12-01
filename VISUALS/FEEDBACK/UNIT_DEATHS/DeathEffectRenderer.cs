@@ -14,10 +14,19 @@ public partial class DeathEffectRenderer : Node3D
     private readonly uint[] splatSeeds = new uint[DeathFeedbackSystem.SplatCapacity];
     private readonly float[] splatOpacities = new float[DeathFeedbackSystem.SplatCapacity];
     private uint syncedRevision;
+    private readonly Mesh[,] fragmentLods = new Mesh[2, 3];
+    private UnitVisualConfig lodConfig;
+    private UnitLodThresholds lodThresholds;
+    private UnitLodTier fragmentTier;
+    private float largestFragment;
 
     public void Initialize(RuntimeUnitCatalog units, DeathFeedbackSystem pool)
     {
         catalog = units;
+        lodConfig = UnitVisualConfig.Load();
+        lodThresholds = UnitLodThresholds.Ordered(lodConfig.MeshFullExitPixels, lodConfig.MeshFullEnterPixels,
+            lodConfig.MeshMinimalEnterPixels, lodConfig.MeshMinimalExitPixels);
+        SetProcess(false);
         if (pool.Capacity > 0)
         {
             var material = new ShaderMaterial
@@ -28,7 +37,9 @@ public partial class DeathEffectRenderer : Node3D
             {
                 // Every event uses the same count of each mesh, so neither batch can overflow.
                 int capacity = pool.Capacity * ((pool.FragmentsPerDeath + 1 - variant) / 2);
-                pieces[variant] = CreateBatch(BuildFragmentMesh(material, variant), capacity);
+                for (int tier = 0; tier < 3; tier++)
+                    fragmentLods[variant, tier] = BuildFragmentMesh(material, variant, (UnitLodTier)tier);
+                pieces[variant] = CreateBatch(fragmentLods[variant, 0], capacity);
                 pieceBuffers[variant] = new float[capacity * InstanceStride];
             }
         }
@@ -42,7 +53,7 @@ public partial class DeathEffectRenderer : Node3D
 
     // =========================================================
     // Both chunks have a flat base at -0.5 so their resting height matches the terrain.
-    private static Mesh BuildFragmentMesh(Material material, int variant)
+    private static Mesh BuildFragmentMesh(Material material, int variant, UnitLodTier tier)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -51,6 +62,27 @@ public partial class DeathEffectRenderer : Node3D
         Vector3 c = new(0.37f, -0.5f, 0.44f), d = new(-0.41f, -0.5f, 0.35f);
         Vector3 peak = new(variant == 0 ? -0.17f : 0.22f, 0.5f, -0.19f);
         Vector3 edge = new(0.13f, variant == 0 ? -0.03f : 0.35f, 0.35f);
+        if (tier == UnitLodTier.Minimal)
+        {
+            // A closed tetrahedron, same base height and approximately the
+            // same footprint as the full chunk. Keep two peak variants.
+            Vector3 rear = new(0f, -.5f, .44f);
+            AddFacet(surface, a, peak, b, .77f);
+            AddFacet(surface, b, peak, rear, .98f);
+            AddFacet(surface, rear, peak, a, .66f);
+            AddFacet(surface, a, b, rear, .54f);
+            return surface.Commit();
+        }
+        if (tier == UnitLodTier.Reduced)
+        {
+            AddFacet(surface, a, peak, b, .77f);
+            AddFacet(surface, b, peak, c, .98f);
+            AddFacet(surface, c, peak, d, .72f);
+            AddFacet(surface, d, peak, a, .66f);
+            AddFacet(surface, a, b, c, .54f);
+            AddFacet(surface, a, c, d, .54f);
+            return surface.Commit();
+        }
         AddFacet(surface, a, peak, b, 0.77f);
         AddFacet(surface, b, peak, edge, 0.98f);
         AddFacet(surface, b, edge, c, 0.72f);
@@ -113,6 +145,7 @@ public partial class DeathEffectRenderer : Node3D
     private void SyncFragments(DeathFeedbackSystem pool)
     {
         if (pool.Capacity == 0) return;
+        largestFragment = 0f;
         float halfGravity = pool.Gravity * 0.5f;
         for (int variant = 0; variant < pieces.Length; variant++)
         {
@@ -127,6 +160,7 @@ public partial class DeathEffectRenderer : Node3D
                 for (int j = variant; j < pool.FragmentsPerDeath; j += 2)
                 {
                     ref readonly var fragment = ref pool.GetFragment(i, j);
+                    largestFragment = Mathf.Max(largestFragment, Mathf.Max(fragment.Size.X, Mathf.Max(fragment.Size.Y, fragment.Size.Z)));
                     Transform3D pose = FragmentPose(fragment, age, halfGravity);
                     Color color = fragment.Tint;
                     color.A = fade;
@@ -142,6 +176,23 @@ public partial class DeathEffectRenderer : Node3D
             if (dense) batch.Buffer = pieceBuffers[variant];
             if (batch.VisibleInstanceCount != visible) batch.VisibleInstanceCount = visible;
         }
+        SetProcess(largestFragment > 0f);
+        if (largestFragment > 0f) UpdateFragmentLod();
+    }
+
+    // One shared decision for the two existing batches, using the largest
+    // active fragment so a large chunk is never simplified too early.
+    public override void _Process(double delta) => UpdateFragmentLod();
+
+    private void UpdateFragmentLod()
+    {
+        if (largestFragment <= 0f || lodConfig == null) return;
+        var next = lodThresholds.Select(fragmentTier, UnitLodPolicy.MeshOverride,
+            lodConfig.EnableAdaptiveUnitMeshLOD, UnitLodPolicy.PixelsPerUnit(GetViewport()) * largestFragment);
+        if (next == fragmentTier) return;
+        fragmentTier = next;
+        for (int variant = 0; variant < pieces.Length; variant++)
+            pieces[variant].Mesh = fragmentLods[variant, (int)next];
     }
 
     private static Transform3D FragmentPose(in DeathFeedbackSystem.Fragment fragment, float age, float halfGravity)

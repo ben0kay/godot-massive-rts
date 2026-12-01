@@ -123,6 +123,7 @@ public partial class ArmyRenderer : Node3D
         if (lodConfig == null || (meshLods.Count == 0 && effectLod?.HasRules != true)) return;
         lodPixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
         effectLod?.Update(lodPixelsPerUnit);
+        units.Wrecks?.UpdateMeshLod(meshThresholds, lodConfig.EnableAdaptiveUnitMeshLOD, lodPixelsPerUnit);
         foreach (var entry in meshLods)
         {
             entry.Requested = meshThresholds.Select(entry.Requested, UnitLodPolicy.MeshOverride,

@@ -787,6 +787,44 @@ public static class FacetedSoldierMeshes
                 Block(0f, 0f, -.59f, .16f, .14f, .60f, Steel(1f), swing: true);
                 break;
 
+            case RuntimeUnitCatalog.PentagonId:
+                // Pointed five-sided elite shell, compact helmet, paired boots
+                // and the diagonal axe. Retain the shared shoulder-pivot tags.
+                Piece(5, minimal ? .78f : .73f, minimal ? .78f : .73f,
+                    -.025f, 0f, .06f, .60f, type.Outline.Rotation, Paint(.92f));
+                Piece(5, .31f, .31f, .38f, 0f, .13f, .24f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Piece(5, .29f, .29f, .11f, side * .49f, .08f, .32f,
+                            type.Outline.Rotation + side * .30f, Paint(.97f));
+                    Block(side * .32f, -.33f, .01f, .40f, .34f, .58f, Steel(.95f), foot: true);
+                }
+                Piece(4, .15f * diagonal, .69f * diagonal, .24f, .34f, -.29f, .13f,
+                    Mathf.Pi * .25f - .42f, Steel(.98f), swing: true);
+                Piece(5, .25f, .19f, .24f, .22f, -.55f, .16f,
+                    type.Outline.Rotation - .20f, Paint(.97f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.HexagonId:
+                // Broad hexagonal siege body, raised command head and large
+                // cleaving blade. Preserve height, planted boots and swing tags.
+                Piece(6, minimal ? .85f : .66f, minimal ? .81f : .66f,
+                    -.025f, 0f, .07f, .61f, type.Outline.Rotation, Paint(.91f));
+                Piece(6, .33f, .33f, .38f, 0f, .15f, .24f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Piece(6, .29f, .29f, .04f, side * .54f, .10f, .37f,
+                            type.Outline.Rotation, Paint(.96f));
+                    Block(side * .39f, -.32f, -.03f, .46f, .36f, .66f, Steel(.95f), foot: true);
+                }
+                Piece(4, .18f * diagonal, .69f * diagonal, .27f, .18f, -.29f, .14f,
+                    Mathf.Pi * .25f + .55f, Steel(1f), swing: true);
+                Piece(6, .31f, .22f, .27f, .35f, -.59f, .16f, .30f,
+                    Paint(.96f), swing: true);
+                break;
+
             default:
                 return null;
         }

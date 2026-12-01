@@ -22,6 +22,7 @@ internal sealed class CosmeticWrecks
     private sealed class Batch
     {
         internal MultiMesh Mesh, Shadows;
+        internal UnitLodMeshes.WreckBatch Lod;
         internal Vector2 ShadowRadius;
         internal readonly List<LinkedListNode<Wreck>> Slots = new();
     }
@@ -76,6 +77,14 @@ internal sealed class CosmeticWrecks
         }
     }
 
+    internal void UpdateMeshLod(UnitLodThresholds thresholds, bool enabled, float pixelsPerUnit)
+    {
+        if (active.Count == 0) return;
+        foreach (var batch in batches)
+            if (batch != null && batch.Slots.Count > 0)
+                batch.Lod.Update(batch.Mesh, thresholds, enabled, pixelsPerUnit);
+    }
+
     private static float SinkStart(in Wreck wreck) =>
         wreck.Lifetime - Mathf.Min(SinkSeconds, wreck.Lifetime * .25f);
 
@@ -128,6 +137,7 @@ internal sealed class CosmeticWrecks
         parent.AddChild(new MultiMeshInstance3D { Multimesh = shadows, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var outline = catalog[type].Outline;
         return new Batch { Mesh = mesh, Shadows = shadows,
+            Lod = new UnitLodMeshes.WreckBatch(catalog[type], mesh.Mesh),
             ShadowRadius = new Vector2(outline.RadiusX * 1.12f, outline.RadiusZ * 1.12f) };
     }
 }

@@ -14,7 +14,9 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.TankId] = new(FacetedSoldierMeshes.CreateTankLod),
         [RuntimeUnitCatalog.CircleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.SquareId] = new(FacetedSoldierMeshes.CreateInfantryLod),
-        [RuntimeUnitCatalog.TriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod)
+        [RuntimeUnitCatalog.TriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.PentagonId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.HexagonId] = new(FacetedSoldierMeshes.CreateInfantryLod)
     };
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)
@@ -31,6 +33,32 @@ internal static class UnitLodMeshes
             UnitLodTier.Reduced => Reduced,
             _ => full
         };
+    }
+
+    // A wreck has its own canonical static material, not the living shader
+    // instance. Reuse the same authored geometry and threshold policy.
+    internal sealed class WreckBatch
+    {
+        private readonly Mesh full;
+        private readonly Assets assets;
+        private UnitLodTier requested, effective;
+
+        internal WreckBatch(in UnitStats stats, Mesh canonical)
+        {
+            full = canonical;
+            assets = For(stats, canonical);
+        }
+
+        internal void Update(MultiMesh batch, UnitLodThresholds thresholds, bool enabled, float pixelsPerUnit)
+        {
+            if (assets == null || batch.VisibleInstanceCount <= 0) return;
+            requested = thresholds.Select(requested, UnitLodPolicy.MeshOverride, enabled,
+                pixelsPerUnit * assets.ReferenceSize);
+            var next = assets.Effective(requested);
+            if (next == effective) return;
+            effective = next;
+            batch.Mesh = assets.Resolve(effective, full);
+        }
     }
 
     private static readonly ConditionalWeakTable<Mesh, Assets> Cache = new();
