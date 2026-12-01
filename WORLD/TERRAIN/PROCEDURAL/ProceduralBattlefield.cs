@@ -28,7 +28,9 @@ internal static class ProceduralBattlefield
         DecorativeScatter.Settings FallenWood = null, float CoreShapeFollowing = 0f, float CoreIrregularity = 0f,
         DenseCoreDistribution CoreDistribution = DenseCoreDistribution.LargestFirst,
         WorldPaintData.WaterBankStyle BankStyle = WorldPaintData.WaterBankStyle.Industrial,
-        float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f);
+        float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
+        float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
+        float LiquidIrregularity = 0f, float LiquidBranching = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -43,6 +45,7 @@ internal static class ProceduralBattlefield
         internal DecorativeScatter.Counts FallenWood { get; init; }
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
+        internal bool RiverShapeSimplified { get; init; }
         internal float FlatBaseShare { get; init; }
         internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
         internal float SnowCoverage { get; init; } = .85f;
@@ -91,16 +94,28 @@ internal static class ProceduralBattlefield
             return riverCenter + Mathf.RoundToInt(swing * Mathf.Sin(segment * 0.8f + phase));
         }
 
+        int[] riverLower = null, riverUpper = null;
+        bool riverShapeSimplified = false;
         if (river)
         {
             if (settings.Fortress && (riverCenter - riverHalf - swing) * Cell <= 18f)
                 throw new InvalidOperationException("The river reaches the fortress build area. Narrow it or increase the map size.");
 
+            bool varied = settings.RiverFrequency > 0f || settings.RiverWidthVariation > 0f || settings.RiverBankIrregularity > 0f;
+            if (varied)
+            {
+                var profile = BuildRiverProfile(settings, edge, riverCenter, riverHalf, phase);
+                riverLower = profile.Lower;
+                riverUpper = profile.Upper;
+                riverShapeSimplified = profile.Simplified;
+            }
             for (int x = -edge; x < edge; x++)
             {
                 int row = RiverRow(x);
                 int previous = RiverRow(Math.Max(x - 1, -edge));
-                for (int z = Math.Min(row, previous) - riverHalf; z < Math.Max(row, previous) + riverHalf; z++)
+                int lower = riverLower == null ? Math.Min(row, previous) - riverHalf : riverLower[x + edge];
+                int upper = riverUpper == null ? Math.Max(row, previous) + riverHalf : riverUpper[x + edge];
+                for (int z = lower; z < upper; z++)
                     paint.WaterCells.Add(new Vector2I(x, z));
             }
         }
@@ -183,9 +198,28 @@ internal static class ProceduralBattlefield
             if (river)
             {
                 // Keep both banks level for an editor-placed bridge anywhere along the river.
-                float bankDistance = Mathf.Abs(point.Y - RiverCenterAt(point.X) * Cell);
-                float landingWidth = (riverHalf + swing * 0.8f + 2f) * Cell + TerrainHeightField.Spacing * 2f;
-                envelope *= Mathf.SmoothStep(0f, size * 0.18f, bankDistance - landingWidth);
+                if (riverLower != null)
+                {
+                    // Flatten the actual accepted river and both bridge approaches, including
+                    // nearby columns at a stepped bend. No separate approximate centreline.
+                    int column = Mathf.Clamp(Mathf.FloorToInt(point.X / Cell) + edge, 0, riverLower.Length - 1);
+                    int reach = Mathf.CeilToInt(TerrainHeightField.Spacing * 2f / Cell);
+                    int lower = riverLower[column], upper = riverUpper[column];
+                    for (int i = Math.Max(0, column - reach); i <= Math.Min(riverLower.Length - 1, column + reach); i++)
+                    {
+                        lower = Math.Min(lower, riverLower[i]);
+                        upper = Math.Max(upper, riverUpper[i]);
+                    }
+                    float bankDistance = Mathf.Max(lower * Cell - point.Y, point.Y - upper * Cell);
+                    envelope *= Mathf.SmoothStep(0f, size * .18f,
+                        bankDistance - 2f * Cell - TerrainHeightField.Spacing * 2f);
+                }
+                else
+                {
+                    float bankDistance = Mathf.Abs(point.Y - RiverCenterAt(point.X) * Cell);
+                    float landingWidth = (riverHalf + swing * 0.8f + 2f) * Cell + TerrainHeightField.Spacing * 2f;
+                    envelope *= Mathf.SmoothStep(0f, size * 0.18f, bankDistance - landingWidth);
+                }
             }
             return envelope;
         }
@@ -367,7 +401,8 @@ internal static class ProceduralBattlefield
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
             WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
-            FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
+            FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage,
+            RiverShapeSimplified = riverShapeSimplified
         };
     }
 
@@ -419,6 +454,80 @@ internal static class ProceduralBattlefield
     // =========================================================
     // Seeded, separated, connected liquid footprints. A few stepped shoreline
     // bands approximate rounded or meandering shapes without per-cell nav obstacles.
+    // Sample the continuous seeded curve at the finest affordable profile resolution.
+    // Every accepted cross-section is connected to its predecessor and remains in bounds.
+    private static (int[] Lower, int[] Upper, bool Simplified) BuildRiverProfile(
+        Settings settings, int edge, int center, int halfWidth, float phase)
+    {
+        int columns = edge * 2;
+        float frequency = Mathf.Clamp(settings.RiverFrequency, 0f, 1f);
+        float widthVariation = Mathf.Clamp(settings.RiverWidthVariation, 0f, 1f);
+        float roughness = Mathf.Clamp(settings.RiverBankIrregularity, 0f, 1f);
+        float amplitude = Mathf.Max(halfWidth, edge * .16f) * Mathf.Clamp(settings.Meander, 0f, .75f);
+        float cycles = Mathf.Lerp(1.5f, 4.5f, frequency);
+        var noise = new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x4A2B961D), Frequency = 1f };
+        var lower = new int[columns];
+        var upper = new int[columns];
+        var cells = new HashSet<Vector2I>();
+        int minBank = settings.Fortress ? Mathf.FloorToInt(18f / Cell) + 1 : -edge;
+        int preferredBudget = settings.LiquidCoverage > 0f || settings.Rock > 0f ||
+            settings.RockNoise > 0f || settings.RockFringe > 0f
+            ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
+        int[] resolutions = { columns, Math.Min(columns, 48), 32, 24, 16, 12, 8, 4 };
+        foreach (int budget in new[] { preferredBudget, WorldPaint.MaxPaintedRectangles })
+        {
+            foreach (int resolution in resolutions)
+            {
+                int bands = Math.Min(columns, resolution);
+                cells.Clear();
+                int lastBand = -1, low = 0, high = 0, priorLow = 0, priorHigh = 0;
+                for (int x = 0; x < columns; x++)
+                {
+                    int band = x * bands / columns;
+                    if (band != lastBand)
+                    {
+                        float t = (band + .5f) / bands;
+                        float angle = t * Mathf.Tau * cycles + phase;
+                        float bend = amplitude * (Mathf.Sin(angle) * .8f +
+                            Mathf.Sin(angle * .53f + phase * .7f) * .2f);
+                        float span = Mathf.Max(1f, halfWidth * (1f + widthVariation *
+                            (.36f * Mathf.Sin(t * Mathf.Tau * 2f + phase) +
+                             .14f * Mathf.Sin(t * Mathf.Tau * 4f - phase))));
+                        float roughA = noise.GetNoise2D(t * 11f, 13f) * roughness * Mathf.Max(1f, halfWidth * .35f);
+                        float roughB = noise.GetNoise2D(t * 11f, -17f) * roughness * Mathf.Max(1f, halfWidth * .35f);
+                        int middle = Mathf.RoundToInt(center + bend);
+                        low = Mathf.Clamp(Mathf.RoundToInt(middle - span + roughA), minBank, edge - 2);
+                        high = Mathf.Clamp(Mathf.RoundToInt(middle + span + roughB), low + 2, edge);
+                    }
+                    // Only bridge a disjoint cross-section, rather than widening every bend.
+                    int a = low, b = high;
+                    if (x > 0)
+                    {
+                        if (a >= priorHigh) a = priorHigh - 1;
+                        if (b <= priorLow) b = priorLow + 1;
+                    }
+                    lower[x] = a; upper[x] = b;
+                    for (int z = a; z < b; z++) cells.Add(new Vector2I(x - edge, z));
+                    priorLow = a; priorHigh = b; lastBand = band;
+                }
+                if (cells.Count <= WorldPaint.MaxPaintedCells &&
+                    ObstacleCellCompiler.Merge(cells, Cell, budget) != null)
+                    return (lower, upper, bands != columns || budget != preferredBudget);
+            }
+            if (preferredBudget == WorldPaint.MaxPaintedRectangles) break;
+        }
+        // Never silently exceed the paint/navigation budget. A straight safe river
+        // is the final bounded fallback, with explicit preview feedback.
+        int start = Mathf.Clamp(center - halfWidth, minBank, edge - 2);
+        int end = Mathf.Clamp(center + halfWidth, start + 2, edge);
+        if ((long)(end - start) * columns > WorldPaint.MaxPaintedCells)
+            throw new InvalidOperationException("River width exceeds the terrain paint budget. Narrow it or reduce map size.");
+        Array.Fill(lower, start);
+        Array.Fill(upper, end);
+        return (lower, upper, true);
+    }
+
+    // =========================================================
     private static LiquidCounts BuildLiquidBodies(Settings settings, int edge, HashSet<Vector2I> water,
         Func<Vector2I, bool> eligible)
     {
@@ -433,6 +542,9 @@ internal static class ProceduralBattlefield
         var random = new Random(unchecked(settings.Seed ^ 0x52D7A841));
         float shape = Mathf.Clamp(settings.LiquidElongation, 0f, 1f);
         float aspect = Mathf.Lerp(1f, 9f, shape);
+        float irregularity = Mathf.Clamp(settings.LiquidIrregularity, 0f, 1f);
+        float branching = Mathf.Clamp(settings.LiquidBranching, 0f, 1f);
+        bool varied = irregularity > 0f || branching > 0f;
         float baseSize = Mathf.Lerp(6f, Mathf.Max(10f, edge * .48f), Mathf.Clamp(settings.LiquidSize, 0f, 1f));
         int accepted = 0, cells = 0;
         var patch = new HashSet<Vector2I>();
@@ -444,22 +556,44 @@ internal static class ProceduralBattlefield
             int length = Mathf.Clamp(Mathf.RoundToInt(scale * Mathf.Sqrt(aspect)), 3, Mathf.Max(3, edge * 6 / 5));
             int width = Mathf.Clamp(Mathf.RoundToInt(scale / Mathf.Sqrt(aspect)), 2, Mathf.Max(2, edge / 2));
             // Quantize the profile along the long axis; adjacent bands share cells.
-            int bands = Math.Min(length, 7);
+            int bands = Math.Min(length, varied ? 12 : 7);
             bool turn = random.Next(2) == 0;
             int cx = random.Next(-edge, edge), cz = random.Next(-edge, edge);
             float phase = (float)random.NextDouble() * Mathf.Tau;
             float bend = width * Mathf.Lerp(.10f, .36f, shape);
             patch.Clear();
             bool valid = true;
+            int previousLow = 0, previousHigh = 0;
             for (int along = 0; along < length && valid; along++)
             {
                 float t = ((along * bands / length) + .5f) / bands;
                 float taper = Mathf.Sqrt(Mathf.Max(0f, 1f - (2f * t - 1f) * (2f * t - 1f)));
                 int span = Mathf.Max(2, Mathf.RoundToInt(width * taper));
                 int drift = Mathf.RoundToInt(Mathf.Sin(t * Mathf.Tau + phase) * bend);
-                for (int across = -span / 2; across < (span + 1) / 2; across++)
+                int low = -span / 2 + drift, high = (span + 1) / 2 + drift;
+                if (varied)
                 {
-                    int u = along - length / 2, v = across + drift;
+                    // Coherent asymmetric shoulders, coves and tapered lateral fingers.
+                    float angle = t * Mathf.Tau;
+                    float rippleA = Mathf.Sin(angle * 3f + phase) * .65f + Mathf.Sin(angle * 5f - phase) * .35f;
+                    float rippleB = Mathf.Sin(angle * 2f - phase) * .65f + Mathf.Sin(angle * 4f + phase) * .35f;
+                    low += Mathf.RoundToInt(rippleA * width * irregularity * .25f * taper);
+                    high += Mathf.RoundToInt(rippleB * width * irregularity * .25f * taper);
+                    float inletA = 1f - Mathf.SmoothStep(0f, .22f, Mathf.Abs(t - (.30f + .08f * Mathf.Sin(phase))));
+                    float inletB = 1f - Mathf.SmoothStep(0f, .19f, Mathf.Abs(t - (.70f + .07f * Mathf.Cos(phase))));
+                    low -= Mathf.RoundToInt(width * branching * .85f * inletA);
+                    high += Mathf.RoundToInt(width * branching * .70f * inletB);
+                    high = Math.Max(low + 2, high);
+                    if (along > 0)
+                    {
+                        if (low >= previousHigh) low = previousHigh - 1;
+                        if (high <= previousLow) high = previousLow + 1;
+                    }
+                }
+                previousLow = low; previousHigh = high;
+                for (int across = low; across < high; across++)
+                {
+                    int u = along - length / 2, v = across;
                     var cell = new Vector2I(cx + (turn ? v : u), cz + (turn ? u : v));
                     if (cell.X < -edge || cell.X >= edge || cell.Y < -edge || cell.Y >= edge ||
                         !eligible(cell) || water.Contains(cell) ||

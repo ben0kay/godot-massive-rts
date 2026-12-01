@@ -256,6 +256,10 @@ public partial class LevelEditor
             "Low values create smaller pools; high values create larger bodies at the same coverage target.", initial: 40);
         var liquidShape = Percentage(liquidOptions, "Liquid elongation", "",
             "0% rounded ponds; 50% elongated pools; 100% long, narrow river-like bodies.");
+        var lakeIrregularity = Percentage(liquidOptions, "Body irregularity", "",
+            "Adds asymmetric shores and coves to extra lakes and channels. Zero preserves the original outline.", initial: 25);
+        var lakeBranching = Percentage(liquidOptions, "Branching", "",
+            "Extends connected tapered fingers of water from the main body.", initial: 15);
         var shapeHint = Heading(liquidOptions, "Rounded ponds  ←  shape  →  narrow rivers", 11);
         shapeHint.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
         var shoreOptions = Section(liquidForm, "Shoreline appearance", expanded: true);
@@ -515,6 +519,12 @@ public partial class LevelEditor
         var riverFields = Section(riverOptions, "River settings", expanded: true);
         var riverWidth = CompactNumber(riverFields, "River width", 16, 8, 40, 4);
         var meander = CompactNumber(riverFields, "Meander (%)", 45, 0, 75, 5);
+        var riverFrequency = Percentage(riverFields, "Meander frequency", "",
+            "Higher values add more bends along the river. All three new river sliders at zero restore the original stepped shape.", initial: 30);
+        var riverVariation = Percentage(riverFields, "Width variation", "",
+            "Adds wide pools and narrow sections around the selected river width.", initial: 40);
+        var riverRoughness = Percentage(riverFields, "Bank irregularity", "",
+            "Adds smaller independent variations along each bank, within the water obstacle budget.", initial: 20);
 
         var cliffOptions = new VBoxContainer();
         form.AddChild(cliffOptions);
@@ -808,7 +818,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -820,7 +830,7 @@ public partial class LevelEditor
             {
                 seed.Value = random.Next();
                 foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
-                    liquidShape, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
+                    liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
                     autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity,
                     regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
                     meander, cliffDensity })
@@ -897,7 +907,9 @@ public partial class LevelEditor
                     (float)coreShape.Value / 100f, (float)coreIrregularity.Value / 100f,
                     (ProceduralBattlefield.DenseCoreDistribution)coreDistribution.GetSelectedId(),
                     (WorldPaintData.WaterBankStyle)bankStyle.GetSelectedId(),
-                    (float)shoreWidth.Value * .06f, (float)shoreBlend.Value / 100f);
+                    (float)shoreWidth.Value * .06f, (float)shoreBlend.Value / 100f,
+                    (float)riverFrequency.Value / 100f, (float)riverVariation.Value / 100f, (float)riverRoughness.Value / 100f,
+                    (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -952,7 +964,11 @@ public partial class LevelEditor
                 if (settings.Preset == ProceduralBattlefield.Layout.Cliffs)
                     message.Text += $"\nCliffs {result.Cliffs.Count} / {settings.CliffDensity} requested";
                 if (settings.Preset == ProceduralBattlefield.Layout.RiverDivide)
+                {
+                    if (result.RiverShapeSimplified)
+                        message.Text += "\nRiver profile simplified to fit terrain/obstacle budgets.";
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
+                }
                 if (forestCoverage + 0.0001f < settings.Forest)
                     message.Text += forestCount == WorldPaint.MaxPaintedCells
                         ? "\nForest coverage limited by the paint cell budget."
