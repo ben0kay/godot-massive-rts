@@ -64,8 +64,8 @@ public partial class LevelEditor : Node
             return;
         }
         var roster = ResourceLoader.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-        units = roster.Definitions.Where(unit => unit != null).ToArray();
-        aircraft = roster.Aircraft.Where(unit => unit != null).ToArray();
+        units = roster.ReadRoster().Ground.Where(unit => unit != null).ToArray();
+        aircraft = roster.ReadRoster().Air.Where(unit => unit != null).ToArray();
         defenseDefinitions = GD.Load<BuildingCatalog>("res://WORLD/BUILDINGS/CATALOG/DefaultBuildingCatalog.tres")
             .Definitions.Where(definition => definition != null).ToArray();
         BuildInterface();

@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+Domain = 1
 Id = "v_wing"
 CreditPrice = 150
 DamageType = "Energy"

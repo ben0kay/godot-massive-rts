@@ -25,7 +25,7 @@ internal sealed class SkirmishForceEstimate
 
     internal SkirmishForceEstimate(CommandSandbox map, UnitCatalog catalog)
     {
-        var definitions = catalog.Definitions.Where(unit => unit != null).ToDictionary(unit => unit.Id);
+        var definitions = catalog.ReadRoster().Ground.Where(unit => unit != null).ToDictionary(unit => unit.Id);
         var starts = new Dictionary<string, long>();
         var reserves = new Dictionary<string, long>();
         var starting = map.GetNodeOrNull<Node3D>("StartingUnits");
@@ -40,7 +40,7 @@ internal sealed class SkirmishForceEstimate
         var entries = starts.Keys.Union(reserves.Keys).Select(id =>
             new Entry(id, definitions.GetValueOrDefault(id), starts.GetValueOrDefault(id), reserves.GetValueOrDefault(id), false)).ToList();
         int remaining = AirSquadron.MaxPerFaction;
-        foreach (var unit in catalog.Aircraft)
+        foreach (var unit in catalog.ReadRoster().Air)
         {
             if (unit == null) continue;
             int startsCount = rules.ReadAircraftStarts(Factions.Red, unit.Id)?.Length ?? 0;

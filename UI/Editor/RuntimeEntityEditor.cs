@@ -188,10 +188,13 @@ public partial class RuntimeEntityEditor : Control
         try
         {
             var catalog = ResourceLoader.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-            foreach (var source in catalog.Definitions.Concat(catalog.Aircraft).Where(unit => unit != null))
+            foreach (var entry in catalog.ReadRoster().All)
             {
-                var draft = new Draft((UnitDefinition)source.Duplicate(), source.ResourcePath,
-                    File.ReadAllBytes(ProjectSettings.GlobalizePath(source.ResourcePath)), catalog.Aircraft.Contains(source));
+                var source = entry.Definition;
+                var copy = (UnitDefinition)source.Duplicate();
+                copy.Domain = entry.Domain;
+                var draft = new Draft(copy, source.ResourcePath,
+                    File.ReadAllBytes(ProjectSettings.GlobalizePath(source.ResourcePath)), entry.Domain == UnitDomain.Air);
                 draft.Unit.RocketMounts = new Godot.Collections.Array<RocketMount>(
                     source.RocketMounts.Select(mount => mount == null ? null : (RocketMount)mount.Duplicate()));
                 foreach (var field in EditableFields) draft.Saved.Add(field, field.GetValue(draft.Unit));
@@ -568,7 +571,7 @@ public partial class RuntimeEntityEditor : Control
 
     private static bool IsUnitFieldAvailable(Draft draft, PropertyInfo field)
     {
-        if (!IsEditableUnitField(field)) return false;
+        if (!IsEditableUnitField(field) || field.Name == nameof(UnitDefinition.Domain)) return false;
         string name = field.Name;
         if (!draft.Aircraft && (name.StartsWith("Aircraft", StringComparison.Ordinal)
             || name is nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
@@ -1041,7 +1044,7 @@ public partial class RuntimeEntityEditor : Control
     {
         var result = new UnitCatalog();
         foreach (var draft in drafts)
-            (draft.Aircraft ? result.Aircraft : result.Definitions).Add((UnitDefinition)draft.Unit.Duplicate());
+            result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
         return result;
     }
 

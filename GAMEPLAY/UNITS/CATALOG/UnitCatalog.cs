@@ -166,7 +166,55 @@ public partial class UnitCatalog : Resource
 
     [Export] public Godot.Collections.Array<UnitDefinition> Aircraft { get; set; } = new();
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(Definitions, movementScale, Aircraft);
+    public UnitRoster ReadRoster() => new(Definitions, Aircraft);
+
+    public RuntimeUnitCatalog Compile(float movementScale)
+    {
+        var roster = ReadRoster();
+        return new(roster.Ground, movementScale, new Godot.Collections.Array<UnitDefinition>(roster.Air));
+    }
+}
+
+public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
+{
+    public string Id => Definition.Id;
+}
+
+public sealed class UnitRoster
+{
+    public IReadOnlyList<AuthoredUnit> All { get; }
+    public IReadOnlyList<UnitDefinition> Ground { get; }
+    public IReadOnlyList<UnitDefinition> Air { get; }
+
+    internal UnitRoster(IEnumerable<UnitDefinition> definitions, IEnumerable<UnitDefinition> legacyAircraft)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var all = new List<AuthoredUnit>();
+        var ground = new List<UnitDefinition>();
+        var air = new List<UnitDefinition>();
+        Add(definitions, false);
+        if (legacyAircraft != null) Add(legacyAircraft, true);
+        All = all.AsReadOnly();
+        Ground = ground.AsReadOnly();
+        Air = air.AsReadOnly();
+
+        void Add(IEnumerable<UnitDefinition> source, bool legacyAir)
+        {
+            foreach (var definition in source)
+            {
+                if (definition == null || string.IsNullOrWhiteSpace(definition.Id))
+                    throw new ArgumentException("Catalogue entries require nonempty unit IDs.");
+                if (!ids.Add(definition.Id))
+                    throw new ArgumentException($"Duplicate unit ID '{definition.Id}'. Register it once in Definitions.");
+                var domain = definition.AuthoredDomain ?? (legacyAir ? UnitDomain.Air : UnitDomain.Ground);
+                if (!Enum.IsDefined(domain) || (legacyAir && domain != UnitDomain.Air))
+                    throw new ArgumentException($"Invalid movement domain for unit '{definition.Id}'. Legacy Aircraft entries must use Air.");
+                all.Add(new(definition, domain));
+                (domain == UnitDomain.Air ? air : ground).Add(definition);
+            }
+        }
+    }
 }
 
 public sealed class RuntimeUnitCatalog

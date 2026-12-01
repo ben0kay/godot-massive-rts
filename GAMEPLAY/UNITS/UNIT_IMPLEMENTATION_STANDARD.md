@@ -245,7 +245,7 @@ Reuse data-driven cleave, charge/trample, target-tag bonuses, shields, beams and
 
 **Requirement:** Required.
 
-Add the definition to the default catalogue and the correct ground or aircraft registration path. Ground units append stable ID/index/OrderedIds without reordering existing values; aircraft use the Aircraft array. Inspect compatibility fallback, compiled arrays and counts, any ID/shape-specific logic and reinforcement append path. Register meshes, icons and effect LOD separately; a `.tres` alone is not a complete unit.
+Add the definition once to the default catalogue Definitions collection. Set Domain to Air for aircraft. Ground units append stable ID/index/OrderedIds without reordering existing values. Inspect compatibility fallback, compiled arrays and counts, any ID/shape-specific logic and reinforcement append path. Register meshes, icons and effect LOD separately; a `.tres` alone is not a complete unit.
 
 **Implementation references:** [Ground registration](#b-register-ground-units-correctly), [aircraft registration](#c-aircraft-are-a-separate-registration-path).
 
@@ -313,7 +313,7 @@ Confirm the requested role, size tier, attack target categories, intended game m
 | Visual configuration | `UnitVisualConfig.cs` and `UnitVisualConfig.tres` |
 | Editor | `../../addons/unit_editor/UnitEditorPanel.cs`, UnitEditorPanel.Fields.cs, UnitEditorPreview.cs |
 | Deployment | `../DEPLOYMENT/`, `../../UI/Editor/LevelEditor.Deployment.cs`, `../../BENCHMARK/` |
-| Aircraft | Catalogue Aircraft array; `../COMBAT/AIR/AirSquadron.cs`, AirSquadronVisuals, existing aircraft effects |
+| Aircraft | Catalogue Definitions with Domain = Air; `../COMBAT/AIR/AirSquadron.cs`, AirSquadronVisuals, existing aircraft effects |
 | Strength authoring | `CATALOG/BattleRatingCalculator.cs`, `BATTLE_RATING.md`, `../../UI/Editor/BattleRatingControls.cs` |
 | Recruitment/production | `../../LEVELS/AutoBattler/PROGRESSION/DefaultAutoBattlerRecruitment.tres`, `../PRODUCTION/ProductionRecipes.cs`, `../PRODUCTION/FabricatorRecipes.tres` |
 | Budget Skirmishes | `../../LEVELS/Runtime/SkirmishArmyBudget.cs`, `../../LEVELS/Runtime/SkirmishForceEstimate.cs`, `../../UI/Editor/SkirmishBudgetEstimator.cs` |
@@ -322,7 +322,7 @@ Prefer the smallest change: copy a nearby definition, reuse an existing outline 
 
 ## 2. Existing roster as reference
 
-The following is the reviewed catalogue, not a balance prescription. Ground types have 22 dense runtime indices (0–21) at this review; aircraft have a separate array. Use the current resources for exact values. The tier is physical interaction class, not purchase price or automatic power ranking.
+The following is the reviewed catalogue, not a balance prescription. Ground types have 22 dense runtime indices (0–21) at this review; aircraft use a separate compiled view. Use the current resources for exact values. The tier is physical interaction class, not purchase price or automatic power ranking.
 
 | Definition file (under DEFINITIONS/) | Stable ID | Tier | Design / reuse reference |
 | --- | --- | ---: | --- |

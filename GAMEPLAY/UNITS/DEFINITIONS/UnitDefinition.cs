@@ -8,6 +8,8 @@ public enum TargetCategory { None = 0, Units = 1, Structures = 2, Both = Units |
 public enum TargetPreference { Units, Structures }
 public enum AttackStyle { Melee, Ranged }
 
+public enum UnitDomain { Ground = 0, Air = 1 }
+
 [Tool]
 [GlobalClass]
 public partial class UnitDefinition : Resource
@@ -19,6 +21,15 @@ public partial class UnitDefinition : Resource
     [Export] public TrailStyle InterceptorTrail { get; set; }
     [ExportGroup("Identity")]
     [Export] public string Id { get; set; } = "";
+    private UnitDomain? authoredDomain;
+    internal UnitDomain? AuthoredDomain => authoredDomain;
+
+    [Export] public UnitDomain Domain
+    {
+        get => authoredDomain ?? UnitDomain.Ground;
+        set => authoredDomain = value;
+    }
+
     [Export] public string DisplayName { get; set; } = "";
     [Export] public string Role { get; set; } = "";
 

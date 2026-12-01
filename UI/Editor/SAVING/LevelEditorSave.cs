@@ -216,7 +216,7 @@ internal static class LevelEditorSave
              ObstacleCellCompiler.Merge(new(wallData.IndustrialWallCells), WorldPaint.CellSize, WorldPaint.MaxWallRectangles) == null))
             throw new InvalidOperationException("The Industrial Wall layout exceeds the map paint budget.");
 
-        var roster = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Definitions
+        var roster = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").ReadRoster().Ground
             .Where(unit => unit != null).Select(unit => unit.Id).ToHashSet();
         var groups = map.GetNode("StartingUnits").GetChildren().OfType<CommandUnitPlacement>().ToArray();
         if (map.GetNodeOrNull<WorldPaint>("WorldPaint")?.Data is { } factionWalls)

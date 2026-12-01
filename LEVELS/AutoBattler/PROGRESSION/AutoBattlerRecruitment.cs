@@ -20,10 +20,10 @@ internal sealed class AutoBattlerRecruitment
     {
         var catalog = EntityCreditPricing.LoadUnits();
         var config = GD.Load<AutoBattlerRecruitmentConfig>(ConfigPath);
-        if (catalog?.Definitions == null || config?.RecruitableUnitIds == null || config.InitiallyAvailable == null)
+        if (catalog == null || config?.RecruitableUnitIds == null || config.InitiallyAvailable == null)
             throw new InvalidOperationException("AutoBattler recruitment configuration is unavailable.");
 
-        units = catalog.Definitions.Where(unit => unit != null).ToDictionary(unit => unit.Id, StringComparer.Ordinal);
+        units = catalog.ReadRoster().Ground.Where(unit => unit != null).ToDictionary(unit => unit.Id, StringComparer.Ordinal);
         var available = new HashSet<string>(config.InitiallyAvailable, StringComparer.Ordinal);
         if (available.Any(id => !config.RecruitableUnitIds.Contains(id)))
             throw new InvalidOperationException("A starting recruit is missing from the recruitment roster.");

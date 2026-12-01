@@ -112,7 +112,11 @@ public partial class BenchmarkArena : Node3D
     public override void _UnhandledKeyInput(InputEvent input)
     {
         if (panel == null || input is not InputEventKey
-            { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false }) return;
+            { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false })
+        {
+            HandleTacticalHudKey(input);
+            return;
+        }
 
         string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, boundedTerrainNavigationOptIn);
         DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,

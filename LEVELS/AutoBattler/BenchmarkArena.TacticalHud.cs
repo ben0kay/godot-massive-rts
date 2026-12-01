@@ -107,7 +107,7 @@ public partial class BenchmarkArena
         RefreshTacticalMinimap();
     }
 
-    public override void _UnhandledKeyInput(InputEvent input)
+    private void HandleTacticalHudKey(InputEvent input)
     {
         if (tacticalHud == null || campaignHud == null || units == null || spawning ||
             input is not InputEventKey { Pressed: true, Echo: false } key ||

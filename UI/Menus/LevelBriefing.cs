@@ -20,7 +20,7 @@ public partial class LevelBriefing : Control
     private ScrollContainer blueRosterScroll;
     private Control armyTransferOverlay;
     private const int MaxTransferIcons = 20;
-    private static readonly Lazy<HashSet<string>> AircraftIds = new(() => EntityCreditPricing.LoadUnits().Aircraft
+    private static readonly Lazy<HashSet<string>> AircraftIds = new(() => EntityCreditPricing.LoadUnits().ReadRoster().Air
         .Where(unit => unit != null).Select(unit => unit.Id).ToHashSet(StringComparer.Ordinal));
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
@@ -181,7 +181,7 @@ public partial class LevelBriefing : Control
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
         var redForces = new SkirmishForceEstimate(map, catalog);
         redEstimatedStrength = redForces.Strength;
-        var units = catalog.Definitions.Where(unit => unit != null).ToArray();
+        var units = catalog.ReadRoster().Ground.Where(unit => unit != null).ToArray();
         AddRoster(details, "RED STARTING FORCES", red, redForces.Entries
             .Where(entry => entry.Unit != null).Select(entry => (entry.Unit, entry.Starting)), sciFi: true);
         AddOtherEnemyRosters(details, AuthoredGroundGroups(map), sciFi: true);
@@ -740,14 +740,14 @@ public partial class LevelBriefing : Control
             var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
             if (allowed.Length > 0)
             {
-                var names = allowed.Select(id => catalog.Definitions.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
+                var names = allowed.Select(id => catalog.ReadRoster().Ground.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
                 AddLabel(details, "Map allows: " + string.Join(", ", names), 16);
             }
             try
             {
                 var owned = AutoBattlerCampaignStore.Open(ProfileStore.Selected.Id, out _);
                 bool any = false;
-                foreach (var unit in catalog.Definitions)
+                foreach (var unit in catalog.ReadRoster().Ground)
                 {
                     if (unit == null || owned.Owned(unit.Id) == 0 || (allowed.Length > 0 && !allowed.Contains(unit.Id))) continue;
                     AddLabel(details, $"{unit.DisplayName} × {owned.Owned(unit.Id):N0}", 16);
@@ -770,7 +770,7 @@ public partial class LevelBriefing : Control
             if (allowed.Length > 0)
             {
                 var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
-                var names = allowed.Select(id => catalog.Definitions.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
+                var names = allowed.Select(id => catalog.ReadRoster().Ground.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
                 AddLabel(details, "Available units: " + string.Join(", ", names), 16);
             }
             return;

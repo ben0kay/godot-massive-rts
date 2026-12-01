@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+Domain = 1
 Id = "heavy_bomber"
 CreditPrice = 500
 DamageType = "Kinetic"

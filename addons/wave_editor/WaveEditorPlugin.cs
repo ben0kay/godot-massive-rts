@@ -22,7 +22,7 @@ public partial class WaveEditorPlugin : EditorPlugin
     {
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
         var definitions = new System.Collections.Generic.List<UnitDefinition>();
-        foreach (var definition in catalog.Definitions)
+        foreach (var definition in catalog.ReadRoster().Ground)
             if (definition != null) definitions.Add(definition);
         roster = definitions.ToArray();
 

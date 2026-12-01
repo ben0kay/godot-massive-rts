@@ -182,8 +182,8 @@ public partial class UnitEditorPanel : VBoxContainer
                 Register(Describe(projectile));
         }
 
-        if (catalog?.Definitions != null)
-            foreach (var unit in catalog.Definitions.Concat(catalog.Aircraft))
+        if (catalog != null)
+            foreach (var unit in catalog.ReadRoster().All.Select(entry => entry.Definition))
             {
                 if (unit != null && !Enum.IsDefined(unit.Shape))
                 {

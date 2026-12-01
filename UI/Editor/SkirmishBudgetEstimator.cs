@@ -39,7 +39,8 @@ internal sealed class SkirmishBudgetEstimator
                 return sorted[(sorted.Length - 1) / 2];
             }).ToArray();
 
-        var priced = catalog.Definitions.Concat(catalog.Aircraft)
+        var aircraft = catalog.ReadRoster().Air;
+        var priced = catalog.ReadRoster().All.Select(entry => entry.Definition)
             .Where(unit => unit != null && EntityCreditPricing.IsConfigured(unit.CreditPrice) &&
                 SkirmishForceEstimate.Rating(unit) > 0).ToArray();
         var notes = new List<string>();
@@ -51,7 +52,7 @@ internal sealed class SkirmishBudgetEstimator
             {
                 string name = entry.Unit?.DisplayName ?? entry.Id;
                 int rating = SkirmishForceEstimate.Rating(entry.Unit);
-                var comparison = rating == 0 ? null : priced.Where(unit => catalog.Aircraft.Contains(unit) == entry.Aircraft &&
+                var comparison = rating == 0 ? null : priced.Where(unit => aircraft.Contains(unit) == entry.Aircraft &&
                         (entry.Aircraft || Classify(unit) == Classify(entry.Unit)))
                     .OrderBy(unit => Math.Abs(SkirmishForceEstimate.Rating(unit) - rating))
                     .ThenBy(unit => unit.Id, StringComparer.Ordinal).FirstOrDefault();

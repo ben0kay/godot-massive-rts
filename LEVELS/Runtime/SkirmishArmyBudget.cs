@@ -49,11 +49,12 @@ internal sealed class SkirmishArmyBudget
         var catalog = EntityCreditPricing.LoadUnits();
         var allowed = allowedOverride ?? rules.AllowedBlueUnitIds ?? Array.Empty<string>();
         offers = new();
-        foreach (var unit in catalog.Definitions.Concat(catalog.Aircraft))
+        var aircraft = catalog.ReadRoster().Air;
+        foreach (var unit in catalog.ReadRoster().All.Select(entry => entry.Definition))
         {
             if (unit == null || (allowed.Length > 0 && !allowed.Contains(unit.Id))) continue;
             string unavailable = null;
-            if (catalog.Aircraft.Contains(unit))
+            if (aircraft.Contains(unit))
                 unavailable = "Aircraft deployment unavailable";
             else if (!Purchasable.Contains(unit.Id))
                 unavailable = "Unavailable for purchase";

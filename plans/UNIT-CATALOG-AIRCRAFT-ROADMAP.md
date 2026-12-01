@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Planned — no implementation authorized by the creation of this document alone.  
+**Status:** Catalogue implementation in progress.
 **Source review baseline:** main at `e3b4f38` (2026-12-01). Reinspect live code before each milestone.
 
 ## 1. Owner objective
@@ -38,7 +38,7 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 
 | Order | Milestone | Dependency | Status |
 |---|---|---|---|
-| 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Planned |
+| 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Source complete (implementation commit) |
 | 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Planned |
 | 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Planned |
 | 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Planned |
@@ -63,6 +63,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 5. Document the new registration workflow and transitional legacy handling. Remove old writable split fields only after caller and backwards-compatibility audit, not merely because the default resource is migrated.
 
 **Acceptance:** canonical roster contains exactly 24 unique deployable IDs at reviewed baseline, 22 ground / 2 air; old split catalogue resolves the same roster; duplicate/conflicting IDs fail clearly; existing maps and ground-only catalogues still compile; a new air definition enters the common roster without another UI array; existing ground IDs/indices unchanged. No gameplay permission changes.
+
+**Implementation record:** The authored roster keeps the 22 original ground IDs at their existing indices and adds `v_wing` and `heavy_bomber` to Definitions. Caller audit covered compilation, battle rating, arena/editor drafts, waves, placement/save, campaign, Conquest and skirmish. The default resource is the only tracked UnitCatalog resource. Legacy split input is normalized without modifying the source resources. Owner checks include reopening old maps and round-tripping Entity Editor saves. C# build passed after consolidating the pre-existing duplicate keyboard override while retaining both shortcuts.
 
 ## 02 — UNIT-CATALOG2: Common runtime identity and domain-specific stats
 

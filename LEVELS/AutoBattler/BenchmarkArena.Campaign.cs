@@ -87,7 +87,7 @@ public partial class BenchmarkArena
     internal void ConfigureEditorClashTest(CommandSandbox map, string campaignId, Action returnToEditor)
     {
         returnFromEditorClashTest = returnToEditor;
-        var roster = GD.Load<UnitCatalog>(UnitCatalogPath).Definitions
+        var roster = GD.Load<UnitCatalog>(UnitCatalogPath).ReadRoster().Ground
             .Where(unit => unit != null).ToDictionary(unit => unit.Id, _ => Config.MaxSoldiers);
         ConfigureCampaignBattle(map, new AutoBattlerCampaignState { OwnedUnits = roster }, campaignId);
     }

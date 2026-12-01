@@ -22,12 +22,13 @@ internal static class BattleRatingCalculator
     {
         var catalog = ResourceLoader.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres",
             cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-        var definitions = catalog.Definitions.Where(definition => definition != null && definition.Id != unit.Id);
-        var runtime = new RuntimeUnitCatalog(definitions.Append(unit), 1f);
+        var roster = catalog.ReadRoster();
+        if (!roster.All.Any(entry => entry.Id == unit.Id))
+            throw new InvalidOperationException("Choose a unit registered in the default catalogue.");
+        var definitions = roster.Ground.Select(definition => definition.Id == unit.Id ? unit : definition);
+        var runtime = new RuntimeUnitCatalog(definitions, 1f);
         if (runtime.TryResolve(unit.Id, out byte id))
             return Ground(unit, runtime, id, adjustment);
-        if (!catalog.Aircraft.Any(aircraft => aircraft?.Id == unit.Id))
-            throw new InvalidOperationException("Choose a unit registered in the default catalogue.");
         return Aircraft(unit, runtime, adjustment);
     }
 

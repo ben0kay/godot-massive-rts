@@ -191,7 +191,7 @@ public partial class BenchmarkArena
         if (generatedMixedRoster && mode == BenchmarkMode.Ranged)
         {
             var flights = new List<AirSquadron.Flight>();
-            var roster = GD.Load<UnitCatalog>(UnitCatalogPath).Aircraft;
+            var roster = GD.Load<UnitCatalog>(UnitCatalogPath).ReadRoster().Air;
             foreach (var unit in roster)
             {
                 if (unit == null) continue;
