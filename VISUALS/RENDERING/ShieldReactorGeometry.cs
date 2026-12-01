@@ -8,9 +8,9 @@ internal static class ShieldReactorGeometry
     // UV.x = 32 + circumferential coordinate; UV.y = normalized height.
     // This range is reserved for reactors, outside all existing armor/motion tags.
     // Dimensions X/Z are radii, Y is total height. No new mesh or instance state.
-    internal static void Append(SurfaceTool surface, Vector3 center, Vector3 dimensions, Color mask)
+    internal static void Append(SurfaceTool surface, Vector3 center, Vector3 dimensions, Color mask, int sides = 12)
     {
-        const int sides = 12;
+        sides = Mathf.Clamp(sides, 3, 12);
         Vector3 Point(int i, float v, float radius)
         {
             float angle = i * Mathf.Tau / sides;

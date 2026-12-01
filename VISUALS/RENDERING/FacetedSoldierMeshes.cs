@@ -709,7 +709,7 @@ public static class FacetedSoldierMeshes
         surface.SetMaterial(material);
         const float diagonal = .70710678f;
         bool square = type.Id == RuntimeUnitCatalog.SquareId || type.Id == RuntimeUnitCatalog.InterceptorId;
-        float x = type.Outline.RadiusX * (square ? diagonal : 1f);
+        float x = type.Outline.RadiusX * (square ? diagonal : type.Id == RuntimeUnitCatalog.ObliteratorId ? .82f : 1f);
         float z = type.Outline.RadiusZ * (square ? diagonal : 1f);
         float h = type.Height;
 
@@ -933,6 +933,81 @@ public static class FacetedSoldierMeshes
                 if (!minimal)
                     Block(0f, 1.68f, .43f, .20f, .16f, .20f, Trim(1f));
                 Block(.55f, -.17f, -.19f, .29f, .31f, .48f, Steel(.96f));
+                break;
+
+            case RuntimeUnitCatalog.PrismLanceId:
+                // Metal-first elongated six-sided hull and two moving rails.
+                // Keep the emitter's exact -0.92*z / +0.35*h muzzle.
+                if (!minimal)
+                    Piece(6, .76f, .83f, -.13f, 0f, .04f, .36f, type.Outline.Rotation, Steel(.95f));
+                Piece(6, .92f, .89f, minimal ? -.015f : .10f, 0f, .04f,
+                    minimal ? .59f : .36f, type.Outline.Rotation, Steel(.98f));
+                Piece(6, .48f, .41f, .35f, 0f, .26f, .28f, type.Outline.Rotation, Paint(.99f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float px = side * .43f;
+                    if (!minimal)
+                        Block(px, .16f, .07f, .34f, .22f, .92f, Steel(.96f));
+                    Block(px, .34f, -.14f, .22f, .24f, 1.18f, Steel(.97f), swing: true);
+                    // Keep the luminous strips on both tiers: they move with the rails.
+                    Block(px, .47f, -.16f, .095f, .045f, 1.06f, Trim(.98f), swing: true);
+                    for (int end = -1; end <= 1; end += 2)
+                        Block(side * .48f, -.36f, end * .32f, .33f, .28f, .34f, Steel(.94f), foot: true);
+                }
+                Block(0f, .35f, -.66f, .35f, .28f, .44f, Steel(.98f));
+                Block(0f, .35f, -.90f, .23f, .18f, .04f, Trim(1f));
+                break;
+
+            case RuntimeUnitCatalog.ObliteratorId:
+                // Keep the canonical narrower visual X, upright pentagonal
+                // chest, two feet, spine pack and central thrusting dagger.
+                if (!minimal)
+                    Piece(5, .60f, .39f, -.13f, 0f, .08f, .26f, type.Outline.Rotation, Steel(.96f));
+                Piece(5, .85f, .59f, minimal ? .03f : .10f, 0f, .03f,
+                    minimal ? .58f : .44f, type.Outline.Rotation, Paint(.94f));
+                Piece(5, .29f, .23f, .38f, 0f, .03f, .24f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Piece(5, .27f, .22f, .17f, side * .49f, .06f, .32f,
+                            type.Outline.Rotation, Paint(.96f));
+                    Block(side * .29f, -.29f, .055f, .36f, .42f, .36f, Steel(.95f), foot: true);
+                }
+                Block(0f, .09f, .46f, .34f, .37f, .25f, Steel(.94f));
+                Block(0f, .12f, -.23f, .34f, .24f, .42f, Steel(1f));
+                Block(0f, .12f, -.39f, .20f, .16f, .52f, Paint(.98f), swing: true);
+                Piece(5, .15f, .34f, .12f, 0f, -.56f, .23f, -Mathf.Pi * .5f, Trim(1f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.MobileGeneratorId:
+                // Hexagonal carrier, four separate drive pods, four radial
+                // emitter pylons and the shared animated central reactor.
+                // Preserve the original core bounds and surrounding clear gap.
+                Piece(6, .77f, .77f, -.19f, 0f, 0f, .38f, type.Outline.Rotation, Steel(.72f));
+                Piece(6, .92f, .92f, minimal ? .13f : .08f, 0f, 0f,
+                    minimal ? .47f : .37f, type.Outline.Rotation, Paint(.92f));
+                if (!minimal)
+                    Piece(6, .75f, .75f, .29f, 0f, 0f, .16f, type.Outline.Rotation, Steel(.98f));
+                Piece(6, .49f, .49f, .46f, 0f, 0f, .24f, type.Outline.Rotation, Steel(.85f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int end = -1; end <= 1; end += 2)
+                        Block(side * .50f, -.30f, end * .38f, .33f, .40f, .35f, Steel(.55f));
+                    // Keep the four distinct pylons, not a closed cage.
+                    Block(side * .46f, minimal ? .58f : .52f, 0f, .19f,
+                        minimal ? .52f : .40f, .25f, Steel(.94f));
+                    Block(0f, minimal ? .58f : .52f, side * .46f, .25f,
+                        minimal ? .52f : .40f, .19f, Steel(.94f));
+                    if (!minimal)
+                    {
+                        Block(side * .46f, .76f, 0f, .22f, .13f, .24f, Paint(.98f));
+                        Block(0f, .76f, side * .46f, .24f, .13f, .22f, Paint(.98f));
+                    }
+                }
+                // Reactor UV range is distinct from ordinary armor and motion tags.
+                // Emit it last as on LOD0; keep the animated shader contract.
+                ShieldReactorGeometry.Append(surface, Vector3.Up * (h * .76f),
+                    new Vector3(x * .29f, h * .52f, z * .29f), Colors.White, minimal ? 6 : 8);
                 break;
 
             default:

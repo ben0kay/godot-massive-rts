@@ -36,7 +36,10 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.ChevronId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
         [RuntimeUnitCatalog.DreadnaughtId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod),
         [RuntimeUnitCatalog.SiegeRamId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod),
-        [RuntimeUnitCatalog.TwinRocketLauncherId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod)
+        [RuntimeUnitCatalog.TwinRocketLauncherId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod),
+        [RuntimeUnitCatalog.PrismLanceId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.ObliteratorId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.MobileGeneratorId] = new(FacetedSoldierMeshes.CreateInfantryLod)
     };
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)
