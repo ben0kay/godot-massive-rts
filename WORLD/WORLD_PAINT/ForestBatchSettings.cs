@@ -14,8 +14,13 @@ public partial class ForestBatchSettings : Resource
 
     [Export(PropertyHint.Range, "0,3,0.1")] public float MaxTreeLeanDegrees { get; set; } = 3f;
 
+    [Export] public bool EnableProceduralTreeDistribution { get; set; } = true;
+
     private static ForestBatchSettings settings;
-    internal static float TreeLeanDegrees => Mathf.Clamp((settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new()).MaxTreeLeanDegrees, 0f, 3f);
+    private static ForestBatchSettings Config =>
+        settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new();
+    internal static bool ProceduralTreeDistributionEnabled => Config.EnableProceduralTreeDistribution;
+    internal static float TreeLeanDegrees => Mathf.Clamp(Config.MaxTreeLeanDegrees, 0f, 3f);
     internal static ForestBatchStrategy Current { get; set; }
 
     internal static string Label(ForestBatchStrategy strategy) => strategy switch
@@ -41,7 +46,7 @@ public partial class ForestBatchSettings : Resource
                 _ => 0
             };
 
-        settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new();
+        var settings = Config;
         int mapWide = System.Math.Max(0, settings.MapWideTreeLimit);
         int large = System.Math.Max(mapWide, settings.LargeChunkTreeLimit);
         int medium = System.Math.Max(large, settings.MediumChunkTreeLimit);

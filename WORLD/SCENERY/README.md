@@ -71,3 +71,9 @@ shared moonlight include. Grass blades and woodland fern leaflets are folded;
 low shrubs and small stones use irregular faceted hulls. Existing meshes remain
 cached, each has one material surface, and existing layer budgets and LOD
 visibility are unchanged. No snow variants or gameplay changes are included.
+
+## Procedural tree distribution
+
+Oak uses the optional [species spacing profile](SCENERY_AUTHORING.md#species-specific-procedural-tree-spacing).
+Generated maps save the visual trunk layout per cell. Forest coverage,
+including dense cells, continues to control gameplay and the forest floor.

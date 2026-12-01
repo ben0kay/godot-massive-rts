@@ -68,3 +68,10 @@ Cliff rock keeps its clamped directional gain, baked floor and compatibility
 moonlight while natural finish visuals are being reviewed. Painted water
 shares the half-vector lobe with slate but retains its own facing weight,
 ripple normals, sky/shore exposure and darkness-scaled highlight.
+
+**Procedural tree spacing:** Preview reports regular and dense area from the
+forest cell sets and visual tree counts separately by woodland family.
+Species-aware placement runs after woodland assignment, and Generate, Test
+Clash and save/reopen use the same stored trunk positions. See the
+[scenery authoring guide](../SCENERY/SCENERY_AUTHORING.md#species-specific-procedural-tree-spacing)
+for defaults, compatibility and the generation toggle.

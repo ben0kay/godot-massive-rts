@@ -754,6 +754,11 @@ public partial class LevelEditor
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";
+                int visualRegular = result.VisualTrees.Sum(species => species.Regular);
+                int visualDense = result.VisualTrees.Sum(species => species.Dense);
+                message.Text += $"\nVisual trees {visualRegular + visualDense:N0} · {visualRegular:N0} regular · {visualDense:N0} dense";
+                foreach (var species in result.VisualTrees)
+                    message.Text += $"\n{species.Name} woodland trees · {species.Regular:N0} regular · {species.Dense:N0} dense";
                 if (settings.HabitatInfluence > 0f)
                     message.Text += $"\nHabitat influence {settings.HabitatInfluence:P0} · decorative layers";
                 if (settings.HabitatInfluence > 0f || settings.HabitatView != HabitatPreview.None)

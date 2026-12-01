@@ -15,7 +15,6 @@ internal sealed class ForestCover
     private const float PineCanopyEdgeMargin = 0.20f;
     private float canopyEdgeMargin;
     private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint, float Ground, Vector2I Cell, int Variant);
-    private const int TreesPerDenseCell = 4;
     private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
     private readonly List<Tree> treeInstances = new();
     private HashSet<Vector2I> dense = new();
@@ -28,7 +27,7 @@ internal sealed class ForestCover
     private const int FloorChunkSize = 16;
     private Dictionary<Vector2I, (HashSet<Vector2I> Cells, MeshInstance3D View)> floorChunks;
     private HashSet<Vector2I> dirtyFloorChunks;
-    internal bool HasRegular => trees.Count > dense.Count;
+    internal bool HasRegular => (activeCells?.Count ?? 0) > dense.Count;
     internal bool HasDense => dense.Count != 0;
 
     internal bool IsDense(Vector3 point) => HasDense && dense.Contains(Cell(point));
@@ -169,7 +168,7 @@ internal sealed class ForestCover
         (chunkSize == 0 ? "map-wide" : $"{chunkSize}×{chunkSize}") +
         $" · {batches.Count:N0} groups · {batches.Count * 3:N0} allocated tree batches\n" +
         $"Trees · {treeInstances.Count:N0} generated · {liveTrees:N0} live · " +
-        $"{trees.Count - dense.Count:N0} regular cells · {dense.Count:N0} dense cells · {rebuildMilliseconds:F2} ms rebuild\n";
+        $"{(activeCells?.Count ?? 0) - dense.Count:N0} regular cells · {dense.Count:N0} dense cells · {rebuildMilliseconds:F2} ms rebuild\n";
     private readonly MeshInstance3D groundCover;
     private float timeUntilRefresh;
     private static readonly Color LeafGreen = new("#9cb85e"), LeafGold = new("#d2bd69");
@@ -259,11 +258,52 @@ internal sealed class ForestCover
         faded.Clear();
         nearby.Clear();
         timeUntilRefresh = 0f;
-        int treeCount = cells.Count + dense.Count * (TreesPerDenseCell - 1);
-        liveTrees = treeCount;
+        var placements = new List<(Vector2I Cell, Vector2 Center, uint Seed, int Variant)>();
+        Vector2I min = new(int.MaxValue, int.MaxValue), max = new(int.MinValue, int.MinValue);
+        float customSpill = 0f;
+        foreach (var cell in cells)
+        {
+            min = new Vector2I(System.Math.Min(min.X, cell.X), System.Math.Min(min.Y, cell.Y));
+            max = new Vector2I(System.Math.Max(max.X, cell.X), System.Math.Max(max.Y, cell.Y));
+            bool clustered = dense.Contains(cell);
+            int startIndex = placements.Count;
+            int limit = ForestTreePlacement.LegacyCount(clustered);
+            if (data != null && data.TryGeneratedTrees(cell, out var generated))
+            {
+                for (int i = 0; i < generated.Length && i < limit; i++)
+                {
+                    var pose = generated[i];
+                    Vector2 local = new(pose.X, pose.Y);
+                    if (!local.IsFinite() || local.X < 0f || local.Y < 0f ||
+                        local.X >= WorldPaint.CellSize || local.Y >= WorldPaint.CellSize ||
+                        !float.IsFinite(pose.Z) || pose.Z < 0f || pose.Z > 0xffffff) continue;
+                    uint seed = (uint)pose.Z;
+                    int variant = Variant(cell, seed);
+                    placements.Add((cell, (Vector2)cell * WorldPaint.CellSize + local, seed, variant));
+                    float half = WorldPaint.CellSize * .5f;
+                    float edge = half - Mathf.Max(Mathf.Abs(local.X - half), Mathf.Abs(local.Y - half));
+                    var visual = SceneryCatalog.Appearance(variant);
+                    customSpill = Mathf.Max(customSpill, visual.CrownRadius * visual.MaximumWidth - edge);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < limit; i++)
+                {
+                    uint seed = ForestTreePlacement.LegacySeed(cell, i);
+                    placements.Add((cell, ForestTreePlacement.LegacyCenter(cell, clustered, i, seed), seed, Variant(cell, seed)));
+                }
+            }
+            int count = placements.Count - startIndex;
+            if (count > 0) trees.Add(cell, (startIndex, count));
+        }
+
+        visibilityBounds = cells.Count == 0 ? default : new Rect2I(min - Vector2I.One, max - min + Vector2I.One * 3);
+        liveTrees = placements.Count;
         strategy = ForestBatchSettings.Current;
-        chunkSize = ForestBatchSettings.ChunkSize(strategy, treeCount);
-        CountBatches(cells);
+        chunkSize = ForestBatchSettings.ChunkSize(strategy, liveTrees);
+        foreach (var tree in placements) CountBatch(Key(tree.Cell, tree.Variant), 1);
+        CollapseSingleBatch();
         canopyEdgeMargin = PineCanopyEdgeMargin;
         foreach (var key in batches.Keys)
         {
@@ -272,55 +312,27 @@ internal sealed class ForestCover
             float spill = visual.CrownRadius * visual.MaximumWidth - cellHalf + WorldPaint.CellSize * .15f;
             canopyEdgeMargin = Mathf.Clamp(Mathf.Max(canopyEdgeMargin, spill), PineCanopyEdgeMargin, cellHalf);
         }
+        canopyEdgeMargin = Mathf.Clamp(Mathf.Max(canopyEdgeMargin, customSpill), 0f, WorldPaint.CellSize);
         CreateBatches();
-        if (ForestBatchSettings.ChunkSize(ForestBatchStrategy.Automatic, treeCount) > 0)
+        // Floor chunking stays tied to coverage, including visually empty forest cells.
+        int legacyPopulation = cells.Count + dense.Count * (ForestTreePlacement.LegacyCount(true) - 1);
+        if (ForestBatchSettings.ChunkSize(ForestBatchStrategy.Automatic, legacyPopulation) > 0)
             PrepareCrushableFloor();
         else
             groundCover.Mesh = ForestFloor.Build(cells, surface);
-        if (treeCount == 0)
-        {
-            visibilityBounds = default;
-            FinishRebuild(start);
-            return;
-        }
-        float cellSize = WorldPaint.CellSize;
+
         float Ground(Vector2 point) => surface?.At(point.X, point.Y) ?? 0f;
         Vector3 OnGround(Vector2 point) => new(point.X, Ground(point) + 0.06f, point.Y);
-        Vector2I min = new(int.MaxValue, int.MaxValue), max = new(int.MinValue, int.MinValue);
-        int index = 0;
-        foreach (var cell in cells)
-        {
-            min = new Vector2I(System.Math.Min(min.X, cell.X), System.Math.Min(min.Y, cell.Y));
-            max = new Vector2I(System.Math.Max(max.X, cell.X), System.Math.Max(max.Y, cell.Y));
-            uint seed = CellSeed(cell);
-            bool clustered = dense.Contains(cell);
-            int count = clustered ? TreesPerDenseCell : 1;
-            trees.Add(cell, (index, count));
-            for (int i = 0; i < count; i++)
-            {
-                Vector2 corner = new((i & 1) == 0 ? -.23f : .23f, (i & 2) == 0 ? -.23f : .23f);
-                treeInstances.Add(AddTree(cell, unchecked(seed + (uint)i * 0xA511E9B3u), clustered, corner));
-            }
-        }
-        visibilityBounds = new Rect2I(min - Vector2I.One, max - min + Vector2I.One * 3);
+        foreach (var tree in placements)
+            treeInstances.Add(AddTree(tree.Cell, tree.Center, tree.Seed, tree.Variant));
         FinishRebuild(start);
 
-        Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
+        Tree AddTree(Vector2I cell, Vector2 center, uint seed, int variant)
         {
-            Vector2 low = (Vector2)cell * cellSize;
-            // Jitter only the tree visuals, not the forest cell or its gameplay effects.
-            // Stable per-cell hashing keeps trees in the same place after save/reload.
-            uint jitter = TreeAppearance.JitterSeed(seed);
-            Vector2 offset = new((jitter & 0xFFFFu) / 65535f * 2f - 1f,
-                (jitter >> 16) / 65535f * 2f - 1f);
-            Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (clustered ? corner + offset * .025f : offset * .15f) * cellSize;
-            // Vary the silhouette independently of the position hash; the larger visual
-            // crown radius never changes the authoritative painted forest footprint.
-            uint shape = TreeAppearance.ShapeSeed(jitter);
+            uint shape = TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(seed));
             float yaw = (shape & 255u) / 255f * Mathf.Tau;
-            int variant = Variant(cell, seed);
             var definition = SceneryCatalog.Tree(variant);
-            var dimensions = SceneryCatalog.Appearance(variant).Sample(seed, shape, clustered);
+            var dimensions = SceneryCatalog.Appearance(variant).Sample(seed, shape, dense.Contains(cell));
             var crownBasis = new Basis(Vector3.Up, yaw) * Basis.Identity.Scaled(dimensions.CrownScale);
             Color crownTint = definition.Palette.Sample(seed, shape, seasonalFoliage);
             float radius = dimensions.Radius;
@@ -352,7 +364,7 @@ internal sealed class ForestCover
             trunks.SetInstanceColor(local, Colors.White);
             crowns.SetInstanceColor(local, crownTint);
             crowns.SetInstanceCustomData(local, new Color(0, 0, 0, 0));
-            return new Tree(index++, center, radius * radius, crownTint, ground, cell, variant);
+            return new Tree(treeInstances.Count, center, radius * radius, crownTint, ground, cell, variant);
         }
     }
 
@@ -386,12 +398,12 @@ internal sealed class ForestCover
         groundCover.Mesh = null;
     }
 
-    internal bool IntersectsTreeBounds(Vector2I min, Vector2I max) =>
+    internal bool IntersectsForestBounds(Vector2I min, Vector2I max) =>
         min.X < visibilityBounds.End.X && max.X >= visibilityBounds.Position.X &&
         min.Y < visibilityBounds.End.Y && max.Y >= visibilityBounds.Position.Y;
 
     internal bool TryCrushableCell(Vector2I cell, bool regularEligible, bool denseEligible) =>
-        trees.TryGetValue(cell, out var cluster) && (cluster.Count == 1 ? regularEligible : denseEligible);
+        activeCells.Contains(cell) && (dense.Contains(cell) ? denseEligible : regularEligible);
 
     internal ObstacleRectangle[] CompileDenseMovement(float crushTier)
     {
@@ -410,8 +422,9 @@ internal sealed class ForestCover
     internal bool ClearCell(Vector2I cell, Vector3 axis, float duration, float now, int limit,
         List<FallingTree> falling)
     {
-        if (!trees.Remove(cell, out var cluster)) return false;
-        activeCells.Remove(cell);
+        if (!activeCells.Remove(cell)) return false;
+        bool wasDense = dense.Remove(cell);
+        trees.Remove(cell, out var cluster);
         liveTrees -= cluster.Count;
         var key = FloorChunk(cell);
         floorChunks[key].Cells.Remove(cell);
@@ -421,8 +434,6 @@ internal sealed class ForestCover
             var adjacent = FloorChunk(cell + neighbor);
             if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
         }
-        bool wasDense = cluster.Count > 1;
-        if (wasDense) dense.Remove(cell);
         for (int i = 0; i < cluster.Count; i++)
         {
             int index = cluster.Start + i;
@@ -603,18 +614,6 @@ internal sealed class ForestCover
         Mathf.FloorToInt(cell.X * WorldPaint.CellSize / chunkSize),
         Mathf.FloorToInt(cell.Y * WorldPaint.CellSize / chunkSize), variant);
 
-    private void CountBatches(HashSet<Vector2I> cells)
-    {
-        foreach (var cell in cells)
-        {
-            uint seed = CellSeed(cell);
-            int count = dense.Contains(cell) ? TreesPerDenseCell : 1;
-            for (int i = 0; i < count; i++)
-                CountBatch(Key(cell, Variant(cell, unchecked(seed + (uint)i * 0xA511E9B3u))), 1);
-        }
-        CollapseSingleBatch();
-    }
-
     private void CollapseSingleBatch()
     {
         if (batches.Count == 0 || chunkSize == 0) return;
@@ -743,7 +742,7 @@ internal sealed class ForestCover
         return view;
     }
 
-    internal bool Contains(Vector3 position) => trees.ContainsKey(Cell(position));
+    internal bool Contains(Vector3 position) => activeCells?.Contains(Cell(position)) == true;
 
     private static Vector2I Cell(Vector3 position) => new(Mathf.FloorToInt(position.X / WorldPaint.CellSize),
         Mathf.FloorToInt(position.Z / WorldPaint.CellSize));
@@ -866,11 +865,14 @@ internal sealed class ForestCover
             // Fade larger crowns that overhang adjacent paint cells, without changing
             // gameplay membership or triggering heavy-unit sway outside the current cell.
             Vector2 local = point - (Vector2)cell * WorldPaint.CellSize;
-            int dx = local.X < canopyEdgeMargin ? -1 : local.X > WorldPaint.CellSize - canopyEdgeMargin ? 1 : 0;
-            int dz = local.Y < canopyEdgeMargin ? -1 : local.Y > WorldPaint.CellSize - canopyEdgeMargin ? 1 : 0;
-            if (dx != 0) SampleCell(cell + new Vector2I(dx, 0), Vector2.Zero, point);
-            if (dz != 0) SampleCell(cell + new Vector2I(0, dz), Vector2.Zero, point);
-            if (dx != 0 && dz != 0) SampleCell(cell + new Vector2I(dx, dz), Vector2.Zero, point);
+            int left = local.X < canopyEdgeMargin ? -1 : 0;
+            int right = local.X > WorldPaint.CellSize - canopyEdgeMargin ? 1 : 0;
+            int top = local.Y < canopyEdgeMargin ? -1 : 0;
+            int bottom = local.Y > WorldPaint.CellSize - canopyEdgeMargin ? 1 : 0;
+            if (left == 0 && right == 0 && top == 0 && bottom == 0) continue;
+            for (int z = top; z <= bottom; z++)
+            for (int x = left; x <= right; x++)
+                if (x != 0 || z != 0) SampleCell(cell + new Vector2I(x, z), Vector2.Zero, point);
         }
         void SampleCell(Vector2I cell, Vector2 direction, Vector2 point)
         {

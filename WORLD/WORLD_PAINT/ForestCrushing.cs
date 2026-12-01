@@ -67,7 +67,7 @@ internal sealed class ForestCrushing
         Vector2 high = (from.Max(to) + padding) / WorldPaint.CellSize;
         var min = new Vector2I(Mathf.FloorToInt(low.X), Mathf.FloorToInt(low.Y));
         var max = new Vector2I(Mathf.FloorToInt(high.X), Mathf.FloorToInt(high.Y));
-        if (!forest.IntersectsTreeBounds(min, max)) return;
+        if (!forest.IntersectsForestBounds(min, max)) return;
         Vector3 axis = default;
         float duration = 0f;
         for (int z = min.Y; z <= max.Y; z++)

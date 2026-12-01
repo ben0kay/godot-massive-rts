@@ -4,6 +4,9 @@ using Godot;
 
 namespace MassiveRts;
 
+internal sealed record TreeDistribution(bool Enabled = true, float RegularDensity = 1f, float DenseDensity = 1f,
+    float RegularMinimumSpacing = 2f, float DenseMinimumSpacing = 1f, float PositionVariation = .8f);
+
 internal sealed record TreeAppearance(
     float WidthScale = 1.11f, float HeightScale = 1.5f,
     float BaseHeight = .96f, float HeightVariation = .48f,
@@ -12,7 +15,7 @@ internal sealed record TreeAppearance(
     float CrownHeightScale = 1f, float TrunkWidthScale = 1f,
     float TrunkHeightScale = 1f, float TrunkCenter = .5f,
     Func<int, Mesh> TrunkProvider = null, float BoundsRadius = 4f,
-    FoliagePalette Palette = null, string SnowVariant = null)
+    FoliagePalette Palette = null, string SnowVariant = null, TreeDistribution Distribution = null)
 {
     internal static readonly TreeAppearance Woodland = new();
     internal float MaximumWidth => (BaseWidth + WidthVariation) * WidthScale;

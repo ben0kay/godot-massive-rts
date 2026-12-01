@@ -56,6 +56,22 @@ public partial class WorldPaintData : Resource
         set { generatedForestFamilies = value ?? new(); EmitChanged(); }
     }
 
+    // A present, empty array represents custom spacing with no trunks in this cell.
+    // XY is the local XZ offset in world units; Z stores an exact 24-bit appearance seed.
+    private Godot.Collections.Dictionary<Vector2I, Vector3[]> generatedForestTrees = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, Vector3[]> GeneratedForestTrees
+    {
+        get => generatedForestTrees;
+        set { generatedForestTrees = value ?? new(); EmitChanged(); }
+    }
+
+    internal bool TryGeneratedTrees(Vector2I cell, out Vector3[] placements)
+    {
+        placements = null;
+        return !forestFamilies.ContainsKey(cell) && generatedForestTrees.TryGetValue(cell, out placements)
+            && placements != null;
+    }
+
     internal (string Family, bool Painted) ForestFamilyAt(Vector2I cell)
     {
         if (forestFamilies.TryGetValue(cell, out string manual))

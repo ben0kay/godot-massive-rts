@@ -170,3 +170,37 @@ The default cap is 384 logs, with a maximum of 1,024. EnableFallenWood defaults
 on and affects rendering. The generator defaults to zero coverage, and its
 optional habitat weighting favours woodland interiors and edges. Logs are
 decorative props independent of live tree destruction.
+
+## Species-specific procedural tree spacing
+
+Set the optional `TreeAppearance.Distribution` in the species entry in
+`SceneryCatalog`. The typed `TreeDistribution` profile has an enable flag,
+regular and dense density multipliers, minimum trunk distances in world
+units, and a position variation factor from 0 (cell centre) to 1 (nearly
+the entire cell). Species without an enabled profile, old maps and manually
+painted cells use the legacy deterministic one-tree regular and four-tree
+dense layouts.
+
+Density sets a target per connected patch of the same species and forest
+class, relative to the respective legacy population. A nonzero target keeps
+at least one candidate for a small patch. Trunk clearance and seeded bounded
+sampling can reduce the realized count. Legacy trunks stay fixed at mixed
+woodland boundaries. Dense patches sample first and neighboring custom trees
+respect the larger of their two spacing distances. Oak starts at 50% regular
+and 40% dense density, with distances of 2.55 and 1.45 world units. These are
+initial visual settings based on the existing oak crown width.
+
+`EnableProceduralTreeDistribution` in
+`WORLD/WORLD_PAINT/ForestBatchSettings.tres` defaults on and applies to new
+generation after reopening the project. The generator saves accepted local
+trunk positions and appearance seeds in `WorldPaintData.GeneratedForestTrees`.
+An empty entry represents a custom cell with zero visual trees. Missing entries
+use the legacy layout. Saved positions stay fixed across review, editor and
+battle reloads and when generation defaults change. Painting, conversion or
+erasure clears a touched cell's generated layout. Undo restores that layout.
+
+Runtime forest presence, class, movement, targeting, sight, clearing,
+forest floor, habitat and minimap all follow the forest cell sets. A cell
+with zero trunks can still be cleared and refresh the forest floor and dense
+obstacles. Any actual trunks in that cell use the existing forest batches,
+LOD and fall handling.

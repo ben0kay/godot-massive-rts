@@ -34,6 +34,7 @@ internal static class ProceduralBattlefield
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
     {
         internal WoodlandRegions.SpeciesCount[] WoodlandSpecies { get; init; } = Array.Empty<WoodlandRegions.SpeciesCount>();
+        internal WoodlandTreeDistribution.SpeciesCount[] VisualTrees { get; init; } = Array.Empty<WoodlandTreeDistribution.SpeciesCount>();
         internal DecorativeScatter.Counts GroundVegetation { get; init; }
         internal DecorativeScatter.Counts Shrubs { get; init; }
         internal DecorativeScatter.Counts SmallStones { get; init; }
@@ -157,6 +158,9 @@ internal static class ProceduralBattlefield
 
         var woodlandSpecies = pool == null ? Array.Empty<WoodlandRegions.SpeciesCount>()
             : WoodlandRegions.Assign(paint, forest, settings.Seed, settings.Regions, pool, ClimateCatalog.DefaultForest(climate));
+
+        var visualTrees = WoodlandTreeDistribution.Generate(paint, rankedForest, denseForest, settings.Seed,
+            point => !Protected(point) && !OnCliff(point));
 
         // Keep the default relief and give the low end finer control over nearly flat maps.
         float relief = settings.Relief < 9f ? settings.Relief * settings.Relief / 9f : settings.Relief;
@@ -328,9 +332,10 @@ internal static class ProceduralBattlefield
                 if (forest.Contains(cell)) color = new Color("#78908a");
                 if (denseForest.Contains(cell)) color = new Color("#4c6867");
             }
-            if (forest.Contains(cell))
+            bool customTrees = paint.TryGeneratedTrees(cell, out var poses);
+            if (forest.Contains(cell) && (!customTrees || poses.Length > 0))
             {
-                uint treeSeed = ForestCover.CellSeed(cell);
+                uint treeSeed = customTrees ? (uint)poses[0].Z : ForestCover.CellSeed(cell);
                 int variant = ForestCover.ResolveVariant(paint, cell, treeSeed, deadFraction, snowFraction);
                 var definition = SceneryCatalog.Tree(variant);
                 if (definition.Tree?.Palette is { WoodlandTint: false } palette)
@@ -349,7 +354,7 @@ internal static class ProceduralBattlefield
             preview.SetPixel(x, z, color);
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
-            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
+            WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
         };
     }
