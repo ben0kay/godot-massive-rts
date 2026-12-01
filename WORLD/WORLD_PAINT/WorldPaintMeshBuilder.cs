@@ -16,7 +16,8 @@ internal static class WorldPaintMeshBuilder
         private readonly TerrainHeightField terrain;
         private readonly float height;
         private readonly Color tint;
-        private readonly Material rock, shadow;
+        private readonly ShaderMaterial rock;
+        private readonly Material shadow;
 
         internal RockLayout(HashSet<Vector2I> cells, TerrainHeightField terrain, float height, Color tint)
         {

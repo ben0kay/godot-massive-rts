@@ -1281,3 +1281,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — LIGHTING-SCENERY1: Bound broadleaf and decorative scenery to shared natural finishes. Preserved pine and snow compatibility, palettes and instance packing.
 - 2026-12-01 — LIGHTING-STRUCTURES1: Reused shared diffuse, ambient and satin calculations for tower and wall armor, preserving the existing coefficients, emission and LOD paths.
 - 2026-12-01 — LIGHTING-TERRAIN1: Slate follows the existing world-space light direction. Water and slate share the highlight lobe while preserving their finishes. Kept baked overlays and hybrid cliff compatibility.
+- 2026-12-01 — Fixed the rock material compile error by keeping its ShaderMaterial type at the Natural Stone finish binding.
