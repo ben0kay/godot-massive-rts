@@ -48,8 +48,9 @@ public partial class LevelEditor
         var dialog = NewLevelDialog("Procedural Level", out var content);
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         // Responsive target size, never a minimum inherited from the preview.
-        int dialogWidth = Mathf.Max(1, Mathf.Min(1660, (int)viewport.X - 48));
-        int dialogHeight = Mathf.Max(1, Mathf.Min(880, (int)viewport.Y - 92));
+        int dialogWidth = Mathf.Max(1, (int)viewport.X - 12);
+        int dialogHeight = Mathf.Max(1, (int)viewport.Y - 36);
+        bool randomizing = false;
         bool wide = dialogWidth >= 1120;
         dialog.Theme = ProceduralTheme();
         // Keep the compact local typography and native edit/menu styles. UI-FX1
@@ -82,6 +83,15 @@ public partial class LevelEditor
         subtitle.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
         subtitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
+        var masterPanel = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 5, 8, SciFiFrameStyle.Header);
+        var masterRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
+        masterRow.AddThemeConstantOverride("h_separation", 10);
+        masterRow.AddThemeConstantOverride("v_separation", 4);
+        masterPanel.AddChild(masterRow);
+        var masterTitle = Heading(masterRow, "MASTER SETTINGS", 13);
+        masterTitle.AddThemeColorOverride("font_color", ProceduralAccent);
+        masterTitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+
         // Tabs only change the visible settings page. Controls and the preview
         // candidate remain alive for the entire setup/review session.
         var tabRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
@@ -97,7 +107,7 @@ public partial class LevelEditor
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            SizeFlagsStretchRatio = wide ? 2.10f : 1.05f,
+            SizeFlagsStretchRatio = wide ? .75f : 1.05f,
             FollowFocus = true
         };
         body.AddChild(scroll);
@@ -215,16 +225,27 @@ public partial class LevelEditor
         preset.AddItem("Mountain Pass", (int)ProceduralBattlefield.Layout.MountainPass);
         preset.AddItem("Cliffs", (int)ProceduralBattlefield.Layout.Cliffs);
         layoutRow.AddChild(preset);
-        var seedRow = Field(general, "Seed");
+        var seedRow = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        masterRow.AddChild(seedRow);
+        Heading(seedRow, "Seed", 13).SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         var seed = new SpinBox { MinValue = int.MinValue, MaxValue = int.MaxValue, Step = 1, Value = 1,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            CustomMinimumSize = new Vector2(155, 0) };
         seedRow.AddChild(seed);
         var randomize = Button(seedRow, "↻", () => seed.Value = Random.Shared.Next());
         randomize.CustomMinimumSize = new Vector2(30, 0);
         randomize.TooltipText = "Randomize seed";
         SciFiUI.StyleButton(randomize, SciFiButtonStyle.Compact, config: cosmetics);
-        var size = CompactNumber(general, "Map size (W × D)", 256, ProceduralBattlefield.MinSize, ProceduralBattlefield.MaxSize, 4,
-            "Width and depth share the same value; maps are square.");
+        var sizeRow = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        masterRow.AddChild(sizeRow);
+        Heading(sizeRow, "Map size", 13).SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        var size = new SpinBox { MinValue = ProceduralBattlefield.MinSize, MaxValue = ProceduralBattlefield.MaxSize,
+            Step = 4, Value = 256, CustomMinimumSize = new Vector2(105, 0),
+            TooltipText = "Width and depth share the same value; maps are square." };
+        sizeRow.AddChild(size);
+        var trueRandom = new Button { Text = "TRUE RANDOM",
+            TooltipText = "Randomize seed and all generation sliders and numeric settings across tabs, keeping map size, climate and layout choices. Refreshes the preview." };
+        masterRow.AddChild(trueRandom);
+        SciFiUI.StyleButton(trueRandom, SciFiButtonStyle.Primary, config: cosmetics);
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
@@ -496,7 +517,7 @@ public partial class LevelEditor
         previewFrame.CustomMinimumSize = new Vector2(Mathf.Min(210, dialogWidth * .27f), 0);
         previewFrame.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         previewFrame.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        previewFrame.SizeFlagsStretchRatio = wide ? 1.05f : 1f;
+        previewFrame.SizeFlagsStretchRatio = wide ? 1.25f : 1f;
         var previewTitle = Heading(previewPanel, "TACTICAL MAP  /  PREVIEW", 15);
         previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var habitatView = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -515,30 +536,114 @@ public partial class LevelEditor
         habitatView.Select(0);
         previewPanel.AddChild(habitatView);
         SciFiUI.StyleButton(habitatView, SciFiButtonStyle.Compact, config: cosmetics);
-        var mapFrame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        previewPanel.AddChild(mapFrame);
+        var zoomBar = new HBoxContainer();
+        previewPanel.AddChild(zoomBar);
+        var zoomHint = Heading(zoomBar, "Wheel: zoom · drag: pan", 12);
+        zoomHint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var zoomLabel = Heading(zoomBar, "100%", 12);
+        var zoomOut = new Button { Text = "−", TooltipText = "Zoom out" };
+        var zoomIn = new Button { Text = "+", TooltipText = "Zoom in" };
+        var fit = new Button { Text = "FIT", TooltipText = "Fit the entire map in the preview" };
+        foreach (var control in new[] { zoomOut, zoomIn, fit })
+        {
+            zoomBar.AddChild(control);
+            SciFiUI.StyleButton(control, SciFiButtonStyle.Compact, config: cosmetics);
+        }
+
+        bool sideIntel = dialogWidth >= 1450;
+        BoxContainer previewBody = sideIntel ? new HBoxContainer() : new VBoxContainer();
+        previewBody.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        previewBody.AddThemeConstantOverride("separation", 8);
+        previewPanel.AddChild(previewBody);
+        var mapFrame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        previewBody.AddChild(mapFrame);
         StyleProceduralPanel(mapFrame, new Color("050f19"), ProceduralAccent.Darkened(.40f), 8, 6, SciFiFrameStyle.Preview);
-        // Ignore the texture's intrinsic size: fit a square preview into the
-        // remaining space instead of pushing the footer below the viewport.
+        // A clipped, event-driven canvas owns the map transform; the texture never
+        // contributes a minimum size or forces the surrounding dialog to grow.
+        var mapCanvas = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Stop,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        mapFrame.AddChild(mapCanvas);
         var image = new TextureRect
         {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        mapFrame.AddChild(image);
-        var infoTitle = Heading(previewPanel, "MAP INTELLIGENCE", 13);
+        mapCanvas.AddChild(image);
+        float mapZoom = 1f;
+        Vector2 mapOffset = Vector2.Zero;
+        bool draggingMap = false;
+        float FitSide() => Mathf.Min(mapCanvas.Size.X, mapCanvas.Size.Y);
+        void UpdateMapTransform()
+        {
+            float side = FitSide() * mapZoom;
+            if (side <= 0f) return;
+            var extent = new Vector2(Mathf.Max(0f, (side - mapCanvas.Size.X) * .5f),
+                Mathf.Max(0f, (side - mapCanvas.Size.Y) * .5f));
+            mapOffset = new Vector2(Mathf.Clamp(mapOffset.X, -extent.X, extent.X),
+                Mathf.Clamp(mapOffset.Y, -extent.Y, extent.Y));
+            image.Size = Vector2.One * side;
+            image.Position = (mapCanvas.Size - image.Size) * .5f + mapOffset;
+            zoomLabel.Text = $"{mapZoom * 100f:0}%";
+        }
+        void ZoomMap(float factor, Vector2 anchor)
+        {
+            float next = Mathf.Clamp(mapZoom * factor, 1f, 8f);
+            Vector2 relative = anchor - mapCanvas.Size * .5f;
+            mapOffset = relative - (relative - mapOffset) * (next / mapZoom);
+            mapZoom = next;
+            UpdateMapTransform();
+        }
+        mapCanvas.Resized += UpdateMapTransform;
+        zoomOut.Pressed += () => ZoomMap(1f / 1.25f, mapCanvas.Size * .5f);
+        zoomIn.Pressed += () => ZoomMap(1.25f, mapCanvas.Size * .5f);
+        fit.Pressed += () =>
+        {
+            mapZoom = 1f;
+            mapOffset = Vector2.Zero;
+            UpdateMapTransform();
+        };
+        mapCanvas.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton mouse)
+            {
+                if (mouse.Pressed && (mouse.ButtonIndex == MouseButton.WheelUp || mouse.ButtonIndex == MouseButton.WheelDown))
+                {
+                    ZoomMap(mouse.ButtonIndex == MouseButton.WheelUp ? 1.25f : 1f / 1.25f, mouse.Position);
+                    mapCanvas.AcceptEvent();
+                }
+                else if (mouse.ButtonIndex == MouseButton.Left || mouse.ButtonIndex == MouseButton.Middle)
+                {
+                    draggingMap = mouse.Pressed;
+                    mapCanvas.AcceptEvent();
+                }
+            }
+            else if (input is InputEventMouseMotion motion && draggingMap)
+            {
+                draggingMap = (motion.ButtonMask & (MouseButtonMask.Left | MouseButtonMask.Middle)) != 0;
+                if (draggingMap)
+                {
+                    mapOffset += motion.Relative;
+                    UpdateMapTransform();
+                    mapCanvas.AcceptEvent();
+                }
+            }
+        };
+        var intel = new VBoxContainer { SizeFlagsVertical = sideIntel ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill,
+            CustomMinimumSize = new Vector2(sideIntel ? 245 : 0, 0) };
+        previewBody.AddChild(intel);
+        var infoTitle = Heading(intel, "MAP INTELLIGENCE", 13);
         infoTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var statistics = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, Mathf.Clamp(dialogHeight * .23f, 75f, 190f)),
+            CustomMinimumSize = new Vector2(0, sideIntel ? 0 : Mathf.Clamp(dialogHeight * .12f, 65f, 110f)),
+            SizeFlagsVertical = sideIntel ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto
         };
-        previewPanel.AddChild(statistics);
+        intel.AddChild(statistics);
         var previewStats = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         statistics.AddChild(previewStats);
         var message = Heading(previewStats, "", 13);
@@ -687,6 +792,43 @@ public partial class LevelEditor
         // Wire preview invalidation only after its captured controls are initialized.
         foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
+        // Roll all generation sliders, including currently hidden climate/preset
+        // controls, once per click. Leave choices and map size under author control.
+        trueRandom.Pressed += () =>
+        {
+            var random = Random.Shared;
+            randomizing = true;
+            try
+            {
+                seed.Value = random.Next();
+                foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
+                    liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
+                    autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity,
+                    regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
+                    meander, cliffDensity })
+                    Roll(control);
+                foreach (var layer in scatterControls)
+                {
+                    Roll(layer.Coverage);
+                    Roll(layer.Clustering);
+                }
+                habitatEnabled.ButtonPressed = random.Next(2) == 1;
+                if (Regional() && SelectedPool().Length == 0)
+                {
+                    excludedSpecies.Clear();
+                    PopulateSpeciesPool();
+                }
+                RefreshCoreControls();
+                RefreshAppearanceControls();
+                void Roll(Godot.Range control)
+                {
+                    int steps = (int)Math.Floor((control.MaxValue - control.MinValue) / control.Step + 0.000001);
+                    control.Value = control.MinValue + random.Next(steps + 1) * control.Step;
+                }
+            }
+            finally { randomizing = false; }
+            RefreshPreview();
+        };
         PopulateSpecies();
         PopulateSpeciesPool();
         PopulatePlants();
@@ -696,6 +838,7 @@ public partial class LevelEditor
 
         void Invalidate()
         {
+            if (randomizing) return;
             candidate = null;
             generateButton.Disabled = true;
             RefreshHabitatLegend(HabitatPreview.None);
@@ -738,6 +881,7 @@ public partial class LevelEditor
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
+                UpdateMapTransform();
                 candidate = result;
                 RefreshWoodlandLegend(result.WoodlandSpecies);
                 RefreshHabitatLegend(settings.HabitatView);
