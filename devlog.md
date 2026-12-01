@@ -1319,3 +1319,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-LAYERS1: Added compatible natural pigment profiles, two optional organic terrain layers with coverage/size/blending/opacity/opacity variation, deterministic shared mask, generator preview and persisted composition. No added geometry or simulation work; source reviewed, Godot build/shader/visual validation pending.
 
 - 2026-12-01 — AIR-LOD2: Registered enhanced V-wing and Heavy Bomber reduced/minimal geometry using original airframe builder and shared cached bounds/triangle validation. Preserved canonical geometry, flight, wingtip/engine anchors and support actors; Entity Editor shares live aircraft material. Source review only; owner build/visual/FPS checks pending.
+
+- 2026-12-01 — TERRAIN-SURFACE1: Disabled inherited mottled soil/fine grain/gravel noise by default across the shared natural ground material, retaining organic composition masks, winter coverage, slope shading and an authoring-only legacy detail opt-in. Source reviewed; owner shader/visual validation pending.

@@ -8,6 +8,8 @@ uniform sampler2D gravel_noise : repeat_enable, filter_linear_mipmap_anisotropic
 uniform vec4 earth_color : source_color = vec4(0.37, 0.35, 0.33, 1.0);
 uniform vec4 shale_color : source_color = vec4(0.30, 0.32, 0.34, 1.0);
 uniform vec4 gravel_color : source_color = vec4(0.48, 0.49, 0.48, 1.0);
+// Legacy surface mottling is opt-in. Regional layer masks are independent.
+uniform bool surface_noise_enabled = false;
 uniform float patch_scale : hint_range(0.002, 0.08) = 0.014;
 uniform float patch_contrast : hint_range(0.0, 0.5) = 0.18;
 uniform float detail_scale : hint_range(0.02, 0.8) = 0.17;
@@ -60,16 +62,15 @@ global uniform vec3 battlefield_surface_light;
 
 void fragment() {
     vec2 p = ground_world.xz;
-    // Rotate and offset the second lookup to break recognizable repetition.
+    float broad = 0.5;
+    float medium = 0.5;
     vec2 rotated = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
-    float broad = texture(soil_noise, p * patch_scale).r;
-    float medium = texture(soil_noise, rotated * (patch_scale * 2.37) + vec2(0.31, 0.67)).r;
-    float fine = texture(soil_noise, p * detail_scale + vec2(0.73, 0.19)).r;
-    float footprint = length(fwidth(p));
-    float fine_fade = 1.0 - smoothstep(0.08, 0.48, footprint);
-
-    // Restrained, irregular bands of earth and cool shale rather than noisy or muddy blotches.
-    float tone = smoothstep(0.30, 0.70, broad * 0.64 + medium * 0.36);
+    // Winter still needs the existing coverage mask, not surface mottling.
+    if (surface_noise_enabled || snowy) {
+        broad = texture(soil_noise, p * patch_scale).r;
+        medium = texture(soil_noise, rotated * (patch_scale * 2.37) + vec2(0.31, 0.67)).r;
+    }
+    float tone = surface_noise_enabled ? smoothstep(0.30, 0.70, broad * 0.64 + medium * 0.36) : 0.5;
     vec3 earth = profile_override ? profile_earth.rgb : earth_color.rgb;
     vec3 shale = profile_override ? profile_shale.rgb : shale_color.rgb;
     vec3 gravel = profile_override ? profile_gravel.rgb : gravel_color.rgb;
@@ -82,28 +83,36 @@ void fragment() {
         gravel_density = mix(mix(gravel_density, layer1_gravel_amount, weights.x), layer2_gravel_amount, weights.y);
     }
     vec3 ground = mix(earth, shale, tone);
-    ground *= 1.0 + (medium - 0.5) * patch_contrast;
-    ground *= 1.0 + (fine - 0.5) * detail_strength * fine_fade;
+    float fine = 0.5;
+    float fine_fade = 0.0;
+    if (surface_noise_enabled) {
+        fine = texture(soil_noise, p * detail_scale + vec2(0.73, 0.19)).r;
+        float footprint = length(fwidth(p));
+        fine_fade = 1.0 - smoothstep(0.08, 0.48, footprint);
+        ground *= 1.0 + (medium - 0.5) * patch_contrast;
+        ground *= 1.0 + (fine - 0.5) * detail_strength * fine_fade;
 
-    // Jittered cellular distance texture gives discrete small stones without a lattice.
-    // A second offset lookup provides a directional highlight/rim, not a normal map or mesh.
-    vec2 gravel_uv = rotated * gravel_scale + vec2(0.17, 0.46);
-    float distance = texture(gravel_noise, gravel_uv).r;
-    float shifted = texture(gravel_noise, gravel_uv + vec2(-0.0017, 0.0013)).r;
-    float threshold = mix(0.08, 0.36, gravel_density);
-    float edge = max(fwidth(distance), 0.018);
-    float stone = (1.0 - smoothstep(threshold - edge, threshold + edge, distance))
-        * smoothstep(0.27, 0.57, medium) * fine_fade * step(0.001, gravel_density);
-    float rim = clamp((shifted - distance) * 1.5, -0.18, 0.18);
-    ground = mix(ground, gravel * (0.86 + fine * 0.21 + rim), stone * 0.85);
+        // Jittered cellular distance texture gives discrete small stones without a lattice.
+        // A second offset lookup provides a directional highlight/rim, not a normal map or mesh.
+        vec2 gravel_uv = rotated * gravel_scale + vec2(0.17, 0.46);
+        float distance = texture(gravel_noise, gravel_uv).r;
+        float shifted = texture(gravel_noise, gravel_uv + vec2(-0.0017, 0.0013)).r;
+        float threshold = mix(0.08, 0.36, gravel_density);
+        float edge = max(fwidth(distance), 0.018);
+        float stone = (1.0 - smoothstep(threshold - edge, threshold + edge, distance))
+            * smoothstep(0.27, 0.57, medium) * fine_fade * step(0.001, gravel_density);
+        float rim = clamp((shifted - distance) * 1.5, -0.18, 0.18);
+        ground = mix(ground, gravel * (0.86 + fine * 0.21 + rim), stone * 0.85);
+    }
 
-    // WINTER1: reuse the existing static noise samples for a broad snow mask.
+    // WINTER1: preserve the broad coverage mask; use clean pigments by default.
     if (snowy) {
         float snow_field = broad * 0.72 + medium * 0.28;
         float cutoff = mix(0.79, 0.21, snow_coverage);
         float cover = snow_coverage <= 0.0 ? 0.0 : (snow_coverage >= 1.0 ? 1.0 : smoothstep(cutoff - 0.035, cutoff + 0.035, snow_field));
-        vec3 substrate = soft_snow ? mix(vec3(0.39, 0.43, 0.47), vec3(0.53, 0.57, 0.61), medium) : ground * vec3(0.80, 0.89, 1.03);
-        vec3 snow = mix(vec3(0.69, 0.76, 0.82), vec3(0.91, 0.94, 0.96), smoothstep(0.17, 0.83, medium));
+        float snow_tone = surface_noise_enabled ? medium : 0.5;
+        vec3 substrate = soft_snow ? mix(vec3(0.39, 0.43, 0.47), vec3(0.53, 0.57, 0.61), snow_tone) : ground * vec3(0.80, 0.89, 1.03);
+        vec3 snow = mix(vec3(0.69, 0.76, 0.82), vec3(0.91, 0.94, 0.96), smoothstep(0.17, 0.83, snow_tone));
         snow *= 1.0 + (fine - 0.5) * 0.09 * fine_fade;
         ground = mix(substrate, snow, cover);
     }
