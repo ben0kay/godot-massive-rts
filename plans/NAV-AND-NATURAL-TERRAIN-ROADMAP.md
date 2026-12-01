@@ -45,6 +45,21 @@ Current baseline: Elevation 0–24 is relief amplitude, not maximum height. Belo
 
 Add a Natural Cliffs section to the Terrain tab. Proposed defaults: Automatic natural cliffs enabled for newly generated maps, Maximum traversable slope 40 degrees (range 15–75, step 5). Existing authored maps default disabled. Expose the same saved map-local settings in Map Settings for opt-in and editing. Include the threshold in True Random but leave the enable choice under author control. Persist the flag and angle using the existing level-owned terrain/settings resource. Use the enable flag as a master bypass, with an appropriate documented shared config override if needed by the navigation architecture. No per-frame processing when disabled.
 
+### Mandatory terrain generation order
+
+Natural cliff classification is a **post-height-generation pass**, not an input to the elevation noise or flatness algorithm.
+
+1. Resolve map size, seed, layout, elevation strength and the future ruggedness controls.
+2. Establish the accepted water/river geometry and protected fortress/bridge landing regions required by the height generator.
+3. Complete the existing Flatness coverage selection and its smooth transition envelope, along with all other terrain height shaping. Preserve the existing flatness semantics: it reserves an approximate share of flat ground, not a height clamp or guaranteed slope angle. Higher flatness may leave narrower raised regions and sharper transitions; it does not necessarily increase every slope.
+4. Finish sampling, quantization/near-zero handling and actual terrain surface compilation. Account for authored cliff/trench modifications and traversable bridge surfaces where applicable. Preserve their existing explicit blocker and crossing rules; do not double-classify authored obstacles or block legal deck/ramp access.
+5. Analyze the **final** natural terrain triangle gradients against Maximum traversable slope. Include steep faces created by the flatness mask's transition, river/fortress protection envelopes and all other final height operations. Compile only the resulting impassable regions into movement-only blockers. Do not change terrain heights, replace geometry with painted cliffs, or add artificial rock cover as part of classification.
+6. Use this final mask for placement eligibility and diagnostics, then finish scenery/habitat generation and validation as appropriate. The current generator places some scenery before elevation; SLOPE1 must ensure placement validation uses final blockers, and SLOPE2 can reorder dependent placement stages as needed without disturbing independent seeded streams. Build shared navigation only once final obstacle data is ready.
+
+"At the end" means after **every height-changing operation**, not after navigation or all scenery has already been finalized. A preview must classify the same final terrain that Generate/Review/Test Clash uses. Recompute on changes to elevation, flatness coverage, map size, seed, layout, river settings, future ruggedness, or slope threshold; invalidate on any later editor height change. Never reuse a pre-flatness slope mask. When Automatic natural cliffs is disabled, bypass the classification.
+
+The current Flatness coverage = 100% or Elevation = 0 path produces flat base terrain; it must produce no automatic natural-slope blockers on that unchanged flat surface. Separately authored cliffs/trenches and existing obstacles retain their own rules. Do not force the resulting blocked percentage to equal any requested flatness percentage.
+
 ### Authoritative classification
 
 - Analyze actual final compiled terrain triangles: slope angle = atan(length of horizontal height gradient), converted to degrees. Use triangle plane gradients or normals in world space and account for actual sample spacing, interpolation, map edges and final terrain edits. Habitat's central-difference slope can inform visuals but must not miss steep local triangles for collision.
@@ -65,7 +80,7 @@ Add slope/traversability preview mode (green = gentle, yellow = steep but legal,
 
 ### Acceptance
 
-Test flat maps, ordinary hills, natural steep faces, gentle summit access, isolated summit, river/bridge crossing near elevation, cliffs/trenches and forest edges. Ground units detour around impassable slopes, stay off steep faces during crowd interactions, and can occupy legal summits. Existing maps with feature disabled retain behavior. No geometry replacement, additional rendering nodes or per-soldier slope work.
+Test flat maps, ordinary hills, natural steep faces, gentle summit access, isolated summit, river/bridge crossing near elevation, cliffs/trenches and forest edges. Compare identical seed/map size/elevation at 0%, 25%, 65%, 90% and 100% Flatness coverage (including elevation 24). Verify steep transition faces are classified from actual final slopes, not pre-mask relief, and that legal flat ground remains clear. Change flatness after preview, regenerate, and verify review/save/reopen and Test Clash match the updated mask. Ground units detour around impassable slopes, stay off steep faces during crowd interactions, and can occupy legal summits. Existing maps with feature disabled retain behavior. No geometry replacement, additional rendering nodes or per-soldier slope work.
 
 ## 4. TERRAIN-RUGGED1 — Procedural shape variation
 
