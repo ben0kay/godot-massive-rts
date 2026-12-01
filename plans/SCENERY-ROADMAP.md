@@ -13,7 +13,7 @@ Climate determines eligibility; scenery definitions determine appearance and sup
 
 **Codex: implement SCENERY-STANDARD1 and CLIMATE1 sequentially when authorized. Do not implement the birch tree. The owner will have regular ChatGPT add Birch after the first two milestones, as a practical demonstration of the new authoring contract.** Birch must be able to use distinctive white bark, slender proportions, its own foliage palette and appropriate LODs, with catalogue-driven editor discovery and climate eligibility. Do not add birch-specific infrastructure or placeholder assets in advance. If its later authoring exposes a missing shared capability, report it and address the narrowly scoped gap with owner approval.
 
-Milestones 3–7 below are briefs for future work, not authorization to implement them. Preserve existing content, gameplay and saves throughout.
+Milestones 3–4 are detailed future plans; milestones 5–7 remain briefs. None is authorization to implement without the owner's direction. Preserve existing content, gameplay and saves throughout.
 
 ## 2. Mandatory reading and workflow
 
@@ -241,29 +241,236 @@ No new bespoke renderer, generation branches or gameplay effects. Verify that th
 
 ---
 
+# 03 — SCENERY-REGIONS1: Regional woodland composition
+
+**Status:** Planned  
+**Dependency:** SCENERY-STANDARD1 and CLIMATE1 source implemented and owner-reviewed. Birch is a separate regular ChatGPT content pass after milestones 1–2; preferably validate with Birch first, but never hardcode a dependency on it.  
+**Scope:** Forest species assignment during procedural generation, supporting authoring/persistence and preview integration. No new species meshes or new gameplay mechanics.
+
+## 3.1 Objective
+
+A large temperate battlefield should contain coherent, visually distinct woodlands: e.g. pine in one grove, oak in another, and birch in a third if registered and eligible. A large connected forest may contain several dominant-species regions. Avoid randomly scattering every species through every woodland by default. A little compatible blending at boundaries is optional. Small maps or isolated groves may use fewer species than are available.
+
+Climate remains a map-level eligibility filter in this milestone. Do not implement multiple climatic zones on one map, temperature simulation or habitat-specific species selection yet.
+
+## 3.2 Mandatory reading and source audit
+
+Follow section 2 and read the implemented `WORLD/SCENERY/SCENERY_AUTHORING.md`, `WORLD/CLIMATE/README.md` and `ClimateCatalog.cs`. Inspect `SceneryCatalog.cs`, `TreeAppearance.cs`, `ProceduralBattlefield.cs` (especially BuildForest, SelectDenseForest, candidate preview), `LevelEditor.Procedural.cs`, `WorldPaintData.cs`, `ForestCover.cs` (Variant, ResolveVariant, CountBatches), editor world-paint snapshots, save/load, duplication, resize, erase and dense/regular conversion paths.
+
+Live source at planning time already uses a climate catalogue and species-specific tree appearance. Verify current source at implementation; do not redo the foundations. Confirm exactly how generated family data is copied into a level, how manual painting changes it, and how the preview resolves the representative tree of dense cells.
+
+## 3.3 Composition settings and defaults
+
+Add typed generation settings, preferably a small immutable composition settings value attached to the existing ProceduralBattlefield.Settings. Preserve existing constructor callers with backward-compatible defaults.
+
+| Control | Proposed default | Semantics |
+| --- | --- | --- |
+| Distribution | Single species | Existing climate-default / explicit species behaviour unchanged |
+| Species pool | All eligible living species | Optional checklist to include/exclude eligible IDs in regional/mixed modes |
+| Species diversity | 100% | Maximum share of the selected pool to use; 0% means one dominant species, 100% permits all, subject to space |
+| Region size | 60% | Small-to-large characteristic woodland region size; independent of the existing forest pattern |
+| Species blending | 10% | Probability/strength of compatible secondary species near region boundaries; 0% means no blending |
+
+These defaults are proposed tuning values, not established balance. Keep single species the default so legacy generator calls and unchanged controls produce existing maps. Keep forest coverage, dense forest, dead trees, snow, autumn settings and forest pattern exactly as independent controls. No forced diversity when only one living species is eligible. In single mode retain climate default plus explicit compatible species selector.
+
+Implement **Single species** and **Regional woodlands** first. If straightforward after both are correct, add **Mixed woodland** as a bounded optional subpass using the same pool and deterministic assignment; it may intentionally intermix species throughout existing woodland. Do not delay regional mode for mixed mode. Document whether mixed mode is implemented and show only working controls.
+
+For regional mode diversity controls the number of species considered, not guaranteed map coverage per species. Choose a stable subset from the enabled pool using map seed; include the climate default if enabled, otherwise choose from enabled IDs. Select at most the available region count for dominant assignments. No separate weights editor is required in this milestone.
+
+## 3.4 Eligibility resolution
+
+Use ClimateCatalog's existing queries and registered living tree roles, supported ForestCell placement and stable IDs. Exclude dead and snow-appearance variants as candidate species. Sort candidates by stable ID before seeded selection so catalogue order and hash iteration cannot change a result. Resolve pool once per candidate generation; do not query catalogue per cell or frame.
+
+On climate change refresh the pool, keep still-compatible explicit choices, and default newly eligible species according to a documented policy. Empty manual selection: prevent generation with a clear inline explanation or restore climate default through the established fallback; never silently choose an excluded asset unless using an explicitly communicated fallback. Missing/invalid IDs use the existing safe climate resolution contract. One eligible species collapses to uniform assignment with no needless region allocation.
+
+## 3.5 Placement pipeline
+
+Preserve the existing terrain, water, cliffs, rock outcrops, forest mask and dense forest selection algorithms and their random streams. Introduce species assignment **after** rankedForest/forest and denseForest are known. Species composition does not add, remove or move forest cells. It must not alter roads, water, protected areas, relief, obstacle compilation or any battle rules.
+
+Recommended approach:
+1. Resolve the climate and living species pool once.
+2. Build a deterministic 4-connected component map over the existing forest cells, using stable sorted traversal and fixed neighbour order. Include both ordinary and dense forest. Use iterative traversal, not recursion.
+3. For small connected groves choose one dominant species. For large components subdivide into coherent territories using seeded region anchors and multi-source traversal (or an equally bounded seeded region field clipped to the component). Region size governs anchor spacing in world/cell units; avoid one region per tree. Use stable tie-breaks. Tiny or narrow slivers attach to a neighbouring region rather than forming noise.
+4. Assign dominant species to regions using a separate salted seed. Distribute the selected species across major regions where possible before repeating; avoid forcing every species into tiny isolated pockets. Adjacent regions may have the same dominant species.
+5. Compute a narrow boundary belt from cells adjacent to another dominant species. Optionally apply stable per-cell secondary assignment using only the adjacent eligible species, with a probability controlled by blending and distance to the boundary. Interiors remain dominant. Never blend across water, rocks, cliffs or gaps by accident.
+6. Resolve a living family for each existing forest cell. Dense cells use the same family for all constituent trees in this milestone; their appearance/dead variation remains per-tree seeded. Do not move or regenerate tree positions.
+
+Exact algorithm may be simplified if it meets coherence, determinism, complexity and acceptance requirements. Use a separate random stream/hash salt from terrain, forest masks, dead/snow and palette sampling. Avoid all-pairs nearest-anchor scans; prefer bounded grid traversal, chunk-local lookup or equivalent. Document region size endpoints and world-scale behaviour; tune on both 192 and 1024 maps. No requirement to force a specific number of woods on every layout.
+
+## 3.6 Persistence and manual painting — critical
+
+Current WorldPaintData stores DefaultForestFamily and ForestFamilies per-cell overrides. Existing ForestCover.ResolveVariant treats an explicit painted family differently from a generated default: the painted flag suppresses random dead-tree replacement. Simply putting all generated regional assignments into the current manual override dictionary would suppress the dead-tree slider for those cells.
+
+Preserve this distinction. Recommended minimal contract: add a serialized sparse generated-family mapping (e.g. GeneratedForestFamilies), leaving ForestFamilies as explicit manual overrides. Resolve:
+- Explicit manual family first; preserve existing manual dead-tree semantics.
+- Generated regional family next; apply normal seeded dead/snow variation.
+- DefaultForestFamily last; apply the existing default variation.
+
+An equivalent explicit origin representation is acceptable if it preserves old save semantics. Store stable string IDs, never transient variant indexes. Choose the most common generated family as map default if that reduces sparse storage and does not affect any existing appearance assumptions; for single mode retain the existing default exactly. Store only non-default generated assignments. Unknown species IDs must use a safe fallback without crashing; manually authored species must never be rejected just because of climate.
+
+Inspect and update all copy/clone/export/import, procedural candidate application, scene save/load, resize, brush erase, undo/redo and dirty chunk paths as needed. Erasing a forest cell removes its generated and manual data; converting regular/dense preserves its existing species. Explicit manual painting overrides a generated region; document how repaint/erase interacts with hidden generated data so stale assignments cannot reappear unexpectedly. Ensure save/reopen never regenerates assignments from the seed. Older maps lacking new metadata retain identical appearance. Do not require climate IDs on old maps.
+
+Share a family-and-origin resolver between preview, runtime batch counting and instance creation. Preserve per-tree seed and the existing dead/snow logic; do not change the meaning of DeadTreeFraction or explicit dead brushes. Inspect canopy edge margins, trunk batching, shadows, falling/crushing and LODs with multiple variants present.
+
+## 3.7 Seasonal appearance
+
+Use the registered shared appearance/palette for each resolved variant, not the climate default's palette for the whole map. Show autumn controls if at least one selected living species supports seasonal appearance and the climate permits it. Snow visibility and sampling respect existing climate/species capabilities. Retain legacy serialized autumn fields where needed; use the same values for all eligible species in this milestone, with species-specific palettes. No per-region season settings or dynamic seasonal simulation.
+
+## 3.8 Procedural generator UI and preview
+
+In the existing collapsible Forest Settings section use shared SciFi controls. Place composition mode after forest pattern or species selection; show pool and relevant sliders only when regional/mixed mode is active. Keep current coverage and dense/dead/snow/season controls visible as appropriate. Preserve preview invalidation and the existing Generate / Apply workflow; do not apply a stale candidate if settings changed.
+
+Preview must draw actual resolved cell family/appearance, with dense forest still distinguishable. Use shared family/origin and representative per-tree appearance seed logic. Keep water/cliff/rock priority and protected zones visible. A lightweight species legend and counts of forest cells per assigned family, optionally regions per dominant species, help distinguish similar green palettes. Label counts as cells rather than rendered trees; dead appearance does not change living assignment counts. Legend uses registered representative colours and is hidden if irrelevant. Optional preview species overlay is a later refinement unless needed for readable debugging; do not build a second generator.
+
+## 3.9 Performance and debugging
+
+Species placement runs only on generation/preview, never during battle. Bound work by grid/forest cells and eligible regions, use compact transient arrays or collections, and avoid allocations per rendered tree. No additional runtime nodes, timers, per-frame species queries or climate processing. Reuse existing chunk+variant batching, cached meshes/materials, scenery LOD/culling and canopy effects. Avoid per-region materials or batches; regional boundaries are data, not new render groups. Track candidate counts and actual per-variant batch counts using existing diagnostics where practical; no fabricated FPS claims. Regional mode is the optional master control and single mode bypasses all regional work.
+
+## 3.10 Implementation sequence
+
+A. Audit data lifetime and introduce shared family resolution/persistence with legacy-equivalent output.
+B. Implement deterministic region assignment with single-mode bypass and regional controls, preview and stats.
+C. Integrate authoring operations and inspect mixed-species rendering; add optional mixed mode only if straightforward.
+D. Update scenery/climate/editor docs and authoring standard with pool, composition, origin rules and supported settings. Follow section 2 validation/logging workflow.
+
+## 3.11 Acceptance and owner checks
+
+- Same old settings/seed in single mode produce the same existing forest/dense masks and living/appearance choices; no legacy level changes.
+- Regional mode creates visibly coherent forests with different dominant species when multiple eligible species and sufficient forest regions exist.
+- Region size and diversity have understandable effects; zero blending keeps clean boundaries and increased blending affects boundaries rather than entire interiors.
+- Species exclusions, climate changes, empty/one-species pools and no-forest maps behave safely.
+- Same seed/settings produce identical assignments; changing only composition does not alter terrain, water, rock or forest masks.
+- Dense and regular forest retain gameplay rules. Dead percentage works across generated regions while explicit manual overrides retain old semantics. Seasonal and snow appearance remains appropriate per species.
+- Preview and applied map agree; manual paint, erase, undo/redo, resize and save/reopen preserve correct species origin and no stale data.
+- Owner inspects 192 and 1024 maps, all relevant LODs, strategic view, canopy fading and crushing/falling across species. One basic C# build where practical; no extensive AI testing by default.
+
+**Out of scope:** New trees (including Birch), new climates, multiple climate zones, habitat-dependent placement, new decorative layers, forest mechanics changes and dynamic seasons.
+
+---
+
+# 04 — SCENERY-LAYERS1: Additional procedural scenery layers
+
+**Status:** Planned  
+**Dependencies:** SCENERY-STANDARD1 and CLIMATE1. Complete SCENERY-REGIONS1 first per roadmap; reuse its resolved forest masks but do not require regional mode for decorative generation.  
+**Scope:** Shared decorative authoring, placement, persistence and rendering foundation; small production examples only. Bulk asset creation belongs to regular ChatGPT/content expansion.
+
+## 4.1 Objective
+
+Make it possible to create rich maps with independently configurable bushes, ground vegetation, fallen logs and small decorative stones, extending existing undergrowth rather than creating separate systems for every asset. Support future ferns, flowers, moss, fungi and exotic flora as compatible registrations. Keep battle simulation untouched: new layers are decorative by default, not obstacles, concealment, projectile blockers or speed modifiers.
+
+The plan intentionally introduces layers in subpasses. Do not attempt to build a complete ecosystem, a large asset library or sophisticated habitat rules at once.
+
+## 4.2 Mandatory reading and source audit
+
+Follow section 2. Read implemented scenery authoring and climate docs, `SceneryCatalog.cs`, `ClimateCatalog.cs`, `WorldPaintData.cs`, `WorldPaint.Undergrowth.cs`, `UndergrowthMeshes.cs`, `WorldPaint.cs`, `WorldPaintMeshBuilder.cs`, `SceneryLodSettings.cs` and actual adaptive scenery owners, `UI/Editor/LevelEditor.Undergrowth.cs`, procedural and Entity Editor files. Inspect existing undergrowth blockers, terrain surface anchoring, editor brush/rectangle/erase, undo/redo, persistence and battle/preview scene lifecycle. Inspect actual shared lighting/shader conventions and LOD debug controls.
+
+Current source at planning time already has Grassland/Rocky/Marsh undergrowth presets with mixed grass, fern, scrub, stone, twig, reeds and cattail shapes. WorldPaintData.UndergrowthCells stores packed integer preset/density/scale stamps; WorldPaint.Undergrowth rebuilds 16-cell chunks and batches by shape, with existing road/water/rock/building/bridge blockers and terrain checks. This is useful infrastructure, not a reason to duplicate it. Catalogue registration currently supplies preset previews and an undergrowth placement type, but does not imply that arbitrary decorative species have live placement or adaptive LOD support. Verify implementation before choosing integration.
+
+## 4.3 Layer model and scope
+
+| Layer | Initial placement/rendering reference | Examples | Gameplay |
+| --- | --- | --- | --- |
+| Ground vegetation | Extend/reuse existing undergrowth | Grass tufts, ferns, reeds, flowers, fungi | Decorative |
+| Shrubs / bushes | Shared decorative scatter provider with larger footprint | Low-poly bush, scrub | Decorative |
+| Small decorative stones | Same scatter provider or compatible undergrowth shape | Pebbles, stone clusters | Decorative; distinct from RockCells |
+| Fallen wood | Same scatter provider with elongated pose and clearance | Fallen log, branch | Decorative; distinct from fallen live-tree destruction |
+
+Existing painted Grassland/Rocky/Marsh and gameplay-affecting forest, large rocks, marsh, roads and rubble retain their behavior. Do not silently convert existing terrain effects to decoration or vice versa. Ground-cover material painting (e.g. large moss texture patches) is not required; initial ground vegetation means inexpensive instanced geometry or existing undergrowth. No per-blade nodes. Ruins, exotic content and separate gameplay-interactive props are future content.
+
+## 4.4 Catalogue and authoring contract
+
+Extend existing typed scenery definitions only as needed to support compatible decorative placement families. Provide explicit category/layer and gameplay classification (do not rely on an implicit rule that all non-UndergrowthCell types affect gameplay), stable asset ID, climate tags, canonical mesh/preview provider, supported LODs, shared material, preview colour, physical visual footprint, origin, scale range, yaw and optional tint variation. Add optional simple default density/relative selection weight if needed; do not invent complex ecological metadata yet. Future habitat rules should be able to query layer/asset/footprint metadata.
+
+Keep authoring simple: a new compatible asset registers a provider and metadata, not its own generator, renderer or UI branch. A registration should automatically appear in compatible catalogue queries, Entity Editor and supported paint/selection UI. Filter out unsupported placements; do not expose empty/placeholder categories as functional. Legacy undergrowth preset IDs and numeric stamp encoding remain valid; distinguish preset recipes (mixtures) from individual selectable decorative assets.
+
+Reuse existing shape/mesh providers, lighting, palettes and material contracts where compatible. For a new asset family author only the minimum working production example: reuse grass/fern/scrub/stone shapes first; if a larger shrub or fallen log has no suitable provider, authorize at most one simple reference mesh per missing family as part of the scoped foundation. No Birch or extra species/content library in this milestone. Report which examples are reused versus newly authored.
+
+## 4.5 Persisted placement and editing
+
+Choose a compact sparse, serializable representation keyed by stable asset ID and cell/layer, using existing WorldPaintData ownership where practical. Prefer cell stamps with deterministic local scatter over thousands of individual scene nodes/resources. Each supported layer may overlap another on the same eligible cell; avoid one dictionary entry overwriting another layer. A stamp can specify asset/preset ID, bounded density/scale and deterministic seed/variation where required. Do not persist transient mesh indexes. Keep existing UndergrowthCells encoding and loading behavior; if introducing a new representation, use an additive field or explicit backward-compatible adapter, not forced conversion.
+
+Use a single authoritative generated placement result for candidate preview, apply, editor and runtime. Resolve chosen asset IDs at generation; do not reselect them based on changed catalogue contents at level load. Persist seed/stamp identity needed for deterministic positions. Missing asset ID: safely omit with bounded diagnostic or documented fallback; preserve data for future recovery where feasible. Do not regenerate previously authored maps.
+
+Support appropriate Level Editor tools using existing brush infrastructure: category/asset or preset selection, density/scale, brush/rectangle and per-layer erase. Manual painting is unrestricted by climate but still respects legal placement/visual clearance. Erasing one layer leaves others and gameplay masks intact. Check undo/redo, cloning, applying candidate, map resize, reset, save/reopen and playtest paths. Preserve manual paint on normal edits; explicit Generate/Apply follows existing replacement confirmation/semantics. Changing a runtime visual quality toggle does not delete authored data.
+
+## 4.6 Procedural scatter
+
+Add a small reusable generator over existing map bounds/masks after water, rocks, cliffs, forest assignment and terrain height are resolved. Use the existing Candidate and preview pipeline. For each enabled layer:
+1. Resolve climate-compatible registered assets with implemented providers once; stable ordering by ID.
+2. Build eligible cells using existing gameplay terrain and protected-space masks. Exclude water, cliffs, roads, bridges, walls, building/resource footprints, existing solid blockers and fortress/deployment protected spaces as applicable. A forest cell may host compatible decorative vegetation if visually clear; don't automatically exclude all woodland. No habitat weighting yet.
+3. Select bounded coverage using a seeded field or stable ranked candidates. Cluster through inexpensive low-frequency noise/seeded patches, not per-instance searches. Use layer-salted seeds independent of terrain, forest and all other decorative layers.
+4. Select a compatible asset/preset and stamp for each accepted cell; generate deterministic within-cell offsets, rotation, scale, tint and terrain anchoring using shared logic.
+5. Enforce per-layer and overall budgets, physical footprint clearance and stable tie-breaks. For elongated logs check the full conservative footprint against water/cliffs/solids and terrain discontinuities, not just the centre point. Reuse existing undergrowth terrain checks/blocker queries. Use bounded local occupancy where larger props would overlap excessively; avoid global pairwise comparisons.
+6. Store resolved stamps and generate a lightweight preview from the same data. If a provider expands a stamp into several pieces, budget actual instances as well as cells.
+
+Defaults are **off/zero for all new procedural layers** so legacy settings generate identical maps. Existing manually painted undergrowth continues rendering. Toggling or changing one new layer must not change terrain, forest or other independent layer random streams; shared budget contention, if any, must be documented and deterministic. No eligible assets or zero coverage skips work; no unsupported fallback asset from another climate. Use stable sampling rather than iteration-order dependence.
+
+## 4.7 Procedural UI
+
+Add a collapsible **Decorative Scenery** section to the existing procedural generator, styled with shared SciFi UI. Reuse existing preview invalidation and apply path. Initial per-layer controls:
+
+| Control | Purpose |
+| --- | --- |
+| Enable / coverage (0–100%) | Target share of eligible cells receiving this layer; zero is off |
+| Density | Instance density inside covered cells, with bounded provider limits |
+| Clustering | Dispersed to clustered distribution |
+| Scale | Optional bounded visual scale control |
+| Asset/preset selection | Climate default/automatic compatible pool or explicit eligible asset/preset |
+
+Only expose controls actually supported by the provider; reuse existing undergrowth density/scale conventions where possible. Keep labels distinct from gameplay Rock Settings, forest density and marsh. Layer coverage is not guaranteed if clearance or budgets intervene. Show requested versus accepted cells and estimated/actual instance counts where feasible; communicate caps and unavailable eligible assets. Use an overall master generation toggle if useful, with disabled layers bypassing work. Do not change existing default forest/rock/liquid controls.
+
+Preview should remain readable at map scale: use restrained registered colours/markers or an optional decorative overlay; never obscure authoritative water/cliffs/rock/forest masks. Show a concise layer legend/counts. Tiny props need not be individually identifiable in the map preview, but coverage/placement must correspond to applied data. Entity Editor previews use canonical production mesh/material/LOD providers, with representative sample for preset mixtures.
+
+## 4.8 Shared rendering, LOD and budgets
+
+Prefer extending existing undergrowth chunked batching or extracting a small shared decorative scatter renderer owned by WorldPaint/scenery if necessary. Do not create independent renderer per layer. Reuse shared mesh/material cache, terrain surface anchoring, existing blocker suppression and dirty-chunk lifecycle. Batch by spatial chunk and compatible mesh/material/LOD (not per individual prop). Store compact pose/tint arrays. Share geometry/materials; no per-instance material duplication, timers, physics bodies or _Process per prop.
+
+Integrate with current scenery quality/LOD settings and camera/strategic-state update cadence; do not assume existing undergrowth has adaptive LOD just because trees do. Add only necessary shared settings to appropriate config, including a master enable toggle for new decorative rendering, per-layer or global hard instance caps, chunk/batch limits and quality/distance thresholds. Document defaults, scope and live/restart semantics. Keep existing authored content behavior when new layers disabled.
+
+Recommended category-appropriate quality policy:
+- Ground vegetation: inexpensive full mesh close, simpler mesh or hide earlier at distance; no shadows by default.
+- Shrubs: full then simplified; hide at far/strategic distance; optional close shadows only if justified and bounded.
+- Small stones: inexpensive shared mesh close, simplified or hide at distance.
+- Fallen logs: retain recognizable silhouette at near/mid if useful, simplify/hide farther; no requirement for overhead tactical representation.
+
+Author only meaningful tiers; providers can explicitly hide at a supported tier instead of inventing expensive geometry. Reuse existing scenery debug force-tier and strategic visibility where applicable; use consistent hysteresis or existing switching policy. Avoid full buffer rebuild each frame, flicker at thresholds and ongoing hidden update work. Static decoration updates only on map/terrain/paint/blocker/quality changes or chunk LOD transition; no wind animation requirement in this milestone. If runtime blockers change, reuse existing event-driven suppression and rebuild affected chunks, not per-prop scans each frame. Free stale chunks and resources on reset/unload; disabled system must become dormant.
+
+Set conservative explicit instance ceilings from source-level cost estimates and current budgets, tunable by owner. Do not allocate worst-case full-map instance arrays for all layers before clipping. Generation and rebuild should be bounded even at 1024 map size; no unbounded loops trying to fill coverage. Record actual counts and batch counts in suitable diagnostics without adding per-frame logging. Do not promise FPS improvements or specific playable counts without measurements.
+
+## 4.9 Gameplay separation — mandatory
+
+New decorative stamps and visuals must not enter ObstacleField, navigation cost fields, line-of-sight, targeting, projectile collision, forest crushing, unit separation or damage queries. Units can walk through decorations. Fallen logs do not block bridges, lanes or infantry; small decorative rocks do not behave like large RockCells. No automatic cover bonuses, harvestable resources, damage or burning. Existing tree destruction remains its own lifecycle; do not automatically convert every destroyed tree into a permanent decorative log. Runtime building footprints suppress conflicting visuals through existing blocker paths where applicable. Any gameplay-affecting scenery variant needs separate authorization.
+
+## 4.10 Implementation sequence
+
+**A — SCENERY-LAYERS1A: Foundation and existing ground vegetation.** Audit existing undergrowth; add shared layer metadata, persisted stamps/compatibility, catalogue-driven generation and common UI/preview/paint workflow. Reuse Grassland/Rocky/Marsh or compatible individual meshes. Establish caps, chunking and LOD/visibility with one representative layer. Preserve legacy undergrowth output.
+
+**B — SCENERY-LAYERS1B: Shrubs and small stones.** Register supported decorative families with existing shapes or one minimal shrub example if needed; add larger-footprint clearance, category-appropriate LOD and layer controls. Verify no gameplay collision and independent layering.
+
+**C — SCENERY-LAYERS1C: Fallen wood.** Add a minimal log reference only if existing geometry cannot be reused; implement elongated footprint, stable yaw, terrain slope/clearance checks, shared rendering, preview and editor integration. Keep static logs separate from live-tree destruction.
+
+**D — Integration/documentation.** Review all supported layers, update the scenery authoring standard, climate/editor docs and relevant feature README with registration examples, exact settings/caps and known limitations. Leave unsupported habitat rules and bulk content to later milestones.
+
+Each subpass should be independently reviewable; prefer one focused commit per authorized completed subpass/milestone in accordance with CodePreferences. Do not build B/C on unfinished A. Report implementation status individually; owner can stop after A or B.
+
+## 4.11 Acceptance and owner checks
+
+- Existing authored undergrowth and legacy maps load and look as before; all new generation layers off preserves old output.
+- Supported compatible assets are automatically discoverable by climate and appropriate editors; incompatible procedural assets are excluded without restricting manual authoring.
+- Each layer independently generates coherent, seed-repeatable coverage; zero coverage, no eligible assets and high-density/cap conditions are safe.
+- Changing one layer does not change existing terrain/forest generation. Multiple layers coexist without overwriting stamps.
+- Preview/apply, brush/rectangle/erase, undo/redo, resize, playtest and save/reopen preserve placement and appearance.
+- No decoration on forbidden surfaces or obstructing solid footprints; elongated logs do not visibly span invalid terrain. Infantry and vehicles can traverse all new decorations without gameplay changes.
+- Reused/shared meshes batch by chunk and compatible asset; near/far/strategic visibility works, caps are enforced, hidden/disabled layers do not perform unnecessary work, reset/unload clears resources.
+- Owner checks sparse and high-density 192/1024 maps, near/medium/strategic views, placement around forest/rocks/water/buildings and battle readability/FPS. One basic C# build per authorized implementation step where practical; no extensive AI performance testing.
+
+**Out of scope:** Habitat-specific weighting (riverbanks, forest-edge preferences, elevation bands), new climate presets, bulk asset authoring, seasonal simulations, new weather, gameplay collision/concealment, dynamic fallen tree/log conversion and new terrain shader/texture systems. These remain separate milestones.
+
+---
+
 # Future milestones — briefs only
 
-These require separate owner authorization and detailed plans when implementation is requested. Keep scope incremental and verify dependencies against live source.
-
-## 03 — SCENERY-REGIONS1: Regional woodland composition
-
-**Dependency:** CLIMATE1; ideally validate extensibility with the separately authored Birch first.
-
-Generate distinct woodland regions within one large map using the selected climate's eligible living species. Prefer a dominant species per coherent region or connected grove rather than random mixtures across every cell. For example, separate pine and oak forests and a future birch grove can coexist on a large temperate map.
-
-Proposed UI: distribution (single species, regional woodlands, optionally mixed woodland), species diversity, region size and species blending. Climate controls what is eligible; region logic controls where it appears. Preserve existing total forest coverage, forest pattern, regular/dense pockets and dead/snow/seasonal settings. Single-species climate default remains a compatibility mode.
-
-Use deterministic seeded regional fields or connected grove assignments; optionally blend near boundaries. Reuse default family plus sparse overrides if practical, and keep preview and final output aligned. Avoid runtime per-tree climate/distribution work, unnecessary batches and unbounded storage overhead on large maps. No new assets or habitat layers. Expand authoring documentation with procedural composition metadata and acceptance checks.
-
-## 04 — SCENERY-LAYERS1: Additional procedural scenery layers
-
-**Dependency:** Shared scenery/climate foundation and regional generation where relevant.
-
-Add compatible placement/rendering infrastructure for bushes, shrubs, grasses, ground vegetation, ferns, flowers, fungi, fallen logs and small decorative stones as incremental subpasses. Reuse existing undergrowth and rock providers where suitable instead of duplicating them.
-
-Separate decorative placement from gameplay-affecting forest/rock cells. Provide climate-filtered category availability, independently adjustable density, clustering, deterministic generation, preview and editor paint/save support where applicable. Author only a minimal representative asset for a new placement family if authorized; leave bulk content authoring to later passes.
-
-Use existing or appropriately shared chunked batches, bounded instance budgets, culling and LODs; aggressively simplify/hide small decorations at distance or strategic view. No automatic collision/navigation/LOS for decorative scenery. Any gameplay-affecting variant is a separate explicit design decision.
+Milestones 5–7 require separate owner authorization and detailed plans when implementation is requested. Keep scope incremental and verify dependencies against live source.
 
 ## 05 — SCENERY-HABITAT1: Environment-aware placement
 
@@ -305,8 +512,8 @@ These are suggestions, not a required asset list or authorization to create them
 | 1 | SCENERY-STANDARD1 | Detailed — shared definitions, tree appearance, LODs, migration and initial authoring standard |
 | 2 | CLIMATE1 | Detailed — climate catalogue and eligible single-species generation |
 | Handoff | Birch | Regular ChatGPT, after 1–2; not part of Codex scope |
-| 3 | SCENERY-REGIONS1 | Brief — coherent regional forest composition |
-| 4 | SCENERY-LAYERS1 | Brief — additional decorative scenery layers |
+| 3 | SCENERY-REGIONS1 | Detailed — coherent regional forest composition |
+| 4 | SCENERY-LAYERS1 | Detailed — additional decorative scenery layers |
 | 5 | SCENERY-HABITAT1 | Brief — environment-aware local placement |
 | 6 | SCENERY-AUTHORING1 | Brief — complete and maintain the scenery authoring standard |
 | 7 | CONTENT-EXPANSION | Brief — gradual authoring of additional assets and supported climates |
