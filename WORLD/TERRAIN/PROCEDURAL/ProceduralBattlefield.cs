@@ -19,7 +19,8 @@ internal static class ProceduralBattlefield
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
-        string ForestFamily = SceneryCatalog.Pine, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f);
+        string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
+        string ClimateId = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -47,13 +48,17 @@ internal static class ProceduralBattlefield
         bool river = settings.Preset == Layout.RiverDivide;
         var random = new Random(settings.Seed);
         float phase = (float)random.NextDouble() * Mathf.Tau;
-        bool snowy = CommandSandbox.IsSnowy(settings.BaseTerrain);
-        string family = snowy ? SceneryCatalog.Pine : settings.ForestFamily;
-        var autumn = new SeasonalFoliage(settings.AutumnCoverage, settings.AutumnProgression, settings.AutumnVariation);
+        var climate = ClimateCatalog.Resolve(settings.ClimateId, settings.BaseTerrain, settings.ForestFamily);
+        var terrain = climate.SupportsTerrain(settings.BaseTerrain) ? settings.BaseTerrain : climate.DefaultTerrain;
+        bool snowy = climate.Snow;
+        var forestSpecies = ClimateCatalog.ResolveForest(climate, settings.ForestFamily);
+        string family = forestSpecies.Id;
+        var autumn = new SeasonalFoliage(ClimateCatalog.ShowsSeasonalFoliage(climate, forestSpecies)
+            ? settings.AutumnCoverage : 0f, settings.AutumnProgression, settings.AutumnVariation);
         var paint = new WorldPaintData
         {
             ResourceLocalToScene = true, DefaultForestFamily = family, DeadTreeFraction = settings.DeadTrees,
-            SnowTreeFraction = snowy ? settings.SnowTrees : 0f, OakAutumnCoverage = autumn.Coverage,
+            SnowTreeFraction = snowy ? settings.SnowTrees : 0f, OakAutumnCoverage = forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
             OakAutumnProgression = autumn.Progression, OakColourVariation = autumn.Variation
         };
 
@@ -247,6 +252,8 @@ internal static class ProceduralBattlefield
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
         float snowCoverage = Mathf.Clamp(settings.SnowCoverage, 0f, 1f);
+        float deadFraction = Mathf.Clamp(paint.DeadTreeFraction, 0f, 1f);
+        float snowFraction = paint.SnowTreeFraction < 0f ? (snowy ? 1f : 0f) : Mathf.Clamp(paint.SnowTreeFraction, 0f, 1f);
         var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
         for (int z = 0; z < pixels; z++)
         for (int x = 0; x < pixels; x++)
@@ -264,7 +271,7 @@ internal static class ProceduralBattlefield
                 float noise = snowMask.GetNoise2D(point.X, point.Y) * .5f + .5f;
                 float cover = snowCoverage <= 0f ? 0f : snowCoverage >= 1f ? 1f :
                     Mathf.SmoothStep(Mathf.Lerp(.79f, .21f, snowCoverage) - .035f, Mathf.Lerp(.79f, .21f, snowCoverage) + .035f, noise);
-                var substrate = settings.BaseTerrain == CommandSandbox.BaseTerrainStyle.Snowfield ? new Color("#84919a") : new Color("#696b70");
+                var substrate = terrain == CommandSandbox.BaseTerrainStyle.Snowfield ? new Color("#84919a") : new Color("#696b70");
                 color = substrate.Lerp(new Color("#d4dfe5"), cover).Darkened(Mathf.Clamp(-height / 100f, 0f, .12f));
                 if (forest.Contains(cell)) color = new Color("#78908a");
                 if (denseForest.Contains(cell)) color = new Color("#4c6867");
@@ -272,9 +279,7 @@ internal static class ProceduralBattlefield
             if (forest.Contains(cell))
             {
                 uint treeSeed = ForestCover.CellSeed(cell);
-                int variant = ForestCover.ResolveVariant(family, false, treeSeed,
-                    Mathf.Clamp(settings.DeadTrees, 0f, 1f),
-                    snowy ? (settings.SnowTrees < 0f ? 1f : Mathf.Clamp(settings.SnowTrees, 0f, 1f)) : 0f);
+                int variant = ForestCover.ResolveVariant(family, false, treeSeed, deadFraction, snowFraction);
                 var definition = SceneryCatalog.Tree(variant);
                 if (definition.Tree?.Palette is { WoodlandTint: false } palette)
                     color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn).Darkened(denseForest.Contains(cell) ? .19f : .08f);
@@ -286,7 +291,7 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = settings.BaseTerrain, SnowCoverage = snowCoverage };
+        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage };
     }
 
     // =========================================================

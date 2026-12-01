@@ -1,0 +1,28 @@
+# Procedural climates
+
+`ClimateCatalog` owns the Level Editor's generation presets. A definition
+provides a stable ID, display metadata, scenery compatibility tags, terrain
+options in display order, and snow and seasonal capabilities. Its first terrain
+option is the default. Use existing snowy terrain styles for snow presets so
+generated previews and the runtime terrain use the same appearance.
+
+| Climate | Default living tree | Terrain options |
+| --- | --- | --- |
+| Temperate / Coniferous | Pine | Natural Earth, Industrial, Steel Slate |
+| Temperate / Deciduous | Oak | Natural Earth, Industrial, Steel Slate |
+| Snowy / Arctic | Pine with seeded snow appearance | Rocky Snow, Snowfield |
+
+Eligibility requires a supported placement provider and at least one matching
+climate tag. Definitions marked `Unrestricted` are eligible across climates
+if their placement is supported. The living forest selector excludes dead
+trees and snow appearances. Dead-tree percentage and seasonal and snow
+settings are separate. Each generated map uses one living forest family.
+
+Unknown climate IDs use legacy terrain and forest-family inference. Unknown
+or incompatible species fall back to the climate default, then the first
+eligible living species if its default is invalid. If a climate ships without
+eligible trees, pine is the last-resort legacy fallback. Existing maps keep
+their terrain, family and per-cell overrides and load directly. The generator
+uses the climate ID in its input settings. Authored maps continue to save the
+resolved terrain, forest family and appearance controls, so they require no
+climate field or conversion. Manual brushes remain available across climates.

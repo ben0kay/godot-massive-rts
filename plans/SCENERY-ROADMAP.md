@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Planned — implementation requires milestone authorization.
+**Status:** SCENERY-STANDARD1 and CLIMATE1 source implemented; awaiting owner validation. Future milestones require authorization.
 
 ## 1. Objective and handoff
 
@@ -148,7 +148,7 @@ Complete and review this milestone before CLIMATE1.
 
 # 02 — CLIMATE1: Centralized climate catalogue and scenery eligibility
 
-**Status:** Planned  
+**Status:** Source implemented — awaiting owner validation.
 **Dependency:** SCENERY-STANDARD1.
 
 ## 13. Objective

@@ -152,9 +152,12 @@ The Procedural Level window uses a local navy/cyan command-screen theme matching
 ### Forest species and seasons
 
 The procedural Climate menu offers Temperate / Coniferous, Temperate /
-Deciduous and Snowy / Arctic. The Forest settings show autumn sliders and a
-colour swatch for deciduous maps, and the snow-covered tree slider for Arctic
-maps. The map preview samples the same seeded foliage palette as the runtime.
+Deciduous and Snowy / Arctic. In **Forest settings**, keep **Climate default**
+for the original pine, oak and snowy pine presets, or select a compatible
+living species. Dead-tree percentage is independent. Snow and autumn controls
+appear when the climate and selection support them. The map preview samples
+the same seeded foliage palette as the runtime. See the
+[climate catalogue](../../WORLD/CLIMATE/README.md) for eligibility and defaults.
 
 Use Pine Forest, Oak Forest or Dead Forest in the Terrain palette. Painting
 existing forest with these brushes sets its species and preserves density.

@@ -1228,3 +1228,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Fixed runtime Entity Editor unit field sizing, damage resistance icon/label rows, and vector controls; applied shared sci-fi theme, inspector frames, section headers and action/selection buttons. Preserved existing draft bindings and native controls; owner visual validation pending.
 
 - 2026-11-30 — SCENERY-STANDARD1: Registered shared tree proportions, trunk and crown providers, seasonal palettes, climate tags and canonical editor previews. Source implemented pending owner visual validation.
+
+- 2026-11-30 — CLIMATE1: Centralized procedural climate and terrain presets, added eligible living tree selection, and shared resolved appearance settings between preview and generation. Source implemented pending owner visual validation.

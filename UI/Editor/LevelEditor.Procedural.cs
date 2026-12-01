@@ -155,9 +155,11 @@ public partial class LevelEditor
         var climateFields = Section(form, "Climate & environment", expanded: true);
         var climateRow = Field(climateFields, "Climate");
         var climate = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        climate.AddItem("Temperate / Coniferous", 0);
-        climate.AddItem("Snowy / Arctic", 1);
-        climate.AddItem("Temperate / Deciduous", 2);
+        foreach (var definition in ClimateCatalog.All)
+        {
+            climate.AddItem(definition.Name);
+        }
+        ClimateDefinition SelectedClimate() => ClimateCatalog.All[climate.Selected];
         climateRow.AddChild(climate);
         var terrainRow = Field(climateFields, "Base terrain");
         var baseTerrain = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -165,29 +167,22 @@ public partial class LevelEditor
         var snowFields = new VBoxContainer();
         climateFields.AddChild(snowFields);
         var snow = Percentage(snowFields, "Snow coverage", "", "Approximate ground snow mask strength.", initial: 85);
-        void PopulateClimate(bool winter, CommandSandbox.BaseTerrainStyle preferred)
+        void PopulateTerrain(CommandSandbox.BaseTerrainStyle preferred)
         {
+            var definition = SelectedClimate();
+            climate.TooltipText = definition.Description;
             baseTerrain.Clear();
-            void AddStyle(string name, CommandSandbox.BaseTerrainStyle style) => baseTerrain.AddItem(name, (int)style);
-            if (winter)
-            {
-                AddStyle("Rocky Snow", CommandSandbox.BaseTerrainStyle.RockySnow);
-                AddStyle("Snowfield", CommandSandbox.BaseTerrainStyle.Snowfield);
-            }
-            else
-            {
-                AddStyle("Natural Earth", CommandSandbox.BaseTerrainStyle.NaturalEarth);
-                AddStyle("Industrial", CommandSandbox.BaseTerrainStyle.Industrial);
-                AddStyle("Steel Slate", CommandSandbox.BaseTerrainStyle.SteelSlate);
-            }
-            int index = baseTerrain.GetItemIndex((int)preferred);
-            baseTerrain.Select(index < 0 ? 0 : index);
-            snowFields.Visible = winter;
+            foreach (var option in definition.TerrainStyles)
+                baseTerrain.AddItem(option.Name, (int)option.Style);
+            var style = definition.SupportsTerrain(preferred) ? preferred : definition.DefaultTerrain;
+            baseTerrain.Select(baseTerrain.GetItemIndex((int)style));
+            snowFields.Visible = definition.Snow;
         }
         var initialStyle = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
-        bool initialWinter = CommandSandbox.IsSnowy(initialStyle);
-        climate.Select(initialWinter ? 1 : 0);
-        PopulateClimate(initialWinter, initialStyle);
+        var initialClimate = ClimateCatalog.Resolve(null, initialStyle);
+        climate.Select(Enumerable.Range(0, ClimateCatalog.All.Count)
+            .First(index => ClimateCatalog.All[index].Id == initialClimate.Id));
+        PopulateTerrain(initialStyle);
         var general = Section(form, "Map & terrain", expanded: true);
         var layoutRow = Field(general, "Layout");
         var preset = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -247,13 +242,34 @@ public partial class LevelEditor
         var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
             "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
         var deadTrees = Percentage(forestOptions, "Dead trees", " of trees", "Seeded proportion of bare trees.", initial: 0);
-        var forestSnow = new VBoxContainer { Visible = initialWinter };
+        var speciesRow = Field(forestOptions, "Forest species");
+        var species = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        speciesRow.AddChild(species);
+        string SelectedSpeciesId() => species.Selected > 0 ? species.GetItemMetadata(species.Selected).AsString() : null;
+        SceneryDefinition SelectedForest() => ClimateCatalog.ResolveForest(SelectedClimate(), SelectedSpeciesId());
+        void PopulateSpecies()
+        {
+            string previous = SelectedSpeciesId();
+            var definition = SelectedClimate();
+            species.Clear();
+            species.AddItem("Climate default");
+            int selected = 0;
+            foreach (var tree in ClimateCatalog.Eligible(definition, SceneryCategory.Trees))
+            {
+                species.AddItem(tree.Name);
+                int index = species.ItemCount - 1;
+                species.SetItemMetadata(index, tree.Id);
+                if (tree.Id == previous) selected = index;
+            }
+            species.Select(selected);
+        }
+        var forestSnow = new VBoxContainer();
         forestOptions.AddChild(forestSnow);
         var snowTrees = Percentage(forestSnow, "Snow-covered trees", " of trees", "Snow on live and dead trees.", initial: 100);
         var autumnFields = new VBoxContainer { Visible = false };
         forestOptions.AddChild(autumnFields);
-        var autumnCoverage = Percentage(autumnFields, "Autumn coverage", " of oaks", "Share of living oaks in autumn colours.", initial: 50);
-        var autumnProgression = Percentage(autumnFields, "Autumn progression", "", "Yellow through amber and orange to red.", initial: 50);
+        var autumnCoverage = Percentage(autumnFields, "Autumn coverage", " of living trees", "Share of living trees using seasonal colours.", initial: 50);
+        var autumnProgression = Percentage(autumnFields, "Autumn progression", "", "Position in the selected tree species’ seasonal palette.", initial: 50);
         var autumnVariation = Percentage(autumnFields, "Colour variation", "", "Spread around the selected autumn progression.", initial: 65);
         var autumnSwatches = new HBoxContainer();
         autumnSwatches.AddThemeConstantOverride("separation", 0);
@@ -269,11 +285,25 @@ public partial class LevelEditor
             (float)autumnVariation.Value / 100f);
         void RefreshSwatches()
         {
+            if (!autumnFields.Visible) return;
             var foliage = Foliage();
-            var colors = Enumerable.Range(0, swatches.Length).Select(i => FoliagePalette.Oak.Sample((uint)i, 0, foliage)).OrderByDescending(color => color.H).ToArray();
+            var palette = SelectedForest().Palette;
+            var colors = Enumerable.Range(0, swatches.Length)
+                .Select(i => palette.Sample((uint)i, 0, foliage)).OrderByDescending(color => color.H).ToArray();
             for (int i = 0; i < swatches.Length; i++) swatches[i].Color = colors[i];
         }
-        RefreshSwatches();
+        void RefreshAppearanceControls()
+        {
+            var definition = SelectedClimate();
+            var tree = SelectedForest();
+            forestSnow.Visible = definition.Snow && (ClimateCatalog.SupportsSnowyTrees(tree) || deadTrees.Value > 0);
+            autumnFields.Visible = ClimateCatalog.ShowsSeasonalFoliage(definition, tree);
+            species.TooltipText = species.Selected == 0
+                ? $"Climate default: {ClimateCatalog.DefaultForest(definition).Name}" : tree.Description;
+            RefreshSwatches();
+        }
+        PopulateSpecies();
+        RefreshAppearanceControls();
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
         var rockOptions = Section(sceneryForm, "Rock settings", expanded: wide);
@@ -367,7 +397,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees })
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species })
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -394,11 +424,17 @@ public partial class LevelEditor
         };
         climate.ItemSelected += _ =>
         {
-            forestSnow.Visible = climate.GetSelectedId() == 1;
-            autumnFields.Visible = climate.GetSelectedId() == 2;
-            PopulateClimate(climate.GetSelectedId() == 1, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
+            PopulateTerrain((CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
+            PopulateSpecies();
+            RefreshAppearanceControls();
             Invalidate();
         };
+        species.ItemSelected += _ =>
+        {
+            RefreshAppearanceControls();
+            Invalidate();
+        };
+        deadTrees.ValueChanged += _ => RefreshAppearanceControls();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
@@ -429,8 +465,7 @@ public partial class LevelEditor
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
                     (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f, (float)deadTrees.Value / 100f, (float)snowTrees.Value / 100f,
-                    climate.GetSelectedId() == 2 ? SceneryCatalog.Oak : SceneryCatalog.Pine,
-                    foliage.Coverage, foliage.Progression, foliage.Variation);
+                    SelectedSpeciesId(), foliage.Coverage, foliage.Progression, foliage.Variation, SelectedClimate().Id);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

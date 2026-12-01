@@ -55,3 +55,14 @@ the seasonal controls for compatibility. Cosmetic changes must leave those
 cell footprints and their navigation, concealment and density rules intact.
 Regional composition and new placement layers are outside this standard's
 current implementation.
+
+
+## Procedural eligibility
+
+The [climate catalogue](../CLIMATE/README.md) uses compatibility tags and the
+living tree classification to populate Forest species. Register a crown
+provider and ForestCell placement for a new living species to become eligible.
+The climate default remains independent of the eligible list. Snow appearances
+are selected by the seeded snow fraction through the living species' linked
+variant. Only presets with seasonal support expose seasonal controls for
+species with a palette. This selection affects procedural generation only.
