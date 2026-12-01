@@ -1,5 +1,7 @@
 # Faction Visual Authoring Guide — Units, Defenses & Structures
 
+For any new or materially changed battlefield material, follow the [Lighting and Material Authoring Standard](RENDERING/LIGHTING_AUTHORING.md). Reuse its existing finish, shared math and provider/cache path; preserve colour/data lanes, emission and LOD behavior. Do not introduce asset-specific nighttime brightness compensation.
+
 > **Status:** Shared faction art direction established by owner feedback on Broadside and Light Artillery. Railgun, Shield Generator and the refined Light Artillery are source implemented; individual visual and FPS acceptance remains with the owner. This guide applies to future approved visual work, not permission to redesign the entire roster.
 >
 > **Read first:** root [README](../README.md), [CodePreferences](../CodePreferences.md), [endgoal](../endgoal.md), [battlefield visual plan](visual.md), [Tower Implementation Standard](../WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md) for structures, and [Unit Creation Standard](../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) and [unit catalogue guide](../GAMEPLAY/UNITS/README.md) for units. Those documents govern gameplay, placement and lifecycle; this guide governs faction appearance.

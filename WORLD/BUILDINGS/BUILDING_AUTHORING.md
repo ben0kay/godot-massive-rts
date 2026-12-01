@@ -1,5 +1,7 @@
 # Building Creation Standard (STRUCTURE-STD1)
 
+For any new or materially changed battlefield material, follow the [Lighting and Material Authoring Standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md). Reuse its existing finish, shared math and provider/cache path; preserve colour/data lanes, emission and LOD behavior. Do not introduce asset-specific nighttime brightness compensation.
+
 > **Scope:** catalog-compatible buildings, defense towers and static shelters. Walls, mines, Citadels, Fabricators and Extractors have existing specialized paths; inspect their own owners instead of assuming all capabilities apply. This is a creation contract, not authorization to migrate the roster or implement planned mechanics.
 
 Before editing, read [AGENTS.md](../../AGENTS.md), [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), this standard, the [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md), [building guide](README.md) [faction visual guide](../../VISUALS/authoring.md) and [VFX Authoring](../../VISUALS/VFX_AUTHORING.md). Inspect the nearest live definition, provider and current runtime. Follow the current catalog workflow over historical hardcoded examples.

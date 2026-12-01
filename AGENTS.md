@@ -33,3 +33,7 @@ Before adding or materially changing effects for a unit, projectile or building,
 ## Scenery creation
 
 Before adding or materially changing scenery, read the [Scenery Authoring Standard](WORLD/SCENERY/SCENERY_AUTHORING.md) in full and inspect the closest live provider.
+
+## Battlefield lighting and materials
+
+Before adding or materially changing battlefield meshes, materials or lighting, read [Lighting and Material Authoring Standard](VISUALS/RENDERING/LIGHTING_AUTHORING.md). Reuse the existing BattlefieldLighting controller, shared lighting helpers and appropriate production finish. Preserve current unit satin glint, natural pine reference, global controls, colour/data packing, LODs and true emission. Do not copy lighting formulas, add per-asset night brightness workarounds or force deliberate baked/FX compatibility paths into a lit shader. Follow the relevant unit, building, scenery and VFX standards as well.

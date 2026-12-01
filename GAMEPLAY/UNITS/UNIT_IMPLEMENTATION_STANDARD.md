@@ -1,5 +1,7 @@
 # Unit Creation Standard (UNIT-STD1)
 
+For any new or materially changed battlefield material, follow the [Lighting and Material Authoring Standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md). Reuse its existing finish, shared math and provider/cache path; preserve colour/data lanes, emission and LOD behavior. Do not introduce asset-specific nighttime brightness compensation.
+
 > **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-30 (creation requirements, UNIT-LOD1/2, strategic icons and unit tags)
 >
 > **Status:** Authoring standard for future approved unit work. This is not authorization to add units, rebalance the roster, or refactor the catalogue. Live code and resources take precedence over historical plans and example values. Source implementation is not owner acceptance.

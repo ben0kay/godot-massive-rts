@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1, MATERIALS1 and SCENERY1 source implemented. Owner reports tanks retain their appearance. SCENERY1, STRUCTURES1 and TERRAIN1 await owner visual validation. Later milestones require separate authorization.
+**Status:** All seven milestones completed at documentation/source level. Owner reports tanks retain their appearance. Runtime visual acceptance of the lighting migrations and renderer colour-space comparison remain outstanding.
 
 ## 1. Objective and owner direction
 
@@ -468,9 +468,11 @@ Report exact shader paths, preserved routes, intentional visual changes, compati
 
 # 07 — LIGHTING-AUTHORING1: Authoring standard and final consolidation
 
-**Status:** Planned brief. **Dependency:** Prior applicable migrations.
+**Status:** Complete — documentation and source consistency review. Runtime visual acceptance of previous migrations remains with the owner.
 
-Document actual shared environment ownership, shader functions, material profile selection, colour-space conventions, normal/winding requirements, emission, LOD/preview behavior, performance constraints, and legitimate exceptions. Provide small reference examples for satin metal (tank/infantry), matte foliage (pine), white bark (birch), stone and terrain. Link from VISUALS/authoring.md, rendering README, scenery authoring, unit/building standards and AGENTS.md as appropriate. Require future agents to reuse profiles and central helpers instead of copying light() calculations or adding asset-specific night compensation. Update docs only for live APIs. Remove dead duplicate lighting code only after confirming no active callers; preserve legacy compatible assets/saves.
+The permanent [Lighting and Material Authoring Standard](../VISUALS/RENDERING/LIGHTING_AUTHORING.md) documents the actual shared helper signatures, natural finish bindings, unit/structure satin coefficients, colour/data boundaries, normals, emission, preview/LOD contracts and deliberate exceptions. AGENTS.md and the visual, rendering, unit, building and scenery standards link to it.
+
+The final review checked the 13 custom light callback paths surfaced by repository search, the environment writer, natural providers and shared helper/include consumers. The baked vertex material has a live TerrainRenderer caller; pine/default trunk/snow, bridge, cliffs, shadow receivers, wreck and specialized baked/FX paths remain intentional compatibility routes. No obsolete code was proven safe to delete. No runtime source, settings or visuals were changed. The renderer swatch comparison, shader import and owner visual/FPS acceptance remain unverified.
 
 ## 24. Summary and execution order
 
@@ -482,6 +484,6 @@ Document actual shared environment ownership, shader functions, material profile
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Source implemented |
 | 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Source implemented |
 | 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Source implemented |
-| 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |
+| 7 | LIGHTING-AUTHORING1 | Permanent authoring guide and final source review | Complete |
 
-Expand each later brief against the actual implementation when separately authorized. Owner visual acceptance is required before declaring the final appearance accepted.
+The planned sequence is complete at source/documentation level. Owner visual acceptance is required before declaring the final appearance accepted; any new fixes require separate authorization.

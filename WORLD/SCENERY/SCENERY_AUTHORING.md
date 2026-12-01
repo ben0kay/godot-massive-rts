@@ -1,5 +1,7 @@
 # Scenery authoring standard
 
+For any new or materially changed battlefield material, follow the [Lighting and Material Authoring Standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md). Reuse its existing finish, shared math and provider/cache path; preserve colour/data lanes, emission and LOD behavior. Do not introduce asset-specific nighttime brightness compensation.
+
 Read the closest live provider before adding or materially changing scenery. Pine is
 the legacy woodland reference. Oak (`OakTreeMesh`) is the registered crown and
 seasonal-palette reference.
