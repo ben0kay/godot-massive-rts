@@ -71,3 +71,5 @@ Update Level Editor to save/open/register Campaign missions in the unified folde
 - Follow minimal validation: focused diff/reference audit, one practical C# build if code changed; owner performs gameplay/editor acceptance. Report unverified checks and any migration blockers. Append devlog for source implementation and push one focused commit to main.
 
 This is a prerequisite organizational milestone for MISSION-MODULAR1 and MISSION-SWAP1, not authorization to implement those later systems. Do not delete legacy content to achieve a tidy tree.
+
+The retained Campaign Clash, Skirmish Clash, Skirmish Offense and Fortress Defense assets are their respective Level001 entries. Campaign and Skirmish Defense currently have no authored maps.
