@@ -1,3 +1,5 @@
+#include "res://VISUALS/RENDERING/BattlefieldSurfaceLighting.gdshaderinc"
+
 uniform sampler2D stone_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D stone_normal : repeat_enable, filter_linear_mipmap;
 uniform vec4 slate_color : source_color = vec4(0.31, 0.34, 0.39, 1.0);
@@ -33,6 +35,7 @@ float grid_lines(vec2 position, vec2 pixel_width, float spacing) {
 
 global uniform vec3 battlefield_surface_light;
 global uniform float battlefield_darkness;
+global uniform vec3 battlefield_light_direction;
 
 void fragment() {
     float stone = texture(stone_noise, ground_xz * patch_scale).r;
@@ -48,16 +51,15 @@ void fragment() {
     seam *= industrial_panels ? 1.0 - smoothstep(0.4, 1.4, length(fwidth(ground_xz))) :
         seam_fade * smoothstep(0.31, 0.65, stone);
 
-    vec3 key = normalize(vec3(-0.48, 0.70, 0.53));
-    vec3 halfway = normalize(key + INV_VIEW_MATRIX[2].xyz);
+    // The world-space sun basis Z points from the surface toward the light.
+    vec3 key = normalize(battlefield_light_direction);
     float diffuse = dot(normal_world, key) - key.y;
     float polished = smoothstep(0.43, 0.72, stone);
-    float specular = pow(max(dot(normal_world, halfway), 0.0), mix(11.0, 25.0, polished));
+    float specular = battlefield_highlight_lobe(normal_world, key, INV_VIEW_MATRIX[2].xyz, mix(11.0, 25.0, polished));
     vec3 base = slate_color.rgb * (0.83 + stone * 0.30 + diffuse * 0.55 - seam * (industrial_panels ? 0.24 : seam_strength));
     vec3 ground = base + vec3(0.63, 0.77, 1.0) * specular * sheen * mix(0.10, 0.42, polished);
     // Cool directional sheen stays visible above the dark slate base.
-    vec3 moon_key = normalize(vec3(-0.48, 0.50, 0.53));
-    float moon_facing = dot(normal_world, moon_key);
+    float moon_facing = dot(normal_world, key);
     vec3 moon_sheen = vec3(0.022, 0.043, 0.095) *
         smoothstep(0.28, 0.62, moon_facing) * mix(0.3, 1.0, polished);
     if (industrial_panels) {
@@ -71,7 +73,7 @@ void fragment() {
     if (dot(terrain_normal, terrain_normal) > 0.0) {
         terrain_normal = normalize(terrain_normal);
         terrain_normal *= terrain_normal.y < 0.0 ? -1.0 : 1.0;
-        moon_sheen *= mix(0.22, 1.45, smoothstep(0.16, 0.75, dot(terrain_normal, moon_key)));
+        moon_sheen *= mix(0.22, 1.45, smoothstep(0.16, 0.75, dot(terrain_normal, key)));
         float slope_light = dot(terrain_normal, key) - key.y;
         // Boost shallow grades enough to read through the slate pattern at battle zoom.
         ground *= 1.0 + clamp(slope_light * 2.2, -0.32, 0.18);

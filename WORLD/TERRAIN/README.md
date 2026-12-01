@@ -49,3 +49,20 @@ The procedural rock controls preserve the original large stepped outcrops and op
 **Procedural flatness coverage:** Elevation remains the vertical relief strength (0–24). The independent whole-map flatness target (0–100%, editor default 65%) counts mandatory flat areas first, then selects broad coherent patches using a seeded low-frequency mask and blends slopes at their boundaries. The mask does not redistribute or amplify height; the remaining elevated patches keep the original relief formula. Zero adds no flat patches, 100% clears base relief, and separately authored cliffs remain independent. The preview reports the approximate zero-height sample share, not a guaranteed surface-area measurement. No runtime work or saved-map format changes.
 
 **WINTER1:** Rocky Snow and Snowfield append stable terrain style IDs 3 and 4. The existing scene-local Natural Earth material reuses its static soil/gravel noise with a snow mask, preserving grid, slope shading, map boundaries and battlefield lighting. SnowCoverage is exported on CommandSandbox (default .85). Existing style IDs and saved maps remain compatible. Procedural settings select climate and style; generated maps persist style and coverage on the existing scene root. See editor guide for controls.
+
+## Battlefield lighting
+
+Earth, trench and terrain paint overlays use the existing baked exposure
+`battlefield_surface_light`. Keep their authored pigment, grid and alpha
+logic in the owning shaders. Slate and industrial terrain use the normalized
+world-space direction from `BattlefieldLighting` for both directional sheen
+terms. Rotating the light now rotates those terms. The night sheen uses the
+same elevation as the directional light, replacing the previous fixed,
+shallower moon vector. The daytime default axis is the same. Keep procedural
+pattern axes independent of the light. The Benchmark shadow receivers retain
+their separate comparison path and original gains.
+
+Cliff rock keeps its clamped directional gain, baked floor and compatibility
+moonlight while natural finish visuals are being reviewed. Painted water
+shares the half-vector lobe with slate but retains its own facing weight,
+ripple normals, sky/shore exposure and darkness-scaled highlight.

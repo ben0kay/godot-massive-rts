@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1, MATERIALS1 and SCENERY1 source implemented. Owner reports tanks retain their appearance. Scenery visual validation is pending. Later milestones require separate authorization.
+**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1, MATERIALS1 and SCENERY1 source implemented. Owner reports tanks retain their appearance. SCENERY1, STRUCTURES1 and TERRAIN1 await owner visual validation. Later milestones require separate authorization.
 
 ## 1. Objective and owner direction
 
@@ -376,7 +376,8 @@ Record actual changed shader paths, compatibility exceptions, owner visual revie
 
 # 06 — LIGHTING-TERRAIN1: Ground, cliffs, water and remaining surfaces
 
-**Status:** Planned.  
+**Status:** Source implemented. Awaiting owner visual validation.
+
 **Dependency:** MATERIALS1 and SCENERY1 source implemented; STRUCTURES1 source implemented and compatibility reviewed.  
 **Scope:** Consolidate terrain environment response, preserve the dark battlefield and readable terrain features, and correct independently hard-coded lighting direction where justified. Keep efficient baked/unlit and hybrid paths; do not turn the entire terrain into a lit PBR surface.
 
@@ -480,7 +481,7 @@ Document actual shared environment ownership, shader functions, material profile
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Source implemented |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Source implemented |
 | 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Source implemented |
-| 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Planned |
+| 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Source implemented |
 | 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |
 
 Expand each later brief against the actual implementation when separately authorized. Owner visual acceptance is required before declaring the final appearance accepted.

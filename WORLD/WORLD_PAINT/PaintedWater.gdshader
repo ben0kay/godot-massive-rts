@@ -16,6 +16,8 @@ void vertex() {
     map_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
+#include "res://VISUALS/RENDERING/BattlefieldSurfaceLighting.gdshaderinc"
+
 global uniform vec3 battlefield_surface_light;
 global uniform float battlefield_darkness;
 
@@ -53,7 +55,6 @@ void fragment() {
 
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
-    vec3 halfway = normalize(LIGHT + VIEW);
-    float glint = pow(max(dot(NORMAL, halfway), 0.0), 48.0) * facing;
+    float glint = battlefield_highlight_lobe(NORMAL, LIGHT, VIEW, 48.0) * facing;
     SPECULAR_LIGHT += LIGHT_COLOR * (mix(0.16, 1.35, battlefield_darkness) / PI) * glint * ATTENUATION;
 }

@@ -5,5 +5,5 @@ shader_type spatial;
 #include "res://WORLD/TERRAIN/RENDERING/SteelSlateSurface.gdshaderinc"
 
 void light() {
-    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.52 / PI) * ATTENUATION;
+    DIFFUSE_LIGHT += battlefield_diffuse(ALBEDO, LIGHT_COLOR, 1.0, ATTENUATION, 0.52);
 }

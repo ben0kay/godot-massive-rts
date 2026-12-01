@@ -83,3 +83,7 @@ Ground and aircraft icons refresh their transforms at up to 20 Hz by default. Tu
 ### Structure lighting
 
 `TowerSatinHighlight.gdshaderinc` routes towers and walls through the same diffuse and satin functions as unit armor. The structure finish uses 0.72 diffuse gain, 0.23 satin strength and exponent 20, with the existing 0.01 facing gate and 40% cool highlight tint. Full towers and industrial walls retain their original moonlight term. Reduced armor and faction walls retain their existing matte or satin tier gates, and Minimal and Strategic keep their inexpensive paths. Steel retains its nonlinear fill where authored. Lamps, shield cores, charge cues and other true emission remain in their owning materials. Bridges use the original matte wrapper with amber rail emission. Wrecks retain the dark exposure-aware finish, and specialized building materials keep their existing providers.
+
+### Terrain and wet finishes
+
+Earth, trench and paint overlays already share the controller's baked exposure. Slate uses the controller's world-space light direction for baked directional detail. Slate and painted water share `battlefield_highlight_lobe` while choosing their own normals, exponents, facing weights and tint. Cliffs retain the clamped hybrid response and legacy moonlight until natural-finish visuals are accepted. Benchmark-only receivers retain their existing attenuation and shadow policy. Unit debris, splats, strategic overlays, fake shadows and VFX keep their existing specialized routes.

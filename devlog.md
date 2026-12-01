@@ -1280,3 +1280,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — Compact Test Clash deployment: moved aircraft paint buttons into the two-row unit roster with shared selection styling and width calculations; retained aircraft painting and bombing behavior. Source reviewed; Godot visual validation pending.
 - 2026-12-01 — LIGHTING-SCENERY1: Bound broadleaf and decorative scenery to shared natural finishes. Preserved pine and snow compatibility, palettes and instance packing.
 - 2026-12-01 — LIGHTING-STRUCTURES1: Reused shared diffuse, ambient and satin calculations for tower and wall armor, preserving the existing coefficients, emission and LOD paths.
+- 2026-12-01 — LIGHTING-TERRAIN1: Slate follows the existing world-space light direction. Water and slate share the highlight lobe while preserving their finishes. Kept baked overlays and hybrid cliff compatibility.

@@ -104,3 +104,11 @@ clusters with baked tonal variation multiplied by the existing seasonal tint;
 other oak tiers retain their original geometry. Ordinary living pines add a
 small deterministic ±4% brightness shift without changing their crown mesh. See the [scenery catalog](../SCENERY/README.md)
 for registration and render integration.
+
+### Terrain paint lighting
+
+Forest litter, road and marsh overlays use baked battlefield exposure with
+their existing overlay masks and depth behavior. Painted water uses the
+shared half-vector lobe with its exponent of 48 and light-facing weight.
+The 0.16–1.35 glint gain still tracks darkness. Keep the reflected sky and
+shore color on their existing single exposure path.
