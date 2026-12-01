@@ -261,6 +261,7 @@ internal partial class UnitPlacementBar : PanelContainer
         private UnitDefinition previewUnit;
         private bool previewAircraft;
         private SubViewport previewViewport;
+        private Func<Node3D, Aabb> buildPreview;
         private UnitDefinition renderedUnit;
         private bool renderedAircraft;
         private Node3D previewModel;
@@ -278,13 +279,24 @@ internal partial class UnitPlacementBar : PanelContainer
         public override void _Ready()
         {
             VisibilityChanged += RequestVisibleFrame;
-            RefreshMeshThumbnail();
+            RequestVisibleFrame();
+        }
+
+        internal void SetMeshPreview(Func<Node3D, Aabb> build)
+        {
+            buildPreview = build;
+            CustomMinimumSize = new Vector2(44, 0);
         }
 
         private void RequestVisibleFrame()
         {
             if (!IsVisibleInTree()) return;
-            if (previewViewport == null) RefreshMeshThumbnail();
+            if (previewViewport == null && buildPreview != null)
+            {
+                CreatePreviewModel();
+                FramePreview(buildPreview(previewModel), -1f);
+            }
+            else if (previewViewport == null) RefreshMeshThumbnail();
             else previewViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
 
@@ -298,6 +310,25 @@ internal partial class UnitPlacementBar : PanelContainer
             Mesh mesh = previewAircraft ? AirSquadronVisuals.AircraftMesh(previewUnit, visuals)
                 : FacetedSoldierMeshes.CreatePlacementPreview(previewUnit, tint);
             if (mesh == null) return;
+            CreatePreviewModel();
+            if (previewAircraft)
+            {
+                var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                    UseColors = true, Mesh = mesh, InstanceCount = 1 };
+                batch.SetInstanceTransform(0, Transform3D.Identity);
+                batch.SetInstanceColor(0, tint);
+                previewModel.AddChild(new MultiMeshInstance3D { Multimesh = batch,
+                    MaterialOverride = AirSquadronVisuals.AircraftMaterial(previewUnit, visuals) });
+            }
+            else previewModel.AddChild(new MeshInstance3D { Mesh = mesh });
+            FramePreview(mesh.GetAabb(), previewAircraft ? 1f : -1f);
+            renderedTint = tint;
+            renderedUnit = previewUnit;
+            renderedAircraft = previewAircraft;
+        }
+
+        private void CreatePreviewModel()
+        {
             if (previewViewport == null)
             {
                 previewViewport = new SubViewport
@@ -324,30 +355,20 @@ internal partial class UnitPlacementBar : PanelContainer
             }
             previewModel = new Node3D();
             previewViewport.AddChild(previewModel);
-            if (previewAircraft)
-            {
-                var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                    UseColors = true, Mesh = mesh, InstanceCount = 1 };
-                batch.SetInstanceTransform(0, Transform3D.Identity);
-                batch.SetInstanceColor(0, tint);
-                previewModel.AddChild(new MultiMeshInstance3D { Multimesh = batch,
-                    MaterialOverride = AirSquadronVisuals.AircraftMaterial(previewUnit, visuals) });
-            }
-            else previewModel.AddChild(new MeshInstance3D { Mesh = mesh });
-            Aabb bounds = mesh.GetAabb();
+        }
+
+        private void FramePreview(Aabb bounds, float viewZ)
+        {
             Vector3 center = bounds.Position + bounds.Size * 0.5f;
             float extent = Mathf.Max(0.1f, bounds.Size.Length());
             var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal,
                 Size = extent * 1.12f, Near = 0.01f, Far = extent * 8f + 10f };
             previewModel.AddChild(camera);
-            camera.Position = center + new Vector3(1f, 0.85f, previewAircraft ? 1f : -1f).Normalized() * (extent * 2f + 1f);
+            camera.Position = center + new Vector3(1f, 0.85f, viewZ).Normalized() * (extent * 2f + 1f);
             camera.LookAt(center, Vector3.Up);
             camera.MakeCurrent();
             var light = new DirectionalLight3D { RotationDegrees = new Vector3(-55f, -35f, 0f), LightEnergy = 1.2f };
             previewModel.AddChild(light);
-            renderedTint = tint;
-            renderedUnit = previewUnit;
-            renderedAircraft = previewAircraft;
             previewViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
             QueueRedraw();
         }

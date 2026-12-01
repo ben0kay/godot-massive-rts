@@ -164,7 +164,7 @@ public partial class LevelEditor
                 }, tierFor: i => (i < units.Length ? units[i] : aircraft[i - units.Length]).SizeTier),
             BuildDefenses(),
             BuildTerrain(),
-            ToolPage(new[] { "Destroyed Building" }, new[] { Tool.Ruin }),
+            BuildScenery(),
             ToolPage(new[] { "Deployment Zones", "Deployment Line", "Opening Camera" },
                 new[] { Tool.Deployment, Tool.DeploymentLine, Tool.Camera }),
             simulation
@@ -172,27 +172,42 @@ public partial class LevelEditor
         BuildZonePaintBar(picker);
         ShowPalettePage(0);
 
-        Control BuildTerrain()
+        Control BuildTerrain() => ToolPage(
+            new[] { "Water", "Marsh", "Road", "Organic Elevation", "Tiered Elevation", "Bridge",
+                "Industrial Walls", "Cliff Painter", "Geothermal Vent", "Trench" },
+            new[] { Tool.Water, Tool.Marsh, Tool.Road, Tool.Elevation, Tool.TieredElevation, Tool.Bridge,
+                Tool.Wall, Tool.Cliff, Tool.Vent, Tool.Trench });
+
+        Control BuildScenery()
         {
-            var brushes = SceneryCatalog.All.Where(item => item.Brush != null &&
+            var entries = SceneryCatalog.All.Where(item => item.Brush != null &&
                 item.Placement is SceneryPlacement.ForestCell or SceneryPlacement.RockCell).ToArray();
-            var other = new (string Name, Tool Tool)[]
+            var tools = new (string Name, Tool Tool, System.Func<Node3D, Aabb> Preview)[]
             {
-                ("Dense Forest", Tool.DenseForest), ("Undergrowth", Tool.Undergrowth),
-                ("Water", Tool.Water), ("Marsh", Tool.Marsh), ("Road", Tool.Road), ("Organic Elevation", Tool.Elevation),
-                ("Tiered Elevation", Tool.TieredElevation), ("Bridge", Tool.Bridge), ("Industrial Walls", Tool.Wall),
-                ("Cliff Painter", Tool.Cliff), ("Geothermal Vent", Tool.Vent), ("Trench", Tool.Trench)
+                ("Dense Forest", Tool.DenseForest, root => AddForestPreview(root, SceneryCatalog.Pine, 3)),
+                ("Undergrowth", Tool.Undergrowth, root => AddPreviewPart(root, UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
+                    Transform3D.Identity, new Color("#70aa50"))),
+                ("Destroyed Building", Tool.Ruin, root => AddPreviewPart(root, WreckField.SharedHuskMesh(),
+                    Transform3D.Identity, Colors.White))
             };
-            int count = brushes.Length + other.Length;
-            return placementPalette.BuildCards(picker, count, count, i => i < brushes.Length ? brushes[i].Brush :
-                other[i - brushes.Length].Name, _ => null, null, i =>
+            int count = entries.Length + tools.Length;
+            return placementPalette.BuildCards(picker, count, count,
+                i => i < entries.Length ? entries[i].Brush : tools[i - entries.Length].Name, _ => null,
+                (icon, i) =>
                 {
-                    if (i >= brushes.Length) PickPaletteTool(other[i - brushes.Length].Tool);
-                    else if (brushes[i].Placement == SceneryPlacement.RockCell) PickPaletteTool(Tool.Rock);
+                    if (i >= entries.Length) icon.SetMeshPreview(tools[i - entries.Length].Preview);
+                    else if (entries[i].Placement == SceneryPlacement.ForestCell)
+                        icon.SetMeshPreview(root => AddForestPreview(root, entries[i].Id, 1));
+                    else icon.SetMeshPreview(root => AddPreviewPart(root, entries[i].MeshProvider(0),
+                        Transform3D.Identity, Colors.White));
+                }, i =>
+                {
+                    if (i >= entries.Length) PickPaletteTool(tools[i - entries.Length].Tool);
+                    else if (entries[i].Placement == SceneryPlacement.RockCell) PickPaletteTool(Tool.Rock);
                     else
                     {
                         EndPaint();
-                        forestBrushFamily = brushes[i].Id;
+                        forestBrushFamily = entries[i].Id;
                         PickPaletteTool(Tool.Forest);
                     }
                 }, paletteTools, selectFirst: false);
@@ -240,6 +255,39 @@ public partial class LevelEditor
         Control ToolPage(string[] labels, Tool[] options) =>
             placementPalette.BuildCards(picker, labels.Length, labels.Length, i => labels[i],
                 _ => null, null, i => PickPaletteTool(options[i]), paletteTools, selectFirst: false);
+    }
+
+    // Build a representative tree or grove from the same meshes and palette used in battle.
+    private static Aabb AddForestPreview(Node3D root, string family, int count)
+    {
+        int variant = SceneryCatalog.Variant(family);
+        var appearance = SceneryCatalog.Appearance(variant);
+        var palette = SceneryCatalog.Tree(variant).Palette;
+        Aabb bounds = default;
+        for (int i = 0; i < count; i++)
+        {
+            uint seed = unchecked(0x539D0180u + (uint)i * 0xA511E9B3u);
+            uint shape = TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(seed));
+            var dimensions = appearance.Sample(seed, shape, count > 1);
+            var origin = count == 1 ? Vector3.Zero : new Vector3((i - 1) * .92f, 0, i == 1 ? -.62f : .24f);
+            var trunk = new Transform3D(Basis.FromScale(dimensions.TrunkScale), origin + Vector3.Up * dimensions.TrunkY);
+            var crown = new Transform3D(Basis.FromScale(dimensions.CrownScale), origin + Vector3.Up * dimensions.CrownY);
+            var treeBounds = AddPreviewPart(root, ForestCover.VariantTrunk(variant, 0), trunk, Colors.White)
+                .Merge(AddPreviewPart(root, ForestCover.VariantMesh(variant, 0), crown, palette.Sample(seed, shape, default)));
+            bounds = i == 0 ? treeBounds : bounds.Merge(treeBounds);
+        }
+        return bounds;
+    }
+
+    private static Aabb AddPreviewPart(Node3D root, Mesh mesh, Transform3D transform, Color tint)
+    {
+        var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = mesh, UseColors = true, InstanceCount = 1 };
+        batch.SetInstanceTransform(0, Transform3D.Identity);
+        batch.SetInstanceColor(0, tint);
+        root.AddChild(new MultiMeshInstance3D { Multimesh = batch, Transform = transform,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        return transform * mesh.GetAabb();
     }
 
     private Button AddPaletteAction(HBoxContainer row, string text, Tool action)

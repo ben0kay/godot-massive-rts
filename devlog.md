@@ -1235,3 +1235,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — ENTITY-UI2: halved shared menu typography defaults (22→11, 34→17); reorganized runtime unit inspector into General, Combat, Visuals and Advanced tabs, consolidated pickers, compacted rating controls, added draft-stat summary and supported faction/mesh LOD previews. Owner build and visual validation pending.
 
 - 2026-11-30 — SCENERY-PREVIEW: Explicitly initialize Entity Editor scenery instance tint to opaque white and sway data to zero, matching battlefield batches and preventing uninitialized trunk opacity. Source implemented; awaiting owner preview validation.
+
+- 2026-11-30 — Level Editor: Moved scenery tools into the Scenery tab and added mesh thumbnails using the shared placement cards.

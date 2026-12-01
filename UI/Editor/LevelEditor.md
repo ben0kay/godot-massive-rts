@@ -159,7 +159,7 @@ appear when the climate and selection support them. The map preview samples
 the same seeded foliage palette as the runtime. See the
 [climate catalogue](../../WORLD/CLIMATE/README.md) for eligibility and defaults.
 
-Use Pine Forest, Oak Forest or Dead Forest in the Terrain palette. Painting
+Use Pine Forest, Oak Forest or Dead Forest in the Scenery palette. Scenery cards show mesh thumbnails and group trees, dense forest, rocks, undergrowth and destroyed buildings. Brush settings are in the left sidebar. Painting
 existing forest with these brushes sets its species and preserves density.
 Choose Dense Forest to thicken woodland, with an optional explicit species.
 Enable Convert to regular forest in the Forest brush controls to thin it.
