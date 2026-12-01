@@ -61,3 +61,13 @@ Grass Tuft and Woodland Fern are saved as individual props and use the
 shared undergrowth batches. The procedural generator can scatter the same
 props. See the [authoring standard](SCENERY_AUTHORING.md#individual-ground-vegetation)
 for registration, placement and visibility settings.
+
+## Decorative surface lighting
+
+Shared undergrowth meshes (individual props and legacy brush shapes) use
+`BattlefieldDecorativeSurface.gdshader`, with flat normals, baked vertex tones,
+instance tint, actual directional light, battlefield ambient fill and the
+shared moonlight include. Grass blades and woodland fern leaflets are folded;
+low shrubs and small stones use irregular faceted hulls. Existing meshes remain
+cached, each has one material surface, and existing layer budgets and LOD
+visibility are unchanged. No snow variants or gameplay changes are included.

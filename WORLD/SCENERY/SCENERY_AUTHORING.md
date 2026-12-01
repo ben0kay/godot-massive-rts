@@ -101,7 +101,13 @@ Register a stable ID in `SceneryCatalog` with `GroundVegetation` category,
 `DecorativeCell` placement, a `Brush` label for the Scenery card, climate
 tags, a shared mesh provider, and `DecorativeAppearance` metadata. Grass
 Tuft reuses the existing grass mesh. Woodland Fern uses broad faceted
-fronds on the shared undergrowth material. Set the radius for the whole
+fronds on the shared undergrowth material. All shared undergrowth meshes use
+`BattlefieldLighting.CreateDecorativeSurface()` (opaque, double-sided,
+directional and ambient fill matching trees, shared moonlight). Author explicit
+flat face normals and baked tonal vertex colours multiplied by instance tint.
+Do not use the unlit vertex surface for ordinary vegetation. Avoid separate
+materials per leaf or per instance; no real shadows, sway, transparency or snow
+appearance are added by this provider. Set the radius for the whole
 scaled silhouette and keep it at or below 0.95 world units. The mesh origin
 sits on the ground. Use tint and the scale range for seeded visual variation.
 
@@ -127,8 +133,8 @@ simplified mesh. Small stones share the ground vegetation visibility policy.
 Both hide at strategic zoom. Use a conservative radius for the fully scaled
 asset. Placement checks the footprint against solids and samples terrain at
 its corners. Low Scrub Bush uses a new faceted mesh at full detail and the
-a two-cluster silhouette at mid zoom. Small Stone Cluster reuses the existing
-stone geometry.
+two-cluster silhouette at mid zoom. Low Scrub Bush and Small Stone Cluster
+use irregular closed faceted hulls with broad shoulders and offset caps.
 
 `ShrubCells` and `SmallStoneCells` store separate stable-ID stamps, so placing
 or erasing one layer leaves the others intact. Bounds, blockers and budgets
