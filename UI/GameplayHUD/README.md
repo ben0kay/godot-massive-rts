@@ -111,6 +111,8 @@ The Battlefield Events feed sits at the bottom left, 8 pixels above Battle Overv
 
 Level Editor Test Clash shows a compact gold Blue Army Cost estimate at the top of the deployment dock. It sums authored CreditPrice values for painted Blue ground units, reserved reinforcements and actual Blue aircraft flights using cached counts; unconfigured prices are excluded and reported as unpriced units. It refreshes through the existing deployment status path, does not spend Credits or restrict the unlimited test roster, and is not shown in regular Skirmishes or Missions.
 
+Test Clash aircraft paint buttons sit at the end of the existing two-row deployment roster. Ground and aircraft paint modes share selection highlighting; the conditional Bomb order control remains in the tool strip. Aircraft are not added to the ground reserve roster.
+
 ### Attempt medals
 
 Campaign, Skirmishes and Test Clash show universal medal slots before the Overview battle metrics. Hover a slot for its name, status and requirement. Slots wrap in the existing Overview scroll area. See the [medal catalog guide](../../MEDALS/README.md).

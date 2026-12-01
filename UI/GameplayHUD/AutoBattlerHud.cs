@@ -37,7 +37,8 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Action<byte> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
         Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
-        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false, Func<byte, UnitDefinition> definitionFor = null)
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false, Func<byte, UnitDefinition> definitionFor = null,
+        UnitDefinition[] deploymentAircraft = null, Action<UnitDefinition> selectAircraft = null)
     {
         Layer = 3;
         var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
@@ -167,11 +168,12 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
 
         var actions = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
         footer.AddChild(actions);
+        int tileCount = choices.Length + (deploymentAircraft?.Length ?? 0);
         void LayoutFooter()
         {
             // Give the two-row roster priority over the action column.
             // On smaller windows the action strip moves beneath the dock.
-            float rosterWidth = Math.Max(0, (choices.Length + 1) / 2 * 86 - 4);
+            float rosterWidth = Math.Max(0, (tileCount + 1) / 2 * 86 - 4);
             bool narrow = deployment.Size.X < Math.Max(1050f, rosterWidth + 390f);
             footer.Vertical = narrow;
             dockCenter.SizeFlagsHorizontal = narrow ? Control.SizeFlags.Fill : Control.SizeFlags.ExpandFill;
@@ -220,8 +222,8 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
 
         const int tileWidth = 82, tileHeight = 44, tileGap = 4;
-        int columns = (choices.Length + 1) / 2;
-        int rows = (choices.Length + columns - 1) / columns;
+        int columns = (tileCount + 1) / 2;
+        int rows = (tileCount + columns - 1) / columns;
         var list = new ScrollContainer { FollowFocus = true,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
@@ -278,6 +280,22 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
             roster.Add(choice.Type, (button, count));
+        }
+
+        // Test-only aircraft share the two-row roster rather than adding tool-strip rows.
+        foreach (var unit in deploymentAircraft ?? Array.Empty<UnitDefinition>())
+        {
+            var button = UIButtonFactory.Create(unit.DisplayName.Replace(" ", "\n"), () => selectAircraft?.Invoke(unit), UIButtonStyle.Compact);
+            button.AccessibilityName = $"Paint {unit.DisplayName}";
+            button.TooltipText = $"Paint {unit.DisplayName}";
+            button.ToggleMode = true;
+            button.ButtonGroup = group;
+            UIButtonFactory.ApplyDeploymentCompact(button, tileWidth);
+            button.CustomMinimumSize = new Vector2(tileWidth, tileHeight);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            button.AddThemeStyleboxOverride("pressed", selected);
+            button.AddThemeStyleboxOverride("hover_pressed", selected);
+            grid.AddChild(button);
         }
 
         var reserveType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };

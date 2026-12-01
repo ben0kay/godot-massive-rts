@@ -121,7 +121,8 @@ public partial class BenchmarkArena
             type => { SelectTestAircraft(null); painter.BrushType = type; }, size => painter.SoldierBrushSize = size,
             () => { painter.Clear(); if (IsEditorClashTest) ClearTestAircraft(); }, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
-            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties, definitionFor: type => catalog.Definition(type));
+            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties, definitionFor: type => catalog.Definition(type),
+            deploymentAircraft: IsEditorClashTest ? aircraftRoster : null, selectAircraft: SelectTestAircraft);
         AddChild(campaignHud);
         string dialoguePath = autoBattlerPlaytestMap.LevelSettings.MissionDialoguePath;
         if (CampaignCatalog.IsMission(battleCampaignId) && !string.IsNullOrWhiteSpace(dialoguePath))
@@ -146,10 +147,6 @@ public partial class BenchmarkArena
         if (campaignHud.DeploymentOrderControls != null)
         {
             painter.Orders.AddControls(campaignHud.DeploymentOrderControls, priorities ? catalog : null);
-            if (IsEditorClashTest)
-                foreach (var unit in aircraftRoster)
-                    campaignHud.DeploymentOrderControls.AddChild(UIButtonFactory.Create(
-                        $"Paint {unit.DisplayName}", () => SelectTestAircraft(unit), UIButtonStyle.Compact));
         }
     }
 
