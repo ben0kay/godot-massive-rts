@@ -27,6 +27,7 @@ public partial class RuntimeEntityEditor
     private void SelectDefense()
     {
         ClearSceneryFields();
+        defenseRenderer.ShowPreviewMarker(false, Vector3.Zero, Factions.Blue);
         defenseRenderer.HideRegisteredVisual(0);
         if (defenseChoice.Selected < 0) return;
         var definition = defenseItems[defenseChoice.Selected];
@@ -69,6 +70,15 @@ public partial class RuntimeEntityEditor
             fields.AddChild(variant);
             variant.ItemSelected += _ => ShowPose();
         }
+        var quality = new OptionButton();
+        foreach (string tier in new[] { "Full detail", "Reduced detail", "Minimal detail", "Strategic symbol" })
+            quality.AddItem(tier);
+        quality.Select(0);
+        SciFiUI.StyleButton(quality, SciFiButtonStyle.Compact);
+        fields.AddChild(quality);
+        var meshStats = MenuLayout.Label("", muted: true);
+        fields.AddChild(meshStats);
+        quality.ItemSelected += _ => ShowPose();
         faction.ItemSelected += _ => ShowPose();
         if (turret != null) turret.ValueChanged += _ => Aim();
         if (weapon != null) weapon.ValueChanged += _ => Aim();
@@ -86,8 +96,12 @@ public partial class RuntimeEntityEditor
 
         void ShowPose()
         {
-            defenseRenderer.ShowRegisteredVisual(0, area, (byte)faction.GetSelectedId(), height, 0f, provider, variant?.Selected);
+            byte team = (byte)faction.GetSelectedId();
+            defenseRenderer.SetPreviewQuality((UnitLodTier)Math.Min(quality.Selected, 2));
+            defenseRenderer.ShowRegisteredVisual(0, area, team, height, 0f, provider, variant?.Selected);
             defenseRenderer.SetAirAmmo(0, definition.AirMissileMagazine, 0);
+            defenseRenderer.ShowPreviewMarker(quality.Selected == 3, pivot, team);
+            meshStats.Text = defenseRenderer.PreviewStats(0);
             Aim();
         }
 

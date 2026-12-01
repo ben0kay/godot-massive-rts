@@ -15,3 +15,9 @@ Barricades live in a separate WorldPaint cell lookup. Swept ground contacts modi
 ## Faction defense wall finish
 
 Painted faction walls use `IndustrialWall.gdshader` with the existing faction lamp tint and MultiMesh box profile. Their gunmetal plates, recessed seams, roof/side faction accents and satin highlights follow the defense tower palette and share `TowerSatinHighlight.gdshaderinc` with tower lighting. Neutral industrial walls, water basin trim, lamp selection/ground spill, light barricades, wall heights, footprints and obstruction rules retain their existing paths. No additional meshes, lights or batches are required. Owner visual checks: compare Blue/Red walls beside towers at close and battle zoom in daylight and moonlight; check corners, solid fills, lamps and neutral walls.
+
+## Adaptive faction wall visuals
+
+Painted Blue and Red walls reuse their merged rectangle transforms at every tier. Full retains the WALL-VIS1 shader, recessed profile and cached light spill. Reduced uses fewer subdivisions, large panel divisions, satin and simpler LEDs. Minimal uses an unsubdivided barrier and basic faction shading. Strategic uses a thin, flat-color strip at each wall's existing visible top, retaining gaps, corners and ownership. Ground spill is visible at Full only.
+
+Only mesh/material and spill visibility change on a tier transition. Wall height, placement, navigation, cover and projectile blocking are unaffected. Neutral authored/painted industrial walls, light barricades and basin trim retain their own visuals. The existing combined wall contact shadows remain. Settings use the shared `StructureLodSettings.tres` resource and the existing strategic camera.

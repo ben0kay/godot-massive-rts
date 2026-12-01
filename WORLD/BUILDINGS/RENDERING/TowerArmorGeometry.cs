@@ -45,6 +45,27 @@ internal static class TowerArmorGeometry
         }
     }
 
+    // Plain twelve-triangle box with the same winding and baked masks as armor plates.
+    internal static void SimpleBox(SurfaceTool surface, Vector3 center, Vector3 size, Color mask)
+    {
+        var half = size * .5f;
+        Face(Vector3.Right, Vector3.Back, Vector3.Up);
+        Face(Vector3.Left, Vector3.Forward, Vector3.Up);
+        Face(Vector3.Up, Vector3.Right, Vector3.Back);
+        Face(Vector3.Down, Vector3.Right, Vector3.Forward);
+        Face(Vector3.Back, Vector3.Left, Vector3.Up);
+        Face(Vector3.Forward, Vector3.Right, Vector3.Up);
+
+        void Face(Vector3 normal, Vector3 a, Vector3 b)
+        {
+            Vector3 origin = center + normal * half;
+            a *= half;
+            b *= half;
+            float shade = .76f + normal.Y * .20f - normal.X * .09f - normal.Z * .08f;
+            Quad(surface, origin - a - b, origin - a + b, origin + a + b, origin + a - b, normal, mask * shade);
+        }
+    }
+
     private static void Quad(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector3 normal, Color mask)
     {

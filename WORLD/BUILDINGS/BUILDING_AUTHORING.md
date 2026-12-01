@@ -29,10 +29,25 @@ Use Godot Y-up and local −Z forward. The base is centered vertically by defaul
 
 Twin Minigun places its muzzles at X ±0.48, Y 0, Z −1.65. It uses the existing MinigunRound and fires 12 rounds/sec total, alternating sides. Its ID, resource path, 2 × 2 footprint, 650 Carbon price and 650 Credit valuation remain stable.
 
-Keep triangle counts low and reuse cached meshes and shared materials. The renderer allocates MultiMesh batches on first use and reuses them for all instances of the provider. Avoid per-structure process nodes and per-shot allocation. The Entity Editor uses the production mesh with applicable faction, yaw, elevation and variant controls. The registered path uses the existing strategic structure marker. Barrel-cluster spin, cosmetic animation LOD and a Gatling demonstration are follow-on work. A future rotating cluster can use a separate cosmetic mesh and a stable weapon attachment so visibility and spin never change the firing schedule.
+Keep triangle counts low and reuse cached meshes and shared materials. The renderer allocates MultiMesh batches on first use and reuses them for all instances of the provider. Avoid per-structure process nodes and per-shot allocation. The Entity Editor uses the production mesh with applicable faction, yaw, elevation and variant controls. The registered path uses the existing strategic structure marker. Barrel-cluster spin and a Gatling demonstration are follow-on work. A future rotating cluster can use a separate cosmetic mesh and a stable weapon attachment so visibility and spin never change the firing schedule.
 
 ## Review checklist
 
 A compatible building should need only its mesh provider, its definition, and its catalog entry. `DefenseRenderer`, `DefenseSystem`, `ProjectileSystem`, the editor palettes, and the Fortress menu should require no edits. Extend shared capabilities first if a design needs a weapon behavior outside the supported set.
 
 For a compatibility smoke check, reopen `LEVELS/Skirmishes/Clash/Level003/Level003.tscn`, which references the original Twin Minigun resource. In Benchmark, save and reload a deployment containing a Twin Minigun, checking that the stable building ID resolves to the same footprint and faction. Inspect the left/right firing origins and wreck in battle, check the Entity Editor pose controls, and verify the Fortress build button and charge.
+
+## Structure mesh LOD
+
+Twin Minigun Tower is the reference. Its provider in `RENDERING/TwinMinigunTowerMeshes.cs` overrides `CreateLod` and passes the canonical component to `BuildingLodMeshes.CreateTwinMinigun`. The builder uses the production bounds, keeps two barrels at the existing lateral offsets and builds the foundation, rotating head and pitched barrel cluster as separate meshes.
+
+To add geometry LODs for another building:
+
+1. Open that building's existing provider and implement `internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full)`. Return a mesh only for combinations you author. the signature is used for Reduced and Minimal only.
+2. Handle Base, Head and Weapon where present. Base receives the existing placement variant. The renderer reuses Weapon for both independent barrels. Keep each mesh in its original component coordinate system with matching dimensions, ground contact, pose origin, and visible muzzle end. Preserve the baked RGB steel, faction paint and trim masks. Use `TowerArmorGeometry.Plate` for a few faceted shapes and `SimpleBox` for cheap silhouette geometry.
+3. Return `null` for unhandled combinations. Minimal falls back to Reduced, then Full, per part and variant. The provider caches all results. Leave the definition, gameplay attachments, renderer and registration alone. Future custom decorative pieces can be baked into the matching component and omitted from its distant mesh.
+4. Open Entity Editor → Defenses, pick the tower and compare Full, Reduced, Minimal and Strategic. Check faction tint, the stats below the quality control, applicable turret and pitch controls, and all authored variants. Compare muzzle alignment and silhouettes at battle zoom and on leaving strategic view.
+
+The shared full armor is used at Full. Reduced retains simple faction shading, satin and any baked emissive trim. Minimal drops satin, emissive trim, cracks, reactor animation and other status-light shader work. Strategic uses the existing structure symbol. Cosmetic poses upload at up to 60/30/10 Hz in the three visible tiers and are refreshed immediately when leaving strategic view. Authoritative aim, muzzle transforms, firing and shield state continue on their existing schedules. Full shader-driven animation stays time-driven. The normal building wreck uses the canonical meshes and current pose.
+
+Use `VISUALS/RENDERING/StructureLodSettings.tres` to tune projected pixels or opt out of adaptive quality. The building reference is the longest footprint dimension, shared conservatively within each provider/variant batch. The four threshold entries are full exit, full re-entry, minimal entry and minimal exit. Benchmark and Fortress Defense expose session-only forced tiers and diagnostics. Strategic icons take precedence over those overrides. Preview choices are local to the Entity Editor.

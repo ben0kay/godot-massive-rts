@@ -23,6 +23,7 @@ public partial class CommandPerformanceHud : PanelContainer
         AddChild(rows);
         rows.AddChild(separation);
         rows.AddChild(metrics);
+        BenchmarkPanel.AddStructureLodControls(rows);
     }
 
     internal void RecordSync(double milliseconds)
@@ -31,7 +32,7 @@ public partial class CommandPerformanceHud : PanelContainer
         syncs++;
     }
 
-    internal void Refresh(FortressWaves waves, int moving, int selected)
+    internal void Refresh(FortressWaves waves, int moving, int selected, string structureLod = "")
     {
         int ticks = Math.Max(1, waves.SampleTicks);
         metrics.Text = $"CPU average · ms per physics tick\n" +
@@ -42,7 +43,7 @@ public partial class CommandPerformanceHud : PanelContainer
             $"Active orders  {moving:N0} · Selected  {selected:N0}\n" +
             $"Render syncs  {syncs:N0}\n" +
             $"Last tick overlap pairs  {waves.OverlapPairs:N0}\n" +
-            $"Neighbour budget hits  {waves.NeighbourBudgetHits:N0}";
+            $"Neighbour budget hits  {waves.NeighbourBudgetHits:N0}\n" + structureLod;
         waves.ResetTimings();
         syncMs = 0;
         syncs = 0;

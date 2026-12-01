@@ -255,3 +255,7 @@ Strategic icons are flat symbols on the live type/faction MultiMeshes. The close
 5. In Test Clash, force overhead and compare **Force Strategic Icons** with **Force 3D** at the same zoom. Verify both factions, dense-forest concealment, symbols at the viewport edges, and the return to the active 3D LOD on zoom-in. The icon master switch disables icons in every debug mode. **Shift+F4** records representation, active unit icon counts and sizing settings.
 
 For projectile and battlefield effect styles, see [VFX authoring](VFX_AUTHORING.md).
+
+## Structure visual quality
+
+Structure renderers reuse the unit orthographic scale and hysteresis policy. In a perspective camera, Automatic keeps Full detail. Painted faction walls measure the projected size of one section using wall height and a two-world-unit minimum, so long merged spans do not keep close-up shading solely because of their length. Building and wall geometry are swapped on the existing batches. CPU turret and recoil poses are sampled separately from gameplay transforms. See the [building LOD authoring reference](../WORLD/BUILDINGS/BUILDING_AUTHORING.md#structure-mesh-lod) and [painted walls](../WORLD/OBSTACLES/README.md#adaptive-faction-wall-visuals).

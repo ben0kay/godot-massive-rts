@@ -60,7 +60,22 @@ public partial class DefenseRenderer : Node3D
     private readonly int[] beamOwners = new int[DeploymentLayout.MaxBuildings];
     private BeamGroundGlow beamGround;
     private int liveBeams, liveFlashes;
-    private sealed record VisualBatch(BuildingVisualProvider Provider, MultiMesh Base, MultiMesh Head, MultiMesh Weapon, MultiMesh RightWeapon);
+    private sealed record VisualBatch(BuildingVisualProvider Provider, int Variant, MultiMesh Base, MultiMesh Head, MultiMesh Weapon, MultiMesh RightWeapon)
+    {
+        internal UnitLodTier Quality, Animation;
+        internal float ReferenceSize;
+        internal int LiveCount;
+    }
+
+    private readonly record struct DisplayPose(Vector3 Pivot, float Yaw, float Left, float Right, float Slope);
+    private readonly DisplayPose[] poses = new DisplayPose[DeploymentLayout.MaxBuildings];
+    private readonly bool[] dirtyPoses = new bool[DeploymentLayout.MaxBuildings];
+    private readonly Dictionary<MultiMesh, MultiMeshInstance3D> meshViews = new();
+    private int dirtyPoseCount;
+    private double qualityClock, renderClock;
+    private readonly double[] nextPoseSample = new double[3];
+    private UnitLodTier? previewQuality;
+    private static ShaderMaterial reducedArmor, minimalArmor;
     private readonly Dictionary<(BuildingVisualProvider Provider, int Variant), VisualBatch> visualBatches = new();
     private readonly VisualBatch[] visualSlots = new VisualBatch[DeploymentLayout.MaxBuildings];
     private ShieldFieldDomeRenderer shieldDomes;
@@ -103,11 +118,24 @@ public partial class DefenseRenderer : Node3D
     public override void _Process(double delta)
     {
         bool next = StrategicSymbols.Active(GetViewport());
+        bool leftStrategic = strategic && !next;
+        UpdateStrategic(next);
+        UpdateQuality(delta, leftStrategic);
+        if (!strategic) FlushPoses(delta, leftStrategic);
+    }
+
+    private void UpdateStrategic(bool next)
+    {
         float margin = next ? StrategicSymbols.CullMargin(GetViewport()) : 0f;
         if (strategicView != null && strategicView.ExtraCullMargin != margin)
             strategicView.ExtraCullMargin = margin;
         if (strategic == next) return;
         strategic = next;
+        if (strategic && groundFlashes != null)
+        {
+            liveGroundFlashes = 0;
+            groundFlashes.VisibleInstanceCount = 0;
+        }
         foreach (var view in modelViews) view.Visible = !strategic;
         if (strategic && strategicMarkers == null)
         {
@@ -129,6 +157,168 @@ public partial class DefenseRenderer : Node3D
         if (!strategic) return;
         for (int i = 0; i < markerCount; i++) WriteStrategicMarker(i);
         strategicMarkers.VisibleInstanceCount = markerCount;
+    }
+
+    private void UpdateQuality(double delta, bool force)
+    {
+        if (visualBatches.Count == 0 || strategic) return;
+        qualityClock -= delta;
+        if (!force && qualityClock > 0) return;
+        qualityClock = StructureLodSettings.SampleSeconds;
+        var settings = StructureLodSettings.Current;
+        float pixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
+        var thresholds = StructureLodSettings.Thresholds(settings.BuildingPixels);
+        foreach (var batch in visualBatches.Values)
+        {
+            if (batch.LiveCount == 0) continue;
+            float pixels = pixelsPerUnit * batch.ReferenceSize;
+            var quality = previewQuality ?? thresholds.Select(batch.Quality, StructureLodSettings.Buildings,
+                settings.AdaptiveBuildings, pixels);
+            var animation = thresholds.Select(batch.Animation, StructureLodSettings.Animation,
+                settings.AdaptiveBuildings, pixels);
+            if (batch.Animation != animation)
+            {
+                batch.Animation = animation;
+                nextPoseSample[(int)animation] = renderClock;
+            }
+            ApplyQuality(batch, quality);
+        }
+    }
+
+    private void ApplyQuality(VisualBatch batch, UnitLodTier quality)
+    {
+        if (batch.Quality == quality) return;
+        batch.Quality = quality;
+        ShaderMaterial simple = quality switch
+        {
+            UnitLodTier.Reduced => reducedArmor ??= SimplifiedArmor(true),
+            UnitLodTier.Minimal => minimalArmor ??= SimplifiedArmor(false),
+            _ => null
+        };
+        Swap(batch.Base, BuildingVisualPart.Base, batch.Provider.MagazineVisual ? BarrageAmmoMaterial : TwoToneTowerMaterial);
+        Swap(batch.Head, BuildingVisualPart.Head, TwoToneTowerMaterial);
+        Swap(batch.Weapon, BuildingVisualPart.Weapon, batch.Provider.ChargeVisual ? RailChargeMaterial : TwoToneTowerMaterial);
+        Swap(batch.RightWeapon, BuildingVisualPart.Weapon, TwoToneTowerMaterial);
+
+        void Swap(MultiMesh part, BuildingVisualPart kind, Material full)
+        {
+            if (part == null) return;
+            var mesh = batch.Provider.MeshFor(kind, batch.Variant, quality);
+            if (part.Mesh != mesh) part.Mesh = mesh;
+            meshViews[part].MaterialOverride = simple ?? full;
+        }
+    }
+
+    private static ShaderMaterial SimplifiedArmor(bool reduced)
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://WORLD/BUILDINGS/RENDERING/StructureArmorLod.gdshader")
+        };
+        material.SetShaderParameter("reduced", reduced);
+        return material;
+    }
+
+    internal void SetPreviewQuality(UnitLodTier quality)
+    {
+        previewQuality = quality;
+        foreach (var batch in visualBatches.Values)
+            if (batch.LiveCount != 0) ApplyQuality(batch, quality);
+    }
+
+    internal void ShowPreviewMarker(bool show, Vector3 pivot, byte faction)
+    {
+        strategicPoses[0] = show ? new Transform3D(Basis.Identity, pivot) : Hidden;
+        strategicColors[0] = ArmyRenderer.FactionColor(faction).Lightened(.25f);
+        markerCount = show ? 1 : 0;
+        UpdateStrategic(show);
+        if (!show) return;
+        WriteStrategicMarker(0);
+        strategicMarkers.VisibleInstanceCount = 1;
+    }
+
+    internal string PreviewStats(int index)
+    {
+        if (strategic) return "Strategic symbol · 1 surface · 1 material";
+        if (visualSlots[index] is not { } visual) return "";
+        int surfaces = 0, triangles = 0;
+        var materials = new HashSet<Material>();
+        Add(visual.Base); Add(visual.Head); Add(visual.Weapon); Add(visual.RightWeapon);
+        return $"{triangles:N0} triangles · {surfaces} surfaces · {materials.Count} materials";
+
+        void Add(MultiMesh part)
+        {
+            if (part == null) return;
+            surfaces += part.Mesh.GetSurfaceCount();
+            triangles += MeshTriangles(part.Mesh);
+            materials.Add(meshViews[part].MaterialOverride);
+        }
+    }
+
+    private void FlushPoses(double delta, bool force)
+    {
+        renderClock += delta;
+        if (dirtyPoseCount == 0) return;
+        int due = 0;
+        for (int i = 0; i < nextPoseSample.Length; i++)
+        {
+            if (!force && renderClock < nextPoseSample[i]) continue;
+            double interval = 1.0 / StructureLodSettings.AnimationHz((UnitLodTier)i);
+            nextPoseSample[i] = nextPoseSample[i] <= renderClock - interval
+                ? renderClock + interval : nextPoseSample[i] + interval;
+            due |= 1 << i;
+        }
+        if (due == 0) return;
+        for (int index = 0; index < markerCount; index++)
+        {
+            if (!dirtyPoses[index] || visualSlots[index] is not { } visual || (due & (1 << (int)visual.Animation)) == 0)
+                continue;
+            UploadPose(index, visual);
+        }
+    }
+
+    internal string LodStats
+    {
+        get
+        {
+            int batches = 0, instances = 0, triangles = 0;
+            int minRate = 60, maxRate = 0;
+            int tiers = 0;
+            foreach (var batch in visualBatches.Values)
+            {
+                if (batch.LiveCount == 0) continue;
+                instances += batch.LiveCount;
+                if (strategic) continue;
+                tiers |= 1 << (int)batch.Quality;
+                int hz = StructureLodSettings.AnimationHz(batch.Animation);
+                minRate = Math.Min(minRate, hz);
+                maxRate = Math.Max(maxRate, hz);
+                Add(batch.Base); Add(batch.Head); Add(batch.Weapon); Add(batch.RightWeapon);
+
+                void Add(MultiMesh part)
+                {
+                    if (part == null) return;
+                    batches++;
+                    triangles += MeshTriangles(part.Mesh) * batch.LiveCount;
+                }
+            }
+            if (instances == 0) return "";
+            string tier = strategic ? "Strategic" : tiers switch { 1 => "Full", 2 => "Reduced", 4 => "Minimal", _ => "Mixed" };
+            string rate = strategic ? "0" : minRate == maxRate ? $"{maxRate}" : $"{minRate}–{maxRate}";
+            return $"Structure LOD · {tier} · {rate} Hz poses · {batches} model batches · {instances} buildings · ~{triangles:N0} triangles\n";
+        }
+    }
+
+    internal static int MeshTriangles(Mesh mesh)
+    {
+        if (mesh is not ArrayMesh array) return 0;
+        int triangles = 0;
+        for (int i = 0; i < array.GetSurfaceCount(); i++)
+        {
+            int indices = array.SurfaceGetArrayIndexLen(i);
+            triangles += (indices > 0 ? indices : array.SurfaceGetArrayLen(i)) / 3;
+        }
+        return triangles;
     }
 
     private void WriteStrategicMarker(int index)
@@ -153,6 +343,7 @@ public partial class DefenseRenderer : Node3D
         };
         if (model) modelViews.Add(view);
         AddChild(view);
+        meshViews.Add(batch, view);
         return batch;
     }
 
@@ -169,12 +360,17 @@ public partial class DefenseRenderer : Node3D
         ResetSparseBatch(mineMarkers);
         foreach (var batch in visualBatches.Values)
         {
+            batch.LiveCount = 0;
+            batch.ReferenceSize = 0f;
             ResetSparseBatch(batch.Base);
             ResetSparseBatch(batch.Head);
             ResetSparseBatch(batch.Weapon);
             ResetSparseBatch(batch.RightWeapon);
         }
         Array.Clear(visualSlots, 0, visualSlots.Length);
+        Array.Clear(dirtyPoses, 0, dirtyPoses.Length);
+        dirtyPoseCount = 0;
+        qualityClock = 0;
         Array.Fill(beamSlots, -1);
         if (beams != null) beams.VisibleInstanceCount = beamGlows.VisibleInstanceCount = flashes.VisibleInstanceCount = 0;
         liveBeams = liveFlashes = 0;
@@ -291,17 +487,23 @@ public partial class DefenseRenderer : Node3D
         if (!visualBatches.TryGetValue(key, out var batch))
         {
             Mesh weapon = visual.WeaponMesh;
-            batch = new VisualBatch(visual, CreateSparseBatch(visual.BaseMeshFor(variant), visual.MagazineVisual ? BarrageAmmoMaterial : null),
+            batch = new VisualBatch(visual, variant, CreateSparseBatch(visual.BaseMeshFor(variant), visual.MagazineVisual ? BarrageAmmoMaterial : null),
                 visual.HeadMesh is { } head ? CreateSparseBatch(head) : null,
                 weapon != null ? CreateSparseBatch(weapon, visual.ChargeVisual ? RailChargeMaterial : null) : null,
                 weapon != null && visual.IndependentBarrels ? CreateSparseBatch(weapon) : null);
             visualBatches.Add(key, batch);
         }
-        if (visualSlots[index] != batch) HideRegisteredVisual(index);
+        if (visualSlots[index] != batch)
+        {
+            HideRegisteredVisual(index);
+            batch.LiveCount++;
+        }
         visualSlots[index] = batch;
         crackStages[index] = 0;
         railChargeSteps[index] = 16;
         Vector2 size = area.Max - area.Min;
+        batch.ReferenceSize = Mathf.Max(batch.ReferenceSize, Mathf.Max(size.X, size.Y));
+        qualityClock = 0;
         Vector3 pivot = Pivot(area, height) + Vector3.Up * ground;
         float baseY = visual.GroundedBase ? ground : ground + height * .5f;
         batch.Base.SetInstanceTransform(index, new Transform3D(Basis.Identity.Scaled(new Vector3(size.X, height, size.Y)),
@@ -311,7 +513,9 @@ public partial class DefenseRenderer : Node3D
         WritePart(batch.Head);
         WritePart(batch.Weapon);
         WritePart(batch.RightWeapon);
-        Aim(index, pivot, 0f);
+        poses[index] = new DisplayPose(pivot, 0f, 0f, 0f, 0f);
+        if (previewQuality is { } quality) ApplyQuality(batch, quality);
+        UploadPose(index, batch);
 
         void WritePart(MultiMesh part)
         {
@@ -346,6 +550,8 @@ public partial class DefenseRenderer : Node3D
         batch.Head?.SetInstanceTransform(index, Hidden);
         batch.Weapon?.SetInstanceTransform(index, Hidden);
         batch.RightWeapon?.SetInstanceTransform(index, Hidden);
+        batch.LiveCount--;
+        ClearDirtyPose(index);
         visualSlots[index] = null;
     }
 
@@ -364,22 +570,24 @@ public partial class DefenseRenderer : Node3D
 
         if (visualSlots[index] is { } visual)
         {
-            Copy(visual.Base);
-            Copy(visual.Head);
-            Copy(visual.Weapon);
-            Copy(visual.RightWeapon);
+            var pose = poses[index];
+            Basis yaw = new(Vector3.Up, pose.Yaw);
+            Copy(visual.Provider.BaseMeshFor(visual.Variant), visual.Base.GetInstanceTransform(index));
+            Copy(visual.Provider.HeadMesh, new Transform3D(yaw, pose.Pivot));
+            if (visual.Weapon != null)
+                Copy(visual.Provider.WeaponMesh, visual.Provider.WeaponPose(pose.Pivot, yaw, pose.Slope, 0, pose.Left));
+            if (visual.RightWeapon != null)
+                Copy(visual.Provider.WeaponMesh, visual.Provider.WeaponPose(pose.Pivot, yaw, pose.Slope, 1, pose.Right));
         }
         return wreck;
 
-        void Copy(MultiMesh batch)
+        void Copy(Mesh mesh, Transform3D pose)
         {
-            if (batch == null || index >= batch.VisibleInstanceCount || batch.Mesh == null) return;
-            var pose = batch.GetInstanceTransform(index);
-            if (Mathf.Abs(pose.Basis.Determinant()) < .000001f) return;
+            if (mesh == null) return;
             pose.Origin -= groundCenter;
             wreck.AddChild(new MeshInstance3D
             {
-                Mesh = batch.Mesh, Transform = pose, MaterialOverride = WreckMaterials.Structure,
+                Mesh = mesh, Transform = pose, MaterialOverride = WreckMaterials.Structure,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
@@ -423,11 +631,33 @@ public partial class DefenseRenderer : Node3D
 
     public void Aim(int index, Vector3 pivot, float yaw, float leftRecoil = 0f, float rightRecoil = 0f, float beamSlope = 0f)
     {
-        if (visualSlots[index] is not { } visual) return;
-        Basis basis = new(Vector3.Up, yaw);
-        visual.Head?.SetInstanceTransform(index, new Transform3D(basis, pivot));
-        visual.Weapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pivot, basis, beamSlope, 0, leftRecoil));
-        visual.RightWeapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pivot, basis, beamSlope, 1, rightRecoil));
+        if (visualSlots[index] is not { } visual || (visual.Head == null && visual.Weapon == null)) return;
+        poses[index] = new DisplayPose(pivot, yaw, leftRecoil, rightRecoil, beamSlope);
+        if (previewQuality != null)
+        {
+            UploadPose(index, visual);
+            return;
+        }
+        if (dirtyPoses[index]) return;
+        dirtyPoses[index] = true;
+        dirtyPoseCount++;
+    }
+
+    private void UploadPose(int index, VisualBatch visual)
+    {
+        ClearDirtyPose(index);
+        var pose = poses[index];
+        Basis yaw = new(Vector3.Up, pose.Yaw);
+        visual.Head?.SetInstanceTransform(index, new Transform3D(yaw, pose.Pivot));
+        visual.Weapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pose.Pivot, yaw, pose.Slope, 0, pose.Left));
+        visual.RightWeapon?.SetInstanceTransform(index, visual.Provider.WeaponPose(pose.Pivot, yaw, pose.Slope, 1, pose.Right));
+    }
+
+    private void ClearDirtyPose(int index)
+    {
+        if (!dirtyPoses[index]) return;
+        dirtyPoses[index] = false;
+        dirtyPoseCount--;
     }
 
     internal void ShowBeam(int index, Vector3 from, Vector3 to, byte faction, Vector3? impact, TerrainHeightField terrain)
@@ -505,7 +735,7 @@ public partial class DefenseRenderer : Node3D
     // projectile glow shader with an independent stronger intensity, not a light.
     internal void EmitGroundFlash(Vector3 muzzle, byte faction, TerrainHeightField terrain)
     {
-        if (liveGroundFlashes >= GroundFlashCapacity) return;
+        if (strategic || liveGroundFlashes >= GroundFlashCapacity) return;
         if (groundFlashes == null)
         {
             var material = new ShaderMaterial

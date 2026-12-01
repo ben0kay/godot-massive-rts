@@ -1,5 +1,6 @@
 // Supplies shared production meshes and local attachment points for a catalog building.
 using Godot;
+using System.Collections.Generic;
 
 namespace MassiveRts;
 
@@ -22,6 +23,30 @@ public partial class BuildingVisualProvider : Resource
     internal Mesh BaseMesh => baseMesh ??= CreateBase();
     internal Mesh HeadMesh => headMesh ??= CreateHead();
     internal Mesh WeaponMesh => weaponMesh ??= CreateWeapon();
+
+    private readonly Dictionary<(BuildingVisualPart Part, int Variant, UnitLodTier Tier), Mesh> lodMeshes = new();
+
+    internal Mesh MeshFor(BuildingVisualPart part, int variant, UnitLodTier tier)
+    {
+        if (part != BuildingVisualPart.Base) variant = 0;
+        var full = part switch
+        {
+            BuildingVisualPart.Base => BaseMeshFor(variant),
+            BuildingVisualPart.Head => HeadMesh,
+            _ => WeaponMesh
+        };
+        if (tier == UnitLodTier.Full || full == null) return full;
+        var key = (part, variant, tier);
+        if (!lodMeshes.TryGetValue(key, out var mesh))
+        {
+            mesh = CreateLod(part, variant, tier, full);
+            lodMeshes.Add(key, mesh);
+        }
+        return mesh ?? (tier == UnitLodTier.Minimal ? MeshFor(part, variant, UnitLodTier.Reduced) : full);
+    }
+
+    internal virtual Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full) =>
+        null;
 
     internal virtual bool GroundedBase => false;
     internal virtual bool ShieldTint => false;

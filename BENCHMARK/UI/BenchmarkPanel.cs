@@ -432,6 +432,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		AddForestRenderingControls(renderingControls, () => GetPaint?.Invoke()?.Forest);
 		AddSceneryRenderingControls(renderingControls, GetPaint);
 		AddUnitLodControls(renderingControls);
+		AddStructureLodControls(renderingControls);
 		AddStrategicViewControls(renderingControls);
 		if (CircleMeshToggle != null) renderingControls.AddChild(CircleMeshToggle);
 		if (Weather != null) BattlefieldWeatherControls.AddPresets(renderingControls, Weather);
@@ -701,11 +702,44 @@ public partial class BenchmarkPanel : CanvasLayer
 			() => UnitEffectLod.Override, mode => UnitEffectLod.Override = mode);
 	}
 
+	internal static void AddStructureLodControls(VBoxContainer parent)
+	{
+		var section = Section(parent, "Structure LOD", false, out _);
+		var settings = StructureLodSettings.Current;
+		var buildings = Toggle("Adaptive building quality", settings.AdaptiveBuildings,
+			enabled => settings.AdaptiveBuildings = enabled);
+		var walls = Toggle("Adaptive wall quality", settings.AdaptiveWalls,
+			enabled => settings.AdaptiveWalls = enabled);
+		var names = new[] { "Automatic", "Force Full", "Force Reduced", "Force Minimal" };
+		AddUnitLodChoice(section, "Building Mesh LOD", names, () => StructureLodSettings.Buildings,
+			mode => StructureLodSettings.Buildings = mode, sciFi: true);
+		AddUnitLodChoice(section, "Wall Visual LOD", names, () => StructureLodSettings.Walls,
+			mode => StructureLodSettings.Walls = mode, sciFi: true);
+		AddUnitLodChoice(section, "Structure Animation LOD", names, () => StructureLodSettings.Animation,
+			mode => StructureLodSettings.Animation = mode, sciFi: true);
+		section.VisibilityChanged += () =>
+		{
+			if (!section.IsVisibleInTree()) return;
+			buildings.SetPressedNoSignal(settings.AdaptiveBuildings);
+			walls.SetPressedNoSignal(settings.AdaptiveWalls);
+		};
+
+		CheckButton Toggle(string label, bool pressed, System.Action<bool> apply)
+		{
+			var toggle = new CheckButton { Text = label, ButtonPressed = pressed, FocusMode = Control.FocusModeEnum.None };
+			SciFiUI.StyleButton(toggle, SciFiButtonStyle.Compact);
+			section.AddChild(toggle);
+			toggle.Toggled += enabled => apply(enabled);
+			return toggle;
+		}
+	}
+
 	private static void AddUnitLodChoice(VBoxContainer section, string label, string[] names,
-		System.Func<UnitLodOverride> current, System.Action<UnitLodOverride> change)
+		System.Func<UnitLodOverride> current, System.Action<UnitLodOverride> change, bool sciFi = false)
 	{
 		var choice = new OptionButton { FocusMode = Control.FocusModeEnum.None };
 		foreach (var name in names) choice.AddItem(name);
+		if (sciFi) SciFiUI.StyleButton(choice, SciFiButtonStyle.Compact);
 		choice.Select((int)current());
 		Field(section, label, choice);
 		choice.ItemSelected += value => change((UnitLodOverride)value);

@@ -8,6 +8,8 @@ namespace MassiveRts;
 [GlobalClass]
 public partial class TwinMinigunTowerMeshes : BuildingVisualProvider
 {
+    internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full) =>
+        BuildingLodMeshes.CreateTwinMinigun(full, part, tier, BarrelOffset);
     internal const float BarrelOffset = 0.48f;
     internal const float BarrelLength = 1.65f;
 

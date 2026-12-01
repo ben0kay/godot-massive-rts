@@ -284,7 +284,7 @@ public partial class CommandSandbox : Node3D
         performance = new CommandPerformanceHud();
         rightHud.AddChild(performance);
         performance.Initialize(waves);
-        performance.Refresh(waves, 0, 0);
+        performance.Refresh(waves, 0, 0, buildings.StructureLodStats + WallLodStats);
         summary.Refresh(SummaryTitle, units);
 
         armyBalance = GD.Load<PackedScene>("res://UI/GameplayHUD/ArmyBalanceHud.tscn").Instantiate<ArmyBalanceHud>();
@@ -409,6 +409,37 @@ public partial class CommandSandbox : Node3D
     // Register editor-placed box meshes as XZ rectangles in the shared obstacle field.
     private MultiMesh blueWallBatch, redWallBatch;
     private MeshInstance3D blueWallSpill, redWallSpill;
+    private FactionWallLod blueWallLod, redWallLod;
+    private float wallLodReference;
+    private double wallLodClock;
+    private bool wallStrategic;
+    internal string WallLodStats
+    {
+        get
+        {
+            int blue = blueWallLod?.Instances ?? 0, red = redWallLod?.Instances ?? 0;
+            if (blue + red == 0) return "";
+            var lod = blue > 0 ? blueWallLod : redWallLod;
+            bool spill = (blueWallSpill is { Visible: true, Mesh: not null }) || (redWallSpill is { Visible: true, Mesh: not null });
+            int batches = (blue > 0 ? 1 : 0) + (red > 0 ? 1 : 0);
+            int triangles = (blueWallLod?.Triangles ?? 0) + (redWallLod?.Triangles ?? 0);
+            return $"Wall LOD · {lod.Tier} · {batches} batches · {blue + red:N0} strips · ~{triangles:N0} triangles · spill {(spill ? "on" : "off")}\n";
+        }
+    }
+
+    private void UpdateWallLod(double delta)
+    {
+        if (blueWallLod == null && redWallLod == null) return;
+        var viewport = GetViewport();
+        bool strategic = StrategicSymbols.Active(viewport);
+        wallLodClock -= delta;
+        if (strategic == wallStrategic && wallLodClock > 0) return;
+        wallStrategic = strategic;
+        wallLodClock = StructureLodSettings.SampleSeconds;
+        float pixels = UnitLodPolicy.PixelsPerUnit(viewport) * wallLodReference;
+        blueWallLod?.Update(pixels, strategic, blueWallSpill);
+        redWallLod?.Update(pixels, strategic, redWallSpill);
+    }
 
     internal ObstacleRectangle[] ReadAuthoredWalls(bool groundForPlay = false, bool updateVisuals = false)
     {
@@ -461,8 +492,11 @@ public partial class CommandSandbox : Node3D
         {
             var toLocal = GlobalTransform.AffineInverse();
             UpdateIndustrialWallShadows(walls, field, neutralCount);
-            UpdateFactionWallViews(blue, Factions.Blue, ref blueWallBatch, ref blueWallSpill, walls, field, toLocal);
-            UpdateFactionWallViews(red, Factions.Red, ref redWallBatch, ref redWallSpill, walls, field, toLocal);
+            wallLodReference = Mathf.Max(2f, data?.FactionWallHeight ?? 0f);
+            UpdateFactionWallViews(blue, Factions.Blue, ref blueWallBatch, ref blueWallSpill, ref blueWallLod, walls, field, toLocal);
+            UpdateFactionWallViews(red, Factions.Red, ref redWallBatch, ref redWallSpill, ref redWallLod, walls, field, toLocal);
+            wallLodClock = 0;
+            UpdateWallLod(0);
         }
         if (GetNodeOrNull<CommandTerrain>("Terrain") is { } commandTerrain)
             walls.AddRange(commandTerrain.CliffObstacles);
@@ -486,7 +520,7 @@ public partial class CommandSandbox : Node3D
     }
 
     private void UpdateFactionWallViews(List<ObstacleRectangle> walls, byte faction, ref MultiMesh batch,
-        ref MeshInstance3D spillView, List<ObstacleRectangle> occluders, TerrainHeightField terrain, Transform3D toLocal)
+        ref MeshInstance3D spillView, ref FactionWallLod lod, List<ObstacleRectangle> occluders, TerrainHeightField terrain, Transform3D toLocal)
     {
         Color tint = Factions.Color(faction);
         if (batch == null && walls.Count > 0)
@@ -496,11 +530,12 @@ public partial class CommandSandbox : Node3D
             material.SetShaderParameter("lamp_tint", tint);
             batch = new MultiMesh
             {
-                Mesh = new BoxMesh { Size = Vector3.One, SubdivideHeight = 11 },
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D
             };
-            AddChild(new MultiMeshInstance3D { Multimesh = batch, MaterialOverride = material,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, false, InternalMode.Back);
+            var view = new MultiMeshInstance3D { Multimesh = batch, MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            lod = new FactionWallLod(view, tint);
+            AddChild(view, false, InternalMode.Back);
         }
         if (batch != null) WriteWallBatch(batch, walls);
         var spill = WallLightSpill.Build(walls, terrain, toLocal, occluders);
@@ -587,6 +622,7 @@ public partial class CommandSandbox : Node3D
 
     public override void _Process(double delta)
     {
+        UpdateWallLod(delta);
         if (units == null) return;
         if (units.Wrecks?.ConsumeObstacleChange((float)delta) == true) buildings.RefreshWreckObstacles(deferGraphs: true);
         units.Forest?.UpdateVisibility(units, (float)delta);
@@ -612,7 +648,7 @@ public partial class CommandSandbox : Node3D
         summary.Refresh(SummaryTitle, units, waves.Projectiles.Count);
         armyBalance.RefreshCounts();
         waveHud.Refresh(waves, buildings.Citadel);
-        performance.Refresh(waves, movement.ActiveCount, overlay.Selection.Count);
+        performance.Refresh(waves, movement.ActiveCount, overlay.Selection.Count, buildings.StructureLodStats + WallLodStats);
         if (!waves.Defeat && !waves.Victory)
             foreach (var structure in buildings.Structures) structure.RefreshProductionBar();
     }

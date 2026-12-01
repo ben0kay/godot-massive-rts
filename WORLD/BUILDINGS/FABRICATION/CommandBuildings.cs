@@ -360,6 +360,8 @@ internal sealed class CommandBuildings
         Add(tower);
     }
 
+    internal string StructureLodStats => defenseRenderer?.LodStats ?? "";
+
     public bool HasDefenses => defenses?.ActiveCount > 0;
     internal bool HasMines => defenses?.HasMines == true;
     public void StepDefenses(SpatialGrid grid, ProjectileSystem projectiles, float delta, int tick, ShockwaveRenderer effects = null) =>
