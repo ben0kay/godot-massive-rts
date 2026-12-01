@@ -114,3 +114,18 @@ The Effects preview uses the production Broadside ribbon and flight smoke and
 includes a dark building-smoke preview. The existing pools, shader animation,
 terrain and hit checks remain in the same paths. Wreck/fire smoke that shares
 the puff renderer inherits its legacy style.
+
+## Impact sparks and shield ricochets
+
+Assign a reusable `ContactEffectStyle` to a projectile's `ImpactSparks`
+or `ShieldRicochet` field. Tint modulates the existing spark or tracer palette,
+including the ricochet's faction tint. Scale, opacity and lifetime are
+multipliers. All values default to one with white tint. Zero opacity or scale
+hides the effect. For example, a new projectile can use a cyan-tinted spark
+style with scale 1.2 and lifetime scale 1.5.
+
+The spark style is used on the existing direct-hit contact path. The
+projectile needs `ShieldRicochetEnabled` and a non-explosive flight for unit
+shield tracers. Light projectile hits on structure domes use their existing
+tracer path and read the same style. These settings change presentation only.
+Existing cooldowns and batch limits still apply.

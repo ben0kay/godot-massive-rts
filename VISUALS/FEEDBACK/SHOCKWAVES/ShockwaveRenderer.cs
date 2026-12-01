@@ -181,18 +181,18 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
     }
 
     // Ranged contact glints share the existing bounded spark batch.
-    internal void EmitBulletImpact(Vector3 contact, float footprint)
+    internal void EmitBulletImpact(Vector3 contact, float footprint, ContactEffectVisual? style = null)
     {
         meleeEffects ??= new MeleeEffects(this);
-        meleeEffects.Emit(contact, Vector2.Zero, Mathf.Clamp(footprint * 1.6f, 0.65f, 1.35f), 3);
+        meleeEffects.Emit(contact, Vector2.Zero, Mathf.Clamp(footprint * 1.6f, 0.65f, 1.35f), 3, style);
     }
 
     internal void EmitShieldRicochet(Vector3 contact, Vector3 incoming, Vector3 center,
-        float radius, byte faction, Vector3 size)
+        float radius, byte faction, Vector3 size, ContactEffectVisual? style = null)
     {
         if (incoming.LengthSquared() < 0.000001f) return;
         shieldRicochets ??= new ShieldRicochetEffects(this);
-        shieldRicochets.Emit(contact, incoming, center, radius, faction, size);
+        shieldRicochets.Emit(contact, incoming, center, radius, faction, size, style);
     }
 
     internal void EmitMelee(Vector3 contact, Vector2 direction, float footprint, bool cleave)

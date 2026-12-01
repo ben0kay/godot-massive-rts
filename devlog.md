@@ -1219,3 +1219,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SUPPORT-LOD1: Added Reduced and Minimal meshes for Shield Generator and all three Prefab Shelter variants. Full meshes, shield simulation and placement variants unchanged. Godot validation pending.
 - 2026-11-30 — STRUCTURE-LOD-REFINE1: refined distant tower and shelter geometry, faction accents, static shield reactor and shared Reduced rail charge/barrage ammo shading; established indexed Building Creation Standard. Canonical meshes, weapon attachment points and gameplay unchanged. Godot build/visual acceptance pending.
 - 2026-11-30 — STRUCTURE-LOD-REFINE1 follow-up: removed a coplanar distant minigun muzzle face and tied its endpoint to the canonical barrel length. Visual validation pending.
+
+- 2026-11-30 — Added reusable projectile contact styles for impact sparks and shield ricochets. Styles compile into the existing bounded renderers and retain legacy defaults.

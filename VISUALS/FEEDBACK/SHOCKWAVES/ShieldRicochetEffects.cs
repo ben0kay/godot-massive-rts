@@ -7,7 +7,7 @@ internal sealed class ShieldRicochetEffects
 {
     private const int Capacity = 256;
     private const float Duration = 0.25f;
-    private readonly record struct Bounce(Vector3 Origin, Vector3 Direction, Basis Pose, Vector3 Size, Color Tint, float Distance, float Age);
+    private readonly record struct Bounce(Vector3 Origin, Vector3 Direction, Basis Pose, Vector3 Size, Color Tint, float Distance, float Age, float Lifetime);
     private readonly Bounce[] active = new Bounce[Capacity];
     private readonly MultiMesh batch;
     private int count;
@@ -41,9 +41,10 @@ internal sealed class ShieldRicochetEffects
     // Reuse the swept unit hit sphere as an approximation of the rendered
     // shell. Reflect its incoming tangent, with a small outward/upward scatter.
     // Cosmetic random sequence is independent of the simulation's shot RNG.
-    internal void Emit(Vector3 contact, Vector3 incoming, Vector3 center, float radius, byte faction, Vector3 size)
+    internal void Emit(Vector3 contact, Vector3 incoming, Vector3 center, float radius, byte faction, Vector3 size, ContactEffectVisual? style = null)
     {
-        if (count >= Capacity || size == Vector3.Zero) return;
+        var visual = style ?? ContactEffectVisual.Legacy;
+        if (count >= Capacity || size == Vector3.Zero || !visual.Visible) return;
         Vector3 direction = incoming.Normalized();
         Vector3 normal = (contact - center).Normalized();
         if (normal.LengthSquared() < 0.001f || direction.Dot(normal) >= -0.01f)
@@ -62,8 +63,8 @@ internal sealed class ShieldRicochetEffects
         // Use the original tracer dimensions and a pale version of its firing faction.
         Color tint = new Color(1f, 0.94f, 0.83f).Lerp(Factions.Color(faction), 0.35f);
         active[count++] = new Bounce(start, reflected, pose,
-            new Vector3(Mathf.Max(size.X, 0.045f), Mathf.Max(size.Y, 0.045f), Mathf.Max(size.Z, 0.30f)),
-            tint, Mathf.Lerp(2f, 4f, seed), 0f);
+            new Vector3(Mathf.Max(size.X, 0.045f), Mathf.Max(size.Y, 0.045f), Mathf.Max(size.Z, 0.30f)) * visual.Scale,
+            tint * visual.Modulation, Mathf.Lerp(2f, 4f, seed), 0f, Duration * visual.LifetimeScale);
         dirty = true;
     }
 
@@ -74,7 +75,7 @@ internal sealed class ShieldRicochetEffects
         for (int i = count - 1; i >= 0; i--)
         {
             float age = active[i].Age + dt;
-            if (age >= Duration) active[i] = active[--count];
+            if (age >= active[i].Lifetime) active[i] = active[--count];
             else active[i] = active[i] with { Age = age };
         }
     }
@@ -85,14 +86,14 @@ internal sealed class ShieldRicochetEffects
         for (int i = 0; i < count; i++)
         {
             var bounce = active[i];
-            float progress = Mathf.Clamp(bounce.Age / Duration, 0f, 1f);
+            float progress = Mathf.Clamp(bounce.Age / bounce.Lifetime, 0f, 1f);
             float fade = 1f - progress;
             float travel = bounce.Distance * (1f - fade * fade);
             Vector3 position = bounce.Origin + bounce.Direction * travel;
             Vector3 size = bounce.Size * Mathf.Lerp(0.25f, 1f, fade);
             batch.SetInstanceTransform(i, new Transform3D(bounce.Pose * Basis.FromScale(size), position));
             Color tint = bounce.Tint;
-            tint.A = fade * fade;
+            tint.A *= fade * fade;
             batch.SetInstanceColor(i, tint);
         }
         batch.VisibleInstanceCount = count;

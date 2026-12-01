@@ -3,10 +3,12 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 varying flat float age;
 varying flat float kind;
+varying flat vec4 modulation;
 
 void vertex() {
     age = INSTANCE_CUSTOM.x;
     kind = INSTANCE_CUSTOM.y;
+    modulation = COLOR;
     vec2 p = UV - 0.5;
     float size = length(MODELVIEW_MATRIX[0].xyz);
     if (kind > 2.5) {
@@ -41,7 +43,8 @@ void fragment() {
         }
         float flash = (1.0 - smoothstep(0.04, 0.21, length(p))) * fade * fade;
         ALBEDO = mix(vec3(1.35, 0.67, 0.22), vec3(1.55, 1.35, 0.9), flash);
-        ALPHA = max(flash, sparks * fade);
+        ALBEDO *= modulation.rgb;
+        ALPHA = max(flash, sparks * fade) * modulation.a;
     } else if (kind > 1.5) {
         p.x += sin(p.y * 8.0 + age * 3.0) * 0.10;
         float lobe = min(length(p + vec2(0.23, -0.10)), length(p - vec2(0.24, 0.06)));

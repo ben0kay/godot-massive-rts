@@ -451,12 +451,12 @@ public sealed class ProjectileSystem
                                 Vector3 contact = Position[i] + segment * Mathf.Clamp(contactFraction, 0f, 1f);
                                 ref readonly var target = ref units.Catalog[units.Type[victim]];
                                 if (units.Health[victim] < before)
-                                    rings.EmitBulletImpact(contact, target.Footprint);
+                                    rings.EmitBulletImpact(contact, target.Footprint, catalog.ImpactVisuals(Type[i]).Sparks);
                                 else if (shieldBefore > 0f && (units.Shields?.Amount(victim) ?? 0f) < shieldBefore)
                                     rings.EmitShieldRicochet(contact, segment,
                                         units.Position[victim] + Vector3.Up * (target.Height * 0.5f),
                                         Mathf.Max(config.ProjectileHitRadius, target.Footprint),
-                                        sourceFaction[i], ricochetSize);
+                                        sourceFaction[i], ricochetSize, catalog.ImpactVisuals(Type[i]).Ricochet);
                             }
                             if (units.Health[victim] <= 0f && firingTowers?[i] is { } tower) tower.Kills++;
                         }
@@ -541,7 +541,7 @@ public sealed class ProjectileSystem
         if (weight == ProjectileWeight.Light)
         {
             // Give the cosmetic ricochet the true surface normal of the flattened dome.
-            rings?.EmitShieldRicochet(point, segment, point - normal, 1f, sourceFaction[index], catalog.DomeTracerSize(Type[index]));
+            rings?.EmitShieldRicochet(point, segment, point - normal, 1f, sourceFaction[index], catalog.DomeTracerSize(Type[index]), catalog.ImpactVisuals(Type[index]).Ricochet);
             Remove(index);
             return;
         }

@@ -49,6 +49,8 @@ public partial class ProjectileDefinition : Resource
     [Export] public SmokeStyle LaunchSmokeStyle { get; set; }
     [Export] public MuzzleFlashStyle LaunchMuzzleFlash { get; set; }
     [Export] public ExplosionBurstStyle ImpactBurst { get; set; }
+    [Export] public ContactEffectStyle ImpactSparks { get; set; }
+    [Export] public ContactEffectStyle ShieldRicochet { get; set; }
     [Export] public ShockwaveStyle ImpactShockwave { get; set; }
     [Export] public bool ShowExplosionVisuals { get; set; } = true;
     [Export] public bool CreatesImpactFire { get; set; }
@@ -71,7 +73,7 @@ public readonly record struct ProjectileFlight(float Speed, float ArcHeight, flo
     ObstacleFireMode ObstacleFire, bool BlocksOnObstacles, float ExplosionRadius, float ExplosionEdgeFraction);
 
 // The runtime stores zero duration for each disabled impact effect.
-internal readonly record struct ProjectileImpactVisuals(float FireDuration, float FireScale, float CraterRadius, float CraterDuration, bool ShowExplosion = true, ShockwaveVisual? Shockwave = null, ExplosionBurstVisual? Burst = null)
+internal readonly record struct ProjectileImpactVisuals(float FireDuration, float FireScale, float CraterRadius, float CraterDuration, bool ShowExplosion = true, ShockwaveVisual? Shockwave = null, ExplosionBurstVisual? Burst = null, ContactEffectVisual? Sparks = null, ContactEffectVisual? Ricochet = null)
 {
     internal ShockwaveVisual Ring => Shockwave ?? ShockwaveVisual.Legacy;
 }

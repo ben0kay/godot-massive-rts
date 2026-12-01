@@ -114,7 +114,8 @@ public sealed class ProjectileCatalog
             VisualValue(definition.ImpactFireScale, .8f, .15f, 4f),
             VisualValue(definition.ImpactCraterRadius, 2f, .25f, 8f),
             definition.CreatesImpactCrater ? VisualValue(definition.ImpactCraterDuration, 25f, 1f, 120f) : 0f, definition.ShowExplosionVisuals,
-            definition.ImpactShockwave?.Compile(), definition.ImpactBurst?.Compile()));
+            definition.ImpactShockwave?.Compile(), definition.ImpactBurst?.Compile(),
+            definition.ImpactSparks?.Compile(), definition.ShieldRicochet?.Compile()));
         return index;
     }
 }
