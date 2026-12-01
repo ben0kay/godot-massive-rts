@@ -265,7 +265,8 @@ public partial class BenchmarkArena
                 Quote((long)layout.CountForType(type) + Reserved(type), catalog.Definition(type));
             }
             foreach (var flight in aircraftFlights)
-                if (flight.Faction == Factions.Blue) Quote(flight.Count, flight.Unit);
+                if (flight.Faction == Factions.Blue && catalog.TryGetUnit(flight.UnitId, out var entry))
+                    Quote(flight.Count, entry.Definition);
 
             campaignHud.ShowTestArmyCost(credits, unpriced);
         }
@@ -445,7 +446,7 @@ public partial class BenchmarkArena
         if (airSquadron != null)
             foreach (var flight in aircraftFlights)
                 if (flight.Faction == Factions.Blue)
-                    composition[flight.Unit.Id] = composition.GetValueOrDefault(flight.Unit.Id) + flight.Count;
+                    composition[flight.UnitId] = composition.GetValueOrDefault(flight.UnitId) + flight.Count;
         return top;
     }
 

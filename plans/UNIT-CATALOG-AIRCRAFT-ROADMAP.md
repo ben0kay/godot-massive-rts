@@ -38,8 +38,8 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 
 | Order | Milestone | Dependency | Status |
 |---|---|---|---|
-| 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Source complete (implementation commit) |
-| 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Planned |
+| 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Source complete (`635fd04`) |
+| 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Source complete (implementation commit) |
 | 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Planned |
 | 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Planned |
 | 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Planned |
@@ -78,6 +78,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 - Keep the compatibility APIs during staged migration. Document new APIs and explicitly scope any obsolete wrappers for removal in 03 once no callers remain.
 
 **Acceptance:** common lookup resolves both V-wing and Heavy Bomber; ground simulation sees exactly the original ground population; aircraft compiled stats and spawned behavior match old definitions; target tags and battle totals remain correct; mixed battle, ground-only battle and no-air battle work without new per-frame overhead. Verify authored changes in Entity Editor are reflected when compiling a draft.
+
+**Implementation record:** Shared runtime lookup now resolves both domains. Ground indices 0–21 and air tag indices 22–23 retain their existing meanings. Flight groups carry stable IDs, and spawn copies per-type compiled flight stats into the existing fighter state. Bomb projectile registration remains in flight spawn order. C# build passed. Mixed, ground-only and no-air battles still need owner playtesting.
 
 ## 03 — UNIT-CATALOG3: Consumer migration and common placement identity
 

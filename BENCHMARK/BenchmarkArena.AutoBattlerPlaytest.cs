@@ -100,7 +100,9 @@ public partial class BenchmarkArena
         map.AuthoringPreview = true;
         if (!IsOffense)
         {
-            aircraftRoster = GD.Load<UnitCatalog>(UnitCatalogPath).ReadRoster().Air.Where(unit => unit != null).ToArray();
+            aircraftRoster = editorCatalog != null
+                ? editorCatalog.Air.Select(entry => entry.Definition).ToArray()
+                : (SoldierCatalog ?? GD.Load<UnitCatalog>(UnitCatalogPath)).ReadRoster().Air.ToArray();
             RefreshAircraftFlights();
         }
         AddChild(map);

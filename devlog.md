@@ -1300,3 +1300,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — NAV-TERRAIN1A: Separated legacy paint, exact rectangle and route budget ownership, added runtime blocker provenance and Shift+F4 diagnostics, and reserved a default-off bounded navigation setting. Source implemented, awaiting owner validation.
 
 - 2026-12-01 — UNIT-CATALOG1: unified deployable definitions with explicit movement domains, legacy split-catalogue normalization and domain-filtered readers. Existing ground indices and mode eligibility are preserved.
+
+- 2026-12-01 — UNIT-CATALOG2: added shared runtime metadata and per-type aircraft stats while preserving ground and aircraft state arrays, tag indices and projectile registration order. C# build passed.

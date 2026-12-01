@@ -11,7 +11,7 @@ public partial class AirSquadron : Node3D
     private const float FiringAlignment = 0.978f;
     private const int BurstShots = 4;
 
-    internal readonly record struct Flight(UnitDefinition Unit, byte Faction, int Count, Vector2[] Starts, Vector2? BombOrder = null);
+    internal readonly record struct Flight(string UnitId, byte Faction, int Count, Vector2[] Starts, Vector2? BombOrder = null);
 
     internal struct Fighter
     {
@@ -20,6 +20,8 @@ public partial class AirSquadron : Node3D
         internal TrailVisual Trail;
         internal SmokeVisual ExhaustSmoke, CrashSmoke;
         internal UnitTags Tags;
+        internal bool CanTargetAircraft, CanBombGround;
+        internal int BattleRating;
         internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage;
         internal DamageResistances Resistances;
         internal WeaponHitExtras WeaponExtras;
@@ -62,12 +64,12 @@ public partial class AirSquadron : Node3D
     internal int Alive(byte faction) => faction == Factions.Blue ? blueAlive : faction == Factions.Red ? redAlive : 0;
 
     internal void Initialize(Flight[] flights, float mapHalfWidth, TerrainHeightField heightField,
-        float minimumAltitude, DamageRules damage, ProjectileCatalog projectiles)
+        float minimumAltitude, RuntimeUnitCatalog catalog)
     {
         terrain = heightField;
         boundary = mapHalfWidth - 2f;
         clearance = minimumAltitude;
-        damageRules = damage;
+        damageRules = catalog.DamageRules;
         foreach (var flight in flights)
             if (flight.Faction == Factions.Blue) blueAlive += flight.Count;
             else redAlive += flight.Count;
@@ -76,7 +78,7 @@ public partial class AirSquadron : Node3D
         int start = 0;
         foreach (var flight in flights)
         {
-            SpawnFlight(start, flight, projectiles);
+            SpawnFlight(start, flight, catalog);
             start += flight.Count;
         }
         visuals = new AirSquadronVisuals(fighters);
@@ -84,13 +86,16 @@ public partial class AirSquadron : Node3D
         visuals.Sync(fighters, terrain);
     }
 
-    private void SpawnFlight(int start, Flight flight, ProjectileCatalog projectiles)
+    private void SpawnFlight(int start, Flight flight, RuntimeUnitCatalog catalog)
     {
-        var (unit, faction, count, starts, bombOrder) = flight;
-        int bombType = unit.CanBombGround && unit.BombProjectile != null ? projectiles.Register(unit.BombProjectile) : -1;
-        float maximumHealth = Mathf.Max(1f, unit.Health);
+        var (unitId, faction, count, starts, bombOrder) = flight;
+        ref readonly var stats = ref catalog.AircraftStats(unitId);
+        catalog.TryGetUnit(unitId, out var entry);
+        // Register only payloads actually used in this battle, in flight spawn order.
+        int bombType = stats.BombProjectile != null ? catalog.Projectiles.Register(stats.BombProjectile) : -1;
+        float maximumHealth = stats.Health;
         ref var total = ref armyStatistics[faction];
-        total.Strength += (long)count * Mathf.Clamp(unit.BattleRating, 0, UnitDefinition.MaxBattleRating);
+        total.Strength += (long)count * stats.BattleRating;
         total.Health += count * (double)maximumHealth;
         total.DeployedMaxHealth += count * (double)maximumHealth;
         float direction = faction == Factions.Blue ? 1f : -1f;
@@ -112,15 +117,14 @@ public partial class AirSquadron : Node3D
                 heading = Mathf.Atan2(-x, -z);
             fighters[id] = new Fighter
             {
-                Trail = unit.AircraftTrail?.Compile() ?? TrailVisual.Legacy,
-                ExhaustSmoke = unit.AircraftExhaustSmoke?.Compile() ?? SmokeVisual.Legacy,
-                CrashSmoke = unit.AircraftCrashSmoke?.Compile() ?? SmokeVisual.Legacy,
-                Unit = unit, Tags = unit.Tags, Faction = faction, BombType = bombType, BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
-                Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
-                FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
-                Damage = DamageRules.ExplicitlyUnarmed(unit.DamageType) ? 0f : unit.Damage, DamageType = damageRules.DamageType(unit.DamageType, unit.Id == "heavy_bomber" ? WeaponDamageType.Kinetic : WeaponDamageType.Energy),
-                Resistances = new DamageResistances(unit.DamageResistancePercent),
-                WeaponExtras = unit.DamageExtras?.Compile() ?? default,
+                Trail = stats.Trail, ExhaustSmoke = stats.ExhaustSmoke, CrashSmoke = stats.CrashSmoke,
+                Unit = entry.Definition, Tags = entry.Tags, Faction = faction, BombType = bombType,
+                BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
+                CanTargetAircraft = stats.CanTargetAircraft, CanBombGround = stats.CanBombGround,
+                BattleRating = stats.BattleRating, Speed = stats.Speed, TurnRate = stats.TurnRate,
+                FireRangeSquared = stats.FireRangeSquared, ShotInterval = stats.ShotInterval,
+                Damage = stats.Damage, DamageType = stats.DamageType, Resistances = stats.Resistances,
+                WeaponExtras = stats.WeaponExtras,
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
                 Heading = heading, Forward = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading)),
                 AltitudeOffset = offset, Reacquire = (id % 12) * 0.015f
@@ -150,7 +154,7 @@ public partial class AirSquadron : Node3D
             int target = fighter.Target;
             bool valid = target >= 0 && fighters[target].Health > 0f &&
                 fighter.Position.DistanceSquaredTo(fighters[target].Position) <= AcquireRange * AcquireRange * 1.5f;
-            if (!valid && fighter.Reacquire <= 0f && DogfightActive && fighter.Unit.CanTargetAircraft)
+            if (!valid && fighter.Reacquire <= 0f && DogfightActive && fighter.CanTargetAircraft)
             {
                 target = fighter.Target = grid.FindEnemy(fighters, id, AcquireRange);
                 fighter.Reacquire = 0.21f + (id % 7) * 0.013f;
@@ -246,7 +250,7 @@ public partial class AirSquadron : Node3D
         CasualtyRecorder?.Record(fighter.Faction, fighter.Position);
         ref var total = ref armyStatistics[fighter.Faction];
         total.Casualties++;
-        total.Strength -= Mathf.Clamp(fighter.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating);
+        total.Strength -= fighter.BattleRating;
         if (fighter.Faction == Factions.Blue) blueAlive--;
         else redAlive--;
         fighter.Crashing = true;
@@ -277,7 +281,7 @@ public partial class AirSquadron : Node3D
             {
                 Vector3 impact = hit <= 1f ? from + travel * Mathf.Clamp(hit, 0f, 1f) : next;
                 impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
-                bool heavy = fighter.Unit.CanBombGround;
+                bool heavy = fighter.CanBombGround;
                 float radius = heavy ? 5f : 3f;
                 if (groundGrid != null)
                     AreaDamage.Radial(ground, groundGrid, fighter.Faction, impact, radius,

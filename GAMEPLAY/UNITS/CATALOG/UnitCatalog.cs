@@ -1,6 +1,7 @@
 // Converts authored definitions into a compact lookup once per arena.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 namespace MassiveRts;
 
@@ -168,11 +169,7 @@ public partial class UnitCatalog : Resource
 
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale)
-    {
-        var roster = ReadRoster();
-        return new(roster.Ground, movementScale, new Godot.Collections.Array<UnitDefinition>(roster.Air));
-    }
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -182,14 +179,20 @@ public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain
 
 public sealed class UnitRoster
 {
+    private readonly Dictionary<string, AuthoredUnit> byId = new(StringComparer.Ordinal);
     public IReadOnlyList<AuthoredUnit> All { get; }
+
+    public bool TryGetUnit(string id, out AuthoredUnit entry)
+    {
+        entry = default;
+        return id != null && byId.TryGetValue(id, out entry);
+    }
     public IReadOnlyList<UnitDefinition> Ground { get; }
     public IReadOnlyList<UnitDefinition> Air { get; }
 
     internal UnitRoster(IEnumerable<UnitDefinition> definitions, IEnumerable<UnitDefinition> legacyAircraft)
     {
         ArgumentNullException.ThrowIfNull(definitions);
-        var ids = new HashSet<string>(StringComparer.Ordinal);
         var all = new List<AuthoredUnit>();
         var ground = new List<UnitDefinition>();
         var air = new List<UnitDefinition>();
@@ -205,16 +208,25 @@ public sealed class UnitRoster
             {
                 if (definition == null || string.IsNullOrWhiteSpace(definition.Id))
                     throw new ArgumentException("Catalogue entries require nonempty unit IDs.");
-                if (!ids.Add(definition.Id))
-                    throw new ArgumentException($"Duplicate unit ID '{definition.Id}'. Register it once in Definitions.");
                 var domain = definition.AuthoredDomain ?? (legacyAir ? UnitDomain.Air : UnitDomain.Ground);
                 if (!Enum.IsDefined(domain) || (legacyAir && domain != UnitDomain.Air))
                     throw new ArgumentException($"Invalid movement domain for unit '{definition.Id}'. Legacy Aircraft entries must use Air.");
-                all.Add(new(definition, domain));
+                var entry = new AuthoredUnit(definition, domain);
+                if (!byId.TryAdd(entry.Id, entry))
+                    throw new ArgumentException($"Duplicate unit ID '{entry.Id}'. Register it once in Definitions.");
+                all.Add(entry);
                 (domain == UnitDomain.Air ? air : ground).Add(definition);
             }
         }
     }
+}
+
+public readonly record struct RuntimeUnitEntry(UnitDefinition Definition, UnitDomain Domain, int TagType,
+    string Name, UnitTags Tags, float SizeTier, int BattleRating, float Health, float Damage, float Interval, float Reach)
+{
+    public string Id => Definition.Id;
+    public string Role => Definition.Role;
+    public int CreditPrice => Definition.CreditPrice;
 }
 
 public sealed class RuntimeUnitCatalog
@@ -227,7 +239,8 @@ public sealed class RuntimeUnitCatalog
     private static readonly string[] OrderedIds = { CircleId, SquareId, TriangleId, DiamondId, PentagonId, HexagonId, ChevronId, BreacherId, LongTriangleId, WorkerId, PikemanId, DreadnaughtId, TwinRocketLauncherId, PrismLanceId, MobileGeneratorId, ObliteratorId, SiegeRamId, InterceptorId, RallyCommanderId, TankId, LightTankId, TankDestroyerId };
     private readonly UnitStats[] stats = new UnitStats[OrderedIds.Length];
     private readonly UnitTags[] tags;
-    private readonly Dictionary<string, int> aircraftTagTypes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RuntimeUnitEntry> entriesById = new(StringComparer.Ordinal);
+    private readonly AirUnitStats[] airStats;
     private readonly int[] battleRatings = new int[OrderedIds.Length];
     private readonly Dictionary<string, byte> indices = new(StringComparer.Ordinal);
     public DamageRules DamageRules { get; }
@@ -251,7 +264,26 @@ public sealed class RuntimeUnitCatalog
     internal UnitDefinition Definition(int type) => definitionsByType[type];
     internal (int Projectile, Vector4 Min, Vector4 Max, float Interval, float Damage) DreadnaughtGuns { get; }
 
-    public int Count => stats.Length;
+    public int Count => GroundCount;
+    public int GroundCount => stats.Length;
+    public int AirCount => airStats.Length;
+    public int AllCount => entriesById.Count;
+    public IReadOnlyList<RuntimeUnitEntry> All { get; }
+    public IReadOnlyList<RuntimeUnitEntry> Ground { get; }
+    public IReadOnlyList<RuntimeUnitEntry> Air { get; }
+
+    public bool TryGetUnit(string id, out RuntimeUnitEntry entry)
+    {
+        entry = default;
+        return id != null && entriesById.TryGetValue(id, out entry);
+    }
+
+    internal ref readonly AirUnitStats AircraftStats(string id)
+    {
+        if (!TryGetUnit(id, out var entry) || entry.Domain != UnitDomain.Air)
+            throw new ArgumentException($"Aircraft '{id}' is missing from the compiled catalogue.");
+        return ref airStats[entry.TagType - GroundCount];
+    }
     public float MaxSpeed { get; }
     public float MaxFootprint { get; }
     public bool HasRangedRecoil { get; }
@@ -259,9 +291,9 @@ public sealed class RuntimeUnitCatalog
     // Tag type indices extend the ground index space with the authored aircraft catalogue.
     public bool TryResolveTagType(string id, out int type)
     {
-        if (TryResolve(id, out byte ground)) { type = ground; return true; }
-        type = -1;
-        return id != null && aircraftTagTypes.TryGetValue(id, out type);
+        bool found = TryGetUnit(id, out var entry);
+        type = found ? entry.TagType : -1;
+        return found;
     }
 
     public UnitTags Tags(int type) => tags[type];
@@ -278,25 +310,15 @@ public sealed class RuntimeUnitCatalog
 
     public RuntimeUnitCatalog(IEnumerable<UnitDefinition> definitions, float movementScale,
         Godot.Collections.Array<UnitDefinition> aircraft = null)
+        : this(new UnitRoster(definitions, aircraft), movementScale) { }
+
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale)
     {
-        tags = new UnitTags[OrderedIds.Length + (aircraft?.Count ?? 0)];
-        for (int i = 0; i < (aircraft?.Count ?? 0); i++)
-        {
-            UnitDefinition definition = aircraft[i];
-            if (definition == null || string.IsNullOrWhiteSpace(definition.Id)) continue;
-            int type = OrderedIds.Length + i;
-            aircraftTagTypes.TryAdd(definition.Id, type);
-            tags[type] = definition.Tags;
-        }
+        tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
+        airStats = new AirUnitStats[roster.Air.Count];
         DamageRules = new DamageRules();
         Projectiles = new ProjectileCatalog(movementScale);
-        var byId = new Dictionary<string, UnitDefinition>(StringComparer.Ordinal);
-        if (definitions == null) throw new ArgumentNullException(nameof(definitions));
-        foreach (UnitDefinition definition in definitions)
-        {
-            if (definition == null || string.IsNullOrWhiteSpace(definition.Id) || !byId.TryAdd(definition.Id, definition))
-                throw new ArgumentException("Unit definitions require unique, nonempty IDs.");
-        }
+        var byId = roster.Ground.ToDictionary(definition => definition.Id, StringComparer.Ordinal);
         // Older custom catalogues can keep their five authored definitions.
         if (byId.Count == Hexagon && !byId.ContainsKey(HexagonId))
         {
@@ -518,6 +540,36 @@ public sealed class RuntimeUnitCatalog
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);
             MaxFootprint = Mathf.Max(MaxFootprint, footprint);
         }
+        var groundEntries = new RuntimeUnitEntry[GroundCount];
+        for (int i = 0; i < GroundCount; i++)
+        {
+            ref readonly var unit = ref stats[i];
+            var entry = new RuntimeUnitEntry(definitionsByType[i], UnitDomain.Ground, i, unit.Name, tags[i],
+                unit.SizeTier, battleRatings[i], unit.Health, unit.Damage, unit.Interval, unit.Reach);
+            groundEntries[i] = entry;
+            entriesById.Add(unit.Id, entry);
+        }
+        var airEntries = new RuntimeUnitEntry[AirCount];
+        for (int i = 0; i < AirCount; i++)
+        {
+            var unit = roster.Air[i];
+            int tagType = GroundCount + i;
+            var compiled = airStats[i] = AirUnitStats.Compile(unit, DamageRules);
+            var entry = new RuntimeUnitEntry(unit, UnitDomain.Air, tagType,
+                string.IsNullOrWhiteSpace(unit.DisplayName) ? unit.Id : unit.DisplayName, unit.Tags,
+                CompileSizeTier(unit.SizeTier), compiled.BattleRating, compiled.Health,
+                compiled.Damage, compiled.ShotInterval, unit.Reach);
+            tags[tagType] = entry.Tags;
+            airEntries[i] = entry;
+            if (!entriesById.TryAdd(unit.Id, entry))
+                throw new ArgumentException($"Aircraft ID '{unit.Id}' conflicts with a legacy ground definition.");
+        }
+        Ground = Array.AsReadOnly(groundEntries);
+        Air = Array.AsReadOnly(airEntries);
+        // Keep authored presentation order and append ground compatibility defaults.
+        All = roster.All.Select(unit => entriesById[unit.Id])
+            .Concat(groundEntries.Where(entry => !roster.TryGetUnit(entry.Id, out _))).ToList().AsReadOnly();
+
         HasRangedRecoil = hasRangedRecoil;
         if (Array.TrueForAll(stats, type => type.Ranged)) throw new ArgumentException("The catalogue needs a melee unit.");
     }

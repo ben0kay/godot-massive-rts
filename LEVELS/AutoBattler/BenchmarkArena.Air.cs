@@ -51,7 +51,7 @@ public partial class BenchmarkArena
                     requestedCount = rules.ReadLegacyFlightCount(faction, unit.Id);
                 int count = Mathf.Clamp(requestedCount, 0, remaining);
                 if (count == 0) continue;
-                flights.Add(new AirSquadron.Flight(unit, faction, count, positions, unit.CanBombGround ? ReadBombOrder(faction) : null));
+                flights.Add(new AirSquadron.Flight(unit.Id, faction, count, positions, unit.CanBombGround ? ReadBombOrder(faction) : null));
                 remaining -= count;
             }
             if (faction == Factions.Blue) BlueAircraftCount = AirSquadron.MaxPerFaction - remaining;
@@ -142,7 +142,7 @@ public partial class BenchmarkArena
         Vector2[] existing = Starts(unit, Factions.Blue);
         int otherCount = 0;
         foreach (var flight in aircraftFlights)
-            if (flight.Faction == Factions.Blue && flight.Unit != unit) otherCount += flight.Count;
+            if (flight.Faction == Factions.Blue && flight.UnitId != unit.Id) otherCount += flight.Count;
         var updated = AircraftPaint.Edit(existing, previousAircraftCell ?? cell, cell,
             autoBattlerPlaytestMap.MapSize * 0.5f, testAircraftButton == MouseButton.Right,
             point => autoBattlerPlaytestMap.AutoBattlerRules.AllowsSide(new Vector3(point.X, 0f, point.Y), 1.7f, blue: true),
@@ -191,12 +191,11 @@ public partial class BenchmarkArena
         if (generatedMixedRoster && mode == BenchmarkMode.Ranged)
         {
             var flights = new List<AirSquadron.Flight>();
-            var roster = GD.Load<UnitCatalog>(UnitCatalogPath).ReadRoster().Air;
-            foreach (var unit in roster)
+            foreach (var entry in catalog.Air)
             {
-                if (unit == null) continue;
-                flights.Add(new AirSquadron.Flight(unit, Factions.Blue, unit.CanBombGround ? 2 : 4, Array.Empty<Vector2>()));
-                flights.Add(new AirSquadron.Flight(unit, Factions.Red, unit.CanBombGround ? 2 : 4, Array.Empty<Vector2>()));
+                var unit = entry.Definition;
+                flights.Add(new AirSquadron.Flight(unit.Id, Factions.Blue, unit.CanBombGround ? 2 : 4, Array.Empty<Vector2>()));
+                flights.Add(new AirSquadron.Flight(unit.Id, Factions.Red, unit.CanBombGround ? 2 : 4, Array.Empty<Vector2>()));
             }
             if (flights.Count > 0)
                 CreateAirSquadron(flights.ToArray(), DeploymentLayout.WorldHalfWidth, Config.ObstacleHeight + 3f);
@@ -229,6 +228,6 @@ public partial class BenchmarkArena
         var scene = GD.Load<PackedScene>("res://GAMEPLAY/COMBAT/AIR/AirSquadron.tscn");
         airSquadron = scene.Instantiate<AirSquadron>();
         AddChild(airSquadron);
-        airSquadron.Initialize(flights, halfWidth, terrain, clearance, catalog.DamageRules, catalog.Projectiles);
+        airSquadron.Initialize(flights, halfWidth, terrain, clearance, catalog);
     }
 }
