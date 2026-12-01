@@ -26,7 +26,9 @@ internal static class ProceduralBattlefield
         HabitatPreview HabitatView = HabitatPreview.None, float HabitatInfluence = 0f,
         HabitatAnalysisSettings HabitatAnalysis = null,
         DecorativeScatter.Settings FallenWood = null, float CoreShapeFollowing = 0f, float CoreIrregularity = 0f,
-        DenseCoreDistribution CoreDistribution = DenseCoreDistribution.LargestFirst);
+        DenseCoreDistribution CoreDistribution = DenseCoreDistribution.LargestFirst,
+        WorldPaintData.WaterBankStyle BankStyle = WorldPaintData.WaterBankStyle.Industrial,
+        float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -72,6 +74,8 @@ internal static class ProceduralBattlefield
             settings.AutumnProgression, settings.AutumnVariation);
         var paint = new WorldPaintData
         {
+            BankStyle = settings.BankStyle, NaturalShoreWidth = settings.NaturalShoreWidth,
+            NaturalShoreBlend = settings.NaturalShoreBlend,
             ResourceLocalToScene = true, DefaultForestFamily = forestSpecies.Id, DeadTreeFraction = settings.DeadTrees,
             SnowTreeFraction = snowy ? settings.SnowTrees : 0f,
             OakAutumnCoverage = pool != null || forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
@@ -307,6 +311,9 @@ internal static class ProceduralBattlefield
         float deadFraction = Mathf.Clamp(paint.DeadTreeFraction, 0f, 1f);
         float snowFraction = paint.SnowTreeFraction < 0f ? (snowy ? 1f : 0f) : Mathf.Clamp(paint.SnowTreeFraction, 0f, 1f);
         var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
+        var shorePreview = settings.HabitatView == HabitatPreview.None &&
+            paint.BankStyle == WorldPaintData.WaterBankStyle.NaturalSandy && paint.NaturalShoreWidth > 0f
+            ? PaintedWaterMesh.SampleShoreline(water, paint.NaturalShoreWidth + 1f) : null;
         for (int z = 0; z < pixels; z++)
         for (int x = 0; x < pixels; x++)
         {
@@ -344,6 +351,15 @@ internal static class ProceduralBattlefield
                 color = color.Lerp(plantColor, forest.Contains(cell) ? .16f : .42f);
             if (settings.HabitatView != HabitatPreview.None && habitat != null && habitat.TryGet(cell, out var habitatCell) && !Protected(point))
                 color = habitat.PreviewColor(habitatCell, settings.HabitatView);
+            if (shorePreview != null && !water.Contains(cell))
+            {
+                float distance = PaintedWaterMesh.ShoreDistance(shorePreview,
+                    new Vector2I(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y)), paint.NaturalShoreWidth + 1f);
+                float fadeStart = paint.NaturalShoreWidth * (1f - .85f * paint.NaturalShoreBlend);
+                float alpha = 1f - Mathf.SmoothStep(Mathf.Min(fadeStart, paint.NaturalShoreWidth - .001f),
+                    paint.NaturalShoreWidth, distance);
+                color = color.Lerp(new Color("#b5a17b"), alpha);
+            }
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");

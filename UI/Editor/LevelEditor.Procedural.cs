@@ -258,6 +258,23 @@ public partial class LevelEditor
             "0% rounded ponds; 50% elongated pools; 100% long, narrow river-like bodies.");
         var shapeHint = Heading(liquidOptions, "Rounded ponds  ←  shape  →  narrow rivers", 11);
         shapeHint.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
+        var shoreOptions = Section(liquidForm, "Shoreline appearance", expanded: true);
+        var bankStyle = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Natural sandy banks have no retaining walls. Water gameplay stays unchanged." };
+        bankStyle.AddItem("Industrial walls", (int)WorldPaintData.WaterBankStyle.Industrial);
+        bankStyle.AddItem("Natural sandy", (int)WorldPaintData.WaterBankStyle.NaturalSandy);
+        bankStyle.Select(1);
+        Field(shoreOptions, "Bank style").AddChild(bankStyle);
+        var shoreWidth = Percentage(shoreOptions, "Shoreline width", "",
+            "Width of sand outside the water: 0 to 6 world units.", initial: 50);
+        var shoreBlend = Percentage(shoreOptions, "Shoreline blending", "",
+            "Higher values fade the sand more gradually into the surrounding terrain.", initial: 65);
+        void RefreshShoreControls()
+        {
+            bool natural = bankStyle.GetSelectedId() == (int)WorldPaintData.WaterBankStyle.NaturalSandy;
+            shoreWidth.Editable = shoreBlend.Editable = natural;
+        }
+        RefreshShoreControls();
         var forestOptions = Section(forestForm, "Forest settings", expanded: true);
         var treeRow = Field(forestOptions, "Forest pattern");
         var trees = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -722,7 +739,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, coreDistribution }.Concat(scatterControls.Select(layer => layer.Asset)))
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, coreDistribution, bankStyle }.Concat(scatterControls.Select(layer => layer.Asset)))
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -787,10 +804,11 @@ public partial class LevelEditor
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
+        bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -802,7 +820,7 @@ public partial class LevelEditor
             {
                 seed.Value = random.Next();
                 foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
-                    liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
+                    liquidShape, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
                     autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity,
                     regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
                     meander, cliffDensity })
@@ -877,7 +895,9 @@ public partial class LevelEditor
                         (float)rockWidth.Value),
                     ScatterSettings(fallenWood.Coverage, fallenWood.Clustering, fallenWood.Asset),
                     (float)coreShape.Value / 100f, (float)coreIrregularity.Value / 100f,
-                    (ProceduralBattlefield.DenseCoreDistribution)coreDistribution.GetSelectedId());
+                    (ProceduralBattlefield.DenseCoreDistribution)coreDistribution.GetSelectedId(),
+                    (WorldPaintData.WaterBankStyle)bankStyle.GetSelectedId(),
+                    (float)shoreWidth.Value * .06f, (float)shoreBlend.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

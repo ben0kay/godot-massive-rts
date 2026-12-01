@@ -7,6 +7,9 @@ namespace MassiveRts;
 [Tool, GlobalClass]
 public partial class WorldPaintData : Resource
 {
+    public enum WaterBankStyle { Industrial = 0, NaturalSandy = 1 }
+    private WaterBankStyle bankStyle;
+    private float naturalShoreWidth = 3f, naturalShoreBlend = .65f;
     private float rockHeight = 3f;
     private Color rockColor = new("#535861"), waterColor = new("#237d9b");
 
@@ -252,6 +255,26 @@ public partial class WorldPaintData : Resource
     }
 
     [ExportGroup("Water appearance")]
+    [Export] public WaterBankStyle BankStyle
+    {
+        get => bankStyle;
+        set { bankStyle = value; EmitChanged(); }
+    }
+
+    [Export(PropertyHint.Range, "0,6,0.25,suffix:u")]
+    public float NaturalShoreWidth
+    {
+        get => naturalShoreWidth;
+        set { naturalShoreWidth = Mathf.Clamp(value, 0f, 6f); EmitChanged(); }
+    }
+
+    [Export(PropertyHint.Range, "0,1,0.01")]
+    public float NaturalShoreBlend
+    {
+        get => naturalShoreBlend;
+        set { naturalShoreBlend = Mathf.Clamp(value, 0f, 1f); EmitChanged(); }
+    }
+
     [Export]
     public Color WaterColor
     {

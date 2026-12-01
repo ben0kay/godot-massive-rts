@@ -9,6 +9,7 @@ uniform float shoreline_width = 0.9;
 uniform float depth_fade_distance = 3.5;
 uniform float ripple_strength = 0.045;
 uniform float ripple_speed = 0.45;
+uniform bool natural_bank = false;
 
 varying vec2 map_position;
 
@@ -27,6 +28,10 @@ void fragment() {
     vec3 color = mix(water_color.rgb * 0.69, deep_water_color.rgb * 0.70, depth);
     float contact = 1.0 - smoothstep(0.04, shoreline_width, shore_distance);
     color = mix(color, shoreline_color.rgb * 0.32, contact * 0.47);
+    if (natural_bank) {
+        float shallows = 1.0 - smoothstep(0.0, depth_fade_distance, shore_distance);
+        color = mix(color, vec3(0.16, 0.32, 0.28), shallows * 0.68);
+    }
 
     float time = TIME * ripple_speed;
     float broad = dot(map_position, vec2(1.09, 1.53)) + time * 1.8;
@@ -50,7 +55,7 @@ void fragment() {
     float rim_light = exp(-abs(shore_distance - 0.19) * 7.0) *
         (0.62 + 0.38 * sin(broad) * sin(broad));
     ALBEDO = color;
-    EMISSION = (mix(color, sky, fresnel) + vec3(0.018, 0.18, 0.23) * rim_light) * battlefield_surface_light;
+    EMISSION = (mix(color, sky, fresnel) + vec3(0.018, 0.18, 0.23) * rim_light * (natural_bank ? 0.0 : 1.0)) * battlefield_surface_light;
 }
 
 void light() {

@@ -1291,3 +1291,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — SCENERY-SPACING1: Added persisted species-aware tree placement for new procedural woods, enabled oak spacing, and made forest cells authoritative through clearing and rendering. Awaiting owner validation in Godot.
 - 2026-12-01 — Removed procedural Flat ends and associated elevation, forest, rock, liquid, decorative scenery and cliff deployment-band exclusions. Preserved flatness coverage, fortress/river protections and map bounds; source reviewed, Godot validation pending.
 - 2026-12-01 — MAPGEN-UI3: Added persistent master seed/map size and True Random across procedural tabs, viewport-sized setup, larger clipped preview with wheel zoom, drag pan, Fit and adaptive intelligence panel. Source reviewed; Godot UI validation pending.
+
+- 2026-12-01 — WATER-SHORE1: Added saved industrial/natural sandy bank choice, width and blending controls, shared terrain-following sand surface and natural shallow-water tint. Existing water masks, bridges and legacy appearance retained. Source reviewed; Godot build/shader/visual validation pending.

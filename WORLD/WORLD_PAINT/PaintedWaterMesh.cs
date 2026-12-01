@@ -1,4 +1,4 @@
-// Builds one indexed surface with a separately shaded retaining rim along exposed edges.
+// Builds an indexed water surface with either industrial trim or a natural sand band.
 using System.Collections.Generic;
 using Godot;
 
@@ -12,11 +12,14 @@ internal static class PaintedWaterMesh
     private const float Step = WorldPaintMeshBuilder.Step;
     private const string ShaderPath = "res://WORLD/WORLD_PAINT/PaintedWater.gdshader";
 
-    public static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, WorldPaintData data)
+    public static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, WorldPaintData data,
+        HashSet<Vector2I> fullWater, System.Func<Vector2I, bool> shoreLand)
     {
         if (cells.Count == 0) return null;
 
-        var shoreline = SampleShoreline(cells);
+        bool natural = data.BankStyle == WorldPaintData.WaterBankStyle.NaturalSandy;
+        var shoreline = SampleShoreline(natural ? fullWater : cells,
+            natural ? Mathf.Max(DepthFadeDistance, data.NaturalShoreWidth + Step) : DepthFadeDistance);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
         material.SetShaderParameter("water_color", data.WaterColor);
         material.SetShaderParameter("deep_water_color", data.DeepWaterColor);
@@ -25,6 +28,7 @@ internal static class PaintedWaterMesh
         material.SetShaderParameter("depth_fade_distance", DepthFadeDistance);
         material.SetShaderParameter("ripple_strength", data.RippleStrength);
         material.SetShaderParameter("ripple_speed", data.RippleSpeed);
+        material.SetShaderParameter("natural_bank", natural);
 
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
@@ -55,6 +59,12 @@ internal static class PaintedWaterMesh
             }
         }
         var mesh = surface.Commit();
+        if (natural)
+        {
+            if (data.NaturalShoreWidth > 0f)
+                AddNaturalBank(mesh, shoreline, terrain, data, fullWater, shoreLand);
+            return mesh;
+        }
         surface.Clear();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         var rimMaterial = new ShaderMaterial { Shader = GD.Load<Shader>(RimShaderPath) };
@@ -153,10 +163,87 @@ internal static class PaintedWaterMesh
         }
     }
 
-    private static Dictionary<Vector2I, float> SampleShoreline(HashSet<Vector2I> cells)
+    // One bounded terrain-following surface, outside the actual water mask.
+    // The original footprint (before bridge openings) prevents false sand bars.
+    private static void AddNaturalBank(ArrayMesh mesh, Dictionary<Vector2I, float> distances,
+        TerrainHeightField terrain, WorldPaintData data, HashSet<Vector2I> water,
+        System.Func<Vector2I, bool> shoreLand)
+    {
+        float width = data.NaturalShoreWidth;
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/NaturalShore.gdshader"),
+            RenderPriority = -12
+        };
+        var floor = GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres");
+        material.SetShaderParameter("ground_detail", floor.GetShaderParameter("ground_detail"));
+        material.SetShaderParameter("shore_width", width);
+        material.SetShaderParameter("shore_blend", data.NaturalShoreBlend);
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        var squares = new HashSet<Vector2I>();
+        float radiusSquared = width * width / (Step * Step);
+        foreach (var entry in distances)
+        {
+            if (entry.Value >= radiusSquared) continue;
+            var point = entry.Key;
+            squares.Add(point);
+            squares.Add(point + Vector2I.Left);
+            squares.Add(point + Vector2I.Up);
+            squares.Add(point - Vector2I.One);
+        }
+        var indices = new Dictionary<Vector2I, int>();
+        bool any = false;
+        foreach (var corner in squares)
+        {
+            var cell = new Vector2I(Mathf.FloorToInt((corner.X + .5f) * Step / WorldPaint.CellSize),
+                Mathf.FloorToInt((corner.Y + .5f) * Step / WorldPaint.CellSize));
+            if (water.Contains(cell) || !shoreLand(cell)) continue;
+            var b = corner + Vector2I.Right;
+            var c = corner + Vector2I.Down;
+            var d = corner + Vector2I.One;
+            var sa = Sample(corner);
+            var sb = Sample(b);
+            var sc = Sample(c);
+            var sd = Sample(d);
+            // Do not stretch a sand overlay between a cliff top and its base.
+            if (sa.Plateau == sb.Plateau && sa.Plateau == sc.Plateau)
+                Face(corner, b, c, sa.Height, sb.Height, sc.Height);
+            if (sb.Plateau == sd.Plateau && sb.Plateau == sc.Plateau)
+                Face(b, d, c, sb.Height, sd.Height, sc.Height);
+        }
+        if (any) surface.Commit(mesh);
+
+        (float Height, int Plateau) Sample(Vector2I point) =>
+            terrain?.SampleGroundCover((Vector2)point * Step) ?? (0f, -1);
+
+        void Face(Vector2I a, Vector2I b, Vector2I c, float ha, float hb, float hc)
+        {
+            surface.AddIndex(Vertex(a, ha));
+            surface.AddIndex(Vertex(b, hb));
+            surface.AddIndex(Vertex(c, hc));
+            any = true;
+        }
+
+        int Vertex(Vector2I point, float height)
+        {
+            if (indices.TryGetValue(point, out int index)) return index;
+            surface.SetUV(new Vector2(ShoreDistance(distances, point, width + Step), 0f));
+            surface.AddVertex(new Vector3(point.X * Step, height + .035f, point.Y * Step));
+            index = indices.Count;
+            indices.Add(point, index);
+            return index;
+        }
+    }
+
+    internal static float ShoreDistance(Dictionary<Vector2I, float> distances, Vector2I point, float fallback) =>
+        distances.TryGetValue(point, out float squared) ? Mathf.Sqrt(squared) * Step : fallback;
+
+    internal static Dictionary<Vector2I, float> SampleShoreline(HashSet<Vector2I> cells, float distance)
     {
         var distances = new Dictionary<Vector2I, float>();
-        float fade = DepthFadeDistance / Step;
+        float fade = distance / Step;
         int reach = Mathf.CeilToInt(fade);
         foreach (var cell in cells)
         {

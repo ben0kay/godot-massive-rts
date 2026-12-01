@@ -365,6 +365,7 @@ public partial class WorldPaint : Node3D
             water.ExceptWith(rocks);
         }
         RebuildRocks(rocks);
+        var fullWater = water;
         if (data.Bridges.Count == 0)
         {
             bridgeView.Mesh = null;
@@ -376,7 +377,8 @@ public partial class WorldPaint : Node3D
             OpenBridgeCells(water, data.Bridges);
             bridgeView.Mesh = BridgeDeck.Build(FittingBridges(), Surface);
         }
-        waterView.Mesh = PaintedWaterMesh.Build(water, Surface, data);
+        waterView.Mesh = PaintedWaterMesh.Build(water, Surface, data, fullWater,
+            cell => Contains(cell) && !rocks.Contains(cell));
     }
 
     internal string SceneryStats =>
