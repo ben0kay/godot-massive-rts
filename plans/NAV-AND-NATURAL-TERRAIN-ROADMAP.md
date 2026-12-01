@@ -1,0 +1,98 @@
+# Navigation and Natural Terrain — Ordered Implementation Roadmap
+
+**Repository:** ben0kay/godot-massive-rts, main
+**Engine:** Godot 4 .NET / C#
+**Status:** Planned, 2026-12-01. NAV-TERRAIN1 has not been implemented. This document defines execution order, not authorization to start all milestones at once.
+
+## 1. Required sequence
+
+| Order | Milestone | Scope | Dependency | Status |
+| --- | --- | --- | --- | --- |
+| 1 | NAV-TERRAIN1A | Audit and separate budgets; diagnostics | None | Planned |
+| 2 | NAV-TERRAIN1B | Bounded shared routing with accurate collision and refinement | 1A | Planned |
+| 3 | NAV-TERRAIN1C | Relax river/lake authoring restrictions safely | 1B + owner review | Planned |
+| 4 | TERRAIN-SLOPE1 | Automatic natural cliffs and movement blockers | 1C + navigation acceptance | Planned |
+| 5 | TERRAIN-RUGGED1 | Separate terrain ruggedness from elevation | SLOPE1 | Planned |
+| 6 | TERRAIN-SLOPE2 | Slope-based terrain finishes and scenery suitability | RUGGED1 | Planned |
+| Optional | NAV-TERRAIN1D | Hierarchical shared navigation | Only if evidence shows 1A–C cannot adequately handle terrain complexity | Conditional |
+| Optional | TERRAIN-SLOPE3 | Unit-specific climbing capabilities | Accepted SLOPE1, RUGGED1, SLOPE2 | Conditional |
+
+Start with [NAV-TERRAIN1.md](NAV-TERRAIN1.md), which contains the full navigation implementation plan, trade-offs, source baseline and acceptance checks for 1A–D. Do not replace that plan with this summary. If 1D is proven necessary to support complex slope blockers safely, obtain approval and complete it before SLOPE1; otherwise defer it. Unit-specific climbing is not a prerequisite.
+
+## 2. Design and preparation
+
+Read AGENTS.md and all mandatory root documentation before every implementation task. Read the relevant feature guides, including WORLD/TERRAIN/README.md, WORLD/OBSTACLES/README.md, GAMEPLAY/NAVIGATION/README.md, WORLD/WORLD_PAINT/README.md, WORLD/SCENERY/SCENERY_AUTHORING.md, VISUALS/RENDERING/LIGHTING_AUTHORING.md and UI/SciFi/README.md when applicable.
+
+Review the live source:
+- WORLD/TERRAIN/PROCEDURAL/ProceduralBattlefield.cs
+- WORLD/TERRAIN/SHARED/TerrainHeightField.cs
+- WORLD/TERRAIN/AUTHORING/TerrainCliff.cs
+- WORLD/HABITAT/HabitatAnalyzer.cs, HabitatMap and settings
+- Existing Natural Earth terrain shaders/materials and terrain renderer
+- WORLD/OBSTACLES, GAMEPLAY/NAVIGATION, WORLD/WORLD_PAINT, CommandSandbox, CommandBuildings
+- UI/Editor/LevelEditor.Procedural.cs, elevation authoring, map settings, saving and deployment validation
+- Shared tactical, Fortress Defense and benchmark navigation assembly.
+
+Current baseline: Elevation 0–24 is relief amplitude, not maximum height. Below 9 the effective relief is elevation squared divided by 9. Above that it equals elevation. Terrain uses seeded broad hills and foothills, flatness masks, river/fortress protections and sampled heightfield. HabitatAnalyzer already calculates approximate slope angles for scenery, not authoritative traversal. Authored TerrainCliff compiles a separate plateau and blocked rim. Natural cliffs should retain the elevation surface instead of spawning that geometry. Keep visual terrain, authoritative movement blockers and route-only simplification separate.
+
+## 3. TERRAIN-SLOPE1 — Automatic natural cliffs
+
+**Precondition:** NAV-TERRAIN1A–C source implemented and representative navigation accepted by owner. Verify the bounded route candidate system can accept slope blockers as an explicit source, with exact contact and safe refinement. Do not add arbitrary cliff rectangles to an unbounded legacy corner graph. If unavailable or inadequate, document blocker and request approval for necessary navigation follow-up.
+
+### Controls and persistence
+
+Add a Natural Cliffs section to the Terrain tab. Proposed defaults: Automatic natural cliffs enabled for newly generated maps, Maximum traversable slope 40 degrees (range 15–75, step 5). Existing authored maps default disabled. Expose the same saved map-local settings in Map Settings for opt-in and editing. Include the threshold in True Random but leave the enable choice under author control. Persist the flag and angle using the existing level-owned terrain/settings resource. Use the enable flag as a master bypass, with an appropriate documented shared config override if needed by the navigation architecture. No per-frame processing when disabled.
+
+### Authoritative classification
+
+- Analyze actual final compiled terrain triangles: slope angle = atan(length of horizontal height gradient), converted to degrees. Use triangle plane gradients or normals in world space and account for actual sample spacing, interpolation, map edges and final terrain edits. Habitat's central-difference slope can inform visuals but must not miss steep local triangles for collision.
+- Classify local triangles/cells, not whole render chunks. Conservatively rasterize steep triangle footprints into fine movement cells when using a cell representation. Avoid classifying a flat summit merely because a nearby face is steep. Block both uphill and downhill traversal across steep faces; retain gentle access paths and walkable hilltops.
+- Reuse exact-field compilation and bounded route planning from NAV-TERRAIN1. Maintain explicit slope obstacle provenance, independently bounded compile safety, exact footprint clearance, validated route links and refinement. Never drop excess blocker cells or silently mark whole chunks impassable.
+- Compute once per generation/load/elevation revision; invalidate on height, cliff, trench or map-boundary edits as applicable. Preserve Undo/Redo, save/reopen and editor-to-battle parity. Reuse shared invalidation/versioning. No separate per-unit slope queries or physics bodies.
+- Keep existing painted cliffs, bridge clearances, water and forest restrictions. Evaluate actual bridge deck/approach traversal without allowing slope obstacles to falsely seal legal crossings or creating new bypasses. Ensure fortress protected areas and authored access rules remain intact.
+
+### Movement and placement
+
+- Route and clip ordinary movement, separation, charges, trample, knockback and landing as applicable through the shared movement field. Both factions use identical rules. Preserve attack stop ranges and existing unreachable-goal behavior; no enemy AI rewrite. Aircraft flight unchanged.
+- Slope blockers are movement-only; do not introduce fictitious vertical rock cover into projectile or line-of-sight fields. Preserve actual terrain height-aware projectile/LOS queries and uphill/downhill damage rules. Document any existing limitations instead of silently altering combat.
+- Validate new deployment, reinforcement entry/landing and building placement using the same footprint-aware traversal/placement rules. Report invalid pre-existing placements after elevation changes; do not silently delete or relocate authored entities. Distinguish walkable but isolated summits from inherently blocked ground.
+
+### Preview and diagnostics
+
+Add slope/traversability preview mode (green = gentle, yellow = steep but legal, red = blocked). Show threshold, blocked map area, steep cell count, exact rectangle count, route candidate count when available, and actual safety-limit warnings. Preview must correspond to the final compiled terrain; review/editor/Test Clash and normal play share the same source of truth. If a map cannot fit safe limits, show actionable validation rather than dropping obstacles.
+
+### Acceptance
+
+Test flat maps, ordinary hills, natural steep faces, gentle summit access, isolated summit, river/bridge crossing near elevation, cliffs/trenches and forest edges. Ground units detour around impassable slopes, stay off steep faces during crowd interactions, and can occupy legal summits. Existing maps with feature disabled retain behavior. No geometry replacement, additional rendering nodes or per-soldier slope work.
+
+## 4. TERRAIN-RUGGED1 — Procedural shape variation
+
+**Precondition:** TERRAIN-SLOPE1 accepted sufficiently to evaluate rugged terrain.
+
+- Add Terrain ruggedness 0–100% (proposed default 30%) to Terrain tab and True Random. Zero must reproduce the existing elevation formula with identical seed and settings.
+- Keep Elevation as vertical strength and Flatness coverage as independent flat-area reservation. Ruggedness changes the shape toward sharper coherent ridges and irregular mountain faces. Consider ridged noise, domain warping or controlled additional coherent layers; choose the simplest appropriate approach. Avoid random spikes, unnecessary extra mesh resolution and unintended substantial height inflation.
+- Preserve deterministic seed, existing layouts, elevation response, river landing flattening, fortress protection, flatness masks and final sample spacing. Apply slope classification only after final geometry. Reuse terrain chunks and rendering.
+- Acceptance: same seed and elevation, compare 0/25/50/75/100% ruggedness; mountains become sharper without losing protected crossings or producing excessive noise. All flat/elevation-zero behavior stays flat. No continuous processing.
+
+## 5. TERRAIN-SLOPE2 — Natural material and scenery transitions
+
+**Precondition:** TERRAIN-RUGGED1 accepted for visual testing.
+
+- Extend existing Natural Earth material with a slope-dependent transition from natural earth/grass through exposed gravel to rock. Use actual world-space surface normals or equivalent precomputed slope. Configurable visual thresholds, strength and exposed rock color; visual thresholds independent from movement threshold. No individual rock meshes required.
+- Preserve centralized BattlefieldLighting, baked ground exposure, shared material policy, day/night appearance, fog/mist layering, weather and winter/snow variants. Do not force a material rewrite or independent lighting model. Review existing normal data and shader cost; reuse terrain details and textures.
+- Reuse habitat/scenery catalog for optional asset/species slope suitability. Illustrative examples: pine gentle to moderate, oak flatter ground, grass/shrubs gentle terrain, small stones suitable for exposed slopes. Missing settings retain existing behavior on eligible ground.
+- Exclude ordinary procedural forest and vegetation from impassable faces by default, preserving accessible summits. Where practical resolve final slope masks before rock/forest/decorative placement. Maintain authoritative regular/dense forest coverage, species-aware visual spacing, saved tree poses, batching/LOD, forest crushing, LOS and habitat diagnostics. Do not infer forest gameplay from visible trees. Preserve manual author control with relevant validation/warnings.
+- Use shared visual config with discoverable master switch for optional slope material blend. No additional per-frame placement or geometry scanning. Disabled material mode retains original appearance; disabled movement classification remains a separate decision.
+- Acceptance: natural rock faces blend into earth without artificial walls or extra meshes; compare day/night, snow and fog. Check save/reload and scenery exclusions, and ensure gameplay restrictions are unchanged by material-only toggles.
+
+## 6. TERRAIN-SLOPE3 — Optional unit-specific slope capability
+
+Only after owner approves the earlier milestones. Introduce optional data-driven slope limits on shared ground-unit definitions or movement profiles, with a master toggle. The map-wide angle is a hard ceiling: effective angle = min(map limit, unit limit); unspecified units inherit the map limit. Example tuning only: light infantry 45 degrees, heavy infantry 40, cavalry/light vehicles 35, standard tanks 30, super-heavy vehicles 25. These are not authorized balance changes. Reuse cached shared capability/clearance classes and distinguish incompatible route keys. No per-soldier graph or classification; preserve other blockers, existing authored cliffs, bridge and forest restrictions. Disabled mode restores uniform SLOPE1 traversal.
+
+## 7. Validation, execution and scope
+
+Follow CodePreferences.md: source/diff review, one practical build if available, bounded directly relevant check only if useful; owner handles extensive gameplay, visual and performance acceptance. For each approved milestone, update relevant feature documentation, append one concise devlog entry, push a focused commit to main and record status (Source Implemented / Awaiting Owner Validation / Accepted). Do not advance dependent phases solely because a commit exists; obtain owner review at stated gates.
+
+Suggested owner scenarios: 256/512/1024 maps; flat terrain, high elevation, rugged hills, accessible/isolated summits, complex rivers and lakes, narrow/wide bridges, dense forest at cliffs, mixed infantry/armor and large formations. Compare identical seeds, settings and roster; record actual graph build, route queue, memory and frame-time diagnostics where measured. No promised FPS or arbitrary expanded rectangle caps. No new gameplay scope, unit balancing or navigation agent per soldier.
+
+**Codex entry point:** Read this roadmap, then NAV-TERRAIN1.md. Start at NAV-TERRAIN1A only when instructed to implement. Complete the required navigation foundation first; then implement SLOPE1, RUGGED1 and SLOPE2 in order as authorized. Keep optional phases separate.
