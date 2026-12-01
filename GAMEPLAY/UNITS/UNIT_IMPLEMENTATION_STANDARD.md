@@ -28,7 +28,7 @@ Use this document as the single entry point for creating a unit. Read the mandat
 | 14 | [Collision footprint and vertical hitbox](#14-collision-footprint-and-vertical-hitbox) | Required |
 | 15 | [Weapons and mounts](#15-weapons-and-mounts) | Where applicable |
 | 16 | [Movement and attack animations](#16-movement-and-attack-animations) | Where applicable |
-| 17 | [Projectiles and visual effects](#17-projectiles-and-visual-effects) | Where applicable |
+| 17 | [Projectiles and visual effects](#17-projectiles-and-visual-effects) | Required assessment |
 | 18 | [Cosmetic effect LOD](#18-cosmetic-effect-lod) | Required assessment; register supported effects |
 | 19 | [Death effects and wreckage](#19-death-effects-and-wreckage) | Where applicable |
 | 20 | [Special abilities](#20-special-abilities) | Where applicable |
@@ -192,11 +192,28 @@ Select existing applicable walking/gait, melee attack, turret aim, barrel recoil
 
 ### 17. Projectiles and visual effects
 
-**Requirement:** Where applicable.
+**Requirement:** Required assessment; author effects where applicable.
 
-Reuse existing projectile resources or author a typed projectile only for a genuine distinct requirement. Choose applicable muzzle flash, impact, trail, smoke, glow, shield ricochet, casing and movement effects; use existing shared bounded pools and parameters. Verify gameplay and cosmetic paths separately, including successful-launch/hit triggers. VFX-MODULAR1 is not permission to implement a new global provider or assume planned APIs exist.
+**Reuse-first contract (mandatory for any new or modified effect).** Read [VFX Authoring](../../VISUALS/VFX_AUTHORING.md) before designing effects. Inspect the existing typed resources, compiled style and actual emitter/event path. Select an existing preset or author a new style resource with different tint, faction blend, size, lifetime, intensity or other supported parameters. Do not duplicate a renderer, shader, pool, node or particle system merely for a different appearance. Use a shared `.tres` preset for intentional reuse across definitions, or an embedded subresource for a unique look. Never edit a shared preset/projectile in place if that unintentionally changes another unit or building. Unset optional resources preserve legacy appearance.
 
-**Implementation references:** [Combat selection](#5-combat-and-weapon-selection), [projectiles](../PROJECTILES/README.md), [visual feature checklist](#6-visual-authoring-and-optional-feature-checklist).
+Visual scale, radius and duration are presentation only. Keep blast/damage radius, attack rate, targeting, shield coverage, collision, status duration and accepted-shot/hit events authoritative and unchanged unless explicitly requested. Compile style resources once at catalog initialization; reuse shared materials and bounded pools, respect master switches, existing admission limits and LOD rules, and avoid hot-loop resource loading or cosmetic RNG altering simulation. Preview through the production path in Entity Editor → Effects where supported; reload battle to apply compiled resource changes. Report style owner, assignment, parameter values, actual event and any unsupported preview/LOD paths. A style field is not proof of a new emitter.
+
+| Effect | Existing authoring path |
+| --- | --- |
+| Impact ring | Projectile `ImpactShockwave` → `ShockwaveStyle`: initial/final radius scale, tint, faction blend, opacity, duration |
+| Impact flash/burst | Projectile `ImpactBurst` → `ExplosionBurstStyle`: scale, duration, intensity, OverrideTint/Tint |
+| Launch flash | Projectile `LaunchMuzzleFlash` → `MuzzleFlashStyle`: scale, duration, intensity, tint; retain UseLaunchEffects |
+| Projectile ribbon | Projectile `LaunchTrail` → `TrailStyle`: width, length, intensity, optional tint |
+| Projectile smoke | Projectile `LaunchSmokeStyle`, `FlightSmokeStyle` → `SmokeStyle`; retain existing launch/wake enable flags |
+| Unit firing smoke | Unit `WeaponSmoke` → `SmokeStyle` (existing tank/roof weapon emitters) |
+| Aircraft effects | Unit `AircraftTrail`, `AircraftExhaustSmoke`, `AircraftCrashSmoke`; only supported existing aircraft emitters |
+| Guided AA ribbon | Unit `InterceptorTrail` → `TrailStyle` on existing interceptor path |
+| Contact feedback | Projectile `ImpactSparks`, `ShieldRicochet` → `ContactEffectStyle`: tint, opacity, scale, lifetime scale; existing hit/ricochet eligibility still applies |
+| Other effects | Shared specialized casings, tracks, fire, wrecks, ground glow, beams, death fragments and melee feedback; inspect current owner rather than inventing style exports |
+
+Reuse the closest projectile and its compiled visual styles where appropriate; if it needs a different look for only this unit, use an independently authored projectile resource with unchanged gameplay fields, or an existing supported override. BroadsideWarhead is a working projectile style example. The unit's damaging stomp and rally are distinct gameplay events; UnitDefinition does not currently expose a general ShockwaveStyle for them. If an approved unit ability needs a cosmetic pulse, call the existing battle-local ShockwaveRenderer with a compiled style at the existing event; add a typed resource/compile connection to that owner only when needed and authorized. Do not use ShockwaveBaseRadius or a damage setting simply to resize a cosmetic ring.
+
+**Implementation references:** [VFX Authoring](../../VISUALS/VFX_AUTHORING.md), [Combat selection](#5-combat-and-weapon-selection), [projectiles](../PROJECTILES/README.md), [visual feature checklist](#6-visual-authoring-and-optional-feature-checklist).
 
 ### 18. Cosmetic effect LOD
 
@@ -276,7 +293,7 @@ The following original technical sections retain the detailed resource fields, r
 
 ## 0. Mandatory reading and scope
 
-Before adding or materially changing a unit, read [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), [unit catalogue guide](README.md), [visual authoring guide](../../VISUALS/authoring.md), and any applicable AGENTS.md. Read the relevant combat, projectile, navigation, shields, production and deployment guides linked below, then inspect the actual live source and nearest existing unit definition. For a tower use the separate [Tower Implementation Standard](../../WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md).
+Before adding or materially changing a unit, read [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), [unit catalogue guide](README.md), [visual authoring guide](../../VISUALS/authoring.md), [VFX Authoring](../../VISUALS/VFX_AUTHORING.md), and any applicable AGENTS.md. Read the relevant combat, projectile, navigation, shields, production and deployment guides linked below, then inspect the actual live source and nearest existing unit definition. For a tower use the separate [Tower Implementation Standard](../../WORLD/BUILDINGS/TOWER_IMPLEMENTATION_STANDARD.md).
 
 Confirm the requested role, size tier, attack target categories, intended game modes, reusable abilities and optional visual features. Use the owner's requested numbers when given; otherwise choose and clearly report provisional defaults based on the closest existing units. Do not infer that a new unit should have every available effect or be available for purchase in every mode.
 
@@ -506,7 +523,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - [ ] Author a positive individual Credit price for every new unit, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
 - [ ] Reuse existing combat, targeting, movement and visual paths; add only missing approved behavior.
 - [ ] Verify canonical LOD0, registered LOD1/LOD2 where supported, strategic artwork, menu thumbnails, faction palette and mesh/outline/vertical hitbox alignment.
-- [ ] Verify weapon/mount/animation feedback and applicable cosmetic effect LOD registrations, including explicit limitations for unsupported effects or renderer paths.
+- [ ] Verify weapon/mount/animation feedback, reusable typed VFX assignments and applicable cosmetic effect LOD registrations. Report the style, owner, parameters, event, inherited defaults and unsupported paths; do not create duplicate providers for cosmetic variants.
 - [ ] Account for all 26 creation requirements as implemented/existing reuse, not applicable with reason, or blocked/not verified with reason; distinguish source implementation from owner acceptance.
 - [ ] Verify editor fields, placement, save/load and reinforcement lifecycle; recruitment/production if authorized.
 - [ ] Update unit README, relevant feature docs and devlog; document any restrictions or unconnected features.
@@ -515,5 +532,5 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 
 ### Example instruction to a future AI
 
-> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md and VISUALS/authoring.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare individual Credit price and rating per Credit; inspect independent Carbon recipes only where authorized, and report provisional choices. Fulfill all 26 numbered creation requirements, including canonical LOD0, registered reduced/minimal meshes where supported, an appropriate strategic icon, explicit tags, thumbnails, cosmetic effect LOD assessment and hitbox alignment. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
+> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md, VISUALS/authoring.md and VISUALS/VFX_AUTHORING.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare individual Credit price and rating per Credit; inspect independent Carbon recipes only where authorized, and report provisional choices. Fulfill all 26 numbered creation requirements, including canonical LOD0, registered reduced/minimal meshes where supported, an appropriate strategic icon, explicit tags, thumbnails, cosmetic effect LOD assessment and hitbox alignment. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
 

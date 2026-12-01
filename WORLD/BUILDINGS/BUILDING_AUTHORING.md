@@ -2,7 +2,7 @@
 
 > **Scope:** catalog-compatible buildings, defense towers and static shelters. Walls, mines, Citadels, Fabricators and Extractors have existing specialized paths; inspect their own owners instead of assuming all capabilities apply. This is a creation contract, not authorization to migrate the roster or implement planned mechanics.
 
-Before editing, read [AGENTS.md](../../AGENTS.md), [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), this standard, the [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md), [building guide](README.md) and [faction visual guide](../../VISUALS/authoring.md). Inspect the nearest live definition, provider and current runtime. Follow the current catalog workflow over historical hardcoded examples.
+Before editing, read [AGENTS.md](../../AGENTS.md), [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), this standard, the [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md), [building guide](README.md) [faction visual guide](../../VISUALS/authoring.md) and [VFX Authoring](../../VISUALS/VFX_AUTHORING.md). Inspect the nearest live definition, provider and current runtime. Follow the current catalog workflow over historical hardcoded examples.
 
 ## Quick reference — what a complete building requires
 
@@ -24,7 +24,7 @@ Review every item for new buildings, and affected items for material changes. Re
 | 12 | [Material and animation LOD](#12-material-and-animation-lod) | Required assessment |
 | 13 | [Strategic representation](#13-strategic-representation) | Required decision |
 | 14 | [Weapon geometry and attachments](#14-weapon-geometry-and-attachments) | Where applicable |
-| 15 | [Shared visual effects](#15-shared-visual-effects) | Where applicable |
+| 15 | [Shared visual effects](#15-shared-visual-effects) | Required assessment |
 | 16 | [Damage destruction and wrecks](#16-damage-destruction-and-wrecks) | Required assessment |
 | 17 | [Catalog registration and stable saves](#17-catalog-registration-and-stable-saves) | Required |
 | 18 | [Editors previews and mode integration](#18-editors-previews-and-mode-integration) | Required for supported workflows |
@@ -162,11 +162,30 @@ Preserve local -Z muzzle, yaw/pitch/recoil pivots, correct receiver/casing ports
 
 ### 15. Shared visual effects
 
-**Requirement:** Where applicable.
+**Requirement:** Required assessment; author effects where applicable.
 
-Choose existing muzzle, projectile, impact, trail, smoke, beam, shield and casing effects appropriate to the design. Reuse typed styles and shared bounded pools; BuildingDefinition exposes WeaponMuzzleFlash, WeaponSmoke, DamageSmoke and InterceptorTrail where supported. Keep visual quality independent of combat RNG, cooldown and damage. Review cost at distant/strategic zoom, report unsupported effect throttling; no independent effect system or per-shot nodes.
+**Reuse-first contract (mandatory for any new or modified effect).** Read [VFX Authoring](../../VISUALS/VFX_AUTHORING.md) before designing effects. Inspect the existing typed resources, compiled style and actual emitter/event path. Select an existing preset or author a new style resource with different tint, faction blend, size, lifetime, intensity or other supported parameters. Do not duplicate a renderer, shader, pool, node or particle system merely for a different appearance. Use a shared `.tres` preset for intentional reuse across definitions, or an embedded subresource for a unique look. Never edit a shared preset/projectile in place if that unintentionally changes another unit or building. Unset optional resources preserve legacy appearance.
 
-**Implementation references:** `BuildingDefinition.cs`, [projectiles](../../GAMEPLAY/PROJECTILES/README.md), [feedback](../../VISUALS/FEEDBACK/README.md).
+Visual scale, radius and duration are presentation only. Keep blast/damage radius, attack rate, targeting, shield coverage, collision, status duration and accepted-shot/hit events authoritative and unchanged unless explicitly requested. Compile style resources once at catalog initialization; reuse shared materials and bounded pools, respect master switches, existing admission limits and LOD rules, and avoid hot-loop resource loading or cosmetic RNG altering simulation. Preview through the production path in Entity Editor → Effects where supported; reload battle to apply compiled resource changes. Report style owner, assignment, parameter values, actual event and any unsupported preview/LOD paths. A style field is not proof of a new emitter.
+
+| Effect | Existing authoring path |
+| --- | --- |
+| Projectile impact ring | Projectile `ImpactShockwave` → `ShockwaveStyle`: radius scales, tint, faction blend, opacity, duration |
+| Projectile impact burst | Projectile `ImpactBurst` → `ExplosionBurstStyle`: scale, duration, intensity, optional tint |
+| Projectile launch flash | Projectile `LaunchMuzzleFlash` → `MuzzleFlashStyle`; keep existing UseLaunchEffects |
+| Directional tower muzzle flash | Building `WeaponMuzzleFlash` → same style type, separate existing weapon renderer |
+| Launch ribbon / guided AA ribbon | Projectile `LaunchTrail` or building `InterceptorTrail` → `TrailStyle` |
+| Launch and flight smoke | Projectile `LaunchSmokeStyle`, `FlightSmokeStyle` → `SmokeStyle` |
+| Tower weapon smoke | Building `WeaponSmoke` → `SmokeStyle` (existing AA puff path) |
+| Damaged structure smoke | Building `DamageSmoke` → `SmokeStyle` (existing structure-health feedback) |
+| Sparks and ricochets | Projectile `ImpactSparks`, `ShieldRicochet` → `ContactEffectStyle`; retain existing eligibility |
+| Other effects | Existing beams, shields, fire, scorch, craters, casings, wrecks and specialized providers; inspect live support |
+
+**Example — a new blue-energy building:** For a projectile-fired tower, assign an existing or newly authored ShockwaveStyle to its projectile's ImpactShockwave: Tint blue, FactionBlend = 0, InitialRadiusScale = 0.08, FinalRadiusScale = 1.5, Opacity = 0.85, Duration = 0.65. With a 2.5-world-unit emitted reference radius the visible ring ends at 3.75 world units; its damage radius remains unchanged. BroadsideWarhead is a working authored example. If other weapons share the projectile, do not change their appearance unintentionally: use an independent projectile definition retaining the same gameplay values or an existing supported override.
+
+For a shield, repair, activation or other non-projectile pulse, BuildingDefinition does not currently have a general ShockwaveStyle field. If the requested ability has an appropriate existing gameplay event, reuse its battle-local ShockwaveRenderer and compiled ShockwaveVisual (Neutral or BlueEnergy are existing code examples), passing the intended cosmetic radius. Add a small typed style field and compiled hookup to the owning capability only if required by the approved design; do not invent a second shockwave renderer, fake a projectile, alter shield radius or implement a new ability merely to display a ring. Preserve the shared 256-impact admission budget and quality policy.
+
+**Implementation references:** [VFX Authoring](../../VISUALS/VFX_AUTHORING.md), `DEFINITIONS/BuildingDefinition.cs`, [projectiles](../../GAMEPLAY/PROJECTILES/README.md), [feedback](../../VISUALS/FEEDBACK/README.md).
 
 ### 16. Damage destruction and wrecks
 
@@ -204,7 +223,7 @@ Cache each provider/variant/tier and share MultiMesh batches and shaders. No per
 
 **Requirement:** Required.
 
-Compare all variants and forced Full/Reduced/Minimal/Strategic in Entity Editor and battle: same camera, faction, yaw and pitch; check silhouette, bounds, triangle counts, palette, muzzle positions, useful indicators and zoom transitions. Inspect both factions, lighting and destruction. Source/diff review plus at most one practical C# build; owner performs visual/gameplay/FPS validation. Report each requirement as implemented/reused, not applicable with reason, or blocked/not verified with reason. Update relevant docs and one devlog entry for source work; commit and push as authorized.
+Compare all variants and forced Full/Reduced/Minimal/Strategic in Entity Editor and battle: same camera, faction, yaw and pitch; check silhouette, bounds, triangle counts, palette, muzzle positions, useful indicators and zoom transitions. Inspect both factions, lighting and destruction. Source/diff review plus at most one practical C# build; owner performs visual/gameplay/FPS validation. Report each requirement as implemented/reused, not applicable with reason, or blocked/not verified with reason. Include effect style assignments, parameter choices, event paths, inherited defaults and preview/LOD limitations. Update relevant docs and one devlog entry for source work; commit and push as authorized.
 
 **Implementation references:** [Review checklist](#review-checklist), [Structure mesh LOD](#structure-mesh-lod), [CodePreferences](../../CodePreferences.md).
 

@@ -25,3 +25,7 @@ Before adding or materially changing a building, read the indexed [Building Crea
 ## Unit creation
 
 Before adding or materially changing any ground unit or aircraft, read the [Unit Creation Standard](GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) in full and follow its numbered creation requirements and technical reference. Read the linked [visual authoring guide](VISUALS/authoring.md) and inspect the closest live unit. New compatible ground units require LOD0/1/2, an appropriate strategic symbol, explicit tags, canonical previews and applicable cosmetic effect LOD integration; every unit requires a recorded assessment of all creation items. Do not silently skip unsupported features or expand scope into unapproved infrastructure, balance or mode unlocks. The standard Tank is the reference for adaptive ground visuals.
+
+## Shared visual effects
+
+Before adding or materially changing effects for a unit, projectile or building, read [VFX Authoring](VISUALS/VFX_AUTHORING.md) in full. Reuse existing typed style resources and shared providers for color, size, intensity, duration and other supported variants; do not duplicate shaders, pools or renderers for a cosmetic change. Check actual emitter support, preserve gameplay radii and timing, use shared budgets/LOD, and report any missing authoring hookup rather than assuming a planned API exists.

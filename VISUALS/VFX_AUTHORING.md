@@ -1,5 +1,17 @@
 # Visual effect authoring
 
+## Mandatory reuse-first workflow
+
+Read this guide when creating or materially changing a [unit](../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md) or [building](../WORLD/BUILDINGS/BUILDING_AUTHORING.md) that uses visual effects. The shared providers below are the default. For a different appearance (including color, size, intensity and timing), select or author a typed style, not another effect implementation. Save reusable presets as resources and unique looks as embedded subresources; do not mutate shared projectile or style assets unless the change is intended for every consumer. Preserve legacy defaults when optional styles are unset. Compile once, emit at the existing accepted gameplay event, keep gameplay data independent, and respect caps, switches and applicable quality policies.
+
+The current six typed families are ShockwaveStyle, ExplosionBurstStyle, MuzzleFlashStyle, TrailStyle, SmokeStyle and ContactEffectStyle. The owner-specific assignment fields are listed below. Some consumers share a style type but have different actual geometry, default palette, flags or supported parameters. Inspect the live emitter before assuming support. Do not add new VFX infrastructure just to recolor or resize an existing effect.
+
+A projectile impact ring is assigned through ProjectileDefinition.ImpactShockwave; direct unit or building ability pulses do not currently have a universal exported ShockwaveStyle field. For a requested non-projectile effect at an existing event, reuse the battle-local ShockwaveRenderer and its compiled style API. If a typed authoring field is needed, connect it to the appropriate existing owner and compile path within approved scope; do not add a fake projectile or change gameplay radii. Inspect which EmitImpact overload is appropriate, since it admits effects into the shared ring/burst/chip pool. Do not assume an impact is a ring-only event.
+
+For example, a 2.5-unit emitted reference radius with a blue ShockwaveStyle (FactionBlend 0, FinalRadiusScale 1.5, Duration 0.65, Opacity 0.85) displays a ring reaching 3.75 units without changing the actual damage or shield radius. This is a parameter example, not a new asset or a new ability.
+
+For handoff, report the existing provider, assigned resource/field, tuned values, trigger, applicable master switches and LOD behavior, and any unsupported path. Use Entity Editor → Effects for supported previews; not every style has an isolated preview. Reload the battle after changing compiled styles. Do not claim runtime acceptance unless tested.
+
 VFX-MODULAR1 starts with the shared shockwave ring. Use the projectile's
 `ImpactShockwave` resource for an impact look. Broadside Artillery uses
 `BroadsideWarhead.tres` as a working example. Projectile catalog compilation
