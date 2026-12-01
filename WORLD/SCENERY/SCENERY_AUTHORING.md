@@ -21,6 +21,18 @@ New rock shapes or ground layers need compatible placement support before they
 can become functional brushes. The existing providers own their battlefield
 geometry. Do not use a forest cell for purely decorative vegetation.
 
+## Level Editor palette
+
+In the bottom placement palette, open **Scenery**. A supported `ForestCell`
+or `RockCell` entry with a `Brush` label gets a card automatically. The label
+names the card, and the thumbnail uses the registered full-detail meshes.
+Tree cards use the shared trunk, crown, proportions and foliage palette,
+so a new tree needs no separate icon asset or palette code.
+
+**Dense Forest**, **Undergrowth** and **Destroyed Building** have their own
+tool cards. Choose a dense forest species or an undergrowth preset in the
+left **Tool settings** panel, alongside the existing brush settings.
+
 ## Author trees
 
 - Provide a crown mesh for each of the four tiers using `MeshProvider`. Keep the
