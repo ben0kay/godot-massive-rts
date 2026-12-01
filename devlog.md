@@ -1260,3 +1260,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — Added reusable style controls for travelling projectile ground glows and tower launch halos, preserving legacy defaults.
 
 - 2026-12-01 — SCENERY-LAYERS1C: Added batched fallen logs with full-footprint clearance, stable saved placement, mid-distance meshes and optional habitat-aware scatter.
+
+- 2026-12-01 — UNIT-LOD-INFANTRY3: Registered reduced/minimal Marksman, Pikeman and H Breacher meshes, preserving rifle recoil, pike thrust, open H chassis, twin ram motion and tagged feet. Existing adaptive retained wrecks inherit compatible geometry; no gameplay or preview changes. Source review only; owner visual and FPS validation pending.

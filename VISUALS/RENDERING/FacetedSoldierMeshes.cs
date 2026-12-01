@@ -825,6 +825,69 @@ public static class FacetedSoldierMeshes
                     Paint(.96f), swing: true);
                 break;
 
+            case RuntimeUnitCatalog.LongTriangleId:
+                // Rear-weighted precision wedge, distinct from the shorter Archer.
+                // Keep the long rifle's centerline and original muzzle endpoint.
+                if (!minimal)
+                    Piece(3, .71f, .62f, -.13f, 0f, .10f, .32f, type.Outline.Rotation, Steel(.96f));
+                Piece(3, .88f, .76f, minimal ? -.0125f : .10f, 0f, .05f,
+                    minimal ? .555f : .33f, type.Outline.Rotation, Paint(.94f));
+                Piece(3, .45f, .30f, .36f, 0f, .16f, .28f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Block(side * .37f, .04f, .22f, .30f, .30f, .29f, Paint(.91f));
+                    Block(side * .30f, -.34f, .15f, .30f, .32f, .31f, Steel(.97f), foot: true);
+                }
+                Block(0f, 0f, -.22f, .32f, .25f, .42f, Steel(1f));
+                if (!minimal)
+                    Block(0f, .16f, -.25f, .19f, .09f, .20f, Steel(.98f));
+                // One sliding rifle replaces the small cooling strips and muzzle cap.
+                Block(0f, 0f, -.55625f, minimal ? .14f : .17f, .14f, .6725f,
+                    Steel(1f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.PikemanId:
+                // The rear crossbar and long centerline spear form the T silhouette.
+                // Keep the spearhead and shaft in the existing thrust animation.
+                Block(0f, -.015f, .49f, minimal ? 1.93f : 1.20f, .59f, .58f, Paint(.92f));
+                Block(0f, .38f, .47f, .56f, .24f, .42f, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Block(side * .74f, .09f, .48f, .45f, .34f, .54f, Paint(.96f));
+                    Block(side * .34f, -.33f, .49f, .48f, .34f, .37f, Steel(.95f), foot: true);
+                }
+                Block(0f, .03f, .16f, .43f, .25f, .54f, Steel(.98f));
+                Block(0f, .03f, -.25f, .15f, .12f, .98f, Steel(1f), swing: true);
+                Piece(4, .15f, .17f, .03f, 0f, -.66f, .15f, 0f, Trim(1f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.BreacherId:
+                // Preserve the open H: central crossbeam, independent side
+                // drive pods and twin rams. Never fill the front/rear notches.
+                Block(0f, -.07f, 0f, 1.48f, .46f, .44f, Steel(.96f));
+                Block(0f, .26f, 0f, .86f, .48f, .42f, Paint(.94f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float px = side * .67f;
+                    if (minimal)
+                        Block(px, .06f, .09f, .64f, .78f, 1.46f, Paint(.94f));
+                    else
+                    {
+                        Block(px, -.09f, .09f, .64f, .48f, 1.46f, Steel(.93f));
+                        Block(px, .22f, .15f, .62f, .46f, 1.34f, Paint(.94f));
+                        Block(px, .08f, -.42f, .52f, .43f, .50f, Steel(.97f));
+                    }
+                    // Moving shaft and impact pad remain separate from fixed pods.
+                    Block(px, .08f, -.57f, .29f, .23f, .55f, Steel(1f), swing: true);
+                    Block(px, .08f, -.76f, .59f, .46f, .22f, Paint(.98f), swing: true);
+                    // Four individual feet preserve the diagonal-pair walking tags.
+                    for (int end = -1; end <= 1; end += 2)
+                        Block(px, -.35f, end * .38f, .55f, .30f, .38f, Steel(.95f), foot: true);
+                }
+                break;
+
             default:
                 return null;
         }

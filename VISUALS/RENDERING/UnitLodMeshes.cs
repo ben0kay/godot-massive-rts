@@ -16,7 +16,10 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.SquareId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.TriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.PentagonId] = new(FacetedSoldierMeshes.CreateInfantryLod),
-        [RuntimeUnitCatalog.HexagonId] = new(FacetedSoldierMeshes.CreateInfantryLod)
+        [RuntimeUnitCatalog.HexagonId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.LongTriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.PikemanId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.BreacherId] = new(FacetedSoldierMeshes.CreateInfantryLod)
     };
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)
