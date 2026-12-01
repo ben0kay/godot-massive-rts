@@ -55,3 +55,5 @@ Use `VISUALS/RENDERING/StructureLodSettings.tres` to tune projected pixels or op
 The Missile Barrage and Long-Range AA towers share `AirDefenseBuildingVisual.CreateLod`, which delegates to `AntiAirTowerMeshes.CreateLod`. Reduced keeps the twelve barrage socket faces or the single tall silo; Minimal groups the barrage sockets into three rows and uses simple boxes. Both preserve grounded bounds and canonical launch heights. Full geometry and magazine indicators remain canonical.
 
 Broadside and Railgun provide Reduced and Minimal base, head and weapon meshes through `BuildingLodMeshes.CreateArtillery`; Railgun uses a simplified axial accelerator profile with eight or four sides. Existing weapon poses and muzzle attachments are unchanged.
+
+Shield Generator and all three Prefab Shelter variants now author Reduced and Minimal meshes through their existing providers. Reduced retains the shield reactor geometry; Minimal uses a static faction-masked core. Shelter LODs retain each variant's roof layout, grounding and stable placement-based variant selection.

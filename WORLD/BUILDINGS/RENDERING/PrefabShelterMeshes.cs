@@ -24,6 +24,55 @@ internal static class PrefabShelterMeshes
         }
     }
 
+    internal static Mesh CreateLod(int variant, UnitLodTier tier)
+    {
+        bool reduced = tier == UnitLodTier.Reduced;
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        s.SetUV(Vector2.Zero);
+        float wallHeight = variant == 1 ? 1.78f : 1.62f;
+        float top = .20f + wallHeight;
+        Shape(0, .10f, 0, 1f, .20f, 1f, Steel(.52f), .06f, .98f);
+        Shape(0, .20f + wallHeight * .5f, 0, .91f, wallHeight, .91f, Steel(.91f), .11f, .99f);
+        float doorX = variant == 2 ? -.19f : 0f;
+        Box(doorX, .83f, -.466f, .30f, 1.18f, .035f, Steel(.28f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Box(side * .466f, 1.30f, 0, .035f, .40f, .66f, Steel(.25f) + Paint(.40f));
+            if (reduced)
+                Box(side * .466f, .69f, 0, .025f, .16f, .68f, Paint());
+        }
+        switch (variant)
+        {
+            case 0:
+                Shape(0, top + .18f, 0, .95f, .40f, .95f, Steel(1f), .22f, .78f);
+                Box(0, top + .44f, .02f, .23f, .135f, .56f, Paint(.70f) + Steel(.25f));
+                break;
+            case 1:
+                Shape(0, top + .09f, 0, .97f, .22f, .97f, Paint(.82f), .12f, .95f);
+                Shape(0, top + .27f, 0, .91f, .19f, .91f, Steel(1f), .20f, .92f);
+                for (int side = -1; side <= 1; side += 2)
+                    Box(side * .20f, top + .44f, .08f, .24f, .195f, .36f, Steel(.57f));
+                break;
+            default:
+                Shape(0, top + .11f, 0, .96f, .25f, .96f, Steel(1f), .18f, .92f);
+                Shape(.14f, top + .37f, .09f, .52f, .34f, .64f, Steel(.83f), .22f, .87f);
+                Box(.14f, top + .55f, .09f, .33f, .04f, .44f, Paint());
+                if (reduced)
+                    Box(.19f, 1.24f, -.466f, .28f, .48f, .035f, Steel(.25f) + Paint(.35f));
+                break;
+        }
+        return s.Commit();
+
+        void Box(float x, float y, float z, float w, float h, float d, Color mask) =>
+            SimpleBox(s, new Vector3(x, y, z), new Vector3(w, h, d), mask);
+        void Shape(float x, float y, float z, float w, float h, float d, Color mask, float corner, float taper)
+        {
+            if (reduced) Plate(s, new Vector3(x, y, z), new Vector3(w, h, d), corner, taper, mask);
+            else Box(x, y, z, w, h, d, mask);
+        }
+    }
+
     internal static Mesh Create(int variant)
     {
         using var surface = new SurfaceTool();

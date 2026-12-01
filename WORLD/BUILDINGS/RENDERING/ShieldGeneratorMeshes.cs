@@ -9,6 +9,36 @@ internal static class ShieldGeneratorMeshes
     // =========================================================
     // XZ normalized to footprint, Y starts at ground and scales by base height.
     // No rotating parts: the complete generator is baked into one surface.
+    internal static Mesh CreateLod(UnitLodTier tier)
+    {
+        bool reduced = tier == UnitLodTier.Reduced;
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        s.SetUV(Vector2.Zero);
+        Shape(new Vector3(0, .10f, 0), new Vector3(1f, .20f, 1f), Steel(.50f), .25f);
+        Shape(new Vector3(0, .32f, 0), new Vector3(.92f, .32f, .92f), Steel(.91f) + Paint(.25f), .36f);
+        Shape(new Vector3(0, .51f, 0), new Vector3(.75f, .20f, .75f), Steel(1f), .58f);
+        Shape(new Vector3(0, .70f, 0), new Vector3(.50f, .24f, .50f), Paint(), .66f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Shape(new Vector3(side * .26f, .89f, 0), new Vector3(.17f, .62f, .22f), Steel(.94f) + Paint(.28f), .32f);
+            Shape(new Vector3(0, .89f, side * .26f), new Vector3(.22f, .62f, .17f), Steel(.94f) + Paint(.28f), .32f);
+        }
+        Shape(new Vector3(0, 1.22f, 0), new Vector3(.37f, .15f, .37f), Steel(.91f), .65f);
+        Shape(new Vector3(0, 1.32f, 0), new Vector3(.22f, .09f, .22f), Paint(.65f) + Trim(.35f), .58f);
+        if (reduced)
+            ShieldReactorGeometry.Append(s, new Vector3(0, 1f, 0), new Vector3(.15f, .42f, .15f), Trim(1f));
+        else
+            SimpleBox(s, new Vector3(0, 1f, 0), new Vector3(.15f, .42f, .15f), Paint(.85f));
+        return s.Commit();
+
+        void Shape(Vector3 center, Vector3 size, Color mask, float corners)
+        {
+            if (reduced) Plate(s, center, size, corners, .90f, mask);
+            else SimpleBox(s, center, size, mask);
+        }
+    }
+
     internal static Mesh Create()
     {
         using var surface = new SurfaceTool();

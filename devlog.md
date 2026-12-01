@@ -1216,3 +1216,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-11-30 — Migrated projectile, aircraft and interceptor trails plus projectile, aircraft, weapon and damage smoke to reusable compiled visual styles. Added Broadside and damaged-building previews.
 - 2026-11-30 — ARTILLERY-LOD1: Authored Reduced and Minimal meshes for Broadside and Railgun using shared building LOD providers; retained independent recoil, pitching cradle and muzzle endpoints. Godot validation pending.
+- 2026-11-30 — SUPPORT-LOD1: Added Reduced and Minimal meshes for Shield Generator and all three Prefab Shelter variants. Full meshes, shield simulation and placement variants unchanged. Godot validation pending.
