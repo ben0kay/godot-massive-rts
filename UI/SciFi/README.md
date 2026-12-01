@@ -75,4 +75,4 @@ Read this guide and inspect the target screen's existing setup. Reuse these APIs
 
 ## Shared typography
 
-The shared `UI/UIMasterConfig.cs` / `UI/DefaultUIConfig.tres` text and heading defaults are 11 and 17 px (half the previous 22 and 34). This affects shared front-end labels, factory buttons and scoped Sci-Fi themes; intentionally authored fixed font sizes elsewhere are not globally rewritten. The shared Sci-Fi button style also follows the common text size, restoring original overrides when disabled. Reopen menus after tuning. Layout-specific spacing and minimum sizes remain owned by each screen.
+The shared `UI/UIMasterConfig.cs` / `UI/DefaultUIConfig.tres` text and heading defaults are 12 and 18 px (a small increase from 11 and 17 after the original compact pass). This affects shared front-end labels, factory buttons and scoped Sci-Fi themes; intentionally authored fixed font sizes elsewhere are not globally rewritten. The shared Sci-Fi button style also follows the common text size, restoring original overrides when disabled. Reopen menus after tuning. Layout-specific spacing and minimum sizes remain owned by each screen.

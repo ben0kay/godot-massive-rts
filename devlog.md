@@ -1239,3 +1239,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Level Editor: Moved scenery tools into the Scenery tab and added mesh thumbnails using the shared placement cards.
 
 - 2026-11-30 — SCENERY-REGIONS1: Added deterministic regional woodland composition with climate-filtered species, boundary blending, preview counts and saved assignments that preserve dead-tree variation and manual brush history.
+- 2026-11-30 — Increased shared UI text/heading defaults to 12/18 px and added a toggleable fixed-size production pine reference to unit previews, including paired camera framing and isolated lighting. Editor-only; owner visual validation pending.

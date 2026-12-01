@@ -51,6 +51,7 @@ public partial class RuntimeEntityEditor
             if (!showEffects) StopEffectPreview();
             unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = index == 0;
             unitTabs.Visible = unitPreviewDetails.Visible = index == 0;
+            if (unitScaleTree != null) unitScaleTree.Visible = false;
             inspectorScroll.ScrollVertical = 0;
             inspectorScroll.ScrollHorizontal = 0;
             pickers.Visible = showScenery;

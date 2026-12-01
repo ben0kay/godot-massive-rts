@@ -60,6 +60,9 @@ public partial class RuntimeEntityEditor : Control
     private SubViewport testViewport;
     private BenchmarkArena arena;
     private MeshInstance3D model, detectionRing, attackRing;
+    private Node3D unitScaleTree;
+    private Aabb unitScaleTreeBounds;
+    private bool showUnitScaleTree = true;
     private Label detectionLabel;
     private HFlowContainer previewTags;
     private bool showDetection;
@@ -150,6 +153,7 @@ public partial class RuntimeEntityEditor : Control
         previewCamera.MakeCurrent();
         model = new MeshInstance3D();
         world.AddChild(model);
+        BuildUnitScaleTree(world);
         detectionRing = new MeshInstance3D { Visible = false, Position = Vector3.Up * 0.025f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         world.AddChild(detectionRing);
@@ -343,6 +347,14 @@ public partial class RuntimeEntityEditor : Control
         unitLodChoice.AddItem("Minimal", (int)UnitLodTier.Minimal);
         choices.AddChild(unitLodChoice);
         SciFiUI.StyleButton(unitLodChoice, SciFiButtonStyle.Compact);
+        var scaleTreeToggle = new CheckButton { Text = "Scale tree", ButtonPressed = showUnitScaleTree,
+            TooltipText = "Show a fixed-size, full-detail battlefield pine beside the unit." };
+        choices.AddChild(scaleTreeToggle);
+        scaleTreeToggle.Toggled += enabled =>
+        {
+            showUnitScaleTree = enabled;
+            FramePreview();
+        };
         unitFactionChoice.ItemSelected += _ =>
         {
             previewUnitFaction = (byte)unitFactionChoice.GetSelectedId();
@@ -941,15 +953,84 @@ public partial class RuntimeEntityEditor : Control
         ((SubViewportContainer)previewCamera.GetViewport().GetParent()).AcceptEvent();
     }
 
+    // Editor-only reference: reuse the production pine crown/trunk meshes,
+    // instance colors, and a fixed normal-woodland sample. Never scale it to the unit.
+    private void BuildUnitScaleTree(SubViewport world)
+    {
+        int variant = SceneryCatalog.Variant(SceneryCatalog.Pine);
+        if (variant < 0) return;
+        var crown = ForestCover.VariantMesh(variant, 0);
+        var trunk = ForestCover.VariantTrunk(variant, 0);
+        if (crown == null || trunk == null) return;
+
+        const uint seed = 0x8080u;
+        uint shape = TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(seed));
+        var dimensions = SceneryCatalog.Appearance(variant).Sample(seed, shape, false);
+        unitScaleTree = new Node3D { Visible = false };
+        world.AddChild(unitScaleTree);
+        // Dedicated preview light and render layer keep the unit's existing lighting unchanged.
+        const uint treeLayer = 1u << 1;
+        unitScaleTree.AddChild(new DirectionalLight3D
+        {
+            RotationDegrees = new Vector3(-55, -35, 0), LightEnergy = 2.1f,
+            LightCullMask = treeLayer
+        });
+        var crownBounds = AddPart(crown, dimensions.CrownScale, dimensions.CrownY,
+            SceneryCatalog.Tree(variant).Palette.Sample(seed, shape, default));
+        var trunkBounds = AddPart(trunk, dimensions.TrunkScale, dimensions.TrunkY, Colors.White);
+        unitScaleTreeBounds = crownBounds.Merge(trunkBounds);
+
+        Aabb AddPart(Mesh mesh, Vector3 scale, float y, Color tint)
+        {
+            var instance = MakeInstance(mesh);
+            var offset = Vector3.Up * y;
+            instance.SetInstanceTransform(0, new Transform3D(Basis.FromScale(scale), offset));
+            instance.SetInstanceColor(0, tint);
+            unitScaleTree.AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = instance, Layers = treeLayer,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            var bounds = mesh.GetAabb();
+            return new Aabb(bounds.Position * scale + offset, bounds.Size * scale);
+        }
+    }
+
     private void FramePreview()
     {
         bool catalogPreview = showScenery || showDefenses || showEffects;
+        bool treeVisible = !catalogPreview && showUnitScaleTree && model.Mesh != null && unitScaleTree != null;
+        if (unitScaleTree != null) unitScaleTree.Visible = treeVisible;
         if (model.Mesh == null && !catalogPreview) return;
         float extent = catalogPreview ? sceneryExtent : Mathf.Max(.1f, model.Mesh.GetAabb().Size.Length());
-        if (!catalogPreview && model.Mesh == selectedMesh)
-            extent = Mathf.Max(extent, Mathf.Max(detectionRadius, attackRadius) * 1.6f);
-        previewCamera.Size = extent * 1.4f * zoom;
         Vector3 target = catalogPreview ? sceneryTarget + sceneryPan : Vector3.Zero;
+        if (treeVisible)
+        {
+            // Keep the reference on camera-right as the user orbits. Align
+            // its foot with the displayed unit's base; keep its size fixed.
+            var unitBounds = model.Mesh.GetAabb();
+            var unitCenter = unitBounds.Position + unitBounds.Size * .5f;
+            var treeCenter = unitScaleTreeBounds.Position + unitScaleTreeBounds.Size * .5f;
+            var right = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+            float unitHalf = (Mathf.Abs(right.X) * unitBounds.Size.X + Mathf.Abs(right.Z) * unitBounds.Size.Z) * .5f;
+            float treeHalf = (Mathf.Abs(right.X) * unitScaleTreeBounds.Size.X + Mathf.Abs(right.Z) * unitScaleTreeBounds.Size.Z) * .5f;
+            var offset = new Vector3(unitCenter.X - treeCenter.X, unitBounds.Position.Y - unitScaleTreeBounds.Position.Y,
+                unitCenter.Z - treeCenter.Z) + right * (unitHalf + treeHalf + .25f);
+            unitScaleTree.Position = offset;
+            var combined = unitBounds.Merge(new Aabb(unitScaleTreeBounds.Position + offset, unitScaleTreeBounds.Size));
+            target = combined.Position + combined.Size * .5f;
+            extent = Mathf.Max(extent, combined.Size.Length());
+            var viewportSize = previewCamera.GetViewport().GetVisibleRect().Size;
+            if (viewportSize.X > 0f && viewportSize.Y > viewportSize.X)
+                extent *= viewportSize.Y / viewportSize.X;
+        }
+        if (!catalogPreview && model.Mesh == selectedMesh)
+        {
+            float radius = Mathf.Max(detectionRadius, attackRadius);
+            if (radius > 0f)
+                extent = Mathf.Max(extent, radius * 1.6f + target.Length() * 2f);
+        }
+        previewCamera.Size = extent * 1.4f * zoom;
         previewCamera.Position = target + new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), -Mathf.Sin(pitch),
             Mathf.Cos(yaw) * Mathf.Cos(pitch)) * (extent * 3f);
         previewCamera.LookAt(target);

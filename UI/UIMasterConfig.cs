@@ -18,8 +18,8 @@ public partial class UIMasterConfig : Resource
     [Export] public int Margin { get; set; } = 28;
     [Export] public int Spacing { get; set; } = 12;
     [Export] public int CornerRadius { get; set; } = 5;
-    [Export] public int HeadingSize { get; set; } = 17;
-    [Export] public int TextSize { get; set; } = 11;
+    [Export] public int HeadingSize { get; set; } = 18;
+    [Export] public int TextSize { get; set; } = 12;
 
     private static UIMasterConfig current;
     internal static UIMasterConfig Current => current ??=
