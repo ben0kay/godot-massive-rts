@@ -290,15 +290,178 @@ Source/diff review and one basic build if practical; report Godot shader import/
 
 # 05 — LIGHTING-STRUCTURES1: Buildings, defenses, walls, bridges
 
-**Status:** Planned brief. **Dependency:** MATERIALS1; preferably SCENERY1 accepted.
+**Status:** Planned.  
+**Dependency:** LIGHTING-AUDIT1, CORE1, MATERIALS1 and SCENERY1 source implemented; confirm compatibility and record owner visual review status before migrating.  
+**Scope:** Consolidate active structure lighting onto the shared lighting model, retaining the established structure palette, satin finish, emission and material LOD behavior. Separate compatibility extraction from any intentional visual correction. No unit, scenery or terrain rebalancing.
 
-Audit structure material and LOD variants and use shared satin metal, matte stone or other appropriate finish. Preserve faction readability, armor two-tone style, decorative accents, damage/wreck states, shield/weapon/industrial emissions and strategic markers. Reuse current structures' existing material providers and LOD infrastructure; do not rebuild meshes or migrate gameplay. Bridges and walls may mix metal/ground/emissive materials; do not force one finish onto the whole structure. Keep genuine emission independent of ambient/exposure as appropriate. Owner checks representative tower, citadel, wall, bridge and wreck at several zooms/time settings.
+## 16. Live source and prerequisites
+
+Planning snapshot: main at 7bac97d. The audit, core and materials commits are visible; SCENERY1 is reported complete by the owner but is not yet present in this snapshot. Re-read current main and the SCENERY1 diff before implementation; use actual APIs and confirm shared natural finishes work. Do not assume a planned API exists or recreate missing prerequisites.
+
+Read the root mandatory docs, audit report and the live building authoring standard (`WORLD/BUILDINGS/BUILDING_AUTHORING.md`), its linked visual/technical references and VFX authoring standard where relevant. Relevant source:
+
+- `VISUALS/RENDERING/BattlefieldSurfaceLighting.gdshaderinc`: live pure diffuse, ambient and satin helpers.
+- `VISUALS/RENDERING/MoonlightTint.gdshaderinc`, `NaturalSurfaceLighting.gdshaderinc`, `SurfaceFinish.cs`, `SceneryLighting.gdshaderinc`: inspect actual legacy/natural response paths. At snapshot, SurfaceFinish is Legacy/MatteFoliage/WoodBark/NaturalStone and SurfaceFinishBinding.ApplyNaturalSurface sets natural_moonlight_gain; it is not a generic metal API.
+- `WORLD/BUILDINGS/RENDERING/{TowerLighting.gdshaderinc,TowerSatinHighlight.gdshaderinc,TowerArmor.gdshader,BroadsideArmor.gdshader,StructureArmorLod.gdshader}`, `TowerArmorGeometry.cs`, `DefenseRenderer.cs`, `BuildingVisualProvider.cs`, `BuildingLodMeshes.cs` and actual material creation/cache owners.
+- `WORLD/OBSTACLES/{IndustrialWall,FactionWallLod}.gdshader` and wall material providers; `WORLD/WORLD_PAINT/{BridgeDeck.cs,BridgeDeck.gdshader}`.
+- `VISUALS/RENDERING/{StructureLodSettings,WreckMaterials}.cs`, existing unit armor/wreck shader paths, strategic renderer, shield/reactor and shared VFX providers; Entity Editor defense previews and Level Editor placement thumbnails. Verify all active structure paths in Skirmish/Campaign, Benchmark/Test Clash and Fortress Defense. Conquest map materials remain out of scope unless they demonstrably share a modified provider.
+
+## 17. Material and compatibility decisions
+
+The unit satin appearance is locked. Structures should use the same lighting **functions**, but need not use the same finish values. Tower satin is deliberately subtler than the current unit satin: exponent 20, strength 0.23/PI versus unit exponent 18 and strength 0.36/PI; both use 40% highlight tint toward (0.78,0.88,1.0) and facing gate 0.01. Tower diffuse is 0.72/PI versus unit 0.50/PI. Retain these distinct response profiles unless the owner explicitly approves a change.
+
+| Surface | Compatibility-first target |
+| --- | --- |
+| TowerArmor / BroadsideArmor full | Shared structure satin response; preserve existing diffuse, moonlight, armor masks, status modes and fragment composition. |
+| StructureArmorLod Reduced | Same cheap existing satin and diffuse response; preserve static trim and supported status cues. |
+| StructureArmorLod Minimal | Existing diffuse/static faction path; no new satin, animated trim, charge, magazine, cracks or reactor work. |
+| FactionWall and its LODs | Structure satin where currently enabled; existing faction mask/paint and quality-specific lamp/marker behavior. |
+| Industrial wall / basin trim | Existing matte steel or hybrid exposure route, as appropriate; preserve two-sided faces, lamps and distinct faction wall path. |
+| Bridge deck / rail | Existing matte/hybrid response and amber rail glow; a bridge need not become glossy armor. |
+| Destroyed structure | Existing dark wreck finish, canonical rest/current weapon pose and existing exposure-aware baked/crack path. Do not turn a wreck into intact glossy armor. |
+| Citadel, prefab, fabricator, extractor, other live buildings | Inspect real provider and material; reuse compatible finish, preserve unsupported or specialized path explicitly. |
+| Strategic and deliberate emissive surfaces | Existing unlit/marker/effect path; do not add surface lighting to gameplay indicators. |
+
+Introduce a shared named structure-satin compatibility profile in the rendering ownership only if the current shared constants/helpers cannot express it cleanly. A small shader preset/include or typed binding is sufficient. Reuse SurfaceFinish for natural materials, but do not overload its natural-moonlight sentinel as a metal parameter. No new universal material system. Keep coefficients defined once per actual finish. Existing metallic tint, faction colour and procedural patterns remain in surface shaders.
+
+### Important distinction: reflected light versus genuine emission
+
+BroadsideArmor uses steel fill proportional to 0.78 * sqrt(fill), while its painted armor uses 0.55 * fill. TowerArmor uses 0.55 * fill. Industrial wall uses different fill for faction metal and non-faction steel; basin trim uses baked exposure. Bridge emission includes an exposure and ambient term plus genuine rail glow. These deliberately different terms are not interchangeable.
+
+Separate ambient floor expressions conceptually (and via helpers only where equivalent) from true lamp, reactor, charge, shield and weapon emission. Preserve nonlinear fill, clamps, operation order and status/damage branches during extraction. At 6% night fill, sqrt(fill) gives substantially more fill than fill itself; flag this as a possible source of over-bright steel, not authorization to remove it. If the owner later wants a darker structure finish, tune a shared structure-material response with before/after comparison, not a per-building night multiplier or global lighting change.
+
+## 18. Implementation sequence
+
+### A. Inventory and freeze a comparison baseline
+
+Map all active full/reduced/minimal/strategic material paths, provider caches, faction variants, masked steel/paint/trim lanes, damage and destruction materials. Check the actual scene owners rather than assuming that every defense uses BroadsideArmor. Record unsupported special materials, unlit paths, and current fallback behavior. Record a fixed comparison scene with Tank/basic infantry, two factions, Twin Minigun, Railgun or Broadside, AA/Barrage, Shield Generator, shelter/citadel, faction/industrial wall, bridge and destroyed structure where available. Use current Level001/catalog or existing valid authored maps; do not rely on removed historical Level003 paths. Test day/dusk/night using existing controls.
+
+### B. Compatibility-first shared structure lighting
+
+1. Replace the duplicate tower satin math inside TowerSatinHighlight with a thin wrapper over CORE1's battlefield_satin, preserving the exact tower coefficients, gate and inputs. Keep the wrapper entry point until all active callers are reconciled. Ensure shared include guards/uniform declarations do not duplicate across TowerLighting, StructureArmorLod and wall shaders.
+2. Route equivalent diffuse expressions through battlefield_diffuse and linear ambient expressions through battlefield_ambient where semantics are identical. Keep the original legacy moonlight term where present. Do not add moonlight to Reduced/Minimal or faction-wall paths that currently omit it; verify the actual light() callbacks. Preserve current render modes, two-sided normals, attenuation and custom light accumulation. Do not change global helpers in a way that affects units or natural scenery.
+3. Preserve the shader-specific nonlinear steel fill and hybrid exposure terms. If repeated, extract only an equivalent named structure fill helper; do not replace it with the ordinary unit or foliage ambient response. Keep separate true-emission additions, flicker/status logic and material masks unchanged.
+4. Migrate wall and bridge material providers explicitly and check both normal and LOD variants. Bridge already consumes SceneryLighting; retain its existing matte compatibility response if no additional migration is needed. Never change a shared wrapper globally to fix one structure.
+5. For any natural stone/wood component actually present, use the SCENERY1-approved natural finish only if it has a compatible existing material path and intended appearance. Otherwise document the exception. Do not split mesh surfaces or invent material masks merely to classify every object.
+
+### C. Preserve status, LOD, wreck and preview contracts
+
+Building masks encode steel R, faction paint G, trim B, not a literal RGB pigment; do not apply sRGB conversion to them. Preserve UV status/animation payloads and actual faction colour path. Use the audit's verified colour contract for any new input; no speculative conversion of COLOR, masks, tint uniforms or shared instance buffers.
+
+Keep separate base/head/weapon meshes, cache keys and material variants; no new geometry or component transforms. Preserve existing provider LODs, pose sampling cadence, firing origins, muzzle attachments, shield state and all gameplay. Minimal remains cheap and strategic markers remain unchanged (including hidden mines). Maintain canonical wreck meshes and damage state; inspect WreckMaterials.Structure and UnitSurface before touching them. Shared unit wreck code is outside intentional appearance changes. Document deliberate legacy wreck behavior instead of blindly migrating it to the tower satin finish.
+
+Entity Editor and Level Editor previews must use actual production providers with their existing isolated lights and faction tint. No preview-only recolouring or changes to unit previews, camera framing, or scene/global lighting lifecycle. Check forced Full/Reduced/Minimal and return from strategic view; ensure shader materials are shared rather than created per preview instance or per structure.
+
+### D. Documentation and validation
+
+Document the live structure finish, coefficients, helper entry points, emission distinction, LOD exceptions and provider binding in rendering README and building/visual authoring standards. Update roadmap status and append devlog. Follow minimal source/diff review and one practical build if C# changes; import shaders once if Godot readily available. Do not run extended benchmarks or claim GPU improvement without measurement.
+
+## 19. Acceptance
+
+| Check | Required result |
+| --- | --- |
+| Units and pine beside structures | Existing glint, faction colours and natural reference unchanged at identical controls. |
+| Full structure day/night | Same established metal palette and restrained glint; no unintended fill/colour changes. |
+| Reduced / Minimal / Strategic | Existing palette continuity, cheap status/animation policy, no new distant lighting work. |
+| Shield/reactor, Railgun charge, AA magazine, lamps and bridge rails | Existing independent emission and status behavior retained. |
+| Walls, bridge and wrecks | Correct material response, no accidental brightening, transparency or loss of damaged appearance. |
+| Editor and battle | Same material providers, stable faction and variant choices, no scene reset regression. |
+| Performance | Same mesh/batch counts, no per-instance materials, additional shadows, lights or per-frame CPU work. |
+
+Record actual changed shader paths, compatibility exceptions, owner visual review status and any shader import blockers. Stop on unexpected unit regressions. Any intentional structure appearance correction must be isolated, described and justified against the owner reference rather than silently bundled with equivalence extraction. Do not implement TERRAIN1 in this commit.
+
+---
 
 # 06 — LIGHTING-TERRAIN1: Ground, cliffs, water and remaining surfaces
 
-**Status:** Planned brief. **Dependency:** MATERIALS1; preferably STRUCTURES1 accepted.
+**Status:** Planned.  
+**Dependency:** MATERIALS1 and SCENERY1 source implemented; STRUCTURES1 source implemented and compatibility reviewed.  
+**Scope:** Consolidate terrain environment response, preserve the dark battlefield and readable terrain features, and correct independently hard-coded lighting direction where justified. Keep efficient baked/unlit and hybrid paths; do not turn the entire terrain into a lit PBR surface.
 
-Review natural earth, forest floor, marsh, road, trench, cliff/plateau, industrial/steel terrain, water, snow and other applicable hybrid/baked surfaces. Preserve the dark ground the owner likes, avoid making it as visually dominant as armies. Baked/unlit terrain may remain efficient and consume shared environment modulation rather than a full direct-light shader. Water and wet surfaces can have a distinct shared wet finish with controlled reflection/glint; keep existing shader effects and no new expensive reflections. Audit remaining wreck/debris and unlit effect consumers; explicitly retain deliberate exceptions. No terrain generation, collision, weather or gameplay changes. Owner checks existing maps, slopes, water and visibility at day/night.
+## 20. Live terrain inventory
+
+Re-read the audit report and actual prior lighting commits. Inspect all active terrain styles and providers, including Benchmark shadow receivers and map boundary rendering. At planning snapshot:
+
+| Family | Existing behavior to preserve |
+| --- | --- |
+| NaturalEarth.gdshader | Unshaded procedural soil, noise/grit, map boundary and optional editor grid; multiplies ALBEDO by battlefield_surface_light. |
+| SteelSlateSurface.gdshaderinc and consuming shader(s) | Procedural hard-surface details, baked sheen, exposure modulation and separate night sheen; hard-coded world-space moon_key and directional calculations require review. |
+| TrenchLining.gdshader | Unshaded patterned lining with shared exposure. |
+| ForestFloor.gdshader | Transparent unshaded forest litter/frost, marsh/wet mud, road/pavement overlays; shared exposure and existing alpha/depth policy. |
+| CliffRock.gdshader | Procedural strata/fissures/cap; 0.43 × baked exposure floor, clamped light colour / PI and 0.34 direct term, existing moonlight, no specular. |
+| PlateauShadowReceiver.gdshader and Benchmark ground receivers | Dedicated hybrid/shadow comparison paths, not ordinary unshaded terrain. |
+| PaintedWater.gdshader | Procedural ripples, shore/depth blending, fresnel/sky reflection modulated by baked exposure; actual-light half-vector exponent 48, glint gain lerped 0.16 to 1.35 with darkness and multiplied by facing. |
+| Baked overlays, decals, splats, fragments and deliberate FX | Existing exposure-aware or unlit behavior. Review ownership; do not migrate unit debris or effects merely to remove every unique shader. |
+
+Paths are under `WORLD/TERRAIN/RENDERING/`, `WORLD/WORLD_PAINT/`, `BENCHMARK/RTS/` and `VISUALS/FEEDBACK/`. Inspect `WORLD/TERRAIN/AUTHORING/CommandTerrain.cs`, WorldPaint providers, terrain style catalog, water/height providers, `BattlefieldLighting.cs`, project shader globals, and current scene/editor setup. Discover current files and callers rather than treating this list as exhaustive. Ground materials and overlays may have different owners and shared shader includes.
+
+## 21. Target architecture and decisions
+
+One existing BattlefieldLighting controller owns the real directional light, direction, time of day, ambient fill and baked exposure. Each surface family uses that environment through the appropriate route:
+
+- **Baked matte terrain:** Existing low-cost exposure modulation, without custom light() on every ground fragment. Keep noise/pattern and normal/height information independent of exposure.
+- **Hybrid natural rock/cliff:** Use shared natural-surface response where equivalent or intentionally approved. Preserve existing strata and terrain geometry, and the distinct exposure/direct balance. Do not blindly substitute the full painted-rock 0.72 diffuse gain for cliff's clamped 0.34 term.
+- **Industrial ground:** Shared environment direction and exposure with a restrained material-specific sheen; it should not compete with units for metallic highlights.
+- **Wet/water finish:** Retain water-specific ripple normals, depth/shore, fresnel and view-dependent glint. A small named wet-finish helper/preset is useful only if there is actual reusable behavior. No new global wetness/weather manager, expensive reflection passes, screen-space reflection or new textures.
+- **Deliberate unlit and emissive exceptions:** Strategic overlays, editor aids, fake ground shadows, projectile/spill lights, genuine glow and weather retain their own purpose. They need not be forced onto directional surface lighting.
+
+Use the existing baked exposure value, not another global darkness multiplier. Do not apply the exposure twice to a reflected/ambient term, or brighten the whole map with the unit satin response. The actual unit appearance, pine reference and current environment controls are protected. Keep the owner-approved darker ground at night as the primary terrain reference.
+
+## 22. Implementation sequence
+
+### A. Inventory and minimal shared baked response
+
+Trace each active terrain, overlay and hybrid material and its consumers, including any benchmark-only alternate shaders, preview material copies and reset lifecycle. Record authored procedural RGB vs source_color uniform vs vertex/instance pigment, noise/data texture and mask semantics. Preserve the verified colour contract; do not globally reinterpret procedural constants, noise values or non-colour channels.
+
+Most baked paths already consume battlefield_surface_light. If they are already correct, leave them alone and document the contract rather than mechanically rewriting every shader. Extract a small pure baked-modulation helper only if it genuinely removes duplicated or divergent behavior, and keep the multiplication, alpha/depth behavior and draw cost equivalent. No new render pass, scene-level lighting writer or shader global with overlapping meaning.
+
+### B. Industrial terrain — real lighting direction, not a hard-coded moon
+
+Inspect SteelSlateSurface's full sheen math and every consuming shader. At snapshot its moon_key is normalize(vec3(-0.48,0.50,0.53)), while BattlefieldLighting already updates battlefield_light_direction from the actual sun basis. The audit reported that the global had no shader reader. This is a concrete single-source-of-truth improvement: make the slate's intended directional moon sheen follow the existing environment direction rather than a separate fixed light.
+
+Verify the global's sign, normalization and world/view coordinate convention against actual sun orientation, the terrain normal and default light setup. Use the existing global and a safe normalized fallback if required; never add a competing direction controller. Check both the night sheen and any fixed daytime sheen direction; retain deliberately authored pattern orientation if it is not a light vector. Document the small intentional difference from the old fixed direction, including default-direction appearance and slider rotation response. Preserve default darkness, low ground brightness, polished/matte distinction, grid and map-edge masks, local terrain-normal influence and existing unshaded route. Avoid applying both full fake and actual directional light to the same surface.
+
+If changing direction breaks the owner-approved default ground appearance, keep the compatibility path and report the discrepancy rather than retuning global light. A finish-wide terrain sheen adjustment is acceptable only when needed to preserve the intended ground hierarchy and explicitly documented.
+
+### C. Natural terrain, cliffs and overlays
+
+Keep natural earth, trench, forest floor, snow/frost, road and marsh material patterns on their current efficient baked path. Preserve world-space pattern continuity, procedural detail, road/seam mask, alpha falloff and sort/depth settings, editor alignment grid, map bounds and map edge transitions. Review that overlays darken consistently with underlying terrain and do not look luminous at night. Fix an actual double exposure or mismatch only if shown in source or a bounded diagnostic; record the changed term.
+
+For cliffs and plateau caps, separate the procedural pigment from the environment math. Reuse the shared diffuse/ambient functions only where mathematically equivalent; a clamped light-color path may need a documented hybrid wrapper rather than a standard gain. If SCENERY1 natural moonlight has been approved, use the albedo-aware Natural Stone response for cliffs where appropriate, retaining the direct/ambient balance and no specular. Verify that a cap does not become an overly bright band relative to adjacent ground and painted rock. Keep benchmark shadow-receiver paths and comparison toggles intact, with no new realtime shadows. Do not change terrain height, geometry, normal generation, cliff collision, traversal, or paint footprints.
+
+### D. Water and wet surfaces
+
+Preserve the current water shader's cheap procedural ripple normals, fwidth detail attenuation, shoreline and depth colours, fresnel sky term and exposure modulation. Water's reflected sky/shore glimmer is not a weapon-like emissive effect. Keep its distinct view-dependent directional glint and existing darkness interpolation; do not use the unit satin helper as a drop-in replacement if it would change facing weighting, exponent, tint, or gain. Extract a shared low-cost wet highlight helper only if it expresses the existing formula and is useful to an existing consumer (e.g. compatible wet marsh detail); otherwise keep the water-specific math and document it.
+
+Review that reflection/shore terms are not multiplied by exposure twice and glint remains limited to light-facing surfaces. Preserve the visual distinction between water and marsh, no broad luminous water plane, no new reflection probes, screen-space effects, extra dynamic lights or expensive per-pixel loops. Do not change water levels, traversal, bridge clearance, projectile/water interactions or wetness gameplay. No snow grass/fern variants.
+
+### E. Remaining exposure consumers and preview parity
+
+Search for battlefield_surface_light, battlefield_darkness, battlefield_light_direction, battlefield_ambient_fill and duplicated light() math. Classify remaining consumers as migrated, already canonical, deliberate exception or deferred. Wrecks, unit debris, splats, strategic icons and VFX are audit-only unless a narrowly scoped correction is essential and authorized; keep existing colors, visibility and lifecycle. Do not collapse legitimate unlit shaders into one generic shader or remove active compatibility entry points.
+
+Confirm Level Editor and all battle modes share the same terrain material definitions and lighting controller; preserve local preview light setups, map darkness persistence, environment reset, weather overlays and existing shadow debug paths. Do not modify global defaults or gameplay detection. No changes to procedural generation, habitats, saved map structures, level hierarchy or newly simplified level catalogs.
+
+### F. Documentation and minimal validation
+
+Update rendering and terrain/world-paint authoring documentation with actual baked, hybrid and wet response contracts, direction convention and known exceptions. Document any intentional visual difference and its reason, plus the remaining migration inventory for AUTHORING1. Update roadmap and devlog; one focused commit to main. Source/diff review and one practical C# build if relevant, one Godot import check if available. Do not claim visual acceptance or FPS results without engine/hardware evidence.
+
+## 23. Acceptance
+
+Use a fixed current map or small owner-authored comparison scene with natural and industrial ground, slopes/cliffs, forest floor, road, trench, marsh, water/bridge, rocks and units. Compare at daylight, dusk and full night with unchanged preferred slider values. Rotate the lighting direction and camera independently.
+
+| Check | Required result |
+| --- | --- |
+| Terrain hierarchy | Dark ground remains subordinate to armies at night; no flat glowing pavement or oversized new highlights. |
+| Direction | Industrial moon sheen follows the actual light direction in the correct world-space orientation; camera rotation does not rotate the light itself. |
+| Natural surfaces | Earth, cliffs and plateau caps are coherent with painted rocks and dark foliage; no artificial blue light on black materials. |
+| Overlay continuity | Forest floor, frost, road, marsh and trench remain readable without seams, flicker, broken alpha or editor-grid regressions. |
+| Water | Existing ripple, shore/depth gradient, view-dependent glint and crossing visuals retained; no broad self-luminous surface. |
+| Gameplay / settings | No changes to movement, obstacles, height, detection, weather, map save fields, slider values or unit appearance. |
+| Performance | No new terrain passes, textures or per-frame CPU work; existing baked routes and LOD policies remain efficient. |
+
+Report exact shader paths, preserved routes, intentional visual changes, compatibility exceptions and owner-side checks. Stop before LIGHTING-AUTHORING1 unless separately authorized.
+
+---
 
 # 07 — LIGHTING-AUTHORING1: Authoring standard and final consolidation
 
@@ -306,7 +469,7 @@ Review natural earth, forest floor, marsh, road, trench, cliff/plateau, industri
 
 Document actual shared environment ownership, shader functions, material profile selection, colour-space conventions, normal/winding requirements, emission, LOD/preview behavior, performance constraints, and legitimate exceptions. Provide small reference examples for satin metal (tank/infantry), matte foliage (pine), white bark (birch), stone and terrain. Link from VISUALS/authoring.md, rendering README, scenery authoring, unit/building standards and AGENTS.md as appropriate. Require future agents to reuse profiles and central helpers instead of copying light() calculations or adding asset-specific night compensation. Update docs only for live APIs. Remove dead duplicate lighting code only after confirming no active callers; preserve legacy compatible assets/saves.
 
-## 16. Summary and execution order
+## 24. Summary and execution order
 
 | Order | Milestone | Detail | Status |
 | --- | --- | --- | --- |
@@ -314,8 +477,8 @@ Document actual shared environment ownership, shader functions, material profile
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Source implemented |
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Source implemented |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
-| 5 | LIGHTING-STRUCTURES1 | Brief; structures and bridges | Planned |
-| 6 | LIGHTING-TERRAIN1 | Brief; terrain and water | Planned |
+| 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Planned |
+| 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Planned |
 | 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |
 
 Expand each later brief against the actual implementation when separately authorized. Owner visual acceptance is required before declaring the final appearance accepted.
