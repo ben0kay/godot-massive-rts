@@ -8,6 +8,63 @@ internal enum BuildingVisualPart { Base, Head, Weapon }
 
 internal static class BuildingLodMeshes
 {
+    internal static Mesh CreateArtillery(Mesh full, BuildingVisualPart part, UnitLodTier tier, bool railgun)
+    {
+        bool reduced = tier == UnitLodTier.Reduced;
+        var bounds = full.GetAabb();
+        var size = bounds.Size;
+        var center = bounds.Position + size * .5f;
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        s.SetUV(Vector2.Zero);
+        if (part == BuildingVisualPart.Base)
+        {
+            float bottom = bounds.Position.Y;
+            Shape(new Vector3(0, bottom + size.Y * .18f, 0),
+                new Vector3(size.X, size.Y * .36f, size.Z), Steel(.62f), railgun ? .80f : .15f);
+            Shape(new Vector3(0, bottom + size.Y * .68f, 0),
+                new Vector3(size.X * (railgun ? .64f : .86f), size.Y * .64f, size.Z * (railgun ? .64f : .86f)),
+                Steel(.90f) + Paint(.30f), railgun ? .80f : .24f);
+        }
+        else if (part == BuildingVisualPart.Head)
+        {
+            Shape(new Vector3(center.X, bounds.Position.Y + .12f, center.Z),
+                new Vector3(size.X, .24f, size.Z), Steel(.65f), .50f);
+            if (railgun)
+            {
+                // Preserve the open pitching cradle and rear capacitor.
+                for (int side = -1; side <= 1; side += 2)
+                    Shape(new Vector3(side * .56f, .12f, .02f),
+                        new Vector3(.30f, .68f, .68f), Steel(.85f) + Paint(.32f), .40f);
+                Shape(new Vector3(0, .20f, .96f), new Vector3(.90f, .64f, .46f), Paint() + Steel(.25f), .34f);
+            }
+            else
+            {
+                Shape(new Vector3(0, .40f, .25f), new Vector3(2.70f, .80f, 2.40f), Steel(.92f), .24f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Shape(new Vector3(side * 1.37f, .55f, .32f), new Vector3(1.02f, .85f, 2.45f), Paint(), .26f);
+                    Shape(new Vector3(side * .70f, .83f, -.83f), new Vector3(1.17f, 1.02f, 1.92f), Steel(.93f), .32f);
+                }
+            }
+        }
+        else
+        {
+            // One mesh per independently recoiling Broadside barrel.
+            Shape(new Vector3(0, 0, -3.10f), new Vector3(.53f, .48f, 3.12f), Steel(.92f), .24f);
+            Shape(new Vector3(0, 0, -1.88f), new Vector3(.94f, .83f, .94f), Steel(.86f), .28f);
+            Shape(new Vector3(0, 0, -4.37f), new Vector3(.84f, .75f, .61f), Paint(), .24f);
+            SimpleBox(s, new Vector3(0, 0, -4.687f), new Vector3(.43f, .36f, .026f), Steel(.18f));
+        }
+        return s.Commit();
+
+        void Shape(Vector3 position, Vector3 dimensions, Color mask, float corners)
+        {
+            if (reduced) Plate(s, position, dimensions, corners, .90f, mask);
+            else SimpleBox(s, position, dimensions, mask);
+        }
+    }
+
     internal static Mesh CreateTwinMinigun(Mesh full, BuildingVisualPart part, UnitLodTier tier, float barrelOffset)
     {
         var bounds = full.GetAabb();

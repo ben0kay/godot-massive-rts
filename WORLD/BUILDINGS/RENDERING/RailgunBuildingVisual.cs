@@ -9,6 +9,8 @@ public partial class RailgunBuildingVisual : BuildingVisualProvider
 {
     internal const float Length = 3.8f;
     internal override bool ChargeVisual => true;
+    internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full) =>
+        part == BuildingVisualPart.Weapon ? RailgunTowerMeshes.CreateLodBarrel(Length, tier) : BuildingLodMeshes.CreateArtillery(full, part, tier, true);
     protected override Mesh CreateBase() => RailgunTowerMeshes.CreateBase();
     protected override Mesh CreateHead() => RailgunTowerMeshes.CreateHead();
     protected override Mesh CreateWeapon() => RailgunTowerMeshes.CreateBarrel(Length);

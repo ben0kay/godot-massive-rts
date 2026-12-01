@@ -10,6 +10,8 @@ public partial class BroadsideBuildingVisual : BuildingVisualProvider
     private static readonly Basis RaisedBarrel = new(Vector3.Right, Mathf.DegToRad(15f));
     internal override bool AimElevation => false;
     internal override bool IndependentBarrels => true;
+    internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full) =>
+        BuildingLodMeshes.CreateArtillery(full, part, tier, false);
     protected override Mesh CreateBase() => BroadsideTowerMeshes.CreateBase();
     protected override Mesh CreateHead() => BroadsideTowerMeshes.CreateHead();
     protected override Mesh CreateWeapon() => BroadsideTowerMeshes.CreateBarrel();

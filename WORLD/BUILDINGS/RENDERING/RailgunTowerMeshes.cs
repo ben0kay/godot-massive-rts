@@ -129,9 +129,42 @@ internal static class RailgunTowerMeshes
     // Twelve-sided axial surface in XY, along local -Z. The normal derives
     // from the surface profile and is valid for outer walls, end faces and
     // reversed inner walls. Emit Godot's clockwise front-face winding.
-    private static void AxialBand(SurfaceTool surface, float zA, float rA, float zB, float rB, Color mask)
+    internal static Mesh CreateLodBarrel(float length, UnitLodTier tier)
     {
-        const int sides = 12;
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        s.SetUV(Vector2.Zero);
+        bool reduced = tier == UnitLodTier.Reduced;
+        int sides = reduced ? 8 : 4;
+        float z = length * .5f, radius = 0f;
+        void Profile(float t, float r, Color mask)
+        {
+            float next = length * (.5f - t);
+            AxialBand(s, z, radius, next, r, mask, sides);
+            z = next;
+            radius = r;
+        }
+        Profile(0f, .30f, Steel(.65f));
+        Profile(.14f, .34f, Paint());
+        Profile(.17f, .22f, Steel(.85f));
+        if (reduced)
+            for (int i = 0; i < 4; i++)
+            {
+                float t = .20f + i * .155f;
+                Profile(t, .22f, Steel(.90f));
+                Profile(t + .02f, .36f, Steel(.80f));
+                Profile(t + .08f, .36f, Trim(.80f));
+                Profile(t + .10f, .22f, Steel(.80f));
+            }
+        Profile(.84f, .22f, Steel(.90f));
+        Profile(.90f, .32f, Paint());
+        Profile(1f, .23f, Steel(.90f));
+        Profile(1f, 0f, Steel(.18f));
+        return s.Commit();
+    }
+
+    private static void AxialBand(SurfaceTool surface, float zA, float rA, float zB, float rB, Color mask, int sides = 12)
+    {
         Vector3 Point(float radius, float z, int i)
         {
             float angle = Mathf.Tau * i / sides;
