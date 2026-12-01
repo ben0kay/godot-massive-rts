@@ -494,7 +494,8 @@ public static class FacetedSoldierMeshes
                 sideShade: SoldierSideShade, armorMask: true);
         }
         Hull(-0.13f, 0.04f, 0.76f, 0.83f, 0.36f, Steel(0.95f));
-        Hull(0.10f, 0.04f, 0.92f, 0.89f, 0.36f, Paint(0.92f));
+        // Metal-first main armor; smaller rear plates and emitter retain faction paint.
+        Hull(0.10f, 0.04f, 0.92f, 0.89f, 0.36f, Steel(0.98f));
         Hull(0.35f, 0.26f, 0.48f, 0.41f, 0.28f, Paint(0.99f));
         Block(0f, 0.35f, 0.51f, 0.33f, 0.10f, 0.12f, Trim(0.91f));
         for (int side = -1; side <= 1; side += 2)
@@ -503,7 +504,7 @@ public static class FacetedSoldierMeshes
             Block(px, 0.16f, 0.07f, 0.34f, 0.22f, 0.92f, Steel(0.96f));
             // Rail travel is lateral on charge and axial on fire. All tagged
             // vertices remain on their own side of the centerline.
-            Block(px, 0.34f, -0.14f, 0.22f, 0.24f, 1.18f, Paint(0.97f), rail: true);
+            Block(px, 0.34f, -0.14f, 0.22f, 0.24f, 1.18f, Steel(0.97f), rail: true);
             Block(px, 0.47f, -0.16f, 0.095f, 0.045f, 1.06f, Trim(0.98f), rail: true);
             Block(px, 0.33f, -0.72f, 0.17f, 0.20f, 0.10f, Steel(1f), rail: true);
             for (int end = -1; end <= 1; end += 2)
@@ -1239,12 +1240,12 @@ public static class FacetedSoldierMeshes
             new(0.70f, 1f), new(-0.70f, 1f), new(-1f, 0.40f), new(-0.96f, -0.62f),
             new(-0.78f, -1f), new(-0.46f, -1f), new(-0.31f, 0.28f), new(0.31f, 0.28f)
         };
-        // Low gunmetal underframe, with a larger faction-colored upper hull.
+        // Neutral layered gunmetal chassis; rear deck and shoulder caps carry faction paint.
         AppendPrism(surface, outline.Sides, x, z, height * 0.30f, outline.Rotation,
             Vector3.Down * height * 0.35f, Steel(0.78f), customOutline: outline,
             sideShade: SoldierSideShade, armorMask: true, visualOutline: silhouette);
         AppendPrism(surface, outline.Sides, x, z, height * 0.70f, outline.Rotation,
-            Vector3.Up * height * 0.15f, Paint(0.91f), customOutline: outline,
+            Vector3.Up * height * 0.15f, Steel(0.98f), customOutline: outline,
             sideShade: SoldierSideShade, armorMask: true, visualOutline: silhouette);
 
         void Box(Vector3 center, Vector3 size, Color mask, float yaw = 0f)
@@ -1321,7 +1322,7 @@ public static class FacetedSoldierMeshes
             Vector3 deepA = Point(c.X, c.Y, -0.87f), deepB = Point(d.X, d.Y, -0.87f);
             Vector2 outward = (a + b).Normalized();
             Vector3 n = new(outward.X, outward.Y, 0f);
-            Face(frontA, frontB, holeB, holeA, Vector3.Forward, Paint(0.91f));
+            Face(frontA, frontB, holeB, holeA, Vector3.Forward, Steel(0.98f));
             // Derive the sloped outer-wall normal in mount-local space.
             Vector3 slopedNormal = new(n.X, n.Y, -0.28f);
             Face(backA, backB, frontB, frontA, slopedNormal.Normalized(), Steel(0.75f));
