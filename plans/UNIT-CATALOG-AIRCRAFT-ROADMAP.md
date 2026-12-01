@@ -42,7 +42,7 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 | 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Source complete (`626b18d`) |
 | 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Source complete (UNIT-CATALOG3 implementation commit) |
 | 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Source complete (AIR-LOD1 implementation commit); owner validation pending |
-| 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Planned |
+| 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Source complete (AIR-LOD2 implementation commit); owner validation pending |
 | 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Planned |
 | 07 | AIR-LOD3 — optional cosmetic quality pass | 05 | Planned; after core milestones |
 | 08 | AIR-DEPLOYMENT1 — permissions and lifecycle audit | 03, 06 | Decision gate; no automatic unlock |
@@ -100,7 +100,7 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 
 **Objective:** Extend the existing unit visual LOD infrastructure to AirSquadronVisuals without rewriting flight simulation or creating a parallel policy.
 
-**Implementation status:** Shared Assets and aircraft stable-ID provider/cache implemented; existing aircraft batches evaluate shared quality per type using actual canonical XZ span; strategic exit restores active mesh; editor quality selector and CPU diagnostics connected. The aircraft builder registry is intentionally empty until AIR-LOD2, so all current 3D aircraft fall back to LOD0. Source review only; owner build/runtime validation pending.
+**Implementation status:** Shared Assets and aircraft stable-ID provider/cache implemented; existing aircraft batches evaluate shared quality per type using actual canonical XZ span; strategic exit restores active mesh; editor quality selector and CPU diagnostics connected. At AIR-LOD1 the registry was intentionally empty; AIR-LOD2 now registers the two enhanced airframe builders. Source review only; owner build/runtime validation pending.
 
 **Implementation contract**
 - Generalize the mesh registration/asset cache to accept common unit identity and a domain-appropriate builder while preserving existing ground builder API, authored mount/definition context and live-vs-static variants. Ground LOD providers and WreckBatch behavior remain unchanged. If a small separate aircraft mesh provider is cleaner, it must use the same policy, assets contract, override and settings; do not duplicate policy thresholds or introduce per-aircraft switches.
@@ -115,6 +115,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 ## 05 — AIR-LOD2: Authored V-wing and Heavy Bomber tiers
 
 **Objective:** Production LOD1 and LOD2 meshes for both deployable aircraft; no silhouette redesign.
+
+**Implementation status:** Both enhanced IDs registered; shared original AirframeMeshes builder omits decorative parts in Reduced and uses flat convex plate geometry in Minimal. Source-derived counts Full/Reduced/Minimal: V-wing 570/438/268; Heavy Bomber 834/618/380. Asset validation checks actual triangle counts and full canonical AABB when constructed; no geometry is claimed valid at runtime until Godot is run. Entity Editor shares live aircraft material override. Canonical geometry, support actors, gameplay and effect paths unchanged; custom/legacy fallback unchanged. Source review complete; owner runtime validation pending.
 
 **Implementation contract**
 - Inspect live AirframeMeshes.Build and the existing AirframeArmor shader, canonical airframes, exhaust locations, wingtip positions, mesh bounds and artwork. Keep LOD0 byte-for-byte equivalent in geometry/material behavior. Reuse existing faceted geometry builder and baked brightness/masks; avoid creating a separate material or shader for each tier.

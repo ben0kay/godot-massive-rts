@@ -1317,3 +1317,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-CATALOG1: Centralized five existing terrain identities, descriptions, climate compatibility, future layer slots and material binding; shared editor selectors retain legacy enum/save values and existing appearance. Source reviewed; Godot build/visual validation pending. No blending or new terrain assets.
 
 - 2026-12-01 — TERRAIN-LAYERS1: Added compatible natural pigment profiles, two optional organic terrain layers with coverage/size/blending/opacity/opacity variation, deterministic shared mask, generator preview and persisted composition. No added geometry or simulation work; source reviewed, Godot build/shader/visual validation pending.
+
+- 2026-12-01 — AIR-LOD2: Registered enhanced V-wing and Heavy Bomber reduced/minimal geometry using original airframe builder and shared cached bounds/triangle validation. Preserved canonical geometry, flight, wingtip/engine anchors and support actors; Entity Editor shares live aircraft material. Source review only; owner build/visual/FPS checks pending.

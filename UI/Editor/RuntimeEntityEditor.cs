@@ -264,6 +264,7 @@ public partial class RuntimeEntityEditor : Control
         }
 
         model.Mesh = PreviewMesh(draft);
+        model.MaterialOverride = PreviewUnitMaterial(draft);
         ShowPreviewTags(draft.Unit.Tags);
         unitLodStatus.Text = "Hover preview · canonical mesh";
         UpdateUnitQuickStats(draft);
@@ -277,6 +278,7 @@ public partial class RuntimeEntityEditor : Control
     {
         if (selectedMesh == null || model.Mesh == selectedMesh) return;
         model.Mesh = selectedMesh;
+        model.MaterialOverride = PreviewUnitMaterial(current);
         ShowPreviewTags(current.Unit.Tags);
         unitLodStatus.Text = selectedUnitLodStatus;
         UpdateUnitQuickStats(current);
@@ -841,6 +843,9 @@ public partial class RuntimeEntityEditor : Control
         ? AirSquadronVisuals.AircraftMesh(draft.Unit, UnitVisualConfig.Load())
         : FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(previewUnitFaction));
 
+    private static Material PreviewUnitMaterial(Draft draft) => draft.Aircraft
+        ? AirSquadronVisuals.AircraftMaterial(draft.Unit, UnitVisualConfig.Load()) : null;
+
     private void ShowPreviewTags(UnitTags tags)
     {
         int index = 0;
@@ -883,6 +888,7 @@ public partial class RuntimeEntityEditor : Control
         }
         selectedUnitLodStatus = unitLodStatus.Text;
         model.Mesh = selectedMesh;
+        model.MaterialOverride = PreviewUnitMaterial(current);
         ShowPreviewTags(current.Unit.Tags);
         UpdateUnitQuickStats(current);
         RefreshDetection();

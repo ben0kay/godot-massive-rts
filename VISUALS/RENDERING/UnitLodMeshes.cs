@@ -44,9 +44,13 @@ internal static class UnitLodMeshes
 
     // Aircraft use canonical airframe dimensions and a material override,
     // not a compiled ground outline or a ground mesh surface material.
-    // AIR-LOD2 will register production builders here; no placeholder tiers.
+    // Enhanced deployable airframes share the canonical geometry builder.
     private static readonly Dictionary<string, Func<UnitDefinition, Material, bool, Mesh>> AircraftRegistered =
-        new(StringComparer.Ordinal);
+        new(StringComparer.Ordinal)
+        {
+            ["v_wing"] = AirframeMeshes.CreateLod,
+            ["heavy_bomber"] = AirframeMeshes.CreateLod
+        };
     private static readonly ConditionalWeakTable<Mesh, Dictionary<string, Assets>> AircraftCache = new();
 
     internal static Assets ForAircraft(UnitDefinition definition, Mesh canonical, Material material, bool enhanced)
@@ -63,11 +67,33 @@ internal static class UnitLodMeshes
         var entries = AircraftCache.GetValue(canonical, _ => new Dictionary<string, Assets>(StringComparer.Ordinal));
         if (!entries.TryGetValue(definition.Id, out var assets))
         {
-            assets = new Assets(Valid(build(definition, material, false)),
-                Valid(build(definition, material, true)), reference);
+            Mesh reduced = ValidateAircraftTier(build(definition, material, false), canonical, canonical);
+            Mesh minimal = ValidateAircraftTier(build(definition, material, true), canonical, reduced ?? canonical);
+            assets = new Assets(reduced, minimal, reference);
             entries.Add(definition.Id, assets);
         }
         return assets;
+    }
+
+    // One-time asset sanity check, not a render-loop cost. Reject a tier
+    // rather than hiding a geometry regression behind a claimed LOD.
+    private static Mesh ValidateAircraftTier(Mesh candidate, Mesh canonical, Mesh previous)
+    {
+        if (Valid(candidate) == null) return null;
+        var fullBounds = canonical.GetAabb();
+        var bounds = candidate.GetAabb();
+        if (!bounds.Position.IsEqualApprox(fullBounds.Position) || !bounds.Size.IsEqualApprox(fullBounds.Size))
+            return null;
+        int count = AircraftTriangleCount(candidate);
+        return count > 0 && count < AircraftTriangleCount(previous) ? candidate : null;
+    }
+
+    private static int AircraftTriangleCount(Mesh mesh)
+    {
+        if (mesh is not ArrayMesh array || array.GetSurfaceCount() != 1 ||
+            array.SurfaceGetPrimitiveType(0) != Mesh.PrimitiveType.Triangles) return 0;
+        int indices = array.SurfaceGetArrayIndexLen(0);
+        return (indices > 0 ? indices : array.SurfaceGetArrayLen(0)) / 3;
     }
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)

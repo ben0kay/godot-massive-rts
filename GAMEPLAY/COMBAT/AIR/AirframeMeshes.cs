@@ -21,10 +21,21 @@ internal static class AirframeMeshes
     internal static Mesh RepairPod => repairPod ??= Build(Model.RepairPod);
     internal static readonly Vector3 SupportWingtip = new(6f, 0f, -0.80f);
 
-    private static Mesh Build(Model model)
+    // UnitLodMeshes owns the per-canonical-airframe cache. Match the existing
+    // enhanced mesh choice, including an editor draft's CanBombGround setting.
+    internal static Mesh CreateLod(UnitDefinition unit, Material material, bool minimal) =>
+        Build(unit.CanBombGround ? Model.Bomber : Model.Interceptor,
+            minimal ? UnitLodTier.Minimal : UnitLodTier.Reduced, material);
+
+    private static Mesh Build(Model model, UnitLodTier tier = UnitLodTier.Full, Material material = null)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
+        // Full/support meshes keep their original material assignment behavior.
+        // Lower deployable tiers share the aircraft material used by live batches.
+        if (material != null) surface.SetMaterial(material);
+        bool full = tier == UnitLodTier.Full;
+        bool minimal = tier == UnitLodTier.Minimal;
         const int Steel = 1, Paint = 2, Trim = 3;
 
         // Convex XZ outlines; pronounced bevel ring, closed underside and flat caps.
@@ -59,6 +70,16 @@ internal static class AirframeMeshes
             {
                 Vector2 p = outline[i], q = outline[(i + 1) % outline.Length];
                 Vector3 a = At(p, bottomY), b = At(q, bottomY);
+                if (minimal)
+                {
+                    // Closed flat prism: four triangles per edge, retaining
+                    // the exact planform and height extrema of the beveled plate.
+                    Vector3 flatC = At(q, topY), flatD = At(p, topY);
+                    Triangle(At(center, bottomY), b, a, 0.63f);
+                    Quad(a, b, flatC, flatD, 0.76f);
+                    Triangle(At(center, topY), flatD, flatC, 1f);
+                    continue;
+                }
                 Vector3 c = At(q, shoulderY), d = At(p, shoulderY);
                 Vector3 e = At(p.Lerp(center, 0.18f), topY), f = At(q.Lerp(center, 0.18f), topY);
                 Triangle(At(center, bottomY), b, a, 0.63f);
@@ -197,16 +218,21 @@ internal static class AirframeMeshes
                 SidePlate(side, new[] { new Vector2(0.43f,-0.23f), new Vector2(0.66f,-0.34f),
                     new Vector2(1.31f,-0.73f), new Vector2(0.47f,0.39f) },
                     0.064f, 0.145f, Paint, 0.93f);
-                SidePlate(side, new[] { new Vector2(0.32f,-0.22f), new Vector2(0.55f,-0.25f),
-                    new Vector2(0.36f,0.49f) }, 0.10f, 0.24f, Steel, 0.94f);
-                SidePlate(side, new[] { new Vector2(1.28f,-0.72f), new Vector2(1.72f,-0.97f),
-                    new Vector2(1.40f,-0.59f) }, 0.07f, 0.115f, Trim, 0.75f);
+                if (full)
+                    SidePlate(side, new[] { new Vector2(0.32f,-0.22f), new Vector2(0.55f,-0.25f),
+                        new Vector2(0.36f,0.49f) }, 0.10f, 0.24f, Steel, 0.94f);
+                if (!minimal)
+                    SidePlate(side, new[] { new Vector2(1.28f,-0.72f), new Vector2(1.72f,-0.97f),
+                        new Vector2(1.40f,-0.59f) }, 0.07f, 0.115f, Trim, 0.75f);
                 // Gun front is at the existing tracer origin (+/-0.42, 0, +0.72).
                 Block(side*0.42f, 0.44f, 0.20f, 0.53f, -0.12f, 0.20f, Steel);
                 Block(side*0.42f, 0.665f, 0.10f, 0.11f, -0.045f, 0.045f, Trim);
                 Block(side*0.27f, -0.45f, 0.23f, 0.52f, -0.20f, 0.28f, Steel, 0.96f);
-                Block(side*0.27f, -0.43f, 0.16f, 0.34f, 0.24f, 0.32f, Paint, 0.86f);
-                Block(side*0.27f, -0.705f, 0.15f, 0.055f, -0.085f, 0.11f, Steel, 0.56f);
+                if (full)
+                {
+                    Block(side*0.27f, -0.43f, 0.16f, 0.34f, 0.24f, 0.32f, Paint, 0.86f);
+                    Block(side*0.27f, -0.705f, 0.15f, 0.055f, -0.085f, 0.11f, Steel, 0.56f);
+                }
             }
         }
         else
@@ -233,20 +259,25 @@ internal static class AirframeMeshes
                     new Vector2(2.22f,-0.54f), new Vector2(0.70f,0.56f) },
                     0.10f, 0.30f, Paint, 0.89f);
                 // Heavy wing-root armor and segmented outer wing plates.
-                SidePlate(side, new[] { new Vector2(0.52f,-0.39f), new Vector2(0.98f,-0.70f),
-                    new Vector2(1.55f,-0.39f), new Vector2(0.64f,0.55f) },
-                    0.23f, 0.39f, Steel, 0.97f);
-                SidePlate(side, new[] { new Vector2(1.95f,-0.56f), new Vector2(2.60f,-0.57f),
-                    new Vector2(2.13f,-0.12f) }, 0.11f, 0.20f, Paint, 0.88f);
-                SidePlate(side, new[] { new Vector2(2.52f,-0.70f), new Vector2(3.10f,-0.62f),
-                    new Vector2(2.58f,-0.32f) }, 0.115f, 0.16f, Trim, 0.76f);
+                if (!minimal)
+                    SidePlate(side, new[] { new Vector2(0.52f,-0.39f), new Vector2(0.98f,-0.70f),
+                        new Vector2(1.55f,-0.39f), new Vector2(0.64f,0.55f) },
+                        0.23f, 0.39f, Steel, 0.97f);
+                if (full)
+                {
+                    SidePlate(side, new[] { new Vector2(1.95f,-0.56f), new Vector2(2.60f,-0.57f),
+                        new Vector2(2.13f,-0.12f) }, 0.11f, 0.20f, Paint, 0.88f);
+                    SidePlate(side, new[] { new Vector2(2.52f,-0.70f), new Vector2(3.10f,-0.62f),
+                        new Vector2(2.58f,-0.32f) }, 0.115f, 0.16f, Trim, 0.76f);
+                }
                 // Large twin nacelles, dark exhaust collars and glowing aft panels.
                 Block(side*0.94f, -0.23f, 0.48f, 1.28f, -0.23f, 0.48f, Steel, 0.98f);
                 Block(side*0.94f, -0.16f, 0.42f, 1.08f, 0.36f, 0.54f, Steel, 0.94f);
                 Block(side*0.94f, -0.17f, 0.31f, 0.55f, 0.50f, 0.61f, Paint, 0.93f);
-                for (int vent = 0; vent < 3; vent++)
-                    Block(side*0.94f, 0.15f + vent * 0.09f, 0.24f, 0.035f,
-                        0.535f, 0.565f, Steel, 0.52f);
+                if (full)
+                    for (int vent = 0; vent < 3; vent++)
+                        Block(side*0.94f, 0.15f + vent * 0.09f, 0.24f, 0.035f,
+                            0.535f, 0.565f, Steel, 0.52f);
                 Block(side*0.94f, -0.82f, 0.38f, 0.12f, -0.14f, 0.30f, Steel);
                 Block(side*0.94f, -0.875f, 0.28f, 0.045f, -0.045f, 0.20f, Trim);
                 // Raised underside rails frame a dark bay without changing payload origin.
