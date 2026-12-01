@@ -49,6 +49,7 @@ public partial class RuntimeEntityEditor : Control
     private HBoxContainer entityPickerRow, unitTabs;
     private ScrollContainer inspectorScroll;
     private Label unitQuickStats, unitLodStatus;
+    private string selectedUnitLodStatus;
     private OptionButton unitFactionChoice, unitLodChoice;
     private readonly List<Button> unitTabButtons = new();
     private enum UnitInspectorTab { General, Combat, Visuals, Advanced }
@@ -257,6 +258,7 @@ public partial class RuntimeEntityEditor : Control
 
         model.Mesh = PreviewMesh(draft);
         ShowPreviewTags(draft.Unit.Tags);
+        unitLodStatus.Text = "Hover preview · canonical mesh";
         UpdateUnitQuickStats(draft);
         detectionRing.Hide();
         attackRing.Hide();
@@ -269,6 +271,7 @@ public partial class RuntimeEntityEditor : Control
         if (selectedMesh == null || model.Mesh == selectedMesh) return;
         model.Mesh = selectedMesh;
         ShowPreviewTags(current.Unit.Tags);
+        unitLodStatus.Text = selectedUnitLodStatus;
         UpdateUnitQuickStats(current);
         detectionRing.Visible = detectionRadius > 0f;
         attackRing.Visible = attackRadius > 0f;
@@ -322,14 +325,18 @@ public partial class RuntimeEntityEditor : Control
         parent.AddChild(unitPreviewDetails);
         var choices = new HBoxContainer();
         unitPreviewDetails.AddChild(choices);
-        choices.AddChild(MenuLayout.Label("Faction"));
+        var factionCaption = MenuLayout.Label("Faction");
+        factionCaption.AutowrapMode = TextServer.AutowrapMode.Off;
+        choices.AddChild(factionCaption);
         unitFactionChoice = new OptionButton();
         unitFactionChoice.AddItem("Blue", Factions.Blue);
         unitFactionChoice.AddItem("Red", Factions.Red);
         unitFactionChoice.AddItem("Green", Factions.Green);
         choices.AddChild(unitFactionChoice);
         SciFiUI.StyleButton(unitFactionChoice, SciFiButtonStyle.Compact);
-        choices.AddChild(MenuLayout.Label("Mesh LOD"));
+        var lodCaption = MenuLayout.Label("Mesh LOD");
+        lodCaption.AutowrapMode = TextServer.AutowrapMode.Off;
+        choices.AddChild(lodCaption);
         unitLodChoice = new OptionButton();
         unitLodChoice.AddItem("Full", (int)UnitLodTier.Full);
         unitLodChoice.AddItem("Reduced", (int)UnitLodTier.Reduced);
@@ -434,7 +441,11 @@ public partial class RuntimeEntityEditor : Control
             var rating = Number(ratingRow, draft.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating, 1);
             rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
             BattleRatingControls.Add(fields, draft.Unit, rating, sciFi: true);
-            AddNamedFields(nameof(UnitDefinition.CreditPrice));
+            var priceRow = UnitFieldRow();
+            fields.AddChild(priceRow);
+            priceRow.AddChild(UnitFieldLabel("Credit Price (per unit)"));
+            var price = Number(priceRow, draft.Unit.CreditPrice, 0, EntityCreditPricing.Maximum, 1);
+            price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
             AddUnitSection("Physical dimensions");
             AddNamedFields(nameof(UnitDefinition.Shape), nameof(UnitDefinition.SizeTier), nameof(UnitDefinition.Width),
                 nameof(UnitDefinition.Height), nameof(UnitDefinition.SizeMultiplier), nameof(UnitDefinition.FootprintRadius));
@@ -847,6 +858,7 @@ public partial class RuntimeEntityEditor : Control
                 unitLodStatus.Text = "LOD preview requires a valid draft · showing canonical mesh";
             }
         }
+        selectedUnitLodStatus = unitLodStatus.Text;
         model.Mesh = selectedMesh;
         ShowPreviewTags(current.Unit.Tags);
         UpdateUnitQuickStats(current);
