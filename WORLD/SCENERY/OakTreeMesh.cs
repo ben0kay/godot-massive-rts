@@ -137,32 +137,3 @@ internal static class OakTreeMesh
         }
     }
 }
-
-internal readonly record struct OakFoliage(float Coverage, float Progression, float Variation)
-{
-    internal static readonly Color Green = new("#54743c"), Yellow = new("#c6a447"),
-        Amber = new("#bd7638"), Orange = new("#ae5430"), Red = new("#8d3730");
-
-    private static readonly Color WarmGreen = new("#6f8240");
-
-    internal Color Sample(uint seed)
-    {
-        float brightness = Mathf.Lerp(.89f, 1.12f, Sample01(seed ^ 0xE32A1B67u));
-        var color = Green.Lerp(WarmGreen, Sample01(seed ^ 0x94D049BBu));
-        if (Sample01(seed ^ 0xAC5A29D7u) < Mathf.Clamp(Coverage, 0f, 1f))
-        {
-            float spread = Mathf.Clamp(Variation, 0f, 1f);
-            float phase = Mathf.Clamp(Progression + (Sample01(seed ^ 0xD1B54A35u) * 2f - 1f) * spread, 0f, 1f);
-            color = phase < .33f ? Yellow.Lerp(Amber, phase / .33f) :
-                phase < .67f ? Amber.Lerp(Orange, (phase - .33f) / .34f) : Orange.Lerp(Red, (phase - .67f) / .33f);
-        }
-        return new Color(color.R * brightness, color.G * brightness, color.B * brightness);
-    }
-
-    private static float Sample01(uint seed)
-    {
-        seed = unchecked((seed ^ (seed >> 16)) * 0x7FEB352Du);
-        seed = unchecked((seed ^ (seed >> 15)) * 0x846CA68Bu);
-        return ((seed ^ (seed >> 16)) >> 8) / 16777216f;
-    }
-}

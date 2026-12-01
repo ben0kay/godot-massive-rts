@@ -124,19 +124,20 @@ public partial class RuntimeEntityEditor
         }
 
         var item = sceneryItems[sceneryChoice.Selected];
+        int previewVariant = -1;
         bool tree = item.Placement == SceneryPlacement.ForestCell;
-        bool hasLod = tree || item.Placement == SceneryPlacement.RockCell;
+        bool hasLod = item.LodCount > 1;
         fields.AddChild(MenuLayout.Label(item.Description, muted: true));
         var info = MenuLayout.Label("", muted: true);
         fields.AddChild(info);
         var lod = new OptionButton { Visible = hasLod };
-        foreach (string label in new[] { "Full detail", "Simplified", "Distant" }) lod.AddItem(label);
+        foreach (string label in new[] { "Full detail", "Simplified", "Distant", "Overhead" }.Take(item.LodCount)) lod.AddItem(label);
         lod.Select(0);
         fields.AddChild(lod);
         SciFiUI.StyleButton(lod, SciFiButtonStyle.Compact);
 
         CheckButton snow = null;
-        if (item.LegacyTreeVariant >= 0)
+        if (item.Tree?.SnowVariant != null || item.UnsnowedId != null)
         {
             snow = new CheckButton { Text = "Snow cover", ButtonPressed = item.Snow };
             fields.AddChild(snow);
@@ -149,8 +150,9 @@ public partial class RuntimeEntityEditor
         if (item.SeasonalFoliage)
         {
             foliage = new OptionButton();
-            foreach (string label in new[] { "Green", "Yellow", "Amber", "Orange", "Red", "Autumn mixture" })
-                foliage.AddItem(label);
+            foliage.AddItem("Base foliage");
+            foreach (var stop in item.Palette.Season) foliage.AddItem(stop.Name);
+            foliage.AddItem("Seasonal mixture");
             foliage.Select(0);
             fields.AddChild(foliage);
             SciFiUI.StyleButton(foliage, SciFiButtonStyle.Compact);
@@ -192,12 +194,14 @@ public partial class RuntimeEntityEditor
 
         void RefreshGeometry()
         {
-            int variant = item.LegacyTreeVariant >= 0 ? item.LegacyTreeVariant : SceneryCatalog.CustomVariant(item.Id);
+            string previewId = item.Id;
             if (snow != null && snow.ButtonPressed != item.Snow)
-                variant = variant switch { 0 => 3, 1 => 5, 2 => 6, 5 => 1, 6 => 2, _ => 0 };
-            Mesh mesh = tree ? ForestCover.VariantMesh(variant, lod.Selected) : item.MeshProvider(lod.Selected);
+                previewId = snow.ButtonPressed ? item.Tree.SnowVariant : item.UnsnowedId;
+            previewVariant = SceneryCatalog.Variant(previewId);
+            Mesh mesh = tree ? ForestCover.VariantMesh(previewVariant, lod.Selected) : item.MeshProvider(lod.Selected);
             sceneryMesh.Multimesh = MakeInstance(mesh);
-            sceneryTrunk.Multimesh = tree && lod.Selected == 0 ? MakeInstance(ForestCover.TrunkMesh) : null;
+            var trunk = tree ? ForestCover.VariantTrunk(previewVariant, lod.Selected) : null;
+            sceneryTrunk.Multimesh = trunk != null ? MakeInstance(trunk) : null;
             sceneryMesh.Show();
             sceneryTrunk.Visible = sceneryTrunk.Multimesh != null;
             int triangles = 0, surfaces = 0;
@@ -221,28 +225,34 @@ public partial class RuntimeEntityEditor
                 SceneryPlacement.RockCell => "Rock cell",
                 _ => "Undergrowth cell"
             };
-            info.Text = $"{item.Id} · {item.Category}\n{placement} · {(hasLod ? "Full / simplified / distant" : "Full")}\n" +
+            info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? "Full / simplified / distant" : "Full")}\n" +
                 $"{surfaces} surfaces · {materials.Count} materials · {triangles:N0} triangles\nBatched in battle";
             ApplyPose();
         }
 
         void ApplyPose()
         {
-            Color tint = Colors.White;
-            if (foliage != null)
-                tint = foliage.Selected switch
-                {
-                    1 => OakFoliage.Yellow, 2 => OakFoliage.Amber, 3 => OakFoliage.Orange, 4 => OakFoliage.Red,
-                    5 => new OakFoliage(1f, .5f, .65f).Sample((uint)seed.Value), _ => OakFoliage.Green
-                };
+            uint treeSeed = (uint)(seed?.Value ?? 0);
+            uint shape = TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed));
             float size = (float)scale.Value;
             var tilt = new Basis(Vector3.Back, Mathf.DegToRad((float)(lean?.Value ?? 0)));
             var basis = tilt * new Basis(Vector3.Up, Mathf.DegToRad((float)rotation.Value)) * Basis.FromScale(Vector3.One * size);
-            var crown = new Transform3D(basis, tree ? basis * Vector3.Up * 1.42f : Vector3.Zero);
+            var crown = new Transform3D(basis, Vector3.Zero);
+            Color tint = Colors.White;
+            if (tree)
+            {
+                var dimensions = SceneryCatalog.Appearance(previewVariant).Sample(treeSeed, shape, false);
+                var palette = SceneryCatalog.Tree(previewVariant).Palette;
+                int selected = foliage?.Selected ?? 0;
+                bool mixture = selected > 0 && selected == item.Palette.Season.Length + 1;
+                tint = selected > 0 && !mixture ? item.Palette.Season[selected - 1].Color
+                    : palette.Sample(treeSeed, shape, mixture ? new SeasonalFoliage(1f, .5f, .65f) : default);
+                crown = new Transform3D(basis * Basis.FromScale(dimensions.CrownScale), basis * Vector3.Up * dimensions.CrownY);
+                sceneryTrunk.Multimesh?.SetInstanceTransform(0,
+                    new Transform3D(basis * Basis.FromScale(dimensions.TrunkScale), basis * Vector3.Up * dimensions.TrunkY));
+            }
             sceneryMesh.Multimesh.SetInstanceTransform(0, crown);
             sceneryMesh.Multimesh.SetInstanceColor(0, tint);
-            sceneryTrunk.Multimesh?.SetInstanceTransform(0,
-                new Transform3D(basis.Scaled(new Vector3(1, 1.3f, 1)), basis * Vector3.Up * .65f));
             var bounds = sceneryMesh.Multimesh.Mesh.GetAabb();
             sceneryTarget = crown * (bounds.Position + bounds.Size * .5f);
             if (tree) sceneryTarget.Y *= .65f;

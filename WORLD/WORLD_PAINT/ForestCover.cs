@@ -9,9 +9,8 @@ internal sealed class ForestCover
     private const float CrownRadius = 0.56f;
     private WorldPaintData appearance;
     private float deadFraction, snowFraction;
-    private OakFoliage oakFoliage;
+    private SeasonalFoliage seasonalFoliage;
     private bool winter;
-    private const float PineWidthScale = 1.11f, PineHeightScale = 1.5f;
     // Maximum canopy spill beyond a painted cell with the current width and jitter bounds.
     private const float PineCanopyEdgeMargin = 0.20f;
     private float canopyEdgeMargin;
@@ -77,11 +76,15 @@ internal sealed class ForestCover
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
     private readonly Mesh shadowMesh;
     private static Mesh trunkMesh;
+    private static readonly bool[,] TrunkResolved = new bool[SceneryCatalog.TreeVariantCount, 4];
+    private static readonly Mesh[,] TrunkMeshes = new Mesh[SceneryCatalog.TreeVariantCount, 4];
     private static readonly Mesh[,] VariantMeshes = new Mesh[SceneryCatalog.TreeVariantCount, 4];
     private static readonly ShaderMaterial[] VariantMaterials = new ShaderMaterial[SceneryCatalog.LegacyTreeCount];
     private bool overhead;
     internal SceneryTier Tier { get; private set; }
-    internal int ActiveTreeBatches => batches.Count * (Tier == SceneryTier.Full ? 3 : 1);
+    internal int ActiveTreeBatches => Tier == SceneryTier.Full ? batches.Count * 3
+        : batches.Count + lowerTierTrunkBatches;
+    private int lowerTierTrunkBatches;
 
     // =========================================================
     // Share the existing instance buffers, animation state and winter material at all tiers.
@@ -90,15 +93,20 @@ internal sealed class ForestCover
         if (Tier == tier && overhead == strategic) return;
         overhead = strategic;
         Tier = tier;
+        lowerTierTrunkBatches = 0;
         foreach (var batch in batches.Values) ApplyTier(batch);
     }
 
     private void ApplyTier(TreeBatch batch)
     {
         bool full = Tier == SceneryTier.Full;
-        batch.Trunks.Visible = batch.Shadows.Visible = full;
+        batch.Shadows.Visible = full;
         int lod = full ? 0 : Tier == SceneryTier.Simplified ? 1 : overhead ? 3 : 2;
         batch.Crowns.Multimesh.Mesh = VariantMesh(batch.Variant, lod);
+        var trunk = VariantTrunk(batch.Variant, lod);
+        batch.Trunks.Multimesh.Mesh = trunk ?? VariantTrunk(batch.Variant, 0);
+        batch.Trunks.Visible = trunk != null;
+        if (!full && trunk != null) lowerTierTrunkBatches++;
     }
 
     private static Mesh OverheadPine(Material material)
@@ -222,7 +230,7 @@ internal sealed class ForestCover
         deadFraction = Mathf.Clamp(data?.DeadTreeFraction ?? 0f, 0f, 1f);
         float snowTrees = data?.SnowTreeFraction ?? -1f;
         snowFraction = snowTrees < 0f ? (winter ? 1f : 0f) : Mathf.Clamp(snowTrees, 0f, 1f);
-        oakFoliage = new(data?.OakAutumnCoverage ?? .5f, data?.OakAutumnProgression ?? .5f, data?.OakColourVariation ?? .65f);
+        seasonalFoliage = new(data?.OakAutumnCoverage ?? .5f, data?.OakAutumnProgression ?? .5f, data?.OakColourVariation ?? .65f);
         float maxLean = ForestBatchSettings.TreeLeanDegrees;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         ResetMotion();
@@ -257,10 +265,9 @@ internal sealed class ForestCover
         canopyEdgeMargin = PineCanopyEdgeMargin;
         foreach (var key in batches.Keys)
         {
-            if (key.Z < SceneryCatalog.LegacyTreeCount) continue;
-            const float maxWidth = 1.23f * PineWidthScale;
+            var visual = SceneryCatalog.Appearance(key.Z);
             float cellHalf = WorldPaint.CellSize * .5f;
-            float spill = SceneryCatalog.CustomTree(key.Z).CrownRadius * maxWidth - cellHalf + WorldPaint.CellSize * .15f;
+            float spill = visual.CrownRadius * visual.MaximumWidth - cellHalf + WorldPaint.CellSize * .15f;
             canopyEdgeMargin = Mathf.Clamp(Mathf.Max(canopyEdgeMargin, spill), PineCanopyEdgeMargin, cellHalf);
         }
         CreateBatches();
@@ -298,52 +305,24 @@ internal sealed class ForestCover
 
         Tree AddTree(Vector2I cell, uint seed, bool clustered, Vector2 corner)
         {
-            // Shorten each pine consistently across trunk, crown and shadow.
-            float baseHeight = 0.96f + (seed & 255) / 255f * 0.48f;
-            float heightScale = PineHeightScale * Mathf.Lerp(0.9f, 0.8f, (seed & 255u) / 255f);
-            float height = baseHeight * heightScale;
-            float width = (0.72f + ((seed >> 8) & 255) / 255f * 0.51f) * PineWidthScale;
-            if (clustered) width *= .88f;
             Vector2 low = (Vector2)cell * cellSize;
             // Jitter only the tree visuals, not the forest cell or its gameplay effects.
             // Stable per-cell hashing keeps trees in the same place after save/reload.
-            uint jitter = unchecked(seed * 0x7FEB352Du + 0xA511E9B3u);
-            jitter ^= jitter >> 16;
-            jitter = unchecked(jitter * 0x846CA68Bu);
-            jitter ^= jitter >> 15;
+            uint jitter = TreeAppearance.JitterSeed(seed);
             Vector2 offset = new((jitter & 0xFFFFu) / 65535f * 2f - 1f,
                 (jitter >> 16) / 65535f * 2f - 1f);
             Vector2 center = low + Vector2.One * (cellSize * 0.5f) + (clustered ? corner + offset * .025f : offset * .15f) * cellSize;
             // Vary the silhouette independently of the position hash; the larger visual
             // crown radius never changes the authoritative painted forest footprint.
-            uint shape = unchecked(jitter * 0x9E3779B9u + 0x85EBCA6Bu);
-            shape ^= shape >> 16;
+            uint shape = TreeAppearance.ShapeSeed(jitter);
             float yaw = (shape & 255u) / 255f * Mathf.Tau;
-            float narrow = 0.84f + ((shape >> 8) & 255u) / 255f * 0.16f;
-            float crownHeight = (0.6f + baseHeight * 0.65f) * heightScale *
-                (0.94f + ((shape >> 16) & 255u) / 255f * 0.12f);
-            // Small cool/warm shifts on the shared pine material, stable per tree.
-            Color crownTint = new Color(0.87f, 0.97f, 1f).Lerp(new Color(1f, 0.96f, 0.84f),
-                (shape >> 24) / 255f);
-            var crownBasis = new Basis(Vector3.Up, yaw) *
-                Basis.Identity.Scaled(new Vector3(width, crownHeight, width * narrow));
-            float radius = CrownRadius * width;
-            float ground = Ground(center);
             int variant = Variant(cell, seed);
-            if (variant == 0)
-            {
-                // A very small independent brightness shift for living, non-snowy pines.
-                uint colourSeed = unchecked(shape * 0x27D4EB2Du + 0x165667B1u);
-                colourSeed ^= colourSeed >> 15;
-                float brightness = Mathf.Lerp(.96f, 1.04f, (colourSeed & 0xffffu) / 65535f);
-                crownTint = new Color(crownTint.R * brightness, crownTint.G * brightness, crownTint.B * brightness, 1f);
-            }
-            if (variant >= SceneryCatalog.LegacyTreeCount)
-            {
-                var definition = SceneryCatalog.CustomTree(variant);
-                radius = definition.CrownRadius * width;
-                if (definition.SeasonalFoliage) crownTint = oakFoliage.Sample(seed);
-            }
+            var definition = SceneryCatalog.Tree(variant);
+            var dimensions = SceneryCatalog.Appearance(variant).Sample(seed, shape, clustered);
+            var crownBasis = new Basis(Vector3.Up, yaw) * Basis.Identity.Scaled(dimensions.CrownScale);
+            Color crownTint = definition.Palette.Sample(seed, shape, seasonalFoliage);
+            float radius = dimensions.Radius;
+            float ground = Ground(center);
             var slot = AllocateSlot(Key(cell, variant), center, ground);
             slots.Add(slot);
             int local = slot.Index;
@@ -357,11 +336,11 @@ internal sealed class ForestCover
             float leanAngle = Mathf.DegToRad(maxLean * (leanSeed >> 16) / 65535f);
             var lean = new Basis(new Vector3(Mathf.Cos(leanHeading), 0f, Mathf.Sin(leanHeading)), leanAngle);
             var pivot = new Vector3(center.X, ground, center.Y);
-            trunks.SetInstanceTransform(local, Rotate(new Transform3D(Basis.Identity.Scaled(new Vector3(width, height, width)),
-                pivot + Vector3.Up * (height * 0.5f)), pivot, lean));
+            trunks.SetInstanceTransform(local, Rotate(new Transform3D(Basis.Identity.Scaled(dimensions.TrunkScale),
+                pivot + Vector3.Up * dimensions.TrunkY), pivot, lean));
             crowns.SetInstanceTransform(local, Rotate(new Transform3D(crownBasis,
-                pivot + Vector3.Up * (height + 0.25f * heightScale)), pivot, lean));
-            Vector2 cast = GroundShadowMeshes.SceneryOffset(height + 0.35f * heightScale);
+                pivot + Vector3.Up * dimensions.CrownY), pivot, lean));
+            Vector2 cast = GroundShadowMeshes.SceneryOffset(dimensions.ShadowHeight);
             Vector2 along = cast.Normalized();
             var shadowBasis = new Basis(new Vector3(along.X, 0f, along.Y) * (cast.Length() + radius * 0.55f),
                 Vector3.Up, new Vector3(-along.Y, 0f, along.X) * radius);
@@ -573,15 +552,29 @@ internal sealed class ForestCover
         bool snow = ((h >> 15) & 0x7fffu) / 32768f < snowFraction;
         int style = (int)(h >> 31);
         if (dead) return (snow ? 5 : 1) + style;
-        int custom = SceneryCatalog.CustomVariant(family);
-        return custom >= 0 ? custom : snow ? 3 + style : 0;
+        int variant = SceneryCatalog.Variant(family);
+        if (variant < SceneryCatalog.LegacyTreeCount) return snow ? 3 + style : 0;
+        int snowyVariant = snow ? SceneryCatalog.Variant(SceneryCatalog.Appearance(variant).SnowVariant) : -1;
+        return snowyVariant >= 0 ? snowyVariant : variant;
+    }
+
+    internal static Mesh VariantTrunk(int variant, int lod)
+    {
+        var provider = SceneryCatalog.Appearance(variant).TrunkProvider;
+        if (provider == null) return lod == 0 ? TrunkMesh : null;
+        if (!TrunkResolved[variant, lod])
+        {
+            TrunkMeshes[variant, lod] = provider(lod) ?? (lod == 0 ? TrunkMesh : null);
+            TrunkResolved[variant, lod] = true;
+        }
+        return TrunkMeshes[variant, lod];
     }
 
     internal static Mesh VariantMesh(int variant, int lod)
     {
         if (VariantMeshes[variant, lod] != null) return VariantMeshes[variant, lod];
         if (variant >= SceneryCatalog.LegacyTreeCount)
-            return VariantMeshes[variant, lod] = SceneryCatalog.CustomTree(variant).MeshProvider(lod);
+            return VariantMeshes[variant, lod] = SceneryCatalog.Tree(variant).MeshProvider(lod);
         var material = VariantMaterials[variant];
         if (material == null)
         {
@@ -642,9 +635,10 @@ internal sealed class ForestCover
 
     private void CreateBatches()
     {
+        lowerTierTrunkBatches = 0;
         foreach (var batch in batches.Values)
         {
-            batch.Trunks = CreateBatch(parent, TrunkMesh);
+            batch.Trunks = CreateBatch(parent, VariantTrunk(batch.Variant, 0));
             batch.Crowns = CreateBatch(parent, VariantMesh(batch.Variant, 0), customData: true);
             batch.Shadows = CreateBatch(parent, shadowMesh);
             batch.Trunks.Multimesh.InstanceCount = batch.Crowns.Multimesh.InstanceCount =
@@ -658,7 +652,8 @@ internal sealed class ForestCover
         var batch = batches[key];
         // A four-unit envelope covers the tallest pine rotating around its foot,
         // shader sway, and the full ground-shadow silhouette.
-        var bounds = new Aabb(new Vector3(center.X - 4f, ground - 4f, center.Y - 4f), Vector3.One * 8f);
+        float radius = SceneryCatalog.Appearance(batch.Variant).BoundsRadius;
+        var bounds = new Aabb(new Vector3(center.X - radius, ground - radius, center.Y - radius), Vector3.One * (2f * radius));
         int index = batch.NextSlot++;
         batch.Bounds = index == 0 ? bounds : batch.Bounds.Merge(bounds);
         return new TreeSlot(batch, index);

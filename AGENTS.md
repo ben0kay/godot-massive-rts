@@ -29,3 +29,7 @@ Before adding or materially changing any ground unit or aircraft, read the [Unit
 ## Shared visual effects
 
 Before adding or materially changing effects for a unit, projectile or building, read [VFX Authoring](VISUALS/VFX_AUTHORING.md) in full. Reuse existing typed style resources and shared providers for color, size, intensity, duration and other supported variants; do not duplicate shaders, pools or renderers for a cosmetic change. Check actual emitter support, preserve gameplay radii and timing, use shared budgets/LOD, and report any missing authoring hookup rather than assuming a planned API exists.
+
+## Scenery creation
+
+Before adding or materially changing scenery, read the [Scenery Authoring Standard](WORLD/SCENERY/SCENERY_AUTHORING.md) in full and inspect the closest live provider.

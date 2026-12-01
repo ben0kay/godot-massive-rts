@@ -1226,3 +1226,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UNIT-PALETTE1: Shifted Twin Rocket Launcher and Prism Lance upper hulls and selected weapon armor to existing gunmetal masks while retaining faction accents, geometry and animation tags. Source reviewed; owner visual validation pending.
 - 2026-11-30 — Fixed the shared unit Battle Rating recommendation row: non-wrapping caption, compact multiplier and full-width estimate in both entity authoring interfaces. Visual validation pending.
 - 2026-11-30 — Fixed runtime Entity Editor unit field sizing, damage resistance icon/label rows, and vector controls; applied shared sci-fi theme, inspector frames, section headers and action/selection buttons. Preserved existing draft bindings and native controls; owner visual validation pending.
+
+- 2026-11-30 — SCENERY-STANDARD1: Registered shared tree proportions, trunk and crown providers, seasonal palettes, climate tags and canonical editor previews. Source implemented pending owner visual validation.

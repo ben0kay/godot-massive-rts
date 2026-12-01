@@ -265,12 +265,12 @@ public partial class LevelEditor
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             autumnSwatches.AddChild(swatches[i]);
         }
-        OakFoliage Foliage() => new((float)autumnCoverage.Value / 100f, (float)autumnProgression.Value / 100f,
+        SeasonalFoliage Foliage() => new((float)autumnCoverage.Value / 100f, (float)autumnProgression.Value / 100f,
             (float)autumnVariation.Value / 100f);
         void RefreshSwatches()
         {
             var foliage = Foliage();
-            var colors = Enumerable.Range(0, swatches.Length).Select(i => foliage.Sample((uint)i)).OrderByDescending(color => color.H).ToArray();
+            var colors = Enumerable.Range(0, swatches.Length).Select(i => FoliagePalette.Oak.Sample((uint)i, 0, foliage)).OrderByDescending(color => color.H).ToArray();
             for (int i = 0; i < swatches.Length; i++) swatches[i].Color = colors[i];
         }
         RefreshSwatches();

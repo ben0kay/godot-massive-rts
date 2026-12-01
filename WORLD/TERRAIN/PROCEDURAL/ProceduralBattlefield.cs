@@ -49,7 +49,7 @@ internal static class ProceduralBattlefield
         float phase = (float)random.NextDouble() * Mathf.Tau;
         bool snowy = CommandSandbox.IsSnowy(settings.BaseTerrain);
         string family = snowy ? SceneryCatalog.Pine : settings.ForestFamily;
-        var autumn = new OakFoliage(settings.AutumnCoverage, settings.AutumnProgression, settings.AutumnVariation);
+        var autumn = new SeasonalFoliage(settings.AutumnCoverage, settings.AutumnProgression, settings.AutumnVariation);
         var paint = new WorldPaintData
         {
             ResourceLocalToScene = true, DefaultForestFamily = family, DeadTreeFraction = settings.DeadTrees,
@@ -275,11 +275,11 @@ internal static class ProceduralBattlefield
                 int variant = ForestCover.ResolveVariant(family, false, treeSeed,
                     Mathf.Clamp(settings.DeadTrees, 0f, 1f),
                     snowy ? (settings.SnowTrees < 0f ? 1f : Mathf.Clamp(settings.SnowTrees, 0f, 1f)) : 0f);
-                if (variant >= SceneryCatalog.LegacyTreeCount && SceneryCatalog.CustomTree(variant).SeasonalFoliage)
-                    color = autumn.Sample(treeSeed).Darkened(denseForest.Contains(cell) ? .19f : .08f);
-                else if (variant is 1 or 2) color = new Color("#705541");
-                else if (variant is 5 or 6) color = new Color("#a5a69c");
-                else if (snowy && variant == 0) color = new Color("#28543d");
+                var definition = SceneryCatalog.Tree(variant);
+                if (definition.Tree?.Palette is { WoodlandTint: false } palette)
+                    color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn).Darkened(denseForest.Contains(cell) ? .19f : .08f);
+                else if (definition.PreviewColor is { } previewColor) color = previewColor;
+                else if (snowy && !definition.Snow) color = new Color("#28543d");
             }
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");

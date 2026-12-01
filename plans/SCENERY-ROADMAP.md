@@ -35,7 +35,7 @@ Historical plans may not match current source. Follow existing ownership convent
 
 # 01 — SCENERY-STANDARD1: Shared scenery authoring architecture
 
-**Status:** Planned  
+**Status:** Source implemented — awaiting owner validation.
 **Dependency:** Existing scenery catalogue, batching and LOD systems.
 
 ## 3. Objective

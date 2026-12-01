@@ -5,20 +5,8 @@ handlers and production mesh providers. Level Editor lists paintable forest
 definitions by their brush label. The Entity Editor lists definitions by
 category when a preview provider is available.
 
-## Add a forest species
-
-1. Supply a shared crown mesh provider with full, simplified, distant and
-   overhead variants at indices 0–3. Keep the origin and footprint consistent
-   across tiers. The existing forest renderer provides the trunk, terrain
-   anchoring, shadows, sway, fading and destruction.
-2. Register a unique ID, name, placement of `ForestCell`, brush label and
-   provider in `SceneryCatalog`. Set the crown radius in mesh-local units to
-   match its horizontal coverage. For the shared tree shader, retain instance
-   alpha for canopy opacity and custom data for sway. The optional seasonal
-   foliage flag enables oak-palette instance tint.
-3. Use the stable ID as the procedural map's default family when the generator
-   should select that species. The palette, dense species picker and Entity
-   Editor discover compatible registrations automatically.
+See the [Scenery Authoring Standard](SCENERY_AUTHORING.md) for registration, shared
+tree geometry and palettes, previews and save compatibility.
 
 Pine and dead-tree registrations reuse the previous variant builders. Rocks and
 undergrowth use their category's existing geometry providers and painting

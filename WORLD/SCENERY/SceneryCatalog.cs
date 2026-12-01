@@ -9,9 +9,29 @@ namespace MassiveRts;
 internal enum SceneryCategory { Trees, Rocks, Undergrowth, RuinsAndRubble, Other }
 internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell }
 
+[Flags]
+internal enum ClimateTags { Unrestricted = 0, Temperate = 1, Boreal = 2, Snowy = 4, Arctic = 8, Tropical = 16, Arid = 32, Exotic = 64 }
+internal enum TreeRole { Living, Dead, SnowAppearance }
+internal enum SceneryGameplay { Decorative, AffectsBattlefield }
+
 internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory Category,
     SceneryPlacement Placement, string Description, string Brush = null, int LegacyTreeVariant = -1,
-    Func<int, Mesh> MeshProvider = null, bool SeasonalFoliage = false, bool Snow = false, float CrownRadius = .56f, int UndergrowthPreset = -1);
+    Func<int, Mesh> MeshProvider = null, TreeAppearance Tree = null, int UndergrowthPreset = -1,
+    ClimateTags Climates = ClimateTags.Unrestricted, TreeRole Role = TreeRole.Living,
+    string UnsnowedId = null, Color? PreviewColor = null)
+{
+    internal SceneryGameplay Gameplay => Placement == SceneryPlacement.UndergrowthCell
+        ? SceneryGameplay.Decorative : SceneryGameplay.AffectsBattlefield;
+    internal int LodCount => Placement switch
+    {
+        SceneryPlacement.ForestCell => 4,
+        SceneryPlacement.RockCell => 3,
+        _ => 1
+    };
+    internal bool Snow => Role == TreeRole.SnowAppearance;
+    internal FoliagePalette Palette => Tree?.Palette ?? FoliagePalette.LegacyCrown;
+    internal bool SeasonalFoliage => Palette.Season is { Length: > 0 };
+}
 
 internal static class SceneryCatalog
 {
@@ -20,15 +40,15 @@ internal static class SceneryCatalog
 
     internal static IReadOnlyList<SceneryDefinition> All { get; } = new SceneryDefinition[]
     {
-        new(Pine, "Pine", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Tiered evergreen canopy.", "Pine Forest", 0),
-        new(Dead, "Dead Tree", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Bare woodland silhouette.", "Dead Forest", 1),
-        new("dead-tree-alt", "Dead Tree II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate bare branches.", LegacyTreeVariant: 2),
-        new("snowy-pine", "Snowy Pine", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Snow-capped evergreen.", LegacyTreeVariant: 3, Snow: true),
-        new("snowy-pine-alt", "Snowy Pine II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate snowy canopy.", LegacyTreeVariant: 4, Snow: true),
-        new("snowy-dead-tree", "Snowy Dead Tree", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Bare branches with snow.", LegacyTreeVariant: 5, Snow: true),
-        new("snowy-dead-tree-alt", "Snowy Dead Tree II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate bare branches with snow.", LegacyTreeVariant: 6, Snow: true),
+        new(Pine, "Pine", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Tiered evergreen canopy.", "Pine Forest", 0, Tree: new(Palette: FoliagePalette.Pine, SnowVariant: "snowy-pine"), Climates: ClimateTags.Temperate | ClimateTags.Boreal | ClimateTags.Snowy),
+        new(Dead, "Dead Tree", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Bare woodland silhouette.", "Dead Forest", 1, Tree: new(SnowVariant: "snowy-dead-tree"), Role: TreeRole.Dead, PreviewColor: new Color("#705541")),
+        new("dead-tree-alt", "Dead Tree II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate bare branches.", LegacyTreeVariant: 2, Tree: new(SnowVariant: "snowy-dead-tree-alt"), Role: TreeRole.Dead, PreviewColor: new Color("#705541")),
+        new("snowy-pine", "Snowy Pine", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Snow-capped evergreen.", LegacyTreeVariant: 3, Role: TreeRole.SnowAppearance, UnsnowedId: Pine, Climates: ClimateTags.Snowy | ClimateTags.Arctic),
+        new("snowy-pine-alt", "Snowy Pine II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate snowy canopy.", LegacyTreeVariant: 4, Role: TreeRole.SnowAppearance, UnsnowedId: Pine, Climates: ClimateTags.Snowy | ClimateTags.Arctic),
+        new("snowy-dead-tree", "Snowy Dead Tree", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Bare branches with snow.", LegacyTreeVariant: 5, Role: TreeRole.SnowAppearance, UnsnowedId: Dead, Climates: ClimateTags.Snowy | ClimateTags.Arctic, PreviewColor: new Color("#a5a69c")),
+        new("snowy-dead-tree-alt", "Snowy Dead Tree II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate bare branches with snow.", LegacyTreeVariant: 6, Role: TreeRole.SnowAppearance, UnsnowedId: "dead-tree-alt", Climates: ClimateTags.Snowy | ClimateTags.Arctic, PreviewColor: new Color("#a5a69c")),
         new(Oak, "Oak", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Rounded deciduous canopy with seeded autumn foliage.",
-            "Oak Forest", MeshProvider: OakTreeMesh.Build, SeasonalFoliage: true, CrownRadius: 1.09f),
+            "Oak Forest", MeshProvider: OakTreeMesh.Build, Tree: new(CrownRadius: 1.09f, Palette: FoliagePalette.Oak), Climates: ClimateTags.Temperate),
         new("rock-outcrop", "Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell, "Faceted boulders and smaller stones.", "Rocks", MeshProvider: RockPreview),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
@@ -38,14 +58,15 @@ internal static class SceneryCatalog
     internal static readonly SceneryDefinition[] ForestBrushes = All.Where(item =>
         item.Placement == SceneryPlacement.ForestCell && item.Brush != null).ToArray();
 
-    private static readonly SceneryDefinition[] CustomTrees = All.Where(item =>
-        item.Placement == SceneryPlacement.ForestCell && item.MeshProvider != null).ToArray();
-    private static readonly Dictionary<string, int> CustomVariants = CustomTrees
-        .Select((item, index) => (item.Id, Variant: index + LegacyTreeCount)).ToDictionary(item => item.Id, item => item.Variant);
+    private static readonly SceneryDefinition[] TreeVariants = All.Where(item => item.Placement == SceneryPlacement.ForestCell)
+        .OrderBy(item => item.LegacyTreeVariant < 0 ? int.MaxValue : item.LegacyTreeVariant).ToArray();
+    private static readonly Dictionary<string, int> VariantIds = TreeVariants.Select((item, index) => (item.Id, index))
+        .ToDictionary(item => item.Id, item => item.index);
 
-    internal static int CustomVariant(string id) => id != null && CustomVariants.TryGetValue(id, out int variant) ? variant : -1;
-    internal static SceneryDefinition CustomTree(int variant) => CustomTrees[variant - LegacyTreeCount];
-    internal static int TreeVariantCount => LegacyTreeCount + CustomTrees.Length;
+    internal static int Variant(string id) => id != null && VariantIds.TryGetValue(id, out int variant) ? variant : -1;
+    internal static SceneryDefinition Tree(int variant) => TreeVariants[variant];
+    internal static TreeAppearance Appearance(int variant) => Tree(variant).Tree ?? TreeAppearance.Woodland;
+    internal static int TreeVariantCount => TreeVariants.Length;
 
     private static Mesh RockPreview(int lod)
     {
