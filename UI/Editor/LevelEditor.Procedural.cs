@@ -360,6 +360,12 @@ public partial class LevelEditor
         var rockFringe = Percentage(rockOptions, "Outcrop fringe", "",
             "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
         var decorativeOptions = Section(sceneryForm, "Decorative Scenery", expanded: false);
+        var habitatEnabled = new CheckBox { Text = "Habitat-aware placement", ButtonPressed = false,
+            TooltipText = "Favour natural habitats for decorative props. Off preserves the original scatter." };
+        decorativeOptions.AddChild(habitatEnabled);
+        var habitatInfluence = Percentage(decorativeOptions, "Habitat influence", "",
+            "Zero preserves the original scatter. Higher values favour each asset's preferred habitat.", initial: 80);
+        habitatInfluence.Editable = false;
         var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
         var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
         var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
@@ -424,7 +430,7 @@ public partial class LevelEditor
         var previewTitle = Heading(previewPanel, "TACTICAL MAP  /  PREVIEW", 15);
         previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var habitatView = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            TooltipText = "Diagnostic only: scenery placement is unchanged. Select Preview to refresh." };
+            TooltipText = "Diagnostic view only. Changing the view does not change placement. Select Preview to refresh." };
         habitatView.AddItem("Normal map", (int)HabitatPreview.None);
         habitatView.AddItem("Habitat overview", (int)HabitatPreview.Overview);
         habitatView.AddItem("Terrain slope", (int)HabitatPreview.Slope);
@@ -500,7 +506,7 @@ public partial class LevelEditor
             }
             if (mode != HabitatPreview.None)
             {
-                var note = Heading(habitatLegend, "Diagnostic only. Habitats overlap; water, cliffs, rocks and protected areas keep map colours.", 12);
+                var note = Heading(habitatLegend, "Diagnostic view. Habitats overlap; water, cliffs, rocks and protected areas keep map colours.", 12);
                 note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
         }
@@ -581,6 +587,12 @@ public partial class LevelEditor
             layer.Coverage.ValueChanged += _ => Invalidate();
             layer.Clustering.ValueChanged += _ => Invalidate();
         }
+        habitatEnabled.Toggled += enabled =>
+        {
+            habitatInfluence.Editable = enabled;
+            Invalidate();
+        };
+        habitatInfluence.ValueChanged += _ => Invalidate();
         habitatView.ItemSelected += _ => Invalidate();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
@@ -630,7 +642,8 @@ public partial class LevelEditor
                     ScatterSettings(vegetation.Coverage, vegetation.Clustering, vegetation.Asset),
                     ScatterSettings(shrubs.Coverage, shrubs.Clustering, shrubs.Asset),
                     ScatterSettings(stones.Coverage, stones.Clustering, stones.Asset),
-                    (HabitatPreview)habitatView.GetSelectedId());
+                    (HabitatPreview)habitatView.GetSelectedId(),
+                    habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -649,6 +662,8 @@ public partial class LevelEditor
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";
+                if (settings.HabitatInfluence > 0f)
+                    message.Text += $"\nHabitat influence {settings.HabitatInfluence:P0} · decorative layers";
                 AppendScatter(vegetation.Name, settings.Decoration, result.GroundVegetation);
                 AppendScatter(shrubs.Name, settings.Shrubs, result.Shrubs);
                 AppendScatter(stones.Name, settings.SmallStones, result.SmallStones);

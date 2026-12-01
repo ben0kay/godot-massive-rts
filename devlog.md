@@ -1248,3 +1248,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-HABITAT1A: Added generation-only overlapping habitat analysis, catalogue preference metadata and diagnostic habitat/slope/elevation previews. Normal generation and decorative placement remain unchanged; owner build and preview validation pending.
 
 - 2026-11-30 — SCENERY-VISUALS1. Added a shared opaque lit decorative surface with tree-style directional/ambient/moonlight response, flat face normals, folded grass and fern geometry, and irregular shrub/stone hulls. Existing batching, LOD, habitat and saved placements retained; no snow variants. Source reviewed; awaiting owner visual and performance validation.
+
+- 2026-11-30 — SCENERY-HABITAT1B: Added opt-in habitat-weighted decorative asset selection and placement priority, hard tag constraints and influence control. Legacy scatter path, saved stamps, clearance and caps preserved; owner build and visual validation pending.
