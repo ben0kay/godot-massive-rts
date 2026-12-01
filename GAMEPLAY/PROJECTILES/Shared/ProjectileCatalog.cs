@@ -101,7 +101,8 @@ public sealed class ProjectileCatalog
             definition.CreatesImpactFire ? VisualValue(definition.ImpactFireDuration, 5f, .25f, 30f) : 0f,
             VisualValue(definition.ImpactFireScale, .8f, .15f, 4f),
             VisualValue(definition.ImpactCraterRadius, 2f, .25f, 8f),
-            definition.CreatesImpactCrater ? VisualValue(definition.ImpactCraterDuration, 25f, 1f, 120f) : 0f, definition.ShowExplosionVisuals));
+            definition.CreatesImpactCrater ? VisualValue(definition.ImpactCraterDuration, 25f, 1f, 120f) : 0f, definition.ShowExplosionVisuals,
+            definition.ImpactShockwave?.Compile()));
         return index;
     }
 }

@@ -1206,3 +1206,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-11-30 — BUILDING-MODULAR1: migrated Prefab Shelter, Broadside Artillery, Railgun, Shield Generator and both AA towers to definition-owned visual providers and the shared batched renderer. Fortress Defense tower purchases now read catalog order and prices. Godot gameplay and visual validation pending.
 - 2026-11-30 — WALL-VIS1: Refined painted faction defense wall armor with tower gunmetal, recessed panel bevels, localized faction paint and shared satin lighting; existing wall geometry, lamps, batching and gameplay unchanged. Source reviewed; Godot visual validation pending.
+
+- 2026-11-30 — VFX-MODULAR1. Added compiled cosmetic shockwave styles, migrated Broadside projectile impacts to the shared ring configuration, and added isolated Entity Editor previews and authoring guidance.

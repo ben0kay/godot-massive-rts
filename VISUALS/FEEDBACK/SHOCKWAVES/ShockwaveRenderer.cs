@@ -9,8 +9,8 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
     private const int Capacity = 256;
     private const int ChipsPerHit = 6;
     private const int Segments = 64;
-    private const float Duration = 0.35f;
-    private readonly record struct Ring(Vector3 Origin, float Radius, float Age, Vector3? BurstOrigin, byte? Faction, bool StructureChips, bool Rally);
+    private const float BurstDuration = ShockwaveVisual.LegacyDuration;
+    private readonly record struct Ring(Vector3 Origin, float Radius, float Age, Vector3? BurstOrigin, byte? Faction, bool StructureChips, bool Rally, ShockwaveVisual Visual);
     private readonly Ring[] rings = new Ring[Capacity];
     private MultiMesh bursts, chips, rallyMarkers;
     private MeleeEffects meleeEffects;
@@ -98,9 +98,13 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
     }
 
     public void Emit(Vector3 origin, float radius, Vector3? burstOrigin = null, byte? faction = null, bool structureChips = false, bool rally = false)
+        => EmitImpact(origin, radius, ShockwaveVisual.Legacy, burstOrigin, faction, structureChips, rally);
+
+    internal void EmitImpact(Vector3 origin, float radius, ShockwaveVisual visual,
+        Vector3? burstOrigin = null, byte? faction = null, bool structureChips = false, bool rally = false)
     {
         if (count == Capacity || (radius <= 0f && !structureChips)) return;
-        rings[count++] = new Ring(origin + Vector3.Up * 0.035f, radius, 0f, burstOrigin, faction, structureChips, rally);
+        rings[count++] = new Ring(origin + Vector3.Up * 0.035f, radius, 0f, burstOrigin, faction, structureChips, rally, visual);
         dirty = true;
     }
 
@@ -284,7 +288,9 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         for (int i = count - 1; i >= 0; i--)
         {
             float age = rings[i].Age + dt;
-            if (age >= Duration) rings[i] = rings[--count];
+            var ring = rings[i];
+            float duration = ring.BurstOrigin.HasValue ? Mathf.Max(ring.Visual.Duration, BurstDuration) : ring.Visual.Duration;
+            if (age >= duration) rings[i] = rings[--count];
             else rings[i] = rings[i] with { Age = age };
         }
     }
@@ -299,17 +305,20 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         for (int i = 0; i < count; i++)
         {
             Ring ring = rings[i];
-            float progress = ring.Age / Duration;
+
             Color faction = ring.Faction is byte id ? Factions.Color(id) : Colors.White;
-            if (ring.Radius > 0f)
+            if (ring.Radius > 0f && ring.Age < ring.Visual.Duration && ring.Visual.Opacity > 0f)
             {
-                float radius = ring.Radius * Mathf.Lerp(0.08f, 1f, progress);
+                float ringProgress = ring.Age / ring.Visual.Duration;
+                float radius = ring.Radius * Mathf.Lerp(ring.Visual.InitialRadiusScale, ring.Visual.FinalRadiusScale, ringProgress);
                 Multimesh.SetInstanceTransform(ringCount, new Transform3D(Basis.Identity.Scaled(new Vector3(radius, 1f, radius)), ring.Origin));
-                Color ringColor = ring.Rally ? faction.Lightened(0.25f) : Colors.White.Lerp(faction, 0.22f);
-                ringColor.A = 1f - progress * progress;
+                Color ringColor = ring.Rally ? faction.Lightened(0.25f) :
+                    ring.Visual.Tint.Lerp(faction, ring.Faction.HasValue ? ring.Visual.FactionBlend : 0f);
+                ringColor.A = ring.Visual.Opacity * (1f - ringProgress * ringProgress);
                 Multimesh.SetInstanceColor(ringCount++, ringColor);
             }
-            if (ring.BurstOrigin is not Vector3 impact) continue;
+            if (ring.BurstOrigin is not Vector3 impact || ring.Age >= BurstDuration) continue;
+            float progress = ring.Age / BurstDuration;
             if (ring.StructureChips)
                 for (int chip = 0; chip < ChipsPerHit; chip++)
                 {

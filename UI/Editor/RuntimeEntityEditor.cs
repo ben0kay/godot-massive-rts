@@ -573,7 +573,7 @@ public partial class RuntimeEntityEditor : Control
             yaw -= motion.Relative.X * 0.012f;
             pitch = Mathf.Clamp(pitch - motion.Relative.Y * 0.012f, -1.45f, 1.45f);
         }
-        else if ((showScenery || showDefenses) && input is InputEventMouseMotion pan && (pan.ButtonMask & MouseButtonMask.Middle) != 0)
+        else if ((showScenery || showDefenses || showEffects) && input is InputEventMouseMotion pan && (pan.ButtonMask & MouseButtonMask.Middle) != 0)
         {
             float scale = previewCamera.Size / Mathf.Max(1f, previewCamera.GetViewport().GetVisibleRect().Size.Y);
             sceneryPan += (-previewCamera.GlobalBasis.X * pan.Relative.X + previewCamera.GlobalBasis.Y * pan.Relative.Y) * scale;
@@ -588,7 +588,7 @@ public partial class RuntimeEntityEditor : Control
 
     private void FramePreview()
     {
-        bool catalogPreview = showScenery || showDefenses;
+        bool catalogPreview = showScenery || showDefenses || showEffects;
         if (model.Mesh == null && !catalogPreview) return;
         float extent = catalogPreview ? sceneryExtent : Mathf.Max(.1f, model.Mesh.GetAabb().Size.Length());
         if (!catalogPreview && model.Mesh == selectedMesh)
@@ -611,7 +611,7 @@ public partial class RuntimeEntityEditor : Control
 
     private void OpenTest()
     {
-        if (showScenery || showDefenses || current == null) return;
+        if (showScenery || showDefenses || showEffects || current == null) return;
         BenchmarkArena next = null;
         try
         {
@@ -656,14 +656,14 @@ public partial class RuntimeEntityEditor : Control
 
     private void UpdateStatus()
     {
-        if (showScenery || showDefenses || current == null) return;
+        if (showScenery || showDefenses || showEffects || current == null) return;
         saveButton.Disabled = !current.Changed;
         status.Text = current.Changed ? $"Unsaved changes · {current.Path}" : current.Path;
     }
 
     private void SaveCurrent()
     {
-        if (showScenery || showDefenses || current == null || !current.Changed) return;
+        if (showScenery || showDefenses || showEffects || current == null || !current.Changed) return;
         var draft = current;
         try
         {

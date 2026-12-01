@@ -377,7 +377,7 @@ public sealed class ProjectileSystem
                     ground.Y = units.Grounding?.Field?.At(next.X, next.Z) ?? 0f;
                     var visual = catalog.ImpactVisuals(Type[i]);
                     if (visual.ShowExplosion)
-                        rings?.Emit(ground, flight.ExplosionRadius, next, sourceFaction[i],
+                        rings?.EmitImpact(ground, flight.ExplosionRadius, visual.Ring, next, sourceFaction[i],
                             structureChips: structure.Health < before);
                     rings?.EmitProjectileGroundImpact(ground, flight.ExplosionRadius, units.Grounding?.Field, visual);
                 }
@@ -524,7 +524,7 @@ public sealed class ProjectileSystem
         Vector3 burstOrigin = impact;
         impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
         var visual = catalog.ImpactVisuals(Type[index]);
-        if (visual.ShowExplosion) rings?.Emit(impact, flight.ExplosionRadius, burstOrigin, sourceFaction[index]);
+        if (visual.ShowExplosion) rings?.EmitImpact(impact, flight.ExplosionRadius, visual.Ring, burstOrigin, sourceFaction[index]);
         rings?.EmitProjectileGroundImpact(impact, flight.ExplosionRadius, terrain, visual);
         Remove(index);
         return true;
@@ -578,8 +578,9 @@ public sealed class ProjectileSystem
             skipTierOneWreck: catalog.DomeWeight(Type[index]) != ProjectileWeight.Light,
             trajectory: Direction[index], attacker: (attackers?[index] ?? 0) - 1, extras: weaponExtras?[index] ?? default, source: firingTowers?[index], damageNumbers: DamageNumbers);
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
-        if (catalog.ImpactVisuals(Type[index]).ShowExplosion)
-            rings?.Emit(point, flight.ExplosionRadius, point, sourceFaction[index]);
+        var visual = catalog.ImpactVisuals(Type[index]);
+        if (visual.ShowExplosion)
+            rings?.EmitImpact(point, flight.ExplosionRadius, visual.Ring, point, sourceFaction[index]);
     }
 
     private float NextShotRoll()

@@ -1,7 +1,12 @@
-[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 [ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
+
+[ext_resource type="Script" path="res://VISUALS/FEEDBACK/SHOCKWAVES/ShockwaveStyle.cs" id="3"]
+
+[sub_resource type="Resource" id="ShockwaveStyle_broadside"]
+script = ExtResource("3")
 
 [resource]
 script = ExtResource("1")
@@ -16,6 +21,7 @@ ArcHeight = 12.0
 ArcHeightPerDistance = 0.32
 ExplodesOnImpact = true
 ExplosionRadius = 2.5
+ImpactShockwave = SubResource("ShockwaveStyle_broadside")
 ExplosionEdgeFraction = 0.35
 CreatesImpactFire = true
 CreatesImpactCrater = true

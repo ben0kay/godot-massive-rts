@@ -22,6 +22,7 @@ public partial class RuntimeEntityEditor
         selector.AddItem("Units");
         selector.AddItem("Scenery");
         selector.AddItem("Defenses");
+        selector.AddItem("Effects");
         SciFiUI.StyleButton(selector, SciFiButtonStyle.Compact);
         editScreen.AddChild(selector);
         editScreen.MoveChild(selector, unitChoice.GetIndex());
@@ -46,21 +47,24 @@ public partial class RuntimeEntityEditor
         {
             showScenery = index == 1;
             showDefenses = index == 2;
+            showEffects = index == 3;
+            if (!showEffects) StopEffectPreview();
             unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = index == 0;
             pickers.Visible = showScenery;
             sceneryLight.Visible = index != 0;
             defenseChoice.Visible = showDefenses;
             defenseRenderer.Visible = showDefenses;
             sceneryMesh.Visible = sceneryTrunk.Visible = false;
-            if (showScenery || showDefenses)
+            if (showScenery || showDefenses || showEffects)
             {
                 saveButton.Disabled = true;
-                status.Text = showScenery ? "Scenery preview" : "Defense preview";
+                status.Text = showEffects ? "Effect preview" : showScenery ? "Scenery preview" : "Defense preview";
                 detectionRing.Hide();
                 attackRing.Hide();
                 previewTags.Hide();
                 if (showScenery) PopulateScenery();
-                else PopulateDefenses();
+                else if (showDefenses) PopulateDefenses();
+                else BuildEffectPreview();
             }
             else
             {
@@ -74,6 +78,7 @@ public partial class RuntimeEntityEditor
 
     private void SetupSceneryViewport(SubViewport world)
     {
+        effectsWorld = world;
         sceneryMesh = new MultiMeshInstance3D();
         sceneryTrunk = new MultiMeshInstance3D();
         sceneryLight = new DirectionalLight3D { RotationDegrees = new Vector3(-55, -35, 0),
