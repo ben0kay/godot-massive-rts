@@ -139,21 +139,152 @@ Keep existing shader globals and settings ownership. No duplicate environment st
 
 # 03 — LIGHTING-MATERIALS1: Shared material authoring profiles
 
-**Status:** Planned brief. **Dependency:** CORE1.
+**Status:** Planned.  
+**Dependency:** LIGHTING-AUDIT1 and LIGHTING-CORE1 source implemented, with unit and pine baselines reviewed.  
+**Scope:** Establish the reusable finish contract and prove compatibility with the existing satin-metal unit response. Do not intentionally change the appearance of any existing asset in this milestone.
 
-Establish reusable typed material finish definitions at the existing rendering/material ownership boundary (shared presets/resources or compact typed data, choose simplest compatible approach). Proposed profiles: Satin Metal (unit reference), Matte Foliage (pine reference), Wood/Bark, Natural Stone, Terrain/Matte Ground, Wet Surface (later). Snow can be a shared material/appearance treatment later, not a new ground vegetation asset in this task.
+## 9. Preflight and implementation boundaries
 
-Define canonical albedo encoding, diffuse/ambient response, specular strength and roughness/exponent mapping, highlight tint, moonlight response and separate emission semantics. Ensure parameter names/ranges have clear meaning, no competing night brightness knobs. Keep authored hue, saturation, seasonal palette, faction accents and mesh shading separate from finish. Use compatible defaults and compile/cache shared materials once; allow meaningful finish overrides for distinct substances, not per-species night patches. Existing shaders need not become identical.
+Read the actual AUDIT1 report and CORE1 diff and inspect the shared helpers they implemented. This detailed plan was expanded against main at 08a57fae, which still had the original lighting implementations; helper names below are proposed, not existing APIs. If the prerequisites have not landed, stop and report the dependency rather than implementing a second lighting core. If the owner has not visually accepted CORE1, record that status and obtain the baseline comparison before intentional appearance migration in SCENERY1.
 
-Acceptance: unit reference retains exact satin response; documented profile API and colour input contract, material sharing and no extra per-instance work. No wholesale asset migrations before SCENERY1.
+Use the rendering ownership and material factory already present in `VISUALS/RENDERING/BattlefieldLighting.cs` and the CORE1 shader include(s). Read the unit and scenery authoring standards and current LOD/wreck providers. Do not alter the environment controller, slider defaults, shader globals, saved environment settings or gameplay darkness. Do not migrate terrain, buildings, water, VFX or author new meshes.
+
+## 10. Material finish contract
+
+Separate the following independent concerns:
+
+| Concern | Ownership |
+| --- | --- |
+| Sun/moon intensity, direction, tint, ambient fill, time of day | Existing environment controller and globals |
+| Surface light response | Shared named finish profile and CORE1 math |
+| Natural/faction/seasonal colour and baked facet shading | Existing asset authoring, palette and instance data |
+| Snow, alpha, sway, animation, cracks, masks, destruction | Existing surface-specific shader/provider |
+| True emission (weapons, engines, emissive armor accents) | Existing explicit emissive layer; not ambient compensation |
+
+Introduce one compact typed representation for finish selection (e.g. SurfaceFinish and immutable SurfaceLightingProfile, names illustrative). Keep it in rendering ownership. Use the simplest practical representation: shared shader presets/constants plus a typed C# binding helper, or a single typed preset catalogue if runtime tuning is necessary. Do not maintain independently tuned copies of the same coefficients in shader and C#. Do not create per-asset resources or a new universal material editor unless there is a demonstrated need.
+
+A finish specifies diffuse response, ambient response, specular strength, specular exponent (or documented roughness mapping), highlight tint and mix, and moonlight response mode/strength. Retain compatibility parameters for any legacy diffuse RGB multiplier until migrated. Use finite nonnegative gains and bounded blend factors; explain the units and ranges, and do not imply that the custom exponent is Godot's physically based roughness. Use one shared lighting implementation, with cheap matte paths that do not evaluate unused specular work. Where the audit identifies baked/hybrid surfaces, support their existing route without pretending it is identical to the directional model.
+
+### A. Required named finishes
+
+| Finish | Required behavior and initial reference |
+| --- | --- |
+| Satin Metal | Exact current unit response: diffuse 0.50/PI, ambient coefficient 0.58 for ordinary lit branch, specular 0.36/PI, exponent 18, tint mix 0.40 toward (0.78,0.88,1.0), original facing gate, and original moonlight function. Preserve actual CORE1-equivalent values if expressed differently. |
+| Matte Foliage | Low/no specular, natural colour and facet shading, reference current pine nighttime appearance. Prepare a shared natural-material response, not one preset per species. |
+| Wood/Bark | Matte wood response, usable for dark trunks, pale birch bark and fallen logs; colour differences remain in albedo. |
+| Natural Stone | Rough matte response, suitable for both small stones and large rocky outcrops. |
+| Legacy compatibility | Explicit equivalent response for existing callers not yet migrated, including pine's historical RGB gain and existing additive moonlight behavior where required. Not the preferred profile for new assets. |
+
+Terrain/Matte Ground and Wet Surface are future profiles or clearly documented extension points; do not ship unused speculative shaders. Snow remains an appearance treatment with its own authored albedo and existing snow masks; do not create snowy grass/fern variants.
+
+Do not treat example natural-material values as final calibrated values: use the AUDIT1 findings and pine reference to choose starting values, record them once in the shared finish source, and mark them provisional until SCENERY1 owner validation. Preserve the current legacy natural-material bindings until that milestone. No changes to global MoonlightTint behavior for units.
+
+### B. Moonlight and material response
+
+The original moonlight contribution mixes surface colour with a fixed blue RGB value; that can raise dark surfaces independently of their reflectance. If AUDIT1 confirms the issue, provide a shared albedo-aware natural-material option in the CORE1 helper architecture (e.g. multiply albedo by a normalized cool tint and facing term, rather than adding a fixed blue base). Keep the existing legacy calculation for Satin Metal verbatim. This is a finish-family response, not a night multiplier for every tree. A black non-emissive natural surface should not acquire visible blue emission solely from the tint function. Avoid double tinting or applying the baked nighttime exposure on top of lit ambient/direct light without evidence.
+
+If the audit has not settled this issue, keep the new response behind the explicit natural finish binding and document the unverified hypothesis. Never change a shared helper globally to fix a scenery-only issue.
+
+### C. Canonical colour handling
+
+Record the exact authoring/packing/shader colour contract established by AUDIT1, including renderer differences. In particular distinguish source_color uniforms, mesh colour, MultiMesh instance RGB, linear or encoded values, and non-colour channels. Apply any verified conversion at a single well-defined boundary; do not convert the already-multiplied COLOR blindly or double-convert uniform colour. Preserve alpha and custom data. A palette colour swatch remains a human-facing authored colour, not a reason to change saved palette values.
+
+If the renderer behavior remains unverified, retain legacy colour handling for existing assets, identify the remaining owner diagnostic, and defer the correction in SCENERY1. Do not reinterpret unit faction channels, armor mask inputs, UV, fracture payloads or instance custom data.
+
+## 11. Implementation sequence
+
+1. Define the profile schema and central defaults alongside the actual CORE1 helpers. Document exactly how a material requests a finish.
+2. Bind existing shader materials at construction time, through a narrow shared factory or helper where applicable. Reuse the existing caches and shader resources. Keep tree opacity/sway and decorative opaque shaders distinct; no mega-shader or per-instance material copies. Include guards and global declarations must compile cleanly for every include path.
+3. Establish Satin Metal as a compatibility reference using the live unit shader and ordinary ambient path. If CORE1 already exposes equivalent constants, reuse them rather than rewriting the unit shader. Preserve the exact original math and special UnitSurface branches. Check the real unit, aircraft, reserve-entry, LOD and wreck consumers of shared includes; don't accidentally migrate an unlit or special branch.
+4. Make Matte Foliage, Wood/Bark and Natural Stone available to the existing material providers for the next milestone, without switching production scenery to new calibrated values yet. Keep the existing factory defaults compatible for any caller not explicitly migrated.
+5. Add concise rendering documentation with the actual profile names, fields, default values, binding calls and colour contract. Update roadmap status and devlog. Do not invent future authoring APIs as if implemented.
+
+## 12. Performance, validation and acceptance
+
+Profiles are selected once per shared material/surface, never per unit, tree or frame. No new global manager, additional lighting passes, texture sampling, realtime shadows, repeated material allocations, per-frame propagation or larger instance buffers. Do not add a permanent toggle merely to duplicate core math; if an optional response is genuinely introduced, keep its fallback explicit and follow the repository's configuration policy.
+
+- Source-check the pre/post unit expressions (diffuse, ambient, specular lobe and tint, moonlight, emission and render modes) for equivalence; one basic C# build if practical, and one focused Godot shader import check if readily available.
+- Owner compares standard Tank, basic infantry, faction accents and an applicable aircraft at day, dusk and full night, rotating the camera to verify the same glossy glint. Keep the preferred live settings unchanged.
+- Confirm legacy scenery, tree fade, rocks/bridges and previews are not intentionally rebalanced at this stage.
+- Profiles must be usable by the next agent without copying formulas; report actual paths and calls, and explicitly list deferred consumers and any colour-space uncertainty.
+- Stop if unit appearance changes unexpectedly. Source implementation is not visual acceptance.
+
+---
 
 # 04 — LIGHTING-SCENERY1: Fix natural surface lighting
 
-**Status:** Planned brief. **Dependency:** MATERIALS1.
+**Status:** Planned.  
+**Dependency:** MATERIALS1 source implemented; CORE1 and unit compatibility reviewed; use the AUDIT1 colour findings.  
+**Scope:** Intentional natural-surface visual correction, without altering global lighting, units or gameplay. Implement as a focused scenery migration; if the scope proves too risky, report and split into reviewable subpasses with owner approval.
 
-Migrate pine, oak, birch, dead/snowy tree appearances, bark, grass, fern, shrubs and stones/rocks to shared appropriate finishes in small reviewable passes. Use current pine night look as reference; solve verified colour-space inconsistency first. Neutral matte foliage should retain natural daytime and seasonal colours with dark shadowed sides and restrained moonlit highlights. Do not make birch bark glow, but preserve white-bark identity. Remove species-specific lighting logic only once equivalent/revised appearance is accepted. Apply shared foliage/bark/stone properties rather than per-species night sliders. Consider changing the additive blue moonlight contribution for the natural-material profile to albedo-aware illumination if audit supports it; don't globally change unit glint.
+## 13. Visual target and scope
 
-Preserve all tree custom-data, fade, snow, destruction, seeded tint, decorative habitat/placement, MultiMesh and LOD contracts. Keep snow vegetation variants deferred. Owner compares daytime, dusk and 100% night under preferred settings, including full/simplified/distant tiers and previews. Do not touch global exposure to make scenery pass.
+The dark pine forest is the natural-surface benchmark. Under the owner's preferred full-night settings (night fill 6%, moonlight 172%, subject to actual saved settings), oak/birch and decorative vegetation currently appear luminous pale turquoise. Make foliage darker and naturally matte, with restrained directional highlights and visibly shaded faces. Daytime should retain its seasonal hue variation and faceted geometry. Birch bark should remain recognizable as white bark without glowing like a light source. Natural stone should read as matte rock, not metallic armor. These are visual targets, not permission to dim the global light or add one-off species controls.
+
+Do not modify units' satin profile, any shared legacy helper in a way that affects units, global exposure, terrain, water, bridge/building finishes, or new snow/mesh features. Keep existing fallen-tree destruction distinct from decorative logs.
+
+### A. Explicit migration inventory
+
+| Asset family | Finish and compatibility requirement |
+| --- | --- |
+| Pine | Matte Foliage; use the existing dark appearance as reference. Retain legacy pine gain until a replacement is demonstrated equivalent enough for owner acceptance. |
+| Oak and Birch crowns | Same Matte Foliage finish; preserve all seasonal stops, seeded colour variation and faceted vertex tones. Correct verified colour-space inconsistencies. |
+| Tree trunks, dead trees and branches | Wood/Bark; preserve individual bark tones, branch immunity to seasonal tint and white/dark birch markings. |
+| Existing snowy pine/dead appearances | Preserve snow mask and coverage; use the appropriate underlying finish or a documented compatibility snow path. Do not add species or alter snow selection. |
+| Grass Tuft, Woodland Fern, Low Scrub Bush (all tiers) | Matte Foliage; retain folded geometry, normals, two-sided behavior, seeded tint and opacity policy. |
+| Small Stone Cluster, large Rock Outcrop | Natural Stone; preserve dimensions, mesh normals, obstacle vs decorative distinction and existing LODs. |
+| Fallen Log (both tiers) | Wood/Bark; preserve end grain, branch stubs, tinted surfaces, elongated footprint and independent saved layer. |
+| Legacy undergrowth grass/fern/scrub/reeds/cattail/stone/twig | Assign appropriate foliage/stone/wood finish by shape in its shared provider. Preserve the old preset IDs and behaviour. |
+
+Inspect live providers rather than assuming all props share the same material. At the planning snapshot `UndergrowthMeshes` caches a single ShaderMaterial for its shapes, and `SceneryCatalog` registers Fallen Log through FallenLogMesh.Get. Locate the current fallen-log provider and its material surfaces. RockSurface uses SceneryLighting; bridge also uses that wrapper, so a global wrapper change would be out of scope.
+
+## 14. Implementation sequence
+
+### A. Correct the colour boundary before tuning
+
+Re-read the audit and actual MATERIALS1 implementation. Trace effective albedo on ordinary pine (dark source_color uniform × near-white tint × baked shade), oak/birch (white uniform × seasonal instance tint × baked shade), white birch bark (vertex colour), and decorations/rocks (vertex × instance tint). Trace actual MultiMesh writers and preview writers; verify material colour and instance colour encoding on the active renderer.
+
+If verified, normalize the natural-surface colour input at the documented single boundary so equivalent authored colours have comparable response. Account for baked grayscale shade and raw tint separately where needed: nonlinear conversion of their combined product is not automatically equivalent to converting each appropriately. Preserve alpha and custom-data channels, wood surfaces that deliberately ignore seasonal tint, and seeded colour identity. Keep palettes as authored data; do not permanently darken all RGB values to fix only night. If diagnostic evidence is absent, document the limitation and use the smallest reversible profile-only correction, not a speculative global conversion.
+
+### B. Forest migration
+
+Update `ForestCover.TreeMaterial`, `ForestTree.gdshader`, registered crown/trunk providers and existing cache keys as needed to select shared finishes by surface purpose. Keep shader material creation centralized and cached per compatible material/tier, never per instance. The oak flag currently represents neutral diffuse response; replace the lighting use of that flag with an explicit compatibility/profile response only when safe, without breaking callers or snow behavior.
+
+Use shared foliage/bark response from MATERIALS1. Calibrate natural moonlight so reflected light remains tied to albedo and the directional facing term. Start with one foliage profile across oak, birch, pine and other vegetation, plus bark/stone profiles; no arbitrary per-species night multipliers. If the pine reference needs a temporary legacy binding, document it as a migration exception, not a future authoring standard. Adjust profile-wide values only against the reference scene and preserve daylight readability. If owner verification shows a substantial pine change, retain the reference compatibility behavior until explicitly approved.
+
+Preserve all four tree tiers and the existing strategic overhead appearance; no new geometry, sway cost or transparent draw passes. Preserve `COLOR.a`, `INSTANCE_CUSTOM` sway, snow UV masks, fallen/crushed transforms, lean, bounds and batch material/tint compatibility. Ensure branches stay neutral when seasonal crown tint changes. Check birch trunk opacity and separate trunk preview path, previously a known editor issue.
+
+### C. Decorative and rock migration
+
+Use the existing opaque decorative shader and the shared helpers/finish bindings; do not create a separate shader for each plant. Change the current single undergrowth material cache to a bounded shared cache keyed by finish where required (foliage, stone, bark), retaining one material surface per existing mesh when possible. Route Grass, Fern, WoodlandFern, Scrub, LowShrub, LowShrubSimplified, Reeds and Cattail to foliage, Stone to stone, Twig to wood unless its actual live geometry requires another existing finish. Apply Wood/Bark to FallenLogMesh surfaces as appropriate without inventing new surfaces or losing bark/end-grain differentiation.
+
+Migrate RockSurface/rock provider explicitly to Natural Stone while leaving bridge consumers of SceneryLighting on their existing compatibility response. Preserve opaque/double-sided policies, normals and winding; do not redo the fern mesh or turn on dynamic shadows. Preserve decorative and large-rock LODs, hidden/strategic behavior, all four decorative-layer budgets, chunk culling, seed/tint choices, habitat metadata and scatter settings. No navigation, collision, cover or clearance changes. No new snow variants.
+
+### D. Editor and preview parity
+
+Trace `UI/Editor/RuntimeEntityEditor.Scenery.cs` and Level Editor placement palette mesh preview paths. Ensure they consume the same canonical production mesh/material providers and appropriate tint packing. Do not globally change the preview lighting or silently modify units in the editor. If a preview uses isolated studio light rather than battle environment, document that difference; the same material should respond coherently to its actual light. Preserve existing unit-preview pine reference, tree trunk visibility, seasonal controls and habitat information. Do not create separate preview-only colours to conceal a runtime discrepancy.
+
+### E. Documentation and handoff
+
+Update the rendering README and `WORLD/SCENERY/SCENERY_AUTHORING.md` with actual finish selection, colour authoring rules, exceptions and provider examples for new trees/ground plants/stones/logs. Include a concise before/after material mapping and the central profile defaults changed. Mark the milestone source implemented awaiting owner validation, append devlog and push. Leave STRUCTURES1 and TERRAIN1 untouched.
+
+## 15. Owner acceptance and minimal validation
+
+Use one repeatable mixed-woodland map with current preferred lighting, identical seed/camera and comparable full, simplified and far tiers. Check:
+
+| Check | Required outcome |
+| --- | --- |
+| Full daylight | Recognizable natural colour, oak autumn palette, birch white bark, textured-looking facets without additional texture requirements; no unintended unit change. |
+| Dusk | Smooth transition, no sudden tint jump or profile switch. |
+| Full night | Pine remains dark; oak/birch/fern/shrub no longer look self-luminous; visible moon-facing facets and darker unlit sides; white bark and stone remain identifiable. |
+| Units beside scenery | Same unit glint, faction colours, readable weapons and emission at unchanged slider values. |
+| Forest special paths | Dense forest fade, sway, snow, fallen/crushed trees, all four LODs and editor trunk preview remain functional. |
+| Decorative paths | Grass/fern/shrub/stone/log and legacy brush render, correct near/mid/far visibility, same saved/painted/procedural placement. |
+| Shared renderer | No unexpected bridge/terrain/building changes, no per-instance materials, no new geometry or draw surfaces required solely for lighting. |
+
+Source/diff review and one basic build if practical; report Godot shader import/visual checks separately and any unavailable tools. Owner performs visual and FPS acceptance; if testing is unavailable do not claim the bright-night issue solved visually. Report precise shared values, any compatibility exceptions and known residual differences. Do not proceed to subsequent milestones without authorization.
+
+---
 
 # 05 — LIGHTING-STRUCTURES1: Buildings, defenses, walls, bridges
 
@@ -173,14 +304,14 @@ Review natural earth, forest floor, marsh, road, trench, cliff/plateau, industri
 
 Document actual shared environment ownership, shader functions, material profile selection, colour-space conventions, normal/winding requirements, emission, LOD/preview behavior, performance constraints, and legitimate exceptions. Provide small reference examples for satin metal (tank/infantry), matte foliage (pine), white bark (birch), stone and terrain. Link from VISUALS/authoring.md, rendering README, scenery authoring, unit/building standards and AGENTS.md as appropriate. Require future agents to reuse profiles and central helpers instead of copying light() calculations or adding asset-specific night compensation. Update docs only for live APIs. Remove dead duplicate lighting code only after confirming no active callers; preserve legacy compatible assets/saves.
 
-## 9. Summary and execution order
+## 16. Summary and execution order
 
 | Order | Milestone | Detail | Status |
 | --- | --- | --- | --- |
 | 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Planned |
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Planned |
-| 3 | LIGHTING-MATERIALS1 | Brief; reusable finishes | Planned |
-| 4 | LIGHTING-SCENERY1 | Brief; correct natural surfaces | Planned |
+| 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Planned |
+| 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
 | 5 | LIGHTING-STRUCTURES1 | Brief; structures and bridges | Planned |
 | 6 | LIGHTING-TERRAIN1 | Brief; terrain and water | Planned |
 | 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |
