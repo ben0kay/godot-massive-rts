@@ -772,6 +772,13 @@ public partial class BenchmarkArena : Node3D
         grid = new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null);
         ApplyDarknessDetection();
         projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
+        // Resolve the same heading used in the placement preview only after
+        // opening-order and targeting lookups have consumed the original placement keys.
+        // Authored enemy headings and ordinary benchmark deployments are unchanged.
+        if (autoBattlerPlaytestMap != null)
+            for (int id = 0; id < snapshot.Length; id++)
+                if (snapshot[id].Faction == Factions.Blue)
+                    snapshot[id] = snapshot[id] with { AuthoredFacing = painter.FacingFor(snapshot[id]) };
         deployment = new DeploymentFactory(snapshot, (ulong)settings.Seed);
         spawning = true;
 

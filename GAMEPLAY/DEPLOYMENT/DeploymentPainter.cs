@@ -7,6 +7,9 @@ namespace MassiveRts;
 public partial class DeploymentPainter : Node3D
 {
     internal System.Func<SoldierPlacement, bool> PaintRestriction { get; set; }
+    internal System.Func<SoldierPlacement, Vector2> InitialFacing { get; set; }
+    internal Vector2 FacingFor(SoldierPlacement placement) =>
+        InitialFacing?.Invoke(placement) ?? placement.AuthoredFacing;
     internal System.Func<SoldierPlacement, string> PlacementError { get; set; }
     internal System.Func<SoldierPlacement, string> PreviewPlacementError { get; set; }
     internal System.Func<byte, (long Units, long Slots)> RemainingPlacementCapacity { get; set; }
@@ -103,7 +106,8 @@ public partial class DeploymentPainter : Node3D
             Mesh shape = fortressPreview && catalog[i].Id == RuntimeUnitCatalog.DreadnaughtId
                 ? FacetedSoldierMeshes.CreatePlacementPreview(catalog.Definition(i), Colors.White)
                 : shapes[i];
-            previews[i] = new DeploymentPreview(this, shape, catalog[i].Height);
+            previews[i] = new DeploymentPreview(this, shape, catalog[i].Height,
+                catalog[i].Shape == UnitShape.Diamond, FacingFor);
         }
         // Shader draws the same cell boundaries used by TryCell and obstacle footprints.
         // One flat surface; no per-cell nodes, physics, or mesh rebuilds while panning.

@@ -9,6 +9,8 @@ internal sealed class DeploymentPreview
 {
     private readonly MultiMesh mesh;
     private readonly float halfHeight;
+    private readonly bool facesPositiveX;
+    private readonly Func<SoldierPlacement, Vector2> facingFor;
     internal TerrainHeightField Terrain { get; set; }
     private const float PopSpeed = 0.75f;
     private const float PeakTime = 0.11f;
@@ -21,9 +23,12 @@ internal sealed class DeploymentPreview
     private readonly List<SoldierPlacement> placements = new();
     private readonly Dictionary<Vector2I, int> slots = new();
 
-    public DeploymentPreview(Node3D parent, Mesh shape, float height)
+    public DeploymentPreview(Node3D parent, Mesh shape, float height, bool facesPositiveX,
+        Func<SoldierPlacement, Vector2> facingFor)
     {
         halfHeight = height * 0.5f;
+        this.facesPositiveX = facesPositiveX;
+        this.facingFor = facingFor;
         mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = shape };
         parent.AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
@@ -97,7 +102,12 @@ internal sealed class DeploymentPreview
             ? PopScale((animationTime - startedAt) * PopSpeed) : 1f;
         Vector3 position = placement.Position();
         position.Y += halfHeight * scale + (Terrain?.At(position.X, position.Z) ?? 0f);
-        mesh.SetInstanceTransform(slot, new Transform3D(Basis.Identity.Scaled(Vector3.One * scale), position));
+        // Match ArmyRenderer: diamond cavalry is authored along +X; other meshes along -Z.
+        Vector2 facing = facingFor(placement);
+        float yaw = facing == Vector2.Zero ? 0f : facesPositiveX
+            ? Mathf.Atan2(-facing.Y, facing.X) : Mathf.Atan2(-facing.X, -facing.Y);
+        var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale);
+        mesh.SetInstanceTransform(slot, new Transform3D(basis, position));
     }
 
     private static float PopScale(float age)

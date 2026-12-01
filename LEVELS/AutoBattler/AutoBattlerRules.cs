@@ -53,6 +53,20 @@ public partial class AutoBattlerRules : Resource
         return true;
     }
 
+    // =========================================================
+    // The normal points from the legal Blue half towards the opposing half.
+    // Freeform zones have no single front line, so face the battlefield centre.
+    internal Vector2 BlueDeploymentFacing(Vector3 position)
+    {
+        if (!MultiFactionDeployment && LineAxis != DeploymentAxis.Disabled)
+        {
+            Vector2 normal = LineAxis == DeploymentAxis.X ? Vector2.Right : Vector2.Down;
+            return FlipBlueSide ? -normal : normal;
+        }
+        Vector2 inward = -ObstacleField.Xz(position);
+        return inward.LengthSquared() > 0.000001f ? inward.Normalized() : Vector2.Up;
+    }
+
     public bool AllowsSide(Vector3 position, float clearance, bool blue)
     {
         if (MultiFactionDeployment || LineAxis == DeploymentAxis.Disabled) return true;

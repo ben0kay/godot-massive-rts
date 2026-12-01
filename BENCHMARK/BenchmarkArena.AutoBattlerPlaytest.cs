@@ -200,6 +200,8 @@ public partial class BenchmarkArena
             .Concat(BuildingRuin.AuthoredOn(map).Select(ruin => new ObstacleRectangle
                 { WorldBounds = ruin.BoundsAt(ruin.GlobalPosition) })));
         painter.BrushFaction = Factions.Blue;
+        painter.InitialFacing = placement => placement.Faction == Factions.Blue
+            ? map.AutoBattlerRules.BlueDeploymentFacing(placement.Position()) : placement.AuthoredFacing;
         if (campaignRoster == null) painter.PaintRestriction = CanDeployBlue;
         painter.SetPreviewTerrain(terrain);
         autoBattlerPlaytestPreview = LevelLayoutPreview.Build(map, redOnly: campaignRoster != null && !IsDefense, holographicDeployment: true, concealMines: true);

@@ -30,3 +30,7 @@ Player-facing Skirmish/Mission deployment (AutoBattlerHud) uses a wider two-row 
 ### Pre-battle tag targeting
 
 Campaign, Skirmish and tactical Test Clash use the same `TacticalSelectionDock` as live combat for selected Blue ground soldiers. The separate bottom-right scrollable dock contains tier priority, Prioritize/Only Target, multi-tag selection and exclusions; the floating opening-order menu retains move, patrol, wait, clear and reposition. Target preferences are stored per placement, preserved by reposition (including rollback) and retry, and removed on erase/replacement/clear. Optional tag fields extend the existing deployment JSON; older files default to unrestricted tags. Starting preferences copy to battle IDs before initial acquisition and do not count as live medal commands. Existing deployment target-priority flags gate the dock and transfer. Aircraft/reserves not placed as ground soldiers are unchanged.
+
+### Initial tactical deployment facing
+
+Campaign, Skirmish and editor Test Clash share the deployment painter and battle spawn path. Painted Blue ground units face perpendicular to the authored deployment line, towards the opposing half, including flipped Blue sides and both axes. With no active line (including multi-faction zones), they face the map centre. Placed meshes, repositioned units and actual starting simulation headings use the same rule; authored enemy rotations, aircraft, reserves and standalone benchmark deployments are unchanged. Opening orders and target preferences remain keyed to the original placements.
