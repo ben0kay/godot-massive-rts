@@ -360,6 +360,21 @@ public partial class LevelEditor
         var trees = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
         trees.AddItem("Large Forest", (int)ProceduralBattlefield.ForestPattern.LargeForest);
+        trees.AddItem("Mixed Woodland", (int)ProceduralBattlefield.ForestPattern.MixedWoodland);
+        trees.AddItem("Twin Woodlands", (int)ProceduralBattlefield.ForestPattern.TwinWoodlands);
+        trees.AddItem("Forest Belt", (int)ProceduralBattlefield.ForestPattern.ForestBelt);
+        trees.AddItem("Peripheral Woodland", (int)ProceduralBattlefield.ForestPattern.PeripheralWoodland);
+        var forestPatternTips = new[]
+        {
+            "Original scattered woodland patches.",
+            "Original sweeping large woodland.",
+            "One dominant woodland with several smaller separate groves.",
+            "Two broad woodland regions with an open corridor between them.",
+            "A winding band of woodland crossing the map.",
+            "Woodland concentrated near map edges with an open middle."
+        };
+        for (int i = 0; i < forestPatternTips.Length; i++)
+            trees.GetPopup().SetItemTooltip(i, forestPatternTips[i]);
         treeRow.AddChild(trees);
         HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0)
         {

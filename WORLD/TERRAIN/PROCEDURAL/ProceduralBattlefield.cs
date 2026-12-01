@@ -9,7 +9,8 @@ namespace MassiveRts;
 internal static class ProceduralBattlefield
 {
     internal enum Layout { OpenPlains, RiverDivide, MountainPass, Cliffs }
-    internal enum ForestPattern { Groves, LargeForest }
+    // Append-only pattern IDs; preserve the original two seeded profiles.
+    internal enum ForestPattern { Groves = 0, LargeForest = 1, MixedWoodland = 2, TwinWoodlands = 3, ForestBelt = 4, PeripheralWoodland = 5 }
     internal enum DenseCoreDistribution { LargestFirst, Proportional, EveryWoodland }
     internal const int MinSize = 192;
     internal const int MaxSize = 1024;
@@ -822,6 +823,7 @@ internal static class ProceduralBattlefield
         Vector2 across = new(-along.Y, along.X);
         float bend = (float)random.NextDouble() * Mathf.Tau;
         bool sweeping = settings.Trees == ForestPattern.LargeForest;
+        var preset = ForestPresetField.Create(settings.Trees, seed, along, across, bend);
         var ranked = new List<(Vector2I Cell, float Score)>();
 
         for (int z = -edge; z < edge; z++)
@@ -834,11 +836,22 @@ internal static class ProceduralBattlefield
             float curved = v + 0.13f * Mathf.Sin(u * 6f + bend) + 0.12f * warp.GetNoise2D(u, v);
             float patches = groves.GetNoise2D(u * 0.8f, curved * 1.15f);
             float boundary = detail.GetNoise2D(u, v) * 0.15f + fringe.GetNoise2D(u, v) * 0.09f;
-            float score = sweeping
-                ? broad.GetNoise2D(u * 0.55f, curved * 1.4f) * 0.33f - Mathf.Abs(curved) * 1.6f + patches * 0.25f
-                : patches * 0.78f + broad.GetNoise2D(u, v) * 0.22f;
-            // Small per-cell variation breaks up the edge and leaves occasional outlying trees.
-            score += boundary + ((float)random.NextDouble() - 0.5f) * 0.12f;
+            float score;
+            if (preset != null)
+            {
+                // A coherent warped shape controls the new distributions. Keep
+                // small edge variation subordinate to the intended woodland layout.
+                score = preset.Score(point) + boundary * .48f +
+                    ((float)random.NextDouble() - .5f) * .035f;
+            }
+            else
+            {
+                score = sweeping
+                    ? broad.GetNoise2D(u * 0.55f, curved * 1.4f) * 0.33f - Mathf.Abs(curved) * 1.6f + patches * 0.25f
+                    : patches * 0.78f + broad.GetNoise2D(u, v) * 0.22f;
+                // Preserve the original score and random sequence for legacy patterns.
+                score += boundary + ((float)random.NextDouble() - 0.5f) * 0.12f;
+            }
             ranked.Add((cell, score));
         }
 
