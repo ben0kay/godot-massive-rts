@@ -319,7 +319,7 @@ internal sealed class ForestCover
         if (ForestBatchSettings.ChunkSize(ForestBatchStrategy.Automatic, legacyPopulation) > 0)
             PrepareCrushableFloor();
         else
-            groundCover.Mesh = ForestFloor.Build(cells, surface);
+            groundCover.Mesh = ForestFloor.Build(cells, surface, organicForest: true);
 
         float Ground(Vector2 point) => surface?.At(point.X, point.Y) ?? 0f;
         Vector3 OnGround(Vector2 point) => new(point.X, Ground(point) + 0.06f, point.Y);
@@ -394,7 +394,7 @@ internal sealed class ForestCover
             chunk.Cells.Add(cell);
         }
         foreach (var chunk in floorChunks.Values)
-            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells);
+            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells, organicForest: true);
         groundCover.Mesh = null;
     }
 
@@ -429,9 +429,12 @@ internal sealed class ForestCover
         var key = FloorChunk(cell);
         floorChunks[key].Cells.Remove(cell);
         dirtyFloorChunks.Add(key);
-        foreach (var neighbor in Neighbors)
+        // Diagonal neighbors can acquire a concave floor boundary too.
+        // Dirty only the existing chunks touching this removed cell.
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
         {
-            var adjacent = FloorChunk(cell + neighbor);
+            var adjacent = FloorChunk(cell + new Vector2I(dx, dz));
             if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
         }
         for (int i = 0; i < cluster.Count; i++)
@@ -488,7 +491,7 @@ internal sealed class ForestCover
         foreach (var key in dirtyFloorChunks)
         {
             var chunk = floorChunks[key];
-            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells);
+            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells, organicForest: true);
         }
         dirtyFloorChunks.Clear();
         if (denseChanged) BuildExits(forestGridEdge, exitBlockers);

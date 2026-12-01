@@ -16,7 +16,7 @@ internal static class ForestFloor
     };
 
     internal static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, float heightOffset = 0.018f,
-        IEnumerable<Vector2I> region = null)
+        IEnumerable<Vector2I> region = null, bool organicForest = false)
     {
         if (cells.Count == 0) return null;
         using var surface = new SurfaceTool();
@@ -30,6 +30,48 @@ internal static class ForestFloor
                 exposed[edge] = !cells.Contains(cell + Neighbors[edge]);
             Vector2 center = ((Vector2)cell + Vector2.One * 0.5f) * size;
             var centerSample = Sample(center);
+            if (organicForest)
+            {
+                // All four sides are checked once at rebuild. Missing diagonal
+                // cells matter only when both adjoining sides are occupied.
+                int boundary = 0;
+                for (int edge = 0; edge < 4; edge++)
+                    if (exposed[edge]) boundary |= 1 << edge;
+                for (int corner = 0; corner < 4; corner++)
+                {
+                    int previous = (corner + 3) % 4;
+                    if (!exposed[corner] && !exposed[previous] &&
+                        !cells.Contains(cell + Neighbors[corner] + Neighbors[previous]))
+                        boundary |= 1 << (corner + 4);
+                }
+                // Keep the existing eight terrain-following triangles. Shared
+                // vertices stay on the exact cell edges; no overlapping fringes
+                // or height seams between chunks. Only boundary fragments fade.
+                Vector2 origin = (Vector2)cell * size;
+                for (int edge = 0; edge < 4; edge++)
+                {
+                    Vector2 a = origin + (Vector2)Corners[edge] * size;
+                    Vector2 b = origin + (Vector2)Corners[(edge + 1) % 4] * size;
+                    Vector2 middle = (a + b) * 0.5f;
+                    var aSample = Sample(a);
+                    var bSample = Sample(b);
+                    var midSample = Sample(middle);
+                    if (centerSample.Plateau != midSample.Plateau) continue;
+                    if (centerSample.Plateau == aSample.Plateau)
+                    {
+                        ForestVertex(center, centerSample.Height, origin, boundary);
+                        ForestVertex(a, aSample.Height, origin, boundary);
+                        ForestVertex(middle, midSample.Height, origin, boundary);
+                    }
+                    if (centerSample.Plateau == bSample.Plateau)
+                    {
+                        ForestVertex(center, centerSample.Height, origin, boundary);
+                        ForestVertex(middle, midSample.Height, origin, boundary);
+                        ForestVertex(b, bSample.Height, origin, boundary);
+                    }
+                }
+                continue;
+            }
             for (int edge = 0; edge < 4; edge++)
             {
                 int next = (edge + 1) % 4;
@@ -74,6 +116,16 @@ internal static class ForestFloor
         return hasTriangles ? surface.Commit() : null;
 
         (float Height, int Plateau) Sample(Vector2 point) => terrain?.SampleGroundCover(point) ?? (0f, -1);
+
+        // UV.x retains the old full-coverage lane. UV.y is a constant bitmask
+        // per forest cell; UV2 holds its local position only for boundary cells.
+        void ForestVertex(Vector2 point, float height, Vector2 origin, int boundary)
+        {
+            surface.SetUV(new Vector2(1f, boundary));
+            surface.SetUV2(boundary == 0 ? Vector2.Zero : (point - origin) / size);
+            surface.AddVertex(new Vector3(point.X, height + heightOffset, point.Y));
+            hasTriangles = true;
+        }
 
         void Vertex(Vector2 point, float height, float fill)
         {

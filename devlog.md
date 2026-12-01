@@ -1324,3 +1324,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-01 — TERRAIN-SURFACE2: Added low-contrast, fine-scale grass pigment grain to the three grass profiles, blending its strength through existing composition masks. Legacy mottling remains disabled; reuses one existing mipmapped texture sample. Source reviewed; shader/visual validation pending.
 - 2026-12-01 — TERRAIN-SLOPE1A.1: Added dormant finalized heightfield slope-angle and per-triangle mask analysis, split terrain roadmap into independent passes, and enabled bounded navigation in the shared default resource at owner request. No slope movement changes; source review only, awaiting owner validation.
+
+- 2026-12-01 — FOREST-FLOOR1: Added boundary-only organic rounding and feathering to batched forest floors using preclassified side/diagonal masks and existing shader noise. Interior cells, road/marsh visuals and forest gameplay unchanged; crushing refreshes diagonal-neighbor chunks. Source reviewed; Godot shader/visual validation pending.

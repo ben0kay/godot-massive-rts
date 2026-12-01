@@ -9,6 +9,12 @@ uniform bool snowy = false;
 uniform float snow_coverage : hint_range(0.0, 1.0) = 0.85;
 varying vec2 world_xz;
 
+// Forest perimeter only; measured in paint-cell fractions. Other shared
+// material consumers keep their legacy UV.x opacity.
+uniform float forest_edge_width : hint_range(0.08, 0.48) = 0.30;
+uniform float forest_corner_rounding : hint_range(0.0, 0.45) = 0.30;
+uniform float forest_edge_irregularity : hint_range(0.0, 0.8) = 0.45;
+
 void vertex() {
     world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
@@ -25,6 +31,39 @@ float noise_at(vec2 point) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash_point(cell), hash_point(cell + vec2(1.0, 0.0)), f.x),
         mix(hash_point(cell + vec2(0.0, 1.0)), hash_point(cell + vec2(1.0)), f.x), f.y);
+}
+
+// Smooth minimum rounds convex corners without affecting distant straight
+// sections. Distances to missing diagonal cells soften concave corners.
+float rounded_edge(float a, float b, float radius) {
+    float h = max(radius - abs(a - b), 0.0);
+    return min(a, b) - h * h / (4.0 * max(radius, 0.0001));
+}
+
+float forest_boundary_distance(vec2 local, int mask) {
+    vec2 p = clamp(local, vec2(0.0), vec2(1.0));
+    float top = p.y;
+    float right = 1.0 - p.x;
+    float bottom = 1.0 - p.y;
+    float left = p.x;
+    bool t = (mask & 1) != 0;
+    bool r = (mask & 2) != 0;
+    bool b = (mask & 4) != 0;
+    bool l = (mask & 8) != 0;
+    float d = 1.0;
+    if (t) d = min(d, top);
+    if (r) d = min(d, right);
+    if (b) d = min(d, bottom);
+    if (l) d = min(d, left);
+    if (t && l) d = min(d, rounded_edge(top, left, forest_corner_rounding));
+    if (t && r) d = min(d, rounded_edge(top, right, forest_corner_rounding));
+    if (b && r) d = min(d, rounded_edge(bottom, right, forest_corner_rounding));
+    if (b && l) d = min(d, rounded_edge(bottom, left, forest_corner_rounding));
+    if ((mask & 16) != 0) d = min(d, length(vec2(top, left)));
+    if ((mask & 32) != 0) d = min(d, length(vec2(top, right)));
+    if ((mask & 64) != 0) d = min(d, length(vec2(bottom, right)));
+    if ((mask & 128) != 0) d = min(d, length(vec2(bottom, left)));
+    return d;
 }
 
 global uniform vec3 battlefield_surface_light;
@@ -66,5 +105,15 @@ void fragment() {
         ALBEDO = pavement * (1.0 - seam * 0.23);
     }
     ALBEDO *= battlefield_surface_light;
-    ALPHA = smoothstep(0.03, 0.33, UV.x + (grit - 0.5) * 0.13);
+    if (!marsh && !road && UV.y > 0.5) {
+        // No new texture lookups. Reuse the continuous existing floor noise
+        // to vary the width along the edge, keeping actual outside edges at zero.
+        float width = clamp(forest_edge_width *
+            (1.0 + forest_edge_irregularity * (patch * 0.65 + grit * 0.35 - 0.5) * 2.0), 0.06, 0.48);
+        ALPHA = smoothstep(0.0, width, forest_boundary_distance(UV2, int(UV.y + 0.5)));
+    } else {
+        // Surrounded forest cells carry full UV.x coverage, and never execute
+        // the perimeter calculations. Road and marsh retain the old fade.
+        ALPHA = smoothstep(0.03, 0.33, UV.x + (grit - 0.5) * 0.13);
+    }
 }
