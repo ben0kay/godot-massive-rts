@@ -201,6 +201,64 @@ public partial class LevelEditor
         var snowFields = new VBoxContainer();
         climateFields.AddChild(snowFields);
         var snow = Percentage(snowFields, "Snow coverage", "", "Approximate ground snow mask strength.", initial: 85);
+        // Reuse the existing collapsible Terrain tab, with independent controls for both overlays.
+        var compositionFields = Section(form, "Terrain composition");
+        (OptionButton Asset, HSlider Coverage, HSlider Size, HSlider Blend, HSlider Opacity, HSlider Variation) Layer(
+            string title, int coverage, int patchSize)
+        {
+            var fields = Section(compositionFields, title, expanded: true);
+            var asset = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            Field(fields, "Terrain").AddChild(asset);
+            return (asset,
+                Percentage(fields, "Coverage", "%", "Approximate region coverage before opacity and upper-layer overlap.", initial: coverage),
+                Percentage(fields, "Patch size", "%", "Higher values produce larger irregular regions relative to the map.", initial: patchSize),
+                Percentage(fields, "Edge blending", "%", "Softens irregular region boundaries.", initial: 65),
+                Percentage(fields, "Opacity", "%", "Colour strength; the ground itself remains opaque.", initial: 100),
+                Percentage(fields, "Opacity variation", "%", "Natural region-to-region opacity variation.", initial: 35));
+        }
+        var firstLayer = Layer("Layer 1", 35, 60);
+        var secondLayer = Layer("Layer 2", 15, 35);
+        var compositionControls = new[] { firstLayer, secondLayer };
+        string SelectedLayer(OptionButton picker) => picker.Selected > 0
+            ? picker.GetItemMetadata(picker.Selected).AsString() : "";
+        void PopulateLayers()
+        {
+            var definition = TerrainCatalog.ForStyle((CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
+            for (int i = 0; i < compositionControls.Length; i++)
+            {
+                var layer = compositionControls[i];
+                string previous = SelectedLayer(layer.Asset);
+                layer.Asset.Clear();
+                layer.Asset.AddItem("Disabled");
+                var slot = i == 0 ? TerrainLayerSlots.Layer1 : TerrainLayerSlots.Layer2;
+                if (definition.Family == TerrainSurfaceFamily.NaturalEarth && !definition.Snowy)
+                    foreach (var entry in TerrainCatalog.Eligible(SelectedClimate().Tags, slot)
+                        .Where(entry => entry.Family == definition.Family && !entry.Snowy))
+                    {
+                        layer.Asset.AddItem(entry.Name);
+                        int index = layer.Asset.ItemCount - 1;
+                        layer.Asset.SetItemMetadata(index, entry.Id);
+                        layer.Asset.GetPopup().SetItemTooltip(index, entry.Description);
+                    }
+                int selected = 0;
+                for (int j = 1; j < layer.Asset.ItemCount; j++)
+                    if (layer.Asset.GetItemMetadata(j).AsString() == previous) { selected = j; break; }
+                layer.Asset.Select(selected);
+                layer.Asset.Disabled = layer.Asset.ItemCount <= 1;
+                RefreshLayerControls(layer);
+            }
+        }
+        void RefreshLayerControls((OptionButton Asset, HSlider Coverage, HSlider Size, HSlider Blend, HSlider Opacity, HSlider Variation) layer)
+        {
+            bool enabled = layer.Asset.Selected > 0;
+            foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
+                slider.Editable = enabled;
+        }
+        TerrainLayerSettings ReadLayer((OptionButton Asset, HSlider Coverage, HSlider Size, HSlider Blend, HSlider Opacity, HSlider Variation) layer) =>
+            TerrainLayerSettings.Create(SelectedLayer(layer.Asset), new Vector4((float)layer.Coverage.Value / 100f,
+                (float)layer.Size.Value / 100f, (float)layer.Blend.Value / 100f, (float)layer.Opacity.Value / 100f),
+                (float)layer.Variation.Value / 100f);
+
         void PopulateTerrain(CommandSandbox.BaseTerrainStyle preferred)
         {
             var definition = SelectedClimate();
@@ -208,6 +266,7 @@ public partial class LevelEditor
             var style = definition.SupportsTerrain(preferred) ? preferred : definition.DefaultTerrain;
             TerrainCatalog.PopulateBaseOptions(baseTerrain, definition.TerrainStyles, style);
             snowFields.Visible = definition.Snow;
+            PopulateLayers();
         }
         var initialStyle = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
         var initialClimate = ClimateCatalog.Resolve(null, initialStyle);
@@ -746,7 +805,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, coreDistribution, bankStyle }.Concat(scatterControls.Select(layer => layer.Asset)))
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, coreDistribution, bankStyle }.Concat(scatterControls.Select(layer => layer.Asset)).Concat(compositionControls.Select(layer => layer.Asset)))
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -808,7 +867,13 @@ public partial class LevelEditor
             rockWidth.Value = habitatDefaults.RockProximity;
         };
         habitatView.ItemSelected += _ => Invalidate();
-        baseTerrain.ItemSelected += _ => Invalidate();
+        baseTerrain.ItemSelected += _ => { PopulateLayers(); Invalidate(); };
+        foreach (var layer in compositionControls)
+        {
+            layer.Asset.ItemSelected += _ => { RefreshLayerControls(layer); Invalidate(); };
+            foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
+                slider.ValueChanged += _ => Invalidate();
+        }
         trees.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
@@ -837,6 +902,9 @@ public partial class LevelEditor
                     Roll(layer.Coverage);
                     Roll(layer.Clustering);
                 }
+                foreach (var layer in compositionControls)
+                    foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
+                        Roll(slider);
                 habitatEnabled.ButtonPressed = random.Next(2) == 1;
                 if (Regional() && SelectedPool().Length == 0)
                 {
@@ -906,7 +974,8 @@ public partial class LevelEditor
                     (WorldPaintData.WaterBankStyle)bankStyle.GetSelectedId(),
                     (float)shoreWidth.Value * .06f, (float)shoreBlend.Value / 100f,
                     (float)riverFrequency.Value / 100f, (float)riverVariation.Value / 100f, (float)riverRoughness.Value / 100f,
-                    (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f);
+                    (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f,
+                     new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)));
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -1226,6 +1295,7 @@ public partial class LevelEditor
         settings.MapSize = candidate.Size;
         target.BaseTerrain = candidate.BaseTerrain;
         target.SnowCoverage = candidate.SnowCoverage;
+        target.TerrainLayers = candidate.Composition.Active ? TerrainCompositionSettings.From(candidate.Composition) : null;
     }
 
     private static TerrainCliff[] CreateGeneratedCliffs(ProceduralBattlefield.Candidate candidate) =>

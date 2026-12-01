@@ -81,3 +81,7 @@ for defaults, compatibility and the generation toggle.
 ## TERRAIN-CATALOG1 — Shared terrain profiles
 
 See the [Terrain authoring standard](TERRAIN_AUTHORING.md) for stable IDs, descriptions, compatibility slots, climate filtering and legacy-save requirements. The five existing styles now resolve through TerrainCatalog for editor choices and material binding. No visual changes, new profiles, layers or navigation changes are included. Source implemented; awaiting owner validation.
+
+## TERRAIN-LAYERS1 — Organic terrain composition
+
+Source implemented, awaiting owner validation. The procedural Terrain tab has two optional compatible natural terrain layers, with coverage, patch size, edge blending, opacity and opacity variation. Three lightweight Grass Terrain/Dry Grass/Rich Grass profiles share the Natural Earth shader. A deterministic 256² map-local mask blends pigments in the existing opaque material; no additional meshes or simulation work. Saved scene roots retain layer IDs/parameters/seed, not a generated texture. See [Terrain authoring](TERRAIN_AUTHORING.md). Legacy maps and specialized slate/snow ground remain unchanged. Future scenery integration is separate.

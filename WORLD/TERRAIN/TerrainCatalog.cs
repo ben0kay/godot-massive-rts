@@ -11,10 +11,13 @@ namespace MassiveRts;
 internal enum TerrainLayerSlots { Base = 1, Layer1 = 2, Layer2 = 4 }
 internal enum TerrainSurfaceFamily { Slate, NaturalEarth }
 
+// Natural pigments share the original noise, detail and lighting shader.
+internal sealed record NaturalTerrainPalette(Color Earth, Color Shale, Color Gravel, float GravelAmount, Color Preview);
+
 internal sealed record TerrainDefinition(string Id, string Name, string Description,
     Terrain LegacyStyle, ClimateTags Climates, TerrainSurfaceFamily Family,
     TerrainLayerSlots SupportedSlots = TerrainLayerSlots.Base,
-    bool Snowy = false, bool SoftSnow = false, bool IndustrialPanels = false)
+    bool Snowy = false, bool SoftSnow = false, bool IndustrialPanels = false, NaturalTerrainPalette Palette = null)
 {
     internal bool Supports(TerrainLayerSlots slot) => (SupportedSlots & slot) == slot;
     internal bool SupportsClimate(ClimateTags tags) =>
@@ -28,7 +31,7 @@ internal sealed record TerrainDefinition(string Id, string Name, string Descript
         : "res://WORLD/TERRAIN/RENDERING/SteelSlate.tres";
 
     // Same scene-local material parameters as the legacy ground setup.
-    // Composition is not implemented yet; SupportedSlots describes authoring compatibility.
+    // Base palette override is optional; legacy materials retain their authored parameters.
     internal void ApplySurface(ShaderMaterial material, float snowCoverage)
     {
         if (Family == TerrainSurfaceFamily.NaturalEarth)
@@ -36,6 +39,8 @@ internal sealed record TerrainDefinition(string Id, string Name, string Descript
             material.SetShaderParameter("snowy", Snowy);
             material.SetShaderParameter("snow_coverage", Mathf.Clamp(snowCoverage, 0f, 1f));
             material.SetShaderParameter("soft_snow", SoftSnow);
+            material.SetShaderParameter("profile_override", Palette != null);
+            if (Palette != null) ApplyPalette(material, "profile", Palette);
         }
         else
         {
@@ -44,13 +49,28 @@ internal sealed record TerrainDefinition(string Id, string Name, string Descript
             material.SetShaderParameter("industrial_panels", IndustrialPanels);
         }
     }
+
+    internal static void ApplyPalette(ShaderMaterial material, string prefix, NaturalTerrainPalette palette)
+    {
+        material.SetShaderParameter(prefix + "_earth", palette.Earth);
+        material.SetShaderParameter(prefix + "_shale", palette.Shale);
+        material.SetShaderParameter(prefix + "_gravel", palette.Gravel);
+        material.SetShaderParameter(prefix + "_gravel_amount", palette.GravelAmount);
+    }
 }
 
 internal static class TerrainCatalog
 {
     private const ClimateTags Winter = ClimateTags.Snowy | ClimateTags.Arctic;
     internal const string Industrial = "industrial", SteelSlate = "steel-slate",
-        NaturalEarth = "natural-earth", RockySnow = "rocky-snow", Snowfield = "snowfield";
+        NaturalEarth = "natural-earth", RockySnow = "rocky-snow", Snowfield = "snowfield",
+        Grass = "grass", DryGrass = "dry-grass", RichGrass = "rich-grass";
+    private const TerrainLayerSlots NaturalSlots = TerrainLayerSlots.Base | TerrainLayerSlots.Layer1 | TerrainLayerSlots.Layer2;
+
+    // Overlay Natural Earth uses the original default resource values; its base
+    // slot retains the material's authored uniforms for backwards compatibility.
+    internal static NaturalTerrainPalette LegacyEarthPalette { get; } = new(
+        new Color(.37f, .35f, .33f), new Color(.30f, .32f, .34f), new Color(.48f, .49f, .48f), .32f, new Color("#65635c"));
 
     // Order matches the existing unfiltered editor selectors, not persisted identity.
     internal static IReadOnlyList<TerrainDefinition> All { get; } = Array.AsReadOnly(new TerrainDefinition[]
@@ -65,7 +85,16 @@ internal static class TerrainCatalog
         new(RockySnow, "Rocky Snow", "Snow mask over exposed rocky earth.", Terrain.RockySnow,
             Winter, TerrainSurfaceFamily.NaturalEarth, Snowy: true),
         new(Snowfield, "Snowfield", "Softer snow-covered natural ground.", Terrain.Snowfield,
-            Winter, TerrainSurfaceFamily.NaturalEarth, Snowy: true, SoftSnow: true)
+            Winter, TerrainSurfaceFamily.NaturalEarth, Snowy: true, SoftSnow: true),
+        new(Grass, "Grass Terrain", "Muted green grassy ground with fine soil detail.", Terrain.Grass,
+            ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
+                new Color("#677b4b"), new Color("#566641"), new Color("#85866c"), .12f, new Color("#64764a"))),
+        new(DryGrass, "Dry Grass", "Pale, dry ochre grass and exposed soil.", Terrain.DryGrass,
+            ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
+                new Color("#a1925f"), new Color("#80744b"), new Color("#aaa084"), .19f, new Color("#94865b"))),
+        new(RichGrass, "Rich Grass", "Darker lush green grass on fertile soil.", Terrain.RichGrass,
+            ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
+                new Color("#486a3c"), new Color("#365633"), new Color("#708367"), .07f, new Color("#41623a")))
     });
 
     private static readonly Dictionary<Terrain, TerrainDefinition> ByStyle = All.ToDictionary(item => item.LegacyStyle);
@@ -75,6 +104,9 @@ internal static class TerrainCatalog
     // Keep that runtime fallback without rewriting the serialized property.
     internal static TerrainDefinition ForStyle(Terrain style) =>
         ByStyle.TryGetValue(style, out var definition) ? definition : ByStyle[Terrain.SteelSlate];
+
+    internal static NaturalTerrainPalette BlendPalette(TerrainDefinition definition) =>
+        definition?.Palette ?? LegacyEarthPalette;
 
     internal static TerrainDefinition Find(string id) =>
         id != null && ById.TryGetValue(id, out var definition) ? definition : null;

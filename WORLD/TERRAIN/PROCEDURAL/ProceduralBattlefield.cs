@@ -30,7 +30,7 @@ internal static class ProceduralBattlefield
         WorldPaintData.WaterBankStyle BankStyle = WorldPaintData.WaterBankStyle.Industrial,
         float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
-        float LiquidIrregularity = 0f, float LiquidBranching = 0f);
+        float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -53,6 +53,7 @@ internal static class ProceduralBattlefield
         internal float FlatBaseShare { get; init; }
         internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
         internal float SnowCoverage { get; init; } = .85f;
+        internal TerrainComposition Composition { get; init; }
     }
 
     // =========================================================
@@ -73,6 +74,9 @@ internal static class ProceduralBattlefield
         var climate = ClimateCatalog.Resolve(settings.ClimateId, settings.BaseTerrain, settings.ForestFamily);
         var terrain = climate.SupportsTerrain(settings.BaseTerrain) ? settings.BaseTerrain : climate.DefaultTerrain;
         bool snowy = climate.Snow;
+        var terrainDefinition = TerrainCatalog.ForStyle(terrain);
+        var composition = settings.Composition.Resolve(terrainDefinition, climate.Tags);
+        var layerMask = composition.Active ? new TerrainLayerMask(composition) : null;
         var forestSpecies = ClimateCatalog.ResolveForest(climate, settings.ForestFamily);
         var pool = settings.Regions == null ? null : WoodlandRegions.EligiblePool(climate, settings.Regions.SpeciesIds);
         if (pool is { Length: 0 } && settings.Regions.SpeciesIds == null)
@@ -363,7 +367,11 @@ internal static class ProceduralBattlefield
             Vector2 point = new Vector2((x + 0.5f) / pixels - 0.5f, (z + 0.5f) / pixels - 0.5f) * size;
             var cell = new Vector2I(Mathf.FloorToInt(point.X / Cell), Mathf.FloorToInt(point.Y / Cell));
             float height = surface.At(point.X, point.Y);
-            var color = new Color(0.31f, 0.39f, 0.32f).Lightened(Mathf.Clamp((height + 9f) / 90f, 0f, 0.4f));
+            var groundColor = terrainDefinition.Palette?.Preview ?? new Color(0.31f, 0.39f, 0.32f);
+            if (layerMask != null)
+                groundColor = layerMask.PreviewColor(point, size,
+                    TerrainCatalog.BlendPalette(terrainDefinition).Preview);
+            var color = groundColor.Lightened(Mathf.Clamp((height + 9f) / 90f, 0f, 0.4f));
             if (Protected(point)) color = new Color("#647668");
             if (forest.Contains(cell)) color = new Color("#28543d").Lightened(Mathf.Clamp((height + 9f) / 110f, 0f, 0.3f));
             if (denseForest.Contains(cell)) color = new Color("#143824").Lightened(Mathf.Clamp((height + 9f) / 140f, 0f, 0.15f));
@@ -410,7 +418,7 @@ internal static class ProceduralBattlefield
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
             WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
-            FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage,
+            FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage, Composition = composition,
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,
             ExactTerrainRectangles = waterRectangles + rockRectangles

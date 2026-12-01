@@ -206,3 +206,7 @@ Choose **Fallen Log** in Scenery to place one log on clear, nearly level
 ground. Right-click the placed cell with the log selected to erase it.
 **Decorative Scenery → Fallen wood** offers optional procedural coverage and
 clustering, with the same placement checks and a preview count.
+
+### Terrain composition (TERRAIN-LAYERS1)
+
+In the procedural **Terrain** tab, expand **Terrain composition**. Select Grass Terrain, Dry Grass, Rich Grass or Natural Earth as the base, and choose up to two optional compatible overlays. Each layer has coverage, patch size, edge blending, opacity and opacity variation. Patches are seeded irregular noise regions, not circles. Layer2 blends over Layer1; 0 opacity hides colour without changing the raw mask. Layer coverage is approximate before blending/overlap. True Random rolls layer sliders but keeps terrain selections. The 2D preview illustrates region distribution; the 3D review uses the actual shader. Returning from review preserves the controls. Generated maps save the composition settings on the scene root. Slate/snow bases disable incompatible overlays. No collision or scenery changes. Source implemented, awaiting owner validation.

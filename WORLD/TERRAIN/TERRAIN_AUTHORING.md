@@ -1,8 +1,8 @@
 # Terrain authoring standard
 
-**TERRAIN-CATALOG1 — Source implemented / Awaiting owner validation.**
+**TERRAIN-CATALOG1 / TERRAIN-LAYERS1 — Source implemented / Awaiting owner validation.**
 
-The shared [TerrainCatalog.cs](TerrainCatalog.cs) owns stable terrain IDs, display names, descriptions, climate eligibility, material family and supported composition slots. New Level, Map Settings and the procedural generator use the same definitions. The existing material application also resolves the registered definition. This pass does not change the terrain art or introduce layer blending.
+The shared [TerrainCatalog.cs](TerrainCatalog.cs) owns stable terrain IDs, display names, descriptions, climate eligibility, material family and supported composition slots. New Level, Map Settings and the procedural generator use the same definitions. The existing material application also resolves the registered definition. The existing profiles retain their original appearance. Optional composition uses compatible natural pigments and one static mask.
 
 ## Registered profiles
 
@@ -13,13 +13,16 @@ The shared [TerrainCatalog.cs](TerrainCatalog.cs) owns stable terrain IDs, displ
 | natural-earth | Natural Earth | NaturalEarth (2) | Temperate | Base, Layer1, Layer2 |
 | rocky-snow | Rocky Snow | RockySnow (3) | Snowy / Arctic | Base |
 | snowfield | Snowfield | Snowfield (4) | Snowy / Arctic | Base |
+| grass | Grass Terrain | Grass (5) | Temperate | Base, Layer1, Layer2 |
+| dry-grass | Dry Grass | DryGrass (6) | Temperate | Base, Layer1, Layer2 |
+| rich-grass | Rich Grass | RichGrass (7) | Temperate | Base, Layer1, Layer2 |
 
-The slot flags describe compatibility for future composition; only Base is selectable now. Natural Earth is the existing soil/shale/gravel appearance, not a newly created green grass asset. Industrial and Steel Slate share the slate shader with their existing parameter values. Natural Earth and both snow styles share the natural material; snow retains its existing mask and soft-snow setting.
+The slot flags enforce composition compatibility. Natural Earth, Grass Terrain, Dry Grass and Rich Grass can occupy all three slots in a compatible non-snow natural map; specialized slate and snow styles remain base-only. Natural Earth is the existing soil/shale/gravel appearance, not a newly created green grass asset. Industrial and Steel Slate share the slate shader with their existing parameter values. Natural Earth and both snow styles share the natural material; snow retains its existing mask and soft-snow setting.
 
 ## Adding a terrain
 
 1. Read AGENTS.md and the mandatory root documents, [terrain guide](README.md), [lighting and material standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md), and [climate guide](../CLIMATE/README.md). Inspect the closest existing profile and material resource.
-2. Register a unique stable lowercase ID and descriptive name, description, climate tags, shader family and compatible layer slots in TerrainCatalog. Do not rename existing IDs. The current base selection/save adapter requires a unique explicit BaseTerrainStyle numeric value for every new base profile. Append a new value; never renumber or reuse the five existing values. Keep stable IDs independent of display order. The future composition pass may add stable-ID persistence; this pass does not change the save format.
+2. Register a unique stable lowercase ID and descriptive name, description, climate tags, shader family and compatible layer slots in TerrainCatalog. Do not rename existing IDs. The current base selection/save adapter requires a unique explicit BaseTerrainStyle numeric value for every new base profile. Append a new value; never renumber or reuse the five existing values. Keep stable IDs independent of display order. Base retains the legacy enum adapter; layer asset selections persist stable IDs on the optional TerrainCompositionSettings resource.
 3. Reuse the existing scene-local material setup and shared textures. Keep profile-specific authored parameters with the definition/material; extend the existing provider if needed, not a parallel ground renderer. New material families need explicit runtime and preview support before registration. A flag alone does not make an incompatible shader blendable. Do not use Snowy or SoftSnow to simulate grass colour; they describe existing winter behavior.
 4. Climate presets choose a default legacy style and derive their other eligible profiles from the catalogue. Keep each default compatible. Unrestricted editor selectors list all base-compatible profiles. Generator climate eligibility and existing snow/seasonal behavior remain unchanged. Descriptions appear in terrain dropdown item tooltips.
 5. Ensure the generator preview and any terrain-dependent gameplay/preview classifications understand the new profile where relevant. Do not infer movement cost, slope blocking, cover, or forest density from a pigment. Existing overlays and authoritative terrain remain separate.
@@ -27,9 +30,9 @@ The slot flags describe compatibility for future composition; only Base is selec
 
 ## Performance and layering contract
 
-Ground is still one existing material across flat and sculpted ground, with existing terrain chunk geometry, shared static noise, mipmaps and baked battlefield exposure. No extra nodes, mesh layers, texture samples, passes, per-frame lookups or simulation work are introduced by catalogue selection. Cached scene-local material instances are retained when switching profiles within a family.
+Ground is still one existing material across flat and sculpted ground, with existing terrain chunk geometry, shared static noise, mipmaps and baked battlefield exposure. No extra nodes, mesh layers, passes, per-frame CPU lookups or simulation work are introduced. Enabled composition adds one mask texture sample in the existing ground shader; disabled composition skips the sample. Cached scene-local material instances are retained when switching profiles within a family.
 
-Future TERRAIN-LAYERS1 may blend compatible Base / Layer1 / Layer2 profiles in one shared shader using a deterministic, map-local mask. The mask should be reusable by future scenery placement during generation; never sample it per soldier or use colour to infer collision. Save/restore actual composition selections and masks/settings consistently. Preserve existing appearance with layers disabled. New grass/dry grass/rich grass/rock profiles and terrain-specific scenery weighting are separate future tasks. Do not implement them from this guide alone.
+TERRAIN-LAYERS1 blends Base / Layer1 / Layer2 in one opaque shader. TerrainCompositionSettings persists seed, stable layer IDs and independent coverage, size, edge blending, opacity and opacity variation. TerrainLayerMask builds one bounded 256 × 256 RGBA8 map-local texture from seeded domain-warped multi-octave noise. Patch size is relative to map width; coverage is an approximate pre-blend/pre-overlap quantile, 0 disables, 100 covers the map. Layer2 blends over Layer1. Opacity variation is a smooth independent regional field, not separate translucent meshes. RG store final colour weights; BA retain raw region membership before opacity for future generation-time habitat sampling. Mipmaps smooth distant views; the same normalized map coordinates are used in preview and runtime. The generator preview is illustrative, not an exact shader render. Saved maps rebuild deterministic derived masks on load; cache the texture for unchanged composition during editor grid/terrain refreshes. Never sample this mask per soldier or infer collision from colour. Legacy maps with no composition use the old path. No terrain-specific scenery weighting or additional rocky/earth assets in this pass.
 
 ## Legacy compatibility
 

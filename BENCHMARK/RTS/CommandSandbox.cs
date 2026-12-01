@@ -38,8 +38,11 @@ public partial class CommandSandbox : Node3D
     [Export(PropertyHint.Range, "0,50000,1")] public float CitadelHealth { get; set; }
     [Export(PropertyHint.Range, "30,1800,1")] public float OpeningCameraSize { get; set; } = 42f;
     // Serialized compatibility values. TerrainCatalog owns descriptive/rendering metadata.
-    public enum BaseTerrainStyle { Industrial = 0, SteelSlate = 1, NaturalEarth = 2, RockySnow = 3, Snowfield = 4 }
+    public enum BaseTerrainStyle { Industrial = 0, SteelSlate = 1, NaturalEarth = 2, RockySnow = 3, Snowfield = 4, Grass = 5, DryGrass = 6, RichGrass = 7 }
     [Export] public BaseTerrainStyle BaseTerrain { get; set; }
+    [Export] public TerrainCompositionSettings TerrainLayers { get; set; }
+    private TerrainLayerMask terrainLayerMask;
+    private ImageTexture terrainLayerTexture;
     [Export(PropertyHint.Range, "0,1,0.01")] public float SnowCoverage { get; set; } = .85f;
     internal static bool IsSnowy(BaseTerrainStyle style) => TerrainCatalog.ForStyle(style).Snowy;
     internal bool SnowyClimate => IsSnowy(BaseTerrain);
@@ -376,10 +379,39 @@ public partial class CommandSandbox : Node3D
         else material = ground.MaterialOverride as ShaderMaterial ?? (ShaderMaterial)shared.Duplicate();
         material.ResourceLocalToScene = true;
         definition.ApplySurface(material, SnowCoverage);
+        ApplyTerrainLayers(material, definition);
         material.SetShaderParameter("map_half_width", MapSize * 0.5f);
         material.SetShaderParameter("editor_grid_size", showEditorGrid ? DeploymentLayout.CellSize : 0f);
         ground.MaterialOverride = material;
         GetNodeOrNull<CommandTerrain>("Terrain")?.UpdateGroundMaterial(material);
+    }
+
+    // Called only on map/material setup or authoring changes; no per-frame work.
+    private void ApplyTerrainLayers(ShaderMaterial material, TerrainDefinition definition)
+    {
+        if (definition.Family != TerrainSurfaceFamily.NaturalEarth)
+        {
+            terrainLayerMask = null;
+            terrainLayerTexture = null;
+            return;
+        }
+        var composition = (TerrainLayers?.Snapshot() ?? default).Resolve(definition, definition.Climates);
+        material.SetShaderParameter("layers_enabled", composition.Active);
+        if (!composition.Active)
+        {
+            terrainLayerMask = null;
+            terrainLayerTexture = null;
+            material.SetShaderParameter("layer_mask", default(Variant));
+            return;
+        }
+        if (terrainLayerMask == null || terrainLayerMask.Composition != composition)
+        {
+            terrainLayerMask = new TerrainLayerMask(composition);
+            terrainLayerTexture = terrainLayerMask.CreateTexture();
+        }
+        material.SetShaderParameter("layer_mask", terrainLayerTexture);
+        TerrainDefinition.ApplyPalette(material, "layer1", TerrainCatalog.BlendPalette(TerrainCatalog.Find(composition.Layer1.Id)));
+        TerrainDefinition.ApplyPalette(material, "layer2", TerrainCatalog.BlendPalette(TerrainCatalog.Find(composition.Layer2.Id)));
     }
 
     internal void FrameOpening(IsometricCamera camera)
