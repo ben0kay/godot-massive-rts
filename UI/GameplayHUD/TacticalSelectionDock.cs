@@ -489,7 +489,7 @@ internal sealed partial class TacticalSelectionDock : VBoxContainer
                     }
                 };
                 var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = MouseFilterEnum.Ignore };
-                icon.SetUnit(catalog.Definition(type));
+                icon.SetCatalogueUnit(catalog.Ground[type].Identity);
                 icon.SetColor(Factions.Color(Factions.Blue));
                 icon.CustomMinimumSize = new Vector2(28, 24);
                 row.AddChild(icon);

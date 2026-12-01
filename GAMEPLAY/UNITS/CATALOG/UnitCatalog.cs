@@ -224,9 +224,12 @@ public sealed class UnitRoster
 public readonly record struct RuntimeUnitEntry(UnitDefinition Definition, UnitDomain Domain, int TagType,
     string Name, UnitTags Tags, float SizeTier, int BattleRating, float Health, float Damage, float Interval, float Reach)
 {
-    public string Id => Definition.Id;
-    public string Role => Definition.Role;
-    public int CreditPrice => Definition.CreditPrice;
+    public string Id { get; } = Definition.Id;
+    public string Role { get; } = Definition.Role;
+    public int CreditPrice { get; } = Definition.CreditPrice;
+    public AuthoredUnit Identity => new(Definition, Domain);
+    internal byte GroundIndex => Domain == UnitDomain.Ground
+        ? (byte)TagType : throw new InvalidOperationException($"Aircraft '{Id}' has no ground index.");
 }
 
 public sealed class RuntimeUnitCatalog

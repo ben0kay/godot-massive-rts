@@ -25,7 +25,7 @@ internal sealed class SkirmishForceEstimate
 
     internal SkirmishForceEstimate(CommandSandbox map, UnitCatalog catalog)
     {
-        var definitions = catalog.ReadRoster().Ground.Where(unit => unit != null).ToDictionary(unit => unit.Id);
+        var roster = catalog.ReadRoster();
         var starts = new Dictionary<string, long>();
         var reserves = new Dictionary<string, long>();
         var starting = map.GetNodeOrNull<Node3D>("StartingUnits");
@@ -38,11 +38,14 @@ internal sealed class SkirmishForceEstimate
             Add(reserves, rules.RedReserveUnitId, rules.RedReserveCount);
 
         var entries = starts.Keys.Union(reserves.Keys).Select(id =>
-            new Entry(id, definitions.GetValueOrDefault(id), starts.GetValueOrDefault(id), reserves.GetValueOrDefault(id), false)).ToList();
-        int remaining = AirSquadron.MaxPerFaction;
-        foreach (var unit in catalog.ReadRoster().Air)
         {
-            if (unit == null) continue;
+            var definition = roster.TryGetUnit(id, out var unit) && unit.Domain == UnitDomain.Ground
+                ? unit.Definition : null;
+            return new Entry(id, definition, starts.GetValueOrDefault(id), reserves.GetValueOrDefault(id), false);
+        }).ToList();
+        int remaining = AirSquadron.MaxPerFaction;
+        foreach (var unit in roster.Air)
+        {
             int startsCount = rules.ReadAircraftStarts(Factions.Red, unit.Id)?.Length ?? 0;
             int count = Math.Clamp(startsCount > 0 ? startsCount : rules.ReadLegacyFlightCount(Factions.Red, unit.Id), 0, remaining);
             if (count > 0) entries.Add(new Entry(unit.Id, unit, count, 0, true));

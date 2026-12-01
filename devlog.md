@@ -1304,3 +1304,6 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — UNIT-CATALOG2: added shared runtime metadata and per-type aircraft stats while preserving ground and aircraft state arrays, tag indices and projectile registration order. C# build passed.
 
 - 2026-12-01 — NAV-TERRAIN1B: Enabled opt-in bounded shared graphs with exact bridge and corridor checks, sliced refinement, retry handling and navigation diagnostics. Source implemented, awaiting owner validation.
+
+
+- 2026-12-01 — UNIT-CATALOG3: routed placement and thumbnails through shared unit identity, migrated roster lookups and retained existing deployment eligibility and saved placement formats. C# build passed.

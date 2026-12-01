@@ -34,3 +34,8 @@ Campaign, Skirmish and tactical Test Clash use the same `TacticalSelectionDock` 
 ### Initial tactical deployment facing
 
 Campaign, Skirmish and editor Test Clash share the deployment painter and battle spawn path. Painted Blue ground units face perpendicular to the authored deployment line, towards the opposing half, including flipped Blue sides and both axes. With no active line (including multi-faction zones), they face the map centre. Placed meshes, repositioned units and actual starting simulation headings use the same rule; authored enemy rotations, aircraft, reserves and standalone benchmark deployments are unchanged. Opening orders and target preferences remain keyed to the original placements.
+
+
+## Catalogue selection
+
+Level Editor and battle deployment cards pass a stable unit ID and normalized movement domain to `UnitPlacementSelection`. Existing ground and aircraft brushes keep their own validation, undo and saved placement data. Aircraft cards still follow the mode's existing eligibility rules. Ground reinforcements and reserves continue to use the ground type index at runtime and stable IDs in saved data.

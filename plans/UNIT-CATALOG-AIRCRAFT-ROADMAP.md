@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Catalogue implementation in progress.
+**Status:** Catalogue milestones 01–03 source complete. Aircraft LOD and categorized palette are planned.
 **Source review baseline:** main at `e3b4f38` (2026-12-01). Reinspect live code before each milestone.
 
 ## 1. Owner objective
@@ -39,8 +39,8 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 | Order | Milestone | Dependency | Status |
 |---|---|---|---|
 | 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Source complete (`635fd04`) |
-| 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Source complete (implementation commit) |
-| 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Planned |
+| 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Source complete (`626b18d`) |
+| 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Source complete (UNIT-CATALOG3 implementation commit) |
 | 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Planned |
 | 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Planned |
 | 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Planned |
@@ -93,6 +93,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 - Preserve saved level data format, including legacy V-wing compatibility, unless a migration is essential; a unified UI does not require ground and air storage formats to be identical. If an old caller must stay specialized, name and document its deliberate domain-specific contract.
 
 **Acceptance:** all active roster consumers obtain IDs and metadata through the common entrypoint; no duplicate cards/definitions; selection and paint still select the correct ground/air handler; saving/reopening mixed levels, undo/redo, test clash and deployment retain their existing behavior; existing mission caps and ownership restrictions remain enforced. No UI cosmetic redesign yet.
+
+**Implementation record:** Level Editor, Benchmark and Test Clash cards select an authored identity and route through the existing ground and aircraft handlers. Briefing and selection use the same thumbnail dispatcher where they render unit artwork. Skirmish pricing and force estimates use the normalized domain while preserving unavailable reasons. Campaign ownership, mission allowances and Conquest recipes retain their existing filters. Ground waves, reinforcements, occupancy and the tactical ground filter deliberately use ground indices. Aircraft starts and legacy V-wing counts continue to use the existing map reader. C# build passed. Owner checks remain for mixed placement, undo/redo, save/reopen, Test Clash, and mission eligibility.
 
 ## 04 — AIR-LOD1: Reuse shared adaptive mesh policy for aircraft
 

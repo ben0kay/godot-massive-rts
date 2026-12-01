@@ -1,6 +1,7 @@
 // Displays shared placement cards for the Benchmark and AutoBattler Level Editor.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -8,10 +9,10 @@ namespace MassiveRts;
 internal partial class UnitPlacementBar : PanelContainer
 {
     internal int BarHeight { get; private set; }
-    internal event Action<byte> UnitSelected, FactionSelected;
+    internal event Action<byte> FactionSelected;
     private readonly List<UnitSilhouette> silhouettes = new();
     internal event Action<int> DefenseSelected;
-    internal event Action<UnitDefinition> AircraftSelected;
+    internal event Action<AuthoredUnit> UnitSelected;
     private Label heading;
     private Control unitCards, defenseCards;
 
@@ -22,7 +23,7 @@ internal partial class UnitPlacementBar : PanelContainer
         defenseCards.Visible = enabled;
     }
 
-    internal void Build(RuntimeUnitCatalog catalog, RuntimeBuildingCatalog buildings, bool compact, Control brushControls, UnitDefinition[] aircraft = null)
+    internal void Build(RuntimeUnitCatalog catalog, RuntimeBuildingCatalog buildings, bool compact, Control brushControls, bool includeAircraft = false)
     {
         var shell = BuildShell(compact ? 148 : 154, compact);
         var columns = new HBoxContainer();
@@ -65,25 +66,14 @@ internal partial class UnitPlacementBar : PanelContainer
             }
         }
         body.AddChild(header);
-        aircraft ??= Array.Empty<UnitDefinition>();
-        int count = catalog.Count + aircraft.Length;
-        unitCards = BuildCards(body, count, (count + 1) / 2,
-            i => i < catalog.Count ? catalog[i].Name : aircraft[i - catalog.Count].DisplayName,
-            i => i < catalog.Count ? Stats(catalog[i].Health, catalog[i].Damage) :
-                Stats(aircraft[i - catalog.Count].Health, aircraft[i - catalog.Count].Damage),
-            (icon, i) =>
-            {
-                if (i < catalog.Count) icon.SetUnit(catalog.Definition(i));
-                else
-                {
-                    var unit = aircraft[i - catalog.Count];
-                    icon.SetAircraft(unit);
-                }
-            }, i =>
-            {
-                if (i < catalog.Count) UnitSelected?.Invoke((byte)i);
-                else AircraftSelected?.Invoke(aircraft[i - catalog.Count]);
-            }, tierFor: i => i < catalog.Count ? catalog[i].SizeTier : aircraft[i - catalog.Count].SizeTier);
+        var choices = catalog.Ground.Concat(includeAircraft ? catalog.Air : Array.Empty<RuntimeUnitEntry>()).ToArray();
+        unitCards = BuildCards(body, choices.Length, (choices.Length + 1) / 2,
+            i => choices[i].Name,
+            i => choices[i].Domain == UnitDomain.Ground ? Stats(choices[i].Health, choices[i].Damage)
+                : Stats(choices[i].Definition.Health, choices[i].Definition.Damage),
+            (icon, i) => icon.SetCatalogueUnit(choices[i].Identity),
+            i => UnitSelected?.Invoke(choices[i].Identity),
+            tierFor: i => choices[i].Domain == UnitDomain.Ground ? choices[i].SizeTier : choices[i].Definition.SizeTier);
         int defenseCount = buildings?.Count ?? 0;
         defenseCards = BuildCards(body, defenseCount, defenseCount, i => buildings[i].Name,
             i => Stats(buildings[i].Health, (buildings[i].AttacksSoldiers || buildings[i].AirDefense.Enabled) ? buildings[i].Damage : 0f),
@@ -266,6 +256,12 @@ internal partial class UnitPlacementBar : PanelContainer
         private bool renderedAircraft;
         private Node3D previewModel;
         private Color renderedTint;
+
+        internal void SetCatalogueUnit(AuthoredUnit unit)
+        {
+            if (unit.Domain == UnitDomain.Air) SetAircraft(unit.Definition);
+            else SetUnit(unit.Definition);
+        }
 
         internal void SetUnit(UnitDefinition unit)
         {

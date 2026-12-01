@@ -69,7 +69,7 @@ public partial class ConquestScreen : Control
         {
             var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres")
                 ?? throw new InvalidOperationException("Unit catalogue unavailable.");
-            var definitions = catalog.ReadRoster().All.Select(entry => entry.Definition).Where(unit => unit != null).ToArray();
+            var definitions = catalog.ReadRoster().All.Select(entry => entry.Definition);
             units = definitions.ToDictionary(unit => unit.Id, unit =>
                 string.IsNullOrWhiteSpace(unit.DisplayName) ? unit.Id : unit.DisplayName, StringComparer.Ordinal);
             ratings = definitions.ToDictionary(unit => unit.Id, unit => unit.BattleRating, StringComparer.Ordinal);

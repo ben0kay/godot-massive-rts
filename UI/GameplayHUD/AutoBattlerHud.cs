@@ -1,6 +1,7 @@
 // Presents deployment, preparation, combat and results for player-facing AutoBattler.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -33,12 +34,11 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private readonly Action refreshReserve;
     private readonly Dictionary<byte, (Button Button, Label Count)> roster = new();
 
-    public AutoBattlerHud(string title, (byte Type, string Name, UnitOutline Outline)[] choices,
-        Action<byte> select, Action<int> brush, Action clear, Action start,
+    public AutoBattlerHud(string title, RuntimeUnitEntry[] choices,
+        Action<AuthoredUnit> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
         Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
-        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false, Func<byte, UnitDefinition> definitionFor = null,
-        UnitDefinition[] deploymentAircraft = null, Action<UnitDefinition> selectAircraft = null)
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false)
     {
         Layer = 3;
         var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
@@ -168,7 +168,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
 
         var actions = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
         footer.AddChild(actions);
-        int tileCount = choices.Length + (deploymentAircraft?.Length ?? 0);
+        int tileCount = choices.Length;
         void LayoutFooter()
         {
             // Give the two-row roster priority over the action column.
@@ -202,7 +202,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         actionButtons.AddChild(fight);
         settings.AddChild(circleMeshToggle);
 
-        if (choices.Length == 0)
+        if (!choices.Any(choice => choice.Domain == UnitDomain.Ground))
         {
             reserveToggle.Text = "Options";
             unitPage.AddChild(MenuLayout.Label(skirmish ? "No eligible preset units." : "No eligible units. Recruit at Headquarters.", muted: true));
@@ -253,9 +253,10 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         var selected = UIButtonFactory.Box(new Color("153347"), new Color("68d9fb"), 4);
         foreach (var choice in choices)
         {
-            var button = UIButtonFactory.Create("", () => select(choice.Type), UIButtonStyle.Compact);
-            button.AccessibilityName = choice.Name;
-            button.TooltipText = choice.Name;
+            bool isGround = choice.Domain == UnitDomain.Ground;
+            string titleText = isGround ? "" : choice.Name.Replace(" ", "\n");
+            var button = UIButtonFactory.Create(titleText, () => select(choice.Identity), UIButtonStyle.Compact);
+            button.AccessibilityName = button.TooltipText = isGround ? choice.Name : $"Paint {choice.Name}";
             button.ToggleMode = true;
             button.ButtonGroup = group;
             UIButtonFactory.ApplyDeploymentCompact(button, tileWidth);
@@ -263,8 +264,9 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             button.AddThemeStyleboxOverride("pressed", selected);
             button.AddThemeStyleboxOverride("hover_pressed", selected);
-            if (roster.Count == 0) button.SetPressedNoSignal(true);
+            if (isGround && roster.Count == 0) button.SetPressedNoSignal(true);
             grid.AddChild(button);
+            if (!isGround) continue;
 
             var tile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore,
                 Alignment = BoxContainer.AlignmentMode.Center };
@@ -272,34 +274,17 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.AddChild(tile);
             tile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = Control.MouseFilterEnum.Ignore };
-            var definition = definitionFor?.Invoke(choice.Type);
-            if (definition != null) icon.SetUnit(definition);
-            else icon.SetOutline(choice.Outline);
+            icon.SetCatalogueUnit(choice.Identity);
             icon.CustomMinimumSize = new Vector2(34, 30);
             tile.AddChild(icon);
             var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
-            roster.Add(choice.Type, (button, count));
-        }
-
-        // Test-only aircraft share the two-row roster rather than adding tool-strip rows.
-        foreach (var unit in deploymentAircraft ?? Array.Empty<UnitDefinition>())
-        {
-            var button = UIButtonFactory.Create(unit.DisplayName.Replace(" ", "\n"), () => selectAircraft?.Invoke(unit), UIButtonStyle.Compact);
-            button.AccessibilityName = $"Paint {unit.DisplayName}";
-            button.TooltipText = $"Paint {unit.DisplayName}";
-            button.ToggleMode = true;
-            button.ButtonGroup = group;
-            UIButtonFactory.ApplyDeploymentCompact(button, tileWidth);
-            button.CustomMinimumSize = new Vector2(tileWidth, tileHeight);
-            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            button.AddThemeStyleboxOverride("pressed", selected);
-            button.AddThemeStyleboxOverride("hover_pressed", selected);
-            grid.AddChild(button);
+            roster.Add(choice.GroundIndex, (button, count));
         }
 
         var reserveType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        foreach (var choice in choices) reserveType.AddItem(choice.Name, choice.Type);
+        foreach (var choice in choices)
+            if (choice.Domain == UnitDomain.Ground) reserveType.AddItem(choice.Name, choice.GroundIndex);
         settings.AddChild(reserveType);
         var reserveRow = new HBoxContainer();
         settings.AddChild(reserveRow);

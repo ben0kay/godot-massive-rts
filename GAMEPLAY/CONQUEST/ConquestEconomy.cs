@@ -15,8 +15,10 @@ internal sealed record ConquestRecipe(string UnitId, int Count)
         get
         {
             var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
-            var source = catalog?.ReadRoster().Ground.FirstOrDefault(unit => unit?.Id == UnitId);
-            var unit = source == null ? null : ResourceLoader.Load<UnitDefinition>(source.ResourcePath,
+            var roster = catalog?.ReadRoster();
+            if (roster == null || !roster.TryGetUnit(UnitId, out var source) || source.Domain != UnitDomain.Ground)
+                return null;
+            var unit = ResourceLoader.Load<UnitDefinition>(source.Definition.ResourcePath,
                 cacheMode: ResourceLoader.CacheMode.Ignore);
             return unit != null && EntityCreditPricing.IsConfigured(unit.CreditPrice)
                 ? checked((int)EntityCreditPricing.Cost(Count, unit.CreditPrice)) : null;

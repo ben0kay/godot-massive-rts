@@ -199,7 +199,7 @@ public partial class BenchmarkArena : Node3D
             InitialDarkness = AuthoredDarkness,
             InitialDarknessDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false,
             ElevationDamageEnabled = Config.ElevationDamageEnabled,
-            DeploymentAircraft = campaignRoster == null ? aircraftRoster : null
+            IncludeDeploymentAircraft = campaignRoster == null && aircraftRoster.Length > 0
         };
         AddChild(panel);
         ConfigureDarkness();
@@ -284,8 +284,7 @@ public partial class BenchmarkArena : Node3D
         panel.BattleRequested += StartPaintedBattle;
         panel.SaveRequested += () => panel.Status.Text = painter.Save();
         panel.LoadRequested += () => panel.Status.Text = painter.Load() + "\n" + DeploymentCount();
-        panel.AircraftSelected += SelectTestAircraft;
-        panel.BrushSelected += type => { SelectTestAircraft(null); painter.BrushType = type; };
+        panel.BrushSelected += SelectDeploymentUnit;
         panel.SoldierPaintType.ItemSelected += painter.SetSoldierPaintType;
         panel.SoldierBrushSizeChoice.ItemSelected += index =>
             painter.SoldierBrushSize = panel.SoldierBrushSizeChoice.GetItemId((int)index);

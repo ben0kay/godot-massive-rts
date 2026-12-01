@@ -20,8 +20,7 @@ public partial class LevelBriefing : Control
     private ScrollContainer blueRosterScroll;
     private Control armyTransferOverlay;
     private const int MaxTransferIcons = 20;
-    private static readonly Lazy<HashSet<string>> AircraftIds = new(() => EntityCreditPricing.LoadUnits().ReadRoster().Air
-        .Where(unit => unit != null).Select(unit => unit.Id).ToHashSet(StringComparer.Ordinal));
+    private static readonly Lazy<UnitRoster> BriefingRoster = new(() => EntityCreditPricing.LoadUnits().ReadRoster());
     private static readonly Color BriefingCyan = new("35cde9");
     private static readonly Color BriefingMuted = new("86afc3");
     private static readonly Color BriefingInk = new("08131f");
@@ -458,11 +457,12 @@ public partial class LevelBriefing : Control
 
     private static void SetUnitThumbnail(UnitPlacementBar.UnitSilhouette icon, UnitDefinition unit)
     {
-        if (AircraftIds.Value.Contains(unit.Id))
-            icon.SetAircraft(unit);
-        else
-            icon.SetUnit(unit);
+        var domain = BriefingRoster.Value.TryGetUnit(unit.Id, out var entry) ? entry.Domain : unit.Domain;
+        icon.SetCatalogueUnit(new AuthoredUnit(unit, domain));
     }
+
+    private static string GroundUnitName(UnitRoster roster, string id) =>
+        roster.TryGetUnit(id, out var unit) && unit.Domain == UnitDomain.Ground ? unit.Definition.DisplayName : id;
 
     internal static (PanelContainer Tile, UnitPlacementBar.UnitSilhouette Icon, Label Quantity) AddRosterChip(
         HFlowContainer grid, UnitDefinition unit, long count, Color color, bool detailed = false, bool sciFi = false)
@@ -740,7 +740,8 @@ public partial class LevelBriefing : Control
             var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
             if (allowed.Length > 0)
             {
-                var names = allowed.Select(id => catalog.ReadRoster().Ground.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
+                var roster = catalog.ReadRoster();
+                var names = allowed.Select(id => GroundUnitName(roster, id));
                 AddLabel(details, "Map allows: " + string.Join(", ", names), 16);
             }
             try
@@ -770,7 +771,8 @@ public partial class LevelBriefing : Control
             if (allowed.Length > 0)
             {
                 var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres");
-                var names = allowed.Select(id => catalog.ReadRoster().Ground.FirstOrDefault(unit => unit?.Id == id)?.DisplayName ?? id);
+                var roster = catalog.ReadRoster();
+                var names = allowed.Select(id => GroundUnitName(roster, id));
                 AddLabel(details, "Available units: " + string.Join(", ", names), 16);
             }
             return;

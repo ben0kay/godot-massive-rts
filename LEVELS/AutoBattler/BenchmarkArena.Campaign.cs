@@ -110,19 +110,18 @@ public partial class BenchmarkArena
         painter.PreviewPlacementError = CampaignPlacementGeometryError;
         painter.RemainingPlacementCapacity = CampaignRemainingPlacementCapacity;
         painter.SoldierBrushSize = 1;
-        var choices = Enumerable.Range(0, catalog.Count)
-            .Select(index => (Type: (byte)index, Unit: catalog[index]))
-            .Where(entry => campaignRoster.Owned(entry.Unit.Id) > 0 &&
-                (allowedCampaignUnits.Count == 0 || allowedCampaignUnits.Contains(entry.Unit.Id)))
-            .Select(entry => (entry.Type, entry.Unit.Name, entry.Unit.Outline)).ToArray();
-        if (choices.Length > 0) painter.BrushType = choices[0].Type;
+        var groundChoices = catalog.Ground.Where(entry => campaignRoster.Owned(entry.Id) > 0 &&
+            (allowedCampaignUnits.Count == 0 || allowedCampaignUnits.Contains(entry.Id))).ToArray();
+        if (groundChoices.Length > 0) painter.BrushType = groundChoices[0].GroundIndex;
+        // Aircraft cards stay limited to the existing editor Clash deployment path.
+        var choices = groundChoices.Concat(IsEditorClashTest && aircraftRoster.Length > 0 ? catalog.Air : Array.Empty<RuntimeUnitEntry>()).ToArray();
 
         campaignHud = new AutoBattlerHud(autoBattlerPlaytestMap.LevelSettings.MenuName, choices,
-            type => { SelectTestAircraft(null); painter.BrushType = type; }, size => painter.SoldierBrushSize = size,
+            SelectDeploymentUnit, size => painter.SoldierBrushSize = size,
             () => { painter.Clear(); if (IsEditorClashTest) ClearTestAircraft(); }, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
-            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(), skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties, definitionFor: type => catalog.Definition(type),
-            deploymentAircraft: IsEditorClashTest ? aircraftRoster : null, selectAircraft: SelectTestAircraft);
+            spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(),
+            skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
         AddChild(campaignHud);
         string dialoguePath = autoBattlerPlaytestMap.LevelSettings.MissionDialoguePath;
         if (CampaignCatalog.IsMission(battleCampaignId) && !string.IsNullOrWhiteSpace(dialoguePath))

@@ -1,4 +1,5 @@
 // Connects the AutoBattler authoring palette to existing Level Editor tools.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -125,43 +126,25 @@ public partial class LevelEditor
         body.RemoveChild(simulation);
         picker.AddChild(simulation);
         Color enemy = Factions.Color(Factions.Red);
-        int unitCardCount = units.Length + aircraft.Length;
+        var choices = unitRoster.All;
+        int unitCardCount = choices.Count;
         int towers = defenseDefinitions.Length;
         palettePages = new[]
         {
             placementPalette.BuildCards(picker, unitCardCount, (unitCardCount + 1) / 2,
-                i => (i < units.Length ? units[i] : aircraft[i - units.Length]).DisplayName,
-                i =>
+                i => choices[i].Definition.DisplayName,
+                i => UnitPlacementBar.Stats(choices[i].Definition.Health, choices[i].Definition.Damage),
+                (icon, i) =>
                 {
-                    var unit = i < units.Length ? units[i] : aircraft[i - units.Length];
-                    return UnitPlacementBar.Stats(unit.Health, unit.Damage);
-                }, (icon, i) =>
-                {
-                    if (i < units.Length)
-                    {
-                        groundFactionIcons.Add(icon);
-                        icon.SetUnit(units[i]);
-                        icon.SetColor(enemy);
-                        return;
-                    }
-                    icon.SetAircraft(aircraft[i - units.Length]);
+                    var choice = choices[i];
+                    if (choice.Domain == UnitDomain.Ground) groundFactionIcons.Add(icon);
+                    icon.SetCatalogueUnit(choice);
                     icon.SetColor(enemy);
-                }, i =>
+                }, i => UnitPlacementSelection.Dispatch(choices[i], SelectGroundBrush, SelectAircraftBrush),
+                paletteTools, selectFirst: false, configureCard: (card, i) =>
                 {
-                    if (i >= units.Length)
-                    {
-                        EndAircraftStroke();
-                        if (editingReserve) ToggleReserveGrid();
-                        aircraftBrush = aircraft[i - units.Length];
-                        PickPaletteTool(Tool.Aircraft);
-                        return;
-                    }
-                    unitIndex = i;
-                    PickPaletteTool(Tool.Soldiers);
-                }, paletteTools, selectFirst: false, configureCard: (card, i) =>
-                {
-                    if (i >= units.Length) aircraftCards.Add(card);
-                }, tierFor: i => (i < units.Length ? units[i] : aircraft[i - units.Length]).SizeTier),
+                    if (choices[i].Domain == UnitDomain.Air) aircraftCards.Add(card);
+                }, tierFor: i => choices[i].Definition.SizeTier),
             BuildDefenses(),
             BuildTerrain(),
             BuildScenery(),
@@ -381,6 +364,22 @@ public partial class LevelEditor
         factionPicker.Visible = mode.IsAutoBattler && !editingReserve && paletteTabs[0].ButtonPressed;
         Color color = Factions.Color(SoldierPaintFaction);
         foreach (var icon in groundFactionIcons) icon.SetColor(color);
+    }
+
+    private void SelectGroundBrush(string id)
+    {
+        int index = Array.FindIndex(units, unit => unit.Id == id);
+        if (index < 0) return;
+        unitIndex = index;
+        PickPaletteTool(Tool.Soldiers);
+    }
+
+    private void SelectAircraftBrush(UnitDefinition definition)
+    {
+        EndAircraftStroke();
+        if (editingReserve) ToggleReserveGrid();
+        aircraftBrush = definition;
+        PickPaletteTool(Tool.Aircraft);
     }
 
     private void PickPaletteTool(Tool next)

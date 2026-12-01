@@ -183,8 +183,9 @@ public partial class UnitEditorPanel : VBoxContainer
         }
 
         if (catalog != null)
-            foreach (var unit in catalog.ReadRoster().All.Select(entry => entry.Definition))
+            foreach (var entry in catalog.ReadRoster().All)
             {
+                var unit = entry.Definition;
                 if (unit != null && !Enum.IsDefined(unit.Shape))
                 {
                     unsupportedShape = true;

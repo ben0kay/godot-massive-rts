@@ -50,6 +50,7 @@ public partial class LevelEditor : Node
     private bool dirty, previewing;
     private bool previewMissionDialogue;
     private UnitDefinition[] units, aircraft;
+    private UnitRoster unitRoster;
     private Button undoButton, redoButton;
     private readonly Stack<(Action Undo, Action Redo)> undo = new(), redo = new();
     private readonly List<Node3D> detached = new();
@@ -64,8 +65,9 @@ public partial class LevelEditor : Node
             return;
         }
         var roster = ResourceLoader.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-        units = roster.ReadRoster().Ground.Where(unit => unit != null).ToArray();
-        aircraft = roster.ReadRoster().Air.Where(unit => unit != null).ToArray();
+        unitRoster = roster.ReadRoster();
+        units = unitRoster.Ground.ToArray();
+        aircraft = unitRoster.Air.ToArray();
         defenseDefinitions = GD.Load<BuildingCatalog>("res://WORLD/BUILDINGS/CATALOG/DefaultBuildingCatalog.tres")
             .Definitions.Where(definition => definition != null).ToArray();
         BuildInterface();

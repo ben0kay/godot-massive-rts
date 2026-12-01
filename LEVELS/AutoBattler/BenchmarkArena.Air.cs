@@ -60,6 +60,16 @@ public partial class BenchmarkArena
         aircraftFlights = flights.ToArray();
     }
 
+    private void SelectDeploymentUnit(AuthoredUnit choice) =>
+        UnitPlacementSelection.Dispatch(choice, SelectGroundDeploymentUnit, SelectTestAircraft);
+
+    private void SelectGroundDeploymentUnit(string id)
+    {
+        if (!catalog.TryResolve(id, out byte type)) return;
+        SelectTestAircraft(null);
+        painter.BrushType = type;
+    }
+
     private void SelectTestAircraft(UnitDefinition unit)
     {
         if (testAircraftBrush == null && unit == null) return;
