@@ -1266,3 +1266,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — LIGHTING-MATERIALS1: Named the compatible satin response and added opt-in foliage, bark and stone finishes. Existing scenery retains Legacy. Six shader resources loaded headlessly. Forward+ and the owner baseline comparison remain pending.
 
 - 2026-12-01 — UNIT-LOD-INFANTRY4: Registered reduced/minimal Diamond Cavalry, Rally Commander and Interceptor meshes, preserving the +X lance and four galloping feet, tall pennant, and elevated AA launcher pose/mouth. Shared adaptive wrecks inherit compatible geometry; canonical visuals and gameplay unchanged. Source review only; owner visual/FPS validation pending.
+
+- 2026-12-01 — UNIT-LOD-VEHICLES1: Registered Light Tank, Tank Destroyer and Light Artillery reduced/minimal meshes with definition-aware mount alignment in live, editor-preview and wreck batches. Canonical visuals, lighting, combat and effects unchanged; unsupported custom mounts retain full detail. Source review only; owner validation pending.

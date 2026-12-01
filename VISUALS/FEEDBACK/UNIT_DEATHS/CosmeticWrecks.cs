@@ -137,7 +137,7 @@ internal sealed class CosmeticWrecks
         parent.AddChild(new MultiMeshInstance3D { Multimesh = shadows, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var outline = catalog[type].Outline;
         return new Batch { Mesh = mesh, Shadows = shadows,
-            Lod = new UnitLodMeshes.WreckBatch(catalog[type], mesh.Mesh),
+            Lod = new UnitLodMeshes.WreckBatch(catalog[type], catalog.Definition(type), mesh.Mesh),
             ShadowRadius = new Vector2(outline.RadiusX * 1.12f, outline.RadiusZ * 1.12f) };
     }
 }

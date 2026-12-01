@@ -264,7 +264,7 @@ internal sealed partial class WreckField : Node3D
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             InstanceCount = Capacity, VisibleInstanceCount = 0
         };
-        meshLods[type] = new UnitLodMeshes.WreckBatch(catalog[type], mesh.Mesh);
+        meshLods[type] = new UnitLodMeshes.WreckBatch(catalog[type], catalog.Definition(type), mesh.Mesh);
         AddChild(new MultiMeshInstance3D { Multimesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         return mesh;
     }

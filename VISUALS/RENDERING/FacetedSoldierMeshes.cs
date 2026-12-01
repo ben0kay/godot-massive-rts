@@ -1011,6 +1011,142 @@ public static class FacetedSoldierMeshes
         return surface.Commit();
     }
 
+    // =========================================================
+    // Reduced vehicle meshes use the same authored mount dimensions and
+    // material channels as the canonical meshes, including recoil tags.
+    internal static Mesh CreateArmoredVehicleLod(UnitStats type, UnitDefinition unit, Material material, bool minimal)
+    {
+        if (unit == null || material is not ShaderMaterial armor ||
+            !armor.GetShaderParameter("use_two_tone_armor").AsBool()) return null;
+        bool artillery = type.Id == RuntimeUnitCatalog.ChevronId;
+        bool light = type.Id == RuntimeUnitCatalog.LightTankId;
+        bool destroyer = type.Id == RuntimeUnitCatalog.TankDestroyerId;
+        if (!artillery && !light && !destroyer) return null;
+
+        // Custom additional/compact mounts have no authored low-detail model.
+        // Preserve those edited definitions on the canonical path instead.
+        var mount = PrimaryMount(unit);
+        int mountCount = unit.RocketMounts?.Count ?? 0;
+        if (artillery ? mountCount != 0 || !type.Outline.IsChevron
+            : mountCount != 1 || mount == null || mount.Model != TurretModel.Integrated)
+            return null;
+
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        const float diagonal = .70710678f;
+        var outline = type.Outline;
+        float x = outline.RadiusX * (artillery ? 1f : diagonal);
+        float z = outline.RadiusZ * (artillery ? 1f : diagonal);
+        float h = type.Height;
+        Color Steel(float shade) => new(shade, 0f, 0f);
+        Color Paint(float shade) => new(0f, shade, 0f);
+
+        void Box(Vector3 center, Vector3 size, Color mask, int part = 0,
+            float pitch = 0f, float yaw = 0f, float variant = 0f) =>
+            AppendPrism(surface, 4, size.X * diagonal, size.Z * diagonal, size.Y,
+                Mathf.Pi * .25f, center, mask, sideShade: SoldierSideShade,
+                armorMask: true, turretPart: part, pitch: pitch, yaw: yaw, armorVariant: variant);
+        void Block(float px, float py, float pz, float width, float height, float depth,
+            Color mask, float variant = 0f) =>
+            Box(new Vector3(px * x, py * h, pz * z),
+                new Vector3(width * x, height * h, depth * z), mask, variant: variant);
+        void Plate(float py, float pz, float rx, float height, float rz, Color mask, Vector2[] points) =>
+            AppendPrism(surface, points.Length, rx * x, rz * z, height * h, 0f,
+                new Vector3(0f, py * h, pz * z), mask,
+                sideShade: SoldierSideShade, armorMask: true, visualOutline: points);
+
+        if (artillery)
+        {
+            // Keep the original chevron outline and elevated barrel axis.
+            // Omit small shoulder/trim pieces, not the recognizable chassis.
+            AppendPrism(surface, outline.Sides, x, z, .78f * h, outline.Rotation,
+                Vector3.Down * h * .11f, Paint(.86f), customOutline: outline,
+                sideShade: SoldierSideShade, armorMask: true);
+            if (!minimal)
+                for (int side = -1; side <= 1; side += 2)
+                    Box(new Vector3(side * x * .49f, h * .34f, -x * .10f),
+                        new Vector3(x * .29f, h * .18f, x * .87f), Steel(1f),
+                        yaw: -side * Mathf.Pi * .25f);
+            Vector3 start = outline.ArtilleryBarrelMount(h);
+            Vector3 tip = outline.ArtilleryBarrelTip(h);
+            Vector3 axis = (tip - start).Normalized();
+            float length = outline.BarrelLength, width = outline.BarrelWidth;
+            Box(new Vector3(0f, .31f * h, start.Z + x * .06f),
+                new Vector3(x * .53f, h * .23f, x * .48f), Steel(.98f));
+            Box((start + tip) * .5f, new Vector3(width, h * .24f, length),
+                Steel(1f), pitch: outline.ChevronBarrelElevation);
+            if (!minimal)
+                Box(start + axis * (length * .16f),
+                    new Vector3(width * 1.48f, h * .35f, length * .30f),
+                    Paint(.77f), pitch: outline.ChevronBarrelElevation);
+            return surface.Commit();
+        }
+
+        Vector2[] hull = light
+            ? new Vector2[] { new(-.28f,-1f), new(.28f,-1f), new(1f,-.18f),
+                new(.70f,1f), new(-.70f,1f), new(-1f,-.18f) }
+            : new Vector2[] { new(-.53f,-1f), new(.53f,-1f), new(1f,-.48f),
+                new(1f,1f), new(-1f,1f), new(-1f,-.48f) };
+
+        if (light)
+        {
+            Plate(-.14f, .02f, .80f, .60f, .85f, Steel(.90f), hull);
+            if (!minimal)
+                Plate(.16f, -.39f, .46f, .11f, .39f, Paint(1f), hull);
+            else
+                Block(0f, .16f, -.39f, .78f, .11f, .60f, Paint(1f));
+        }
+        else
+        {
+            // Broad, low metal-dominant casemate. Never substitute a rotating
+            // tank-shaped turret for the fixed roof and limited-traverse mantlet.
+            Plate(-.16f, .02f, .92f, .58f, .94f, Steel(.92f), hull);
+            Plate(.18f, -.13f, .79f, .32f, .78f, Steel(.96f), hull);
+            Block(0f, .355f, .07f, .60f, .06f, .50f, Paint(.98f));
+        }
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Block(side * (light ? .74f : .76f), -.31f, .025f,
+                light ? .50f : .48f, .38f, light ? 1.90f : 1.92f,
+                light ? Steel(.39f) : Steel(.92f), variant: destroyer ? .125f : 0f);
+            if (!minimal)
+                Block(side * (light ? .74f : .76f), -.035f, -.12f, .43f, .15f, 1.18f, Paint(.96f));
+        }
+
+        float scale = UnitOutline.EffectiveSize(unit);
+        Vector3 pivot = mount.Position * scale;
+        Vector3 muzzle = mount.MuzzleOffset * scale;
+        float barrelLength = Mathf.Max(.05f, -muzzle.Z);
+        if (light)
+        {
+            Box(pivot + new Vector3(0f, -.04f, 0f) * scale,
+                new Vector3(1.04f, .34f, 1.24f) * scale, Steel(.91f), 1);
+            if (!minimal)
+                Box(pivot + new Vector3(0f, .14f, .06f) * scale,
+                    new Vector3(.80f, .08f, .86f) * scale, Paint(.96f), 1);
+            Box(pivot + new Vector3(muzzle.X, muzzle.Y, -barrelLength * .5f),
+                new Vector3(.085f * scale, .085f * scale, barrelLength), Steel(.92f), 2);
+            if (!minimal)
+                Box(pivot + new Vector3(muzzle.X, muzzle.Y, -barrelLength * .19f),
+                    new Vector3(.16f * scale, .14f * scale, barrelLength * .30f), Steel(.78f), 2);
+        }
+        else
+        {
+            Box(pivot, new Vector3(.76f, .46f, .56f) * scale, Steel(.67f), 1);
+            float rearExtension = .65f * scale;
+            Box(pivot + new Vector3(muzzle.X, muzzle.Y, (rearExtension - barrelLength) * .5f),
+                new Vector3(.22f * scale, .20f * scale, barrelLength + rearExtension), Steel(.97f), 2);
+            // Preserve the massive sleeve and muzzle brake at both tiers.
+            float sleeveFront = -barrelLength * .38f;
+            Box(pivot + new Vector3(muzzle.X, muzzle.Y, (rearExtension + sleeveFront) * .5f),
+                new Vector3(.36f * scale, .49f * scale, rearExtension - sleeveFront), Steel(.82f), 2);
+            Box(pivot + new Vector3(muzzle.X, muzzle.Y, -barrelLength + .115f * scale),
+                new Vector3(.40f, .32f, .23f) * scale, Steel(.85f), 2, variant: .25f);
+        }
+        return surface.Commit();
+    }
+
     // Faceted assault tank. Keep original track centers, rest muzzle and
     // recoil tags. All detail is baked into the existing masked surface.
     private static void AppendSleekTank(SurfaceTool surface, UnitOutline outline, float height, bool integratedTurret)

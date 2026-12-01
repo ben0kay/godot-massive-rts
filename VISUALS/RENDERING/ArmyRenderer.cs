@@ -287,7 +287,7 @@ public partial class ArmyRenderer : Node3D
             visuals.MeshMinimalEnterPixels, visuals.MeshMinimalExitPixels);
         meshLods.Clear();
         for (int type = 0; type < typeCount; type++)
-            if (UnitLodMeshes.For(state.Catalog[type], shapes[type]) is { } assets)
+            if (UnitLodMeshes.For(state.Catalog[type], state.Catalog.Definition(type), shapes[type]) is { } assets)
                 meshLods.Add(new MeshLod { Type = type, Assets = assets });
         effectLod = units.EffectLod ??= new UnitEffectLod(state.Catalog, visuals);
         batchMaterialOverride = materialOverride;

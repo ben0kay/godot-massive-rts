@@ -858,7 +858,7 @@ public partial class RuntimeEntityEditor : Control
                 var compiled = DraftCatalog().Compile(1f);
                 if (compiled.TryResolve(current.Unit.Id, out byte id))
                 {
-                    var assets = UnitLodMeshes.For(compiled[id], selectedMesh);
+                    var assets = UnitLodMeshes.For(compiled[id], compiled.Definition(id), selectedMesh);
                     var actual = assets?.Effective(previewUnitQuality) ?? UnitLodTier.Full;
                     selectedMesh = assets?.Resolve(actual, selectedMesh) ?? selectedMesh;
                     unitLodStatus.Text = actual == previewUnitQuality ? $"LOD{(int)actual} · authored mesh"
