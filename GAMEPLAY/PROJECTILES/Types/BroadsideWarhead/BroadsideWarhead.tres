@@ -1,9 +1,18 @@
-[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 [ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
 
 [ext_resource type="Script" path="res://VISUALS/FEEDBACK/SHOCKWAVES/ShockwaveStyle.cs" id="3"]
+
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/MuzzleFlashStyle.cs" id="4"]
+[ext_resource type="Script" path="res://VISUALS/FEEDBACK/SHOCKWAVES/ExplosionBurstStyle.cs" id="5"]
+
+[sub_resource type="Resource" id="MuzzleFlashStyle_broadside"]
+script = ExtResource("4")
+
+[sub_resource type="Resource" id="ExplosionBurstStyle_broadside"]
+script = ExtResource("5")
 
 [sub_resource type="Resource" id="ShockwaveStyle_broadside"]
 script = ExtResource("3")
@@ -21,6 +30,8 @@ ArcHeight = 12.0
 ArcHeightPerDistance = 0.32
 ExplodesOnImpact = true
 ExplosionRadius = 2.5
+LaunchMuzzleFlash = SubResource("MuzzleFlashStyle_broadside")
+ImpactBurst = SubResource("ExplosionBurstStyle_broadside")
 ImpactShockwave = SubResource("ShockwaveStyle_broadside")
 ExplosionEdgeFraction = 0.35
 CreatesImpactFire = true

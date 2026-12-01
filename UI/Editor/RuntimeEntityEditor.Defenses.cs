@@ -68,7 +68,6 @@ public partial class RuntimeEntityEditor
             variant.Select(provider.BaseVariant(area));
             SciFiUI.StyleButton(variant, SciFiButtonStyle.Compact);
             fields.AddChild(variant);
-            variant.ItemSelected += _ => ShowPose();
         }
         var quality = new OptionButton();
         foreach (string tier in new[] { "Full detail", "Reduced detail", "Minimal detail", "Strategic symbol" })
@@ -78,6 +77,7 @@ public partial class RuntimeEntityEditor
         fields.AddChild(quality);
         var meshStats = MenuLayout.Label("", muted: true);
         fields.AddChild(meshStats);
+        if (variant != null) variant.ItemSelected += _ => ShowPose();
         quality.ItemSelected += _ => ShowPose();
         faction.ItemSelected += _ => ShowPose();
         if (turret != null) turret.ValueChanged += _ => Aim();

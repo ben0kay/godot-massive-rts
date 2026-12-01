@@ -4,12 +4,14 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 varying flat float effect;
 varying flat float flash_age;
+varying flat float flash_intensity;
 varying flat vec3 faction_color;
 
 void vertex() {
     vec3 anchor = MODELVIEW_MATRIX[3].xyz;
     effect = INSTANCE_CUSTOM.w;
     flash_age = INSTANCE_CUSTOM.x;
+    flash_intensity = INSTANCE_CUSTOM.z;
     faction_color = COLOR.rgb;
     if (effect < -1.5) {
         float size = INSTANCE_CUSTOM.x;
@@ -39,7 +41,7 @@ void fragment() {
         vec2 p = abs(UV * 2.0 - 1.0);
         float core = pow(max(1.0 - length(p), 0.0), 3.0);
         float rays = pow(max(1.0 - max(p.x, p.y), 0.0), 2.0) * exp(-18.0 * min(p.x, p.y));
-        ALBEDO = vec3(1.0, 0.73, 0.29);
+        ALBEDO = faction_color * flash_intensity;
         ALPHA = min(core + rays, 1.0) * (1.0 - flash_age);
     } else {
         float center = 1.0 - abs(UV.y * 2.0 - 1.0);

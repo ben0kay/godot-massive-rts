@@ -227,7 +227,7 @@ internal sealed class DefenseSystem
                     if (projectiles?.LaunchFrom(muzzle, aim, tower.Faction, tower.Stats.ProjectileType,
                         tower.Stats.Damage, tower.Stats.DamageType, tower.Footprint, structure, extras: tower.Stats.Extras) == true)
                     {
-                        renderer.EmitFlash(muzzle, tower.Yaw, 1.0f);
+                        renderer.EmitFlash(muzzle, tower.Yaw, 1.0f, tower.Stats.MuzzleFlash);
                         if (tower.Stats.EjectShellCasings)
                             projectiles.EmitShellCasing(tower.Pivot + yaw * mount.CasingPort,
                                 yaw * mount.CasingDirection, tower.Stats.ShellCasingScale);
@@ -246,7 +246,7 @@ internal sealed class DefenseSystem
                         tower.Stats.Damage, tower.Stats.DamageType, firingTower: structure, extras: tower.Stats.Extras,
                         impactDispersionRadius: tower.Stats.ImpactDispersionRadius, impactTerrain: units.Grounding?.Field) == true)
                     {
-                        renderer.EmitFlash(muzzle, tower.Yaw, 2.6f);
+                        renderer.EmitFlash(muzzle, tower.Yaw, 2.6f, tower.Stats.MuzzleFlash);
                         EjectRocketCasing(in tower, projectiles, tower.NextGroundMuzzle);
                         renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field);
                         if (useLeft) tower.LeftRecoil = 0.30f;
@@ -260,7 +260,7 @@ internal sealed class DefenseSystem
                     tower.LeftRecoil = 0.64f;
                     tower.BeamRemaining = tower.Stats.BeamSeconds;
                     tower.Cooldown = tower.Stats.Interval;
-                    renderer.EmitFlash(tower.Stats.Model.WeaponMuzzle(tower.Pivot, tower.Yaw, tower.BeamSlope, 0, tower.LeftRecoil), tower.Yaw, 1.9f);
+                    renderer.EmitFlash(tower.Stats.Model.WeaponMuzzle(tower.Pivot, tower.Yaw, tower.BeamSlope, 0, tower.LeftRecoil), tower.Yaw, 1.9f, tower.Stats.MuzzleFlash);
                 }
             }
 

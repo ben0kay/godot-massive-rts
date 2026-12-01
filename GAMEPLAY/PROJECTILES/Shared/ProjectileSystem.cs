@@ -378,7 +378,7 @@ public sealed class ProjectileSystem
                     var visual = catalog.ImpactVisuals(Type[i]);
                     if (visual.ShowExplosion)
                         rings?.EmitImpact(ground, flight.ExplosionRadius, visual.Ring, next, sourceFaction[i],
-                            structureChips: structure.Health < before);
+                            structureChips: structure.Health < before, burst: visual.Burst);
                     rings?.EmitProjectileGroundImpact(ground, flight.ExplosionRadius, units.Grounding?.Field, visual);
                 }
             }
@@ -524,7 +524,7 @@ public sealed class ProjectileSystem
         Vector3 burstOrigin = impact;
         impact.Y = terrain?.At(impact.X, impact.Z) ?? 0f;
         var visual = catalog.ImpactVisuals(Type[index]);
-        if (visual.ShowExplosion) rings?.EmitImpact(impact, flight.ExplosionRadius, visual.Ring, burstOrigin, sourceFaction[index]);
+        if (visual.ShowExplosion) rings?.EmitImpact(impact, flight.ExplosionRadius, visual.Ring, burstOrigin, sourceFaction[index], burst: visual.Burst);
         rings?.EmitProjectileGroundImpact(impact, flight.ExplosionRadius, terrain, visual);
         Remove(index);
         return true;
@@ -580,7 +580,7 @@ public sealed class ProjectileSystem
         if (firingTowers?[index] is { } tower) tower.Kills += kills;
         var visual = catalog.ImpactVisuals(Type[index]);
         if (visual.ShowExplosion)
-            rings?.EmitImpact(point, flight.ExplosionRadius, visual.Ring, point, sourceFaction[index]);
+            rings?.EmitImpact(point, flight.ExplosionRadius, visual.Ring, point, sourceFaction[index], burst: visual.Burst);
     }
 
     private float NextShotRoll()

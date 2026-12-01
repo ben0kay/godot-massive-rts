@@ -46,6 +46,7 @@ public partial class DefenseRenderer : Node3D
         CullMode = BaseMaterial3D.CullModeEnum.Disabled
     };
     private const int FlashCapacity = 256;
+    private readonly MuzzleFlashVisual[] flashStyles = new MuzzleFlashVisual[FlashCapacity];
     private readonly float[] flashTime = new float[FlashCapacity];
     private readonly Transform3D[] flashPose = new Transform3D[FlashCapacity];
     private MultiMesh groundFlashes;
@@ -721,12 +722,16 @@ public partial class DefenseRenderer : Node3D
     }
 
     // =========================================================
-    internal void EmitFlash(Vector3 muzzle, float yaw, float size = 1f)
+    internal void EmitFlash(Vector3 muzzle, float yaw, float size = 1f, MuzzleFlashVisual? style = null)
     {
         if (flashes == null || liveFlashes >= FlashCapacity) return;
+        var visual = style ?? new MuzzleFlashVisual(1f, FlashSeconds, 1f, Colors.White);
+        if (visual.Scale <= 0f || visual.Intensity <= 0f) return;
         int i = liveFlashes++;
+        flashStyles[i] = visual;
+        size *= visual.Scale;
         flashPose[i] = new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * size), muzzle + Vector3.Up * 0.11f);
-        flashTime[i] = FlashSeconds;
+        flashTime[i] = visual.Duration;
         WriteFlash(i);
         flashes.VisibleInstanceCount = liveFlashes;
     }
@@ -816,6 +821,7 @@ public partial class DefenseRenderer : Node3D
             liveFlashes--;
             if (i == liveFlashes) continue;
             flashTime[i] = flashTime[liveFlashes];
+            flashStyles[i] = flashStyles[liveFlashes];
             flashPose[i] = flashPose[liveFlashes];
             WriteFlash(i);
         }
@@ -825,12 +831,14 @@ public partial class DefenseRenderer : Node3D
     // Only live flashes are updated; scale and opacity fall off over FlashSeconds.
     private void WriteFlash(int i)
     {
-        float remaining = Mathf.Clamp(flashTime[i] / FlashSeconds, 0f, 1f);
+        var visual = flashStyles[i];
+        float remaining = Mathf.Clamp(flashTime[i] / visual.Duration, 0f, 1f);
         float scale = 0.4f + remaining * 0.6f;
         Transform3D pose = flashPose[i];
         flashes.SetInstanceTransform(i, new Transform3D(
             pose.Basis.Scaled(new Vector3(scale, 1f, scale)), pose.Origin));
-        flashes.SetInstanceColor(i, new Color(1f, 1f, 1f, remaining));
+        flashes.SetInstanceColor(i, new Color(visual.Tint.R * visual.Intensity,
+            visual.Tint.G * visual.Intensity, visual.Tint.B * visual.Intensity, remaining));
     }
 
 }

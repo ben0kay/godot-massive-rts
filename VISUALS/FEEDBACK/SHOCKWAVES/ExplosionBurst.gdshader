@@ -4,11 +4,15 @@ render_mode unshaded, blend_add, cull_disabled, shadows_disabled, skip_vertex_tr
 
 varying flat float progress;
 varying flat float seed;
+varying flat float intensity;
+varying flat float override_tint;
 varying flat vec4 faction_color;
 
 void vertex() {
     progress = INSTANCE_CUSTOM.x;
     seed = INSTANCE_CUSTOM.y;
+    intensity = INSTANCE_CUSTOM.z;
+    override_tint = INSTANCE_CUSTOM.w;
     faction_color = COLOR;
     float radius = length(MODELVIEW_MATRIX[0].xyz);
     float expansion = mix(0.30, 1.0, 1.0 - pow(1.0 - progress, 3.0));
@@ -29,5 +33,6 @@ void fragment() {
     vec3 tinted_edge = mix(vec3(1.0, 0.89, 0.76), faction_color.rgb, 0.55);
     vec3 tinted_core = mix(vec3(1.0, 0.98, 0.93), faction_color.rgb, 0.19);
     ALBEDO = mix(warm, mix(tinted_edge, tinted_core, core), faction_color.a);
+    ALBEDO = mix(ALBEDO, mix(faction_color.rgb * 0.65, faction_color.rgb, core), override_tint) * intensity;
     ALPHA = max(core, sparks * 0.85 + halo) * (1.0 - progress) * (1.0 - progress);
 }

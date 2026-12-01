@@ -6,7 +6,6 @@ namespace MassiveRts;
 internal sealed class ProjectileLaunchEffects
 {
     private const float TrailSeconds = 0.32f;
-    private const float FlashSeconds = 0.10f;
     private readonly ProjectileCatalog catalog;
     private readonly MultiMesh trails, flashes, glows;
 
@@ -18,11 +17,21 @@ internal sealed class ProjectileLaunchEffects
             Shader = GD.Load<Shader>("res://GAMEPLAY/PROJECTILES/Shared/ProjectileLaunchEffects.gdshader")
         };
         trails = CreateBatch(parent, new QuadMesh { SubdivideWidth = 11, Material = material }, capacity, useColors: true);
-        flashes = CreateBatch(parent, new QuadMesh { Material = material }, capacity);
+        flashes = CreateFlashBatch(parent, material, capacity);
         glows = CreateBatch(parent, new QuadMesh { Material = material }, capacity);
     }
 
-    private static MultiMesh CreateBatch(Node3D parent, Mesh mesh, int capacity, bool useColors = false)
+    internal static MultiMesh CreateFlashBatch(Node parent, ShaderMaterial material, int capacity) =>
+        CreateBatch(parent, new QuadMesh { Material = material }, capacity, useColors: true);
+
+    internal static void WriteFlash(MultiMesh batch, int slot, Vector3 origin, float age, float scale, MuzzleFlashVisual style)
+    {
+        batch.SetInstanceTransform(slot, new Transform3D(Basis.Identity, origin));
+        batch.SetInstanceColor(slot, style.Tint);
+        batch.SetInstanceCustomData(slot, new Color(age / style.Duration, scale * style.Scale, style.Intensity, -1f));
+    }
+
+    private static MultiMesh CreateBatch(Node parent, Mesh mesh, int capacity, bool useColors = false)
     {
         var batch = new MultiMesh
         {
@@ -58,11 +67,9 @@ internal sealed class ProjectileLaunchEffects
                 trails.SetInstanceColor(trailCount, new Color(Factions.Color(projectiles.FactionAt(i)), effectScale));
                 trails.SetInstanceCustomData(trailCount++, projectiles.TrailCurveAt(i, TrailSeconds * effectScale));
             }
-            if (age < FlashSeconds)
-            {
-                flashes.SetInstanceTransform(flashCount, new Transform3D(Basis.Identity, projectiles.MuzzleAt(i)));
-                flashes.SetInstanceCustomData(flashCount++, new Color(age / FlashSeconds, effectScale, 0f, -1f));
-            }
+            var flash = catalog.MuzzleFlash(type);
+            if (age < flash.Duration && flash.Scale > 0f && flash.Intensity > 0f)
+                WriteFlash(flashes, flashCount++, projectiles.MuzzleAt(i), age, effectScale, flash);
         }
         trails.VisibleInstanceCount = trailCount;
         flashes.VisibleInstanceCount = flashCount;

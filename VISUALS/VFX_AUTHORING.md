@@ -61,3 +61,27 @@ Rings, bursts and chips still share the existing 256-entry impact admission
 limit and drop new effects when full. Longer rings can hold a slot longer.
 The flash and chips stop at their original lifetime even in that case. Tuning
 the ring changes no damage, collision, firing timing or status effect.
+
+## Muzzle flash and explosion burst
+
+- Set `ProjectileDefinition.LaunchMuzzleFlash` for the brief camera-facing
+  projectile launch flash. `UseLaunchEffects` enables the existing launch path.
+  The style scale multiplies `LaunchEffectScale` for the flash only. The flash
+  remains tied to the live projectile, so an early impact ends it. Defaults are
+  scale 1, duration 0.10 seconds, intensity 1 and amber tint.
+- Set `BuildingDefinition.WeaponMuzzleFlash` for the separate directional
+  flash drawn by a tower's weapon renderer. It uses the same style resource
+  and multiplies the existing weapon-specific size. An unset style preserves
+  the tower's white/cyan palette and 0.16-second duration. An explicit tint
+  modulates that palette. Ground illumination retains its own settings.
+- Set `ProjectileDefinition.ImpactBurst` for the camera-facing impact burst.
+  Defaults are scale 1, duration 0.35 seconds, intensity 1 and the legacy warm
+  or faction palette. Enable `OverrideTint` to select a specific colour.
+  Burst scale is relative to the original visual extent. The burst has its
+  own clock alongside the ring and structure chips.
+
+Styles compile at catalog creation. Zero scale or intensity suppresses the
+corresponding visual. Style fields do not change collision or damage. Broadside
+shows the projectile configuration using legacy-equivalent values. Entity
+Editor → Effects previews the projectile muzzle flash and the impact burst
+through the production paths. The directional tower flash has separate geometry.

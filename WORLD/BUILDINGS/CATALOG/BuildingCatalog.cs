@@ -82,7 +82,7 @@ public sealed class RuntimeBuildingCatalog
                 Clamp(definition.ImpactDispersionRadius, 0f, 5f, 0f),
                 definition.ProximityMine, Clamp(definition.MineActivationDelay, 0.05f, 5f, 0.5f),
                 Clamp(definition.MineBlastRadius, 0.1f, 10f, 2.5f),
-                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f), visual, mounts));
+                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f), visual, mounts) { MuzzleFlash = definition.WeaponMuzzleFlash?.Compile() });
         }
     }
 
@@ -107,6 +107,7 @@ public readonly record struct BuildingStats(string Id, string Name, int Width, i
     bool ProximityMine = false, float MineActivationDelay = 0.5f, float MineBlastRadius = 2.5f, float MineEdgeDamageFraction = 0.3f,
     BuildingVisualProvider Visual = null, BuildingWeaponMount[] DirectMounts = null)
 {
+    internal MuzzleFlashVisual? MuzzleFlash { get; init; }
     internal BuildingVisualProvider Model => Visual ?? BuildingVisualProvider.Fallback(ProjectileType >= 0, ShieldEmitter.Enabled, AirDefense.Enabled);
     internal bool DirectProjectile => DirectMounts != null;
     internal TowerWeapon Weapon => ProximityMine ? TowerWeapon.ProximityMine : AirDefense.Enabled ? TowerWeapon.AntiAir : !AttacksSoldiers ? TowerWeapon.None

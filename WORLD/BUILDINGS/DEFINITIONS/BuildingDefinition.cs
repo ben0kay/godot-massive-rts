@@ -9,6 +9,7 @@ public partial class BuildingDefinition : Resource
 {
     [Export] public string Id { get; set; } = "";
     [Export] public string DisplayName { get; set; } = "";
+    [Export] public MuzzleFlashStyle WeaponMuzzleFlash { get; set; }
     [Export] public BuildingVisualProvider VisualProvider { get; set; }
     [Export] public bool DirectProjectile { get; set; }
     // Negative keeps the existing mode-specific availability.

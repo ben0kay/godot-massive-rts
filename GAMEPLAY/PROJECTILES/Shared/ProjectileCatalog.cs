@@ -22,6 +22,8 @@ public sealed class ProjectileCatalog
     private readonly List<bool> launchEffects = new();
     private readonly List<float> launchEffectScales = new();
     private readonly List<bool> flightSmoke = new();
+    private readonly List<MuzzleFlashVisual> muzzleFlashes = new();
+    internal MuzzleFlashVisual MuzzleFlash(int index) => muzzleFlashes[index];
     private readonly List<ProjectileImpactVisuals> impactVisuals = new();
 
     private Mesh sharedArrowMesh;
@@ -97,12 +99,13 @@ public sealed class ProjectileCatalog
         launchEffects.Add(definition.UseLaunchEffects);
         launchEffectScales.Add(VisualValue(definition.LaunchEffectScale, 1f, .1f, 1f));
         flightSmoke.Add(definition.UseLaunchEffects && definition.UseFlightSmoke);
+        muzzleFlashes.Add(definition.LaunchMuzzleFlash?.Compile() ?? MuzzleFlashVisual.Legacy);
         impactVisuals.Add(new ProjectileImpactVisuals(
             definition.CreatesImpactFire ? VisualValue(definition.ImpactFireDuration, 5f, .25f, 30f) : 0f,
             VisualValue(definition.ImpactFireScale, .8f, .15f, 4f),
             VisualValue(definition.ImpactCraterRadius, 2f, .25f, 8f),
             definition.CreatesImpactCrater ? VisualValue(definition.ImpactCraterDuration, 25f, 1f, 120f) : 0f, definition.ShowExplosionVisuals,
-            definition.ImpactShockwave?.Compile()));
+            definition.ImpactShockwave?.Compile(), definition.ImpactBurst?.Compile()));
         return index;
     }
 }
