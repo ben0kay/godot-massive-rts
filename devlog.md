@@ -1254,3 +1254,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — UNIT-LOD-INFANTRY1: Registered reduced and minimal enhanced Circle, Square and Triangle Archer meshes with recognizable round/square/triangular bodies, shared faction masks and walking/weapon tags. Canonical geometry, gameplay, strategic symbols and legacy primitive visuals unchanged. Source review only; owner visual/FPS validation pending.
 
 - 2026-12-01 — UNIT-LOD-INFANTRY2: Added Pentagon Elite and Hexagon Siege enhanced mesh LOD1/2; shared unit wreck batches now swap registered geometry with canonical burnt materials and crumble batches use 8/6/4-triangle variants under the same camera policy. Gameplay, lifetimes and collision unchanged; source review only, owner validation pending.
+
+- 2026-12-01 — SCENERY-HABITAT1C: Added adjustable/resettable habitat distances, individual habitat diagnostic previews and read-only suitability/constraint details in Entity Editor. Existing defaults and disabled placement preserved; owner build and visual validation pending.

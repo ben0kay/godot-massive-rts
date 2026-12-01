@@ -143,6 +143,8 @@ small stones, with a maximum of 2,048 each. Separate render toggles default on.
 Procedural coverage defaults to zero and uses a separate seed stream per
 layer. The combined ceiling is the sum of the per-layer caps.
 
-## Habitat preferences (HABITAT1A/B)
+## Habitat preferences (HABITAT1A/B/C)
 
 DecorativeAppearance accepts optional HabitatPreferences for opt-in procedural scatter. Register relative weights (0–1) for open ground, woodland edge/interior, water edge, rocky ground and marshland. RequiredAny requires at least one matching tag; Excluded rejects any matching tag while habitat influence is positive. Null preferences are neutral. The generator averages overlapping specialised habitats, falls back to open ground, then blends from neutral by the user-controlled influence. Preferences affect seeded asset selection and placement priority, not a guaranteed spawn percentage. At full influence a resolved soft weight of zero rejects that asset. Climate and existing physical clearance remain independent requirements. Habitat placement does not affect manual painting, rendering, saved placements or gameplay. See the [habitat guide](../HABITAT/README.md) for controls, diagnostics and acceptance checks.
+
+Entity Editor > Scenery shows registered suitability weights and hard tag constraints for individual decorative assets as read-only metadata. Procedural habitat distance sliders tune the shared analysis rather than changing asset definitions. Diagnostic views isolate individual overlapping tags; see the habitat guide for defaults and units.

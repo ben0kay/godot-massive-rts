@@ -1,6 +1,6 @@
-# Habitat analysis and placement — HABITAT1A/B
+# Habitat analysis and placement — HABITAT1A/B/C
 
-HABITAT1A/B source implemented; awaiting owner validation. Habitat-aware decorative scatter is opt-in and disabled by default.
+HABITAT1A/B/C source implemented; awaiting owner validation. Habitat-aware decorative scatter is opt-in and disabled by default.
 
 `HabitatAnalyzer` receives the existing resolved forest (ordinary and dense), water, rock and marsh masks and terrain surface from `ProceduralBattlefield`. It samples one height per two-world-unit paint cell, derives slope using finite differences and constructs four deterministic four-neighbour distance fields (forest, nonforest, water and rock). Each pass visits each cell at most once. Distances are Manhattan distances between cell centres, not exact Euclidean or shoreline geometry distances; absent sources return positive infinity. Map edges are not automatically woodland boundaries. Woodland edges can occur inside or outside the forest. A cell may carry several tags at once (e.g. woodland edge, water edge and gentle slope).
 
@@ -9,6 +9,12 @@ HABITAT1A/B source implemented; awaiting owner validation. Habitat-aware decorat
 ## Preview
 
 In Level Editor > procedural map generator, choose **Habitat overview**, **Terrain slope** or **Terrain elevation** above the map preview, then press Preview. A colour legend appears in Map Intelligence. Overview chooses the highest-priority visible category (water edge, marsh, woodland edge, woodland interior, rocky surroundings, steep slope, open/other). This does not erase overlapping tags from analysis. Actual water, cliffs, large rocks and protected zones retain map colours. Slope is approximate from neighbouring cell-centre heights; elevation colours are relative to the current map's sampled min/max. Select **Normal map** to return to the ordinary placement preview. Analysis is bypassed when the normal view is selected and habitat scatter is inactive. Changing preview mode never changes placements for the same generation settings and seed.
+
+Individual habitat views (woodland interior, woodland edge, water edge, rocky surroundings, open ground and marshland) highlight the selected tag on a muted background, regardless of overlapping tags. Existing water, large rock, cliff and protected-area colours remain visible. Marshland can be empty because the generator does not automatically paint marsh.
+
+## Habitat distances (HABITAT1C)
+
+Open Decorative Scenery > Habitat distances. Woodland edge, water edge and rock proximity sliders cover 0–40 world units in steps of 1, with a reset button restoring 8, 5 and 6. Distances refer to cell centres on the two-unit grid; a zero width disables the corresponding land proximity tag. The same settings are used for scatter and all diagnostic views. Controls remain editable with habitat placement off to permit diagnostic inspection; with placement off or zero influence they do not change authored scenery. Changes invalidate the candidate until Preview is pressed again. Map Intelligence displays the current widths for diagnostic/active habitat generation. Slope thresholds remain the shared defaults. No analysis is saved.
 
 ## Habitat-aware decorative scatter (HABITAT1B)
 
@@ -20,6 +26,6 @@ Climate eligibility and explicit asset selection still apply first. Existing ter
 
 Optional HabitatPreferences on DecorativeAppearance describes suitability weights in 0–1, not spawn probabilities. Null preferences are neutral. When specialised habitats overlap, their weights are averaged; open ground is a fallback rather than diluting water/rock/woodland edge weights. A neutral value of 1 retains the base rank. Influence interpolates from neutral to the authored suitability. A zero soft weight removes a candidate only at full influence; RequiredAny (at least one specified tag) and Excluded (any matching tag) are hard constraints whenever influence is positive, and have no effect on manual painting or disabled scatter. Current grass, fern, shrub and stone registrations supply example preferences. Habitat tags include slope and woodland membership for restrictions, while elevation is available in analysis but not yet an authored numeric restriction.
 
-Habitats do not affect rendering, collision, navigation or unit simulation. Existing saved stamps remain authoritative; reopening does not recompute habitat. Fallen wood may adopt the same contract when LAYERS1C is implemented. HABITAT1C may refine widths, UI and diagnostics later.
+Habitats do not affect rendering, collision, navigation or unit simulation. Existing saved stamps remain authoritative; reopening does not recompute habitat. Fallen wood may adopt the same contract when LAYERS1C is implemented. The Entity Editor > Scenery inspector displays registered habitat weights and required/excluded tags for individual decorative assets, read-only. A neutral asset without metadata is identified explicitly. Author changes in SceneryCatalog, not in the preview inspector.
 
-Owner checks: compare identical seed/settings with toggle off and influence zero; enable influence at 80–100% with modest coverage and a mix of woodlands, water and rocks. Compare explicit fern/grass and automatic selection, shrubs near edges and stones near outcrops. Check all-preview-mode placement equivalence, empty/unsupported climate pools, caps, 192/1024 maps and save/reopen. No measured generation or battle performance claims.
+Owner checks: compare identical seed/settings with toggle off and influence zero; enable influence at 80–100% with modest coverage and a mix of woodlands, water and rocks. Compare explicit fern/grass and automatic selection, shrubs near edges and stones near outcrops. Change the three widths individually and use the corresponding isolated views; compare enabled placement at the same seed. Reset distances and verify the original default output. Inspect the four decorative assets' read-only weights and restrictions in Entity Editor. Check all-preview-mode placement equivalence, empty/unsupported climate pools, caps, 192/1024 maps and save/reopen. No measured generation or battle performance claims.

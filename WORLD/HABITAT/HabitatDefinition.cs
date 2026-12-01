@@ -20,7 +20,11 @@ internal enum HabitatTags : ushort
     SteepSlope = 1 << 9
 }
 
-internal enum HabitatPreview { None, Overview, Slope, Elevation }
+internal enum HabitatPreview
+{
+    None, Overview, Slope, Elevation, WoodlandInterior, WoodlandEdge,
+    WaterEdge, RockyGround, OpenGround, Marshland
+}
 
 // Relative authoring weights, not probabilities. Null preferences are neutral.
 // Requirements and exclusions apply only during enabled procedural habitat scatter.
@@ -29,6 +33,14 @@ internal sealed record HabitatPreferences(float OpenGround = 1f, float WoodlandE
     float Marshland = 1f, HabitatTags RequiredAny = HabitatTags.None,
     HabitatTags Excluded = HabitatTags.None)
 {
+    // Read-only authoring inspection uses the same values as procedural scatter.
+    internal (string Name, float Weight)[] DisplayWeights() => new[]
+    {
+        ("Open ground", OpenGround), ("Woodland edge", WoodlandEdge),
+        ("Woodland interior", WoodlandInterior), ("Water edge", WaterEdge),
+        ("Rocky ground", RockyGround), ("Marshland", Marshland)
+    };
+
     // =========================================================
     internal float Weight(HabitatTags tags, float influence)
     {
@@ -60,4 +72,7 @@ internal sealed record HabitatPreferences(float OpenGround = 1f, float WoodlandE
 
 internal sealed record HabitatAnalysisSettings(float WoodlandEdgeWidth = 8f,
     float WaterEdgeWidth = 5f, float RockProximity = 6f,
-    float FlatSlopeDegrees = 5f, float SteepSlopeDegrees = 20f);
+    float FlatSlopeDegrees = 5f, float SteepSlopeDegrees = 20f)
+{
+    internal const float MaxProximityWidth = 40f;
+}

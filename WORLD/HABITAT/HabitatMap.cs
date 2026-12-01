@@ -17,6 +17,7 @@ internal sealed class HabitatMap
         Marsh = new("#8a8351"), Steep = new("#b77c55");
     private static readonly Color Flat = new("#688c67"), Gentle = new("#d0b66b"),
         Low = new("#345b83"), High = new("#e9d8a5");
+    private static readonly Color Inactive = new("#39434a");
 
     internal HabitatMap(int edge, HabitatCell[] cells, float minHeight, float maxHeight)
     {
@@ -41,7 +42,7 @@ internal sealed class HabitatMap
 
     // =========================================================
     // The overview intentionally chooses a dominant diagnostic colour; the sample
-    // itself retains every overlapping tag for the later scatter integration.
+    // itself retains every overlapping tag for scatter and isolated views.
     internal Color PreviewColor(HabitatCell sample, HabitatPreview mode)
     {
         if (mode == HabitatPreview.Elevation)
@@ -53,6 +54,8 @@ internal sealed class HabitatMap
         bool Has(HabitatTags flag) => (tags & flag) != 0;
         if (mode == HabitatPreview.Slope)
             return Has(HabitatTags.SteepSlope) ? Steep : Has(HabitatTags.GentleSlope) ? Gentle : Flat;
+        var focus = Focus(mode);
+        if (focus.Tag != HabitatTags.None) return Has(focus.Tag) ? focus.Color : Inactive;
         if (Has(HabitatTags.WaterEdge)) return WaterEdge;
         if (Has(HabitatTags.Marshland)) return Marsh;
         if (Has(HabitatTags.WoodlandEdge)) return Edge;
@@ -63,6 +66,18 @@ internal sealed class HabitatMap
     }
 
     // =========================================================
+    private static (HabitatTags Tag, string Name, Color Color) Focus(HabitatPreview mode) => mode switch
+    {
+        HabitatPreview.WoodlandInterior => (HabitatTags.WoodlandInterior, "Woodland interior", Interior),
+        HabitatPreview.WoodlandEdge => (HabitatTags.WoodlandEdge, "Woodland edge", Edge),
+        HabitatPreview.WaterEdge => (HabitatTags.WaterEdge, "Water edge", WaterEdge),
+        HabitatPreview.RockyGround => (HabitatTags.RockyGround, "Near rock", Rock),
+        HabitatPreview.OpenGround => (HabitatTags.OpenGround, "Open ground", Open),
+        HabitatPreview.Marshland => (HabitatTags.Marshland, "Marsh", Marsh),
+        _ => (HabitatTags.None, "", Inactive)
+    };
+
+    // =========================================================
     internal static (string Name, Color Color)[] Legend(HabitatPreview mode) => mode switch
     {
         HabitatPreview.Overview => new[] { ("Water edge", WaterEdge), ("Marsh", Marsh),
@@ -70,6 +85,14 @@ internal sealed class HabitatMap
             ("Steep slope", Steep), ("Open / other ground", Open) },
         HabitatPreview.Slope => new[] { ("Flat", Flat), ("Gentle", Gentle), ("Steep", Steep) },
         HabitatPreview.Elevation => new[] { ("Low elevation", Low), ("High elevation", High) },
-        _ => Array.Empty<(string, Color)>()
+        HabitatPreview.None => Array.Empty<(string, Color)>(),
+        _ => FocusLegend(mode)
     };
+
+    private static (string Name, Color Color)[] FocusLegend(HabitatPreview mode)
+    {
+        var focus = Focus(mode);
+        return focus.Tag == HabitatTags.None ? Array.Empty<(string, Color)>() :
+            new[] { (focus.Name, focus.Color), ("Other terrain", Inactive) };
+    }
 }

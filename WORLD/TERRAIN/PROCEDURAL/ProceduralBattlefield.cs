@@ -22,7 +22,8 @@ internal static class ProceduralBattlefield
         string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
         string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null,
         DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null,
-        HabitatPreview HabitatView = HabitatPreview.None, float HabitatInfluence = 0f);
+        HabitatPreview HabitatView = HabitatPreview.None, float HabitatInfluence = 0f,
+        HabitatAnalysisSettings HabitatAnalysis = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -265,7 +266,8 @@ internal static class ProceduralBattlefield
         bool habitatScatter = habitatInfluence > 0f &&
             (settings.Decoration?.Coverage > 0f || settings.Shrubs?.Coverage > 0f || settings.SmallStones?.Coverage > 0f);
         var habitat = settings.HabitatView == HabitatPreview.None && !habitatScatter ? null :
-            HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface);
+            HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface,
+                settings.HabitatAnalysis);
         var plantPreview = new Dictionary<Vector2I, Color>();
         DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
         {

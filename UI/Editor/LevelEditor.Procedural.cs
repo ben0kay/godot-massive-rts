@@ -366,6 +366,33 @@ public partial class LevelEditor
         var habitatInfluence = Percentage(decorativeOptions, "Habitat influence", "",
             "Zero preserves the original scatter. Higher values favour each asset's preferred habitat.", initial: 80);
         habitatInfluence.Editable = false;
+        var habitatWidths = Section(decorativeOptions, "Habitat distances", expanded: false);
+        var habitatDefaults = new HabitatAnalysisSettings();
+        var woodlandWidth = HabitatWidth("Woodland edge", habitatDefaults.WoodlandEdgeWidth,
+            "Distance inside or outside the forest boundary, measured between paint cell centres.");
+        var waterWidth = HabitatWidth("Water edge", habitatDefaults.WaterEdgeWidth,
+            "Distance from a water cell on land. Does not permit placement in water.");
+        var rockWidth = HabitatWidth("Rock proximity", habitatDefaults.RockProximity,
+            "Distance from a large rock cell on land. Does not permit placement on rocks.");
+
+        HSlider HabitatWidth(string name, float initial, string tooltip)
+        {
+            var row = Field(habitatWidths, name, tooltip);
+            var slider = new HSlider { MinValue = 0, MaxValue = HabitatAnalysisSettings.MaxProximityWidth,
+                Step = 1, Value = initial, Scrollable = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                TooltipText = tooltip };
+            row.AddChild(slider);
+            SciFiUI.StyleSlider(slider, config: cosmetics);
+            var value = Heading(row, $"{initial:0} u", 13);
+            value.CustomMinimumSize = new Vector2(44, 0);
+            value.HorizontalAlignment = HorizontalAlignment.Center;
+            slider.ValueChanged += number => value.Text = $"{number:0} u";
+            return slider;
+        }
+        var resetHabitatWidths = new Button { Text = "Reset habitat distances" };
+        habitatWidths.AddChild(resetHabitatWidths);
+        SciFiUI.StyleButton(resetHabitatWidths, SciFiButtonStyle.Compact, config: cosmetics);
+
         var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
         var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
         var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
@@ -435,6 +462,13 @@ public partial class LevelEditor
         habitatView.AddItem("Habitat overview", (int)HabitatPreview.Overview);
         habitatView.AddItem("Terrain slope", (int)HabitatPreview.Slope);
         habitatView.AddItem("Terrain elevation", (int)HabitatPreview.Elevation);
+        habitatView.AddSeparator("Individual habitats");
+        habitatView.AddItem("Woodland interior", (int)HabitatPreview.WoodlandInterior);
+        habitatView.AddItem("Woodland edge", (int)HabitatPreview.WoodlandEdge);
+        habitatView.AddItem("Water edge", (int)HabitatPreview.WaterEdge);
+        habitatView.AddItem("Rocky surroundings", (int)HabitatPreview.RockyGround);
+        habitatView.AddItem("Open ground", (int)HabitatPreview.OpenGround);
+        habitatView.AddItem("Marshland", (int)HabitatPreview.Marshland);
         habitatView.Select(0);
         previewPanel.AddChild(habitatView);
         SciFiUI.StyleButton(habitatView, SciFiButtonStyle.Compact, config: cosmetics);
@@ -593,6 +627,14 @@ public partial class LevelEditor
             Invalidate();
         };
         habitatInfluence.ValueChanged += _ => Invalidate();
+        foreach (var slider in new[] { woodlandWidth, waterWidth, rockWidth })
+            slider.ValueChanged += _ => Invalidate();
+        resetHabitatWidths.Pressed += () =>
+        {
+            woodlandWidth.Value = habitatDefaults.WoodlandEdgeWidth;
+            waterWidth.Value = habitatDefaults.WaterEdgeWidth;
+            rockWidth.Value = habitatDefaults.RockProximity;
+        };
         habitatView.ItemSelected += _ => Invalidate();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
@@ -643,7 +685,9 @@ public partial class LevelEditor
                     ScatterSettings(shrubs.Coverage, shrubs.Clustering, shrubs.Asset),
                     ScatterSettings(stones.Coverage, stones.Clustering, stones.Asset),
                     (HabitatPreview)habitatView.GetSelectedId(),
-                    habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f);
+                    habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f,
+                    new HabitatAnalysisSettings((float)woodlandWidth.Value, (float)waterWidth.Value,
+                        (float)rockWidth.Value));
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -664,6 +708,9 @@ public partial class LevelEditor
                     $"Regular {regularCount / mapCells:P1} of map";
                 if (settings.HabitatInfluence > 0f)
                     message.Text += $"\nHabitat influence {settings.HabitatInfluence:P0} · decorative layers";
+                if (settings.HabitatInfluence > 0f || settings.HabitatView != HabitatPreview.None)
+                    message.Text += $"\nHabitat distances (u): woodland {settings.HabitatAnalysis.WoodlandEdgeWidth:0} · " +
+                        $"water {settings.HabitatAnalysis.WaterEdgeWidth:0} · rock {settings.HabitatAnalysis.RockProximity:0}";
                 AppendScatter(vegetation.Name, settings.Decoration, result.GroundVegetation);
                 AppendScatter(shrubs.Name, settings.Shrubs, result.Shrubs);
                 AppendScatter(stones.Name, settings.SmallStones, result.SmallStones);

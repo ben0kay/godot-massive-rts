@@ -184,6 +184,7 @@ public partial class RuntimeEntityEditor
             foliage?.Select(0);
             RefreshGeometry();
         }, SciFiButtonStyle.Compact));
+        if (item.Decoration != null) AddHabitatDetails(item.Decoration.Habitat);
         lod.ItemSelected += _ => RefreshGeometry();
         if (snow != null) snow.Toggled += _ => RefreshGeometry();
         rotation.ValueChanged += _ => ApplyPose();
@@ -270,6 +271,40 @@ public partial class RuntimeEntityEditor
             sceneryExtent = Mathf.Max(1f, bounds.Size.Length() * size) + (tree ? size : 0f);
             FramePreview();
         }
+    }
+
+    // =========================================================
+    // Inspect registered authoring preferences without creating editable/saveable state.
+    private void AddHabitatDetails(HabitatPreferences preferences)
+    {
+        fields.AddChild(MenuLayout.Label("HABITAT SUITABILITY"));
+        fields.AddChild(MenuLayout.Label("Read-only · procedural placement when enabled", muted: true));
+        if (preferences == null)
+        {
+            fields.AddChild(MenuLayout.Label("Neutral — no habitat preferences or restrictions.", muted: true));
+            return;
+        }
+        foreach (var entry in preferences.DisplayWeights())
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            fields.AddChild(row);
+            var name = MenuLayout.Label(entry.Name);
+            name.CustomMinimumSize = new Vector2(112, 0);
+            row.AddChild(name);
+            var bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = .01,
+                Value = Mathf.Clamp(entry.Weight, 0f, 1f), ShowPercentage = false,
+                CustomMinimumSize = new Vector2(24, 10), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+            row.AddChild(bar);
+            var value = MenuLayout.Label($"{bar.Value:P0}", muted: true);
+            value.CustomMinimumSize = new Vector2(38, 0);
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            row.AddChild(value);
+        }
+        fields.AddChild(MenuLayout.Label($"Requires any: {(preferences.RequiredAny == HabitatTags.None ? "None" : preferences.RequiredAny.ToString())}", muted: true));
+        fields.AddChild(MenuLayout.Label($"Excludes: {(preferences.Excluded == HabitatTags.None ? "None" : preferences.Excluded.ToString())}", muted: true));
+        fields.AddChild(MenuLayout.Label("Relative weights, not spawn probabilities.", muted: true));
     }
 
     // Match the runtime forest batch's initial opaque tint and inactive sway.

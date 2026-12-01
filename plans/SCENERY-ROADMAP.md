@@ -474,13 +474,13 @@ Milestones 5–7 require separate owner authorization and detailed plans when im
 
 ## 05 — SCENERY-HABITAT1: Environment-aware placement
 
-**Status:** HABITAT1A/B source implemented — awaiting owner validation. HABITAT1C and fallen wood integration remain future work.
+**Status:** HABITAT1A/B/C source implemented — awaiting owner validation. Fallen wood integration remains future work.
 
 **Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers; A–C may proceed for existing layers without LAYERS1C.
 
 - HABITAT1A: overlapping generation-only habitat analysis, catalogue metadata and diagnostic preview (implemented; see [habitat guide](../WORLD/HABITAT/README.md)). Normal preview bypasses analysis when habitat scatter is inactive.
 - HABITAT1B: source implemented — opt-in habitat eligibility/weighted asset selection and placement ranking in existing decorative scatter, with zero/off retaining the original path. Existing coverage, clustering, clearance and caps remain in use.
-- HABITAT1C: refine procedural controls, preview and authoring documentation for active habitat placement.
+- HABITAT1C: source implemented — adjustable woodland/water/rock proximity distances, reset to defaults, isolated habitat views, read-only Entity Editor suitability and updated authoring guidance.
 - HABITAT1D: adopt the shared metadata in fallen wood after LAYERS1C, without a new analyzer.
 
 Introduce reusable habitat eligibility/weighting rules for riverbanks, water edges, elevation bands, slopes, woodland interiors, woodland edges, open plains, rocky ground and suitable ground layers. Climate remains a broad eligibility filter; habitat rules refine local distribution.
@@ -521,6 +521,6 @@ These are suggestions, not a required asset list or authorization to create them
 | Handoff | Birch | Regular ChatGPT, after 1–2; not part of Codex scope |
 | 3 | SCENERY-REGIONS1 | Detailed — coherent regional forest composition |
 | 4 | SCENERY-LAYERS1 | Detailed — additional decorative scenery layers |
-| 5 | SCENERY-HABITAT1 | A/B source implemented; C–D future — environment-aware local placement |
+| 5 | SCENERY-HABITAT1 | A/B/C source implemented; D future — environment-aware local placement |
 | 6 | SCENERY-AUTHORING1 | Brief — complete and maintain the scenery authoring standard |
 | 7 | CONTENT-EXPANSION | Brief — gradual authoring of additional assets and supported climates |
