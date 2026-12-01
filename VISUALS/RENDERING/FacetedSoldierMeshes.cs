@@ -695,6 +695,137 @@ public static class FacetedSoldierMeshes
     // =========================================================
     // Tracked siege chassis with a central armored turret and long cannon.
     // =========================================================
+    // =========================================================
+    // Live infantry LODs retain the canonical faction/animation UV masks.
+    // Legacy primitive visual toggles already use inexpensive geometry;
+    // do not replace their unmasked silhouette with enhanced robot assets.
+    internal static Mesh CreateInfantryLod(UnitStats type, Material material, bool minimal)
+    {
+        if (material is not ShaderMaterial armor || !armor.GetShaderParameter("use_two_tone_armor").AsBool())
+            return null;
+
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        const float diagonal = .70710678f;
+        bool square = type.Id == RuntimeUnitCatalog.SquareId;
+        float x = type.Outline.RadiusX * (square ? diagonal : 1f);
+        float z = type.Outline.RadiusZ * (square ? diagonal : 1f);
+        float h = type.Height;
+
+        Color Steel(float shade) => new(shade, 0f, 0f);
+        Color Paint(float shade) => new(0f, shade, 0f);
+        Color Trim(float shade) => new(0f, 0f, shade);
+        void Piece(int sides, float rx, float rz, float py, float px, float pz, float height,
+            float rotation, Color mask, bool swing = false, bool foot = false)
+        {
+            var center = new Vector3(px * x, py * h, pz * z);
+            if (minimal)
+                AppendFlatInfantryLodPrism(surface, sides, rx * x, rz * z, height * h, rotation,
+                    center, mask, swing, foot);
+            else
+                AppendPrism(surface, sides, rx * x, rz * z, height * h, rotation,
+                    center, mask, sideShade: SoldierSideShade, armorMask: true, swingPart: swing, walkPart: foot);
+        }
+        void Block(float px, float py, float pz, float width, float height, float depth, Color mask,
+            bool swing = false, bool foot = false) =>
+            Piece(4, width * diagonal, depth * diagonal, py, px, pz, height, Mathf.Pi * .25f, mask, swing, foot);
+
+        switch (type.Id)
+        {
+            case RuntimeUnitCatalog.CircleId:
+                // Rounded faction shell and helmet, two boots, one asymmetric sword.
+                // Merge the chest/neck, omit the tiny chest light and blade trim.
+                Piece(8, minimal ? .81f : .55f, minimal ? .73f : .58f,
+                    -.055f, 0f, 0f, .61f, -Mathf.Pi * .5f, Paint(.91f));
+                Piece(minimal ? 6 : 8, .62f, .62f, .375f, 0f, 0f, .25f,
+                    -Mathf.Pi * .5f, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Block(side * .69f, .04f, .02f, .34f, .37f, .48f, Paint(.92f));
+                    Block(side * .27f, -.38f, -.10f, .36f, .24f, .50f, Steel(.95f), foot: true);
+                }
+                if (!minimal)
+                    Block(.65f, -.18f, -.13f, .25f, .22f, .48f, Steel(.95f), swing: true);
+                Block(.56f, -.20f, -.55f, .16f, .16f, .46f, Trim(1f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.SquareId:
+                // Broad square armor, compact helmet, left shield and right hammer.
+                // Keep the width distinction from Circle even without shoulder pieces.
+                Block(0f, -.025f, .08f, minimal ? 1.92f : 1.22f, .55f, 1.20f, Paint(.91f));
+                Block(0f, .36f, -.08f, .82f, .28f, .86f, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Block(side * .75f, .07f, .08f, .46f, .38f, .78f, Paint(.96f));
+                    Block(side * .33f, -.34f, .02f, .52f, .32f, .70f, Steel(.95f), foot: true);
+                }
+                Block(-.49f, -.02f, -.83f, .90f, .66f, .28f, Paint(.91f));
+                if (!minimal)
+                    Block(.69f, -.16f, -.39f, .18f, .17f, .76f, Steel(.95f), swing: true);
+                Block(.69f, -.14f, -.78f, .53f, .31f, .34f, Paint(.95f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.TriangleId:
+                // Preserve the actual triangular orientation and centerline
+                // carbine muzzle at -0.89 * z; no change to the shot path.
+                if (!minimal)
+                    Piece(3, .70f, .70f, -.14f, 0f, 0f, .30f, type.Outline.Rotation, Steel(.95f));
+                Piece(3, .88f, .88f, minimal ? -.025f : .08f, 0f, 0f,
+                    minimal ? .53f : .32f, type.Outline.Rotation, Paint(.93f));
+                Piece(3, .49f, .49f, .36f, 0f, .13f, .28f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Block(side * .27f, -.36f, .17f, .22f, .28f, .34f, Steel(.95f), foot: true);
+                    if (!minimal)
+                        Block(side * .43f, .03f, .23f, .25f, .25f, .29f, Paint(.88f));
+                }
+                if (!minimal)
+                    Block(0f, 0f, -.30f, .28f, .24f, .42f, Steel(1f));
+                Block(0f, 0f, -.59f, .16f, .14f, .60f, Steel(1f), swing: true);
+                break;
+
+            default:
+                return null;
+        }
+        return surface.Commit();
+    }
+
+    // Minimal tier uses flat convex prisms: 2*n side triangles and 2*(n-2)
+    // cap triangles, no chamfer bands or cap-center vertices. The existing
+    // face shading, Godot winding and mask/tag encoding remain identical.
+    private static void AppendFlatInfantryLodPrism(SurfaceTool surface, int sides, float rx, float rz,
+        float height, float rotation, Vector3 center, Color mask, bool swing, bool foot)
+    {
+        var top = new Vector3[sides];
+        var bottom = new Vector3[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            float angle = rotation + i * Mathf.Tau / sides;
+            var radial = new Vector3(Mathf.Cos(angle) * rx, 0f, Mathf.Sin(angle) * rz);
+            top[i] = center + radial + Vector3.Up * (height * .5f);
+            bottom[i] = center + radial + Vector3.Down * (height * .5f);
+        }
+        for (int i = 1; i < sides - 1; i++)
+        {
+            AddTriangle(surface, top[0], top[i + 1], top[i], Vector3.Up, mask,
+                armorMask: true, swingPart: swing, walkPart: foot);
+            AddTriangle(surface, bottom[0], bottom[i], bottom[i + 1], Vector3.Down, BottomTint * mask,
+                armorMask: true, swingPart: swing, walkPart: foot);
+        }
+        for (int i = 0; i < sides; i++)
+        {
+            int next = (i + 1) % sides;
+            Vector3 edge = top[next] - top[i];
+            Vector3 outward = new Vector3(edge.Z, 0f, -edge.X).Normalized();
+            AddQuad(surface, bottom[i], top[i], top[next], bottom[next], outward,
+                SideTint(outward) * mask * SoldierSideShade,
+                armorMask: true, swingPart: swing, walkPart: foot);
+        }
+    }
+
     // Reduced live Tank meshes reuse the canonical armor material and turret tags.
     internal static Mesh CreateTankLod(UnitStats type, Material material, bool minimal)
     {

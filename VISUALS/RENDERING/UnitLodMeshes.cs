@@ -11,7 +11,10 @@ internal static class UnitLodMeshes
     private sealed record Registration(Func<UnitStats, Material, bool, Mesh> Build, float ReferenceSize = 0f);
     private static readonly Dictionary<string, Registration> Registered = new(StringComparer.Ordinal)
     {
-        [RuntimeUnitCatalog.TankId] = new(FacetedSoldierMeshes.CreateTankLod)
+        [RuntimeUnitCatalog.TankId] = new(FacetedSoldierMeshes.CreateTankLod),
+        [RuntimeUnitCatalog.CircleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.SquareId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.TriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod)
     };
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)

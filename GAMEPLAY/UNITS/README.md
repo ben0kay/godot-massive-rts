@@ -335,3 +335,13 @@ Enhanced Circle and Square attack animation switches now also enable a randomize
 ### 2026-11-30 — Dreadnaught fortress verticality and deployment preview
 
 The enhanced tracked fortress now has a narrower chassis between taller exposed track belts, layered glacis and side skirts, four raised corner turret stations, and a tall central armored citadel with a heavier cannon housing and separate rear engine deck. Authored Height is 3.3 (was 2.2), yielding a compiled body height of 1.9305 world units at the unchanged 0.585 SizeMultiplier. Width and length, contact outline and generic radius remain unchanged. The height-aware projectile hitbox follows the new body height. The four minigun mount Y offsets are 1.35 and the deck cannon Y offset is 2.5 in authored local coordinates, so the live weapons and their launch positions move with the new decks. Damage, cadence, range, movement, Tier and price remain unchanged. Deployment now uses a complete static rest-pose mesh including all five weapons rather than the live hull-only mesh. The existing enhanced visual toggle and live weapon cache remain. Owner layout/visual and muzzle checks pending.
+
+## UNIT-LOD-INFANTRY1 — Circle, Square and Triangle Archer
+
+The enhanced infantry models now have registered live LOD1 and LOD2 meshes via `UnitLodMeshes` and `FacetedSoldierMeshes.CreateInfantryLod`. LOD0 and canonical static assets are unchanged.
+
+- Circle: rounded chest/helmet and sword; reduced shoulder detail, minimal faceted round shell.
+- Square: squared heavy armor, left shield and right hammer; minimal broad body instead of separate shoulder plates.
+- Triangle Archer: triangular shell and centered carbine; minimal wedge/helmet, boots and recoiling barrel.
+
+Both lower tiers keep faction mask, body origin, ground contact and tagged boots/weapon motion. LOD1 uses the existing bevel helper; LOD2 uses closed flat convex prisms with baked side shades. Source-derived triangle counts for the stock enhanced body geometry (excluding any separately authored mounts): Circle 396 / 240 / 84; Square 456 / 216 / 72; Archer 318 / 198 / 52. These are geometry calculations, not measured FPS or GPU counters. Legacy primitive toggles retain their inexpensive canonical meshes. No changes to stats, hitboxes, effects, strategic icons, previews or LOD thresholds. Owner: force Full/Reduced/Minimal in **Unit Mesh LOD**, check both factions and attack/walk feedback, then check automatic transitions and Shift+F4 counts in a dense battle.
