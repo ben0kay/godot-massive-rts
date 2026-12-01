@@ -1,0 +1,156 @@
+# UNIT CATALOGUE, AIRCRAFT LOD AND PLACEMENT ROADMAP
+
+**Repository:** `ben0kay/godot-massive-rts`  
+**Branch:** `main`  
+**Engine:** Godot 4 .NET / C#  
+**Status:** Planned — no implementation authorized by the creation of this document alone.  
+**Source review baseline:** main at `e3b4f38` (2026-12-01). Reinspect live code before each milestone.
+
+## 1. Owner objective
+
+Make deployable ground units and aircraft first-class members of one authored unit catalogue, with the same identity, authoring, common stats, presentation, selection and visual-quality contracts. Retain the separate specialized ground and air simulations. Extend the existing adaptive unit mesh LOD system to aircraft without replacing their distinctive models or flight behavior. After the catalogue and air visual foundations, improve the bottom painting UI so all eligible units can be browsed together or grouped into useful categories.
+
+**Not a rewrite of the battle simulation.** One logical catalogue does not mean one physical simulation array. Ground units must continue to use the compact ground state and spatial grid; aircraft must continue to use their flight state and air spatial grid. The catalogue is the source of identity, metadata and routing; domain-specific compiled payloads remain specialized.
+
+Worker is intentionally deferred from the ground LOD migration because the owner plans to redesign it. Do not alter its model or register a fake lower tier. Do not treat the existing ground Interceptor (anti-air infantry) as an aircraft.
+
+## 2. Current architecture and anchors (verify, not assumptions)
+
+- `GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs` already defines common authoring resources plus aircraft-specific fields, tags, cost, BattleRating, health, weapon and VFX settings. `GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres` currently contains 22 ground entries in Definitions and V-wing / Heavy Bomber in Aircraft (24 deployable types in total). `UnitCatalog.cs` compiles 22 explicit dense ground indices; TryResolve resolves only ground IDs, while TryResolveTagType extends the tag table with air entries. Ground indices and stable string IDs are compatibility contracts, not UI ordering.
+- `GAMEPLAY/COMBAT/AIR/AirSquadron.cs` compiles flight parameters from UnitDefinition on spawn into Fighter[], uses AirSpatialGrid, fixed-step flight and terrain clearance, bombing, target eligibility, crash state and army totals. Current authored battle cap is 64 aircraft per faction; aircraft availability varies by mode. Ground `UnitState` and `ArmyRenderer` assume ground-only counts and indices in numerous paths. Do not simply append aircraft to their existing arrays.
+- `GAMEPLAY/COMBAT/AIR/AirSquadronVisuals.cs` caches one colored MultiMesh batch per aircraft definition, has separate shadows/tracers/exhaust, and switches Full to strategic symbols. `AirframeMeshes.cs` supplies enhanced single-surface airframes and shared armor. `AircraftMesh` overrides and legacy wing meshes are supported. Flight forward is +Z; do not copy ground -Z orientation blindly. Support aircraft, repair drones/pods are separate ability/VFX actors, not catalogue deployables; preserve them.
+- `VISUALS/RENDERING/UnitLodPolicy.cs`, `UnitLodMeshes.cs`, `ArmyRenderer.cs`, existing UnitVisualConfig and UnitEffectLod establish the projected-size thresholds, hysteresis, diagnostic override, cache, type-wide batch swapping and effect-quality contracts. Existing ground LOD registrations cover 21 types; do not regress any or expand unrelated scope. Ground retained wrecks and fragments already have independent quality paths.
+- `UI/Editor/LevelEditor.PlacementPalette.cs` appends aircraft after ground cards and routes to Tool.Aircraft versus Tool.Soldiers. `LevelEditor.Aircraft.cs`, `GAMEPLAY/COMBAT/AIR/AircraftPaint.cs`, `LEVELS/AutoBattler/BenchmarkArena.Air.cs`, `BENCHMARK/UI/UnitPlacementBar.cs` handle separate brush/preview input. `UI/Editor/RuntimeEntityEditor.cs` joins the arrays for drafts but disables aircraft LOD preview. `UI/Menus/LevelBriefing.cs` and other thumbnail consumers distinguish air/ground.
+- `LEVELS/AutoBattler/AutoBattlerRules.Aircraft.cs` stores starts by faction and string unit ID and preserves old V-wing starts/counts. Audit the actual current map, scenario, save, profile, recruitment, conquest, skirmish, reinforcement and wave owners before changes. `LEVELS/Runtime/SkirmishArmyBudget.cs` currently labels aircraft deployment unavailable. `BattleRatingCalculator.cs`, budget estimators and some screens concatenate the two arrays or branch by array membership. Do not silently turn availability checks into unconditional permission.
+
+## 3. Workflow and non-negotiable constraints
+
+Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoal.md in full and relevant feature README/authoring standards (Unit Creation Standard, visual authoring, Lighting and Material Authoring, VFX Authoring for effects, SciFi UI README for palette styling). Reinspect current source; this is a living plan, not a frozen patch. Confirm milestone predecessors and check concurrent edits. Prefer small focused changes, shared reusable code and straightforward names. One focused commit per milestone; update this roadmap's status and relevant feature documentation and append the required devlog entry for source implementation. Push to main as authorized without overwriting unrelated work.
+
+- Preserve all stable IDs, .tres references, legacy V-wing map behavior, profile/roster/save formats or explicitly compatible readers/migrations. Never persist display order or a new runtime index in place of a stable string ID. No destructive map or save migration.
+- Preserve ground indices 0–21 and dense hot-path arrays, current air and ground gameplay stats/roles, collision, targeting, mode availability, costs, battle ratings, faction tint, night lighting, firing origins, bank/crash behavior, strategic symbols and existing LOD overrides. No balance changes.
+- Preserve 10k–25k ground performance goal: no per-unit nodes/material allocations, per-tick catalogue LINQ/reflection, new per-unit LOD checks, unnecessary buffer recreation, or independent rendering loops where existing paths suffice. Compile/cache by type at initialization; dispatch on domain at authoring/spawn boundaries.
+- Explicit movement domain is independent of UnitTags (tags may classify multiple roles and must not grant permissions). Do not infer flight from CanBombGround, mesh shape, UI order, AntiAir, or a display string. Shared stats do not force ground-specific footprint or speed multipliers on air.
+- Separate mechanical availability (mode, faction, mission restrictions, cap, budget, ownership) from UI filters and catalogue membership. No new air deployment permissions, cap changes or air reinforcement features without a deliberate scoped decision.
+- Follow minimal validation policy: source/diff review and one practical C# build per source milestone; owner handles extensive playtests, visuals and FPS tests. Document any unavailable checks, and never claim a performance improvement measured without a measurement. Include exact commit and remaining issues.
+
+## 4. Ordered milestones
+
+| Order | Milestone | Dependency | Status |
+|---|---|---|---|
+| 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Planned |
+| 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Planned |
+| 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Planned |
+| 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Planned |
+| 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Planned |
+| 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Planned |
+| 07 | AIR-LOD3 — optional cosmetic quality pass | 05 | Planned; after core milestones |
+| 08 | AIR-DEPLOYMENT1 — permissions and lifecycle audit | 03, 06 | Decision gate; no automatic unlock |
+
+Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 are follow-on work, not blockers for the core catalogue, LOD and palette deliverables.
+
+---
+
+## 01 — UNIT-CATALOG1: Unified authored catalogue and movement domain
+
+**Objective:** One authoritative deployable UnitDefinition collection. Retain old readers long enough to migrate safely.
+
+**Implementation contract**
+1. Inventory every caller of UnitCatalog.Definitions, Aircraft, Compile and direct .tres catalogue references, including addons and test constructors. Record exact IDs and counts, ordering requirements and any custom catalogues. Verify the current baseline.
+2. Introduce a stable explicit movement domain (suggest UnitDomain.Ground = 0, Air = 1). Make Ground the compatible default for legacy ground resources. Set V-wing and Heavy Bomber explicitly Air; ensure support ability actors and ground Interceptor are not misclassified. If migrating legacy Aircraft-array entries that omit the domain, classify from their legacy membership through a compatibility adapter; do not overwrite a conflict silently.
+3. Establish one canonical authored collection, preferably the existing Definitions collection generalized to all deployable definitions. Update DefaultUnitCatalog.tres to include aircraft exactly once after preserving their stable IDs. Provide a single read/normalize entrypoint with All, Ground and Air views. During migration retain legacy Aircraft input as a compatibility source only; deduplicate by ID with actionable conflicts, not last-writer-wins. No permanent second source of truth. Avoid mutating shared Resource instances simply to normalize legacy data.
+4. Keep ground consumers on an explicitly filtered ground view and aircraft consumers on an air view before changing the canonical collection; do not allow aircraft to leak into old ground loops. Migrate editor draft creation, validation and save/reload to round-trip domain. Preserve resource paths, stat values and authoring fields. Do not reorder dense indices.
+5. Document the new registration workflow and transitional legacy handling. Remove old writable split fields only after caller and backwards-compatibility audit, not merely because the default resource is migrated.
+
+**Acceptance:** canonical roster contains exactly 24 unique deployable IDs at reviewed baseline, 22 ground / 2 air; old split catalogue resolves the same roster; duplicate/conflicting IDs fail clearly; existing maps and ground-only catalogues still compile; a new air definition enters the common roster without another UI array; existing ground IDs/indices unchanged. No gameplay permission changes.
+
+## 02 — UNIT-CATALOG2: Common runtime identity and domain-specific stats
+
+**Objective:** Shared read-only runtime lookup and compiled metadata for all deployable units while retaining domain-specialized data layouts.
+
+**Implementation contract**
+- Introduce a common compiled catalogue entry/metadata view by stable ID: definition, domain, name/role, tags, tier, cost, battle rating, health and common authored combat values as appropriate. Provide O(1) ID lookup and explicit domain-filtered enumerations. Keep the existing ground index mapping, ground count and ground-specific UnitStats contract; add explicit GroundCount / AllCount / AirCount or equivalent where necessary. Do not silently change RuntimeUnitCatalog.Count or TryResolve semantics for legacy ground callers.
+- Build an air-specific compact compiled payload (e.g. AirUnitStats) with speed/turn units, range, fire interval, damage/resistances, targeting capabilities, projectile/payload references, VFX styles and relevant shared metadata. Move repeated air spawn compilation into this path only after proving exact parity with existing clamps, damage type fallback, projectile registration and air movement behavior. Preserve bomber special behavior, authored VFX, formation/altitude and existing flight cap.
+- Make common lookup, battle rating, tags and domain routing authoritative. Audit the extended tag index mapping; retain existing ground tag indices and air lookup semantics during transition. Do not conflate tag indices, common unit identity, ground type indices and per-battle fighter array indices.
+- Keep shared DamageRules/ProjectileCatalog ownership and existing compact arrays. Aircraft remain in AirSquadron, ground in UnitState. Never feed aircraft to ground nav, collision, wreck, separation or occupancy loops.
+- Keep the compatibility APIs during staged migration. Document new APIs and explicitly scope any obsolete wrappers for removal in 03 once no callers remain.
+
+**Acceptance:** common lookup resolves both V-wing and Heavy Bomber; ground simulation sees exactly the original ground population; aircraft compiled stats and spawned behavior match old definitions; target tags and battle totals remain correct; mixed battle, ground-only battle and no-air battle work without new per-frame overhead. Verify authored changes in Entity Editor are reflected when compiling a draft.
+
+## 03 — UNIT-CATALOG3: Consumer migration and common placement identity
+
+**Objective:** Make all roster and selection consumers use one identity/metadata source, while preserving specialized mechanics. This is foundation work, not the visual bottom-bar redesign.
+
+**Implementation contract**
+- Replace redundant Definitions.Concat(Aircraft), raw membership tests and duplicated metadata lookup with the common catalogue API. Audit Entity Editor and addon, deployment/test clash, level editor, briefing, skirmish estimator/budget, campaign roster/recruitment, conquest, HUD/selection, targeting, tactical minimap, benchmark, serialization and reinforcement/wave consumers as applicable.
+- Introduce a common unit selection payload (stable ID + catalogue entry/domain) and shared placement dispatch. Reuse current ground brush and AircraftPaint handlers; dispatch at selection/placement boundaries, not per entity per frame. Aircraft-specific altitude, bombing order, faction permissions and saved start positions remain specialized. Ground facing, zones, brush density, formation, erase/undo and reserve handling remain intact.
+- Share thumbnail identity and provider selection (ground canonical mesh or aircraft icon/mesh) without changing existing artwork. Preserve authored custom mesh/icon support, faction tint and previews.
+- Keep common catalogue metadata separate from an availability result (eligible, unavailable, reason). Do not grant aircraft recruitment or budget deployment merely by enumerating all units. Read mission-owned caps, allowed units and existing availability rules; expose reasons where appropriate.
+- Preserve saved level data format, including legacy V-wing compatibility, unless a migration is essential; a unified UI does not require ground and air storage formats to be identical. If an old caller must stay specialized, name and document its deliberate domain-specific contract.
+
+**Acceptance:** all active roster consumers obtain IDs and metadata through the common entrypoint; no duplicate cards/definitions; selection and paint still select the correct ground/air handler; saving/reopening mixed levels, undo/redo, test clash and deployment retain their existing behavior; existing mission caps and ownership restrictions remain enforced. No UI cosmetic redesign yet.
+
+## 04 — AIR-LOD1: Reuse shared adaptive mesh policy for aircraft
+
+**Objective:** Extend the existing unit visual LOD infrastructure to AirSquadronVisuals without rewriting flight simulation or creating a parallel policy.
+
+**Implementation contract**
+- Generalize the mesh registration/asset cache to accept common unit identity and a domain-appropriate builder while preserving existing ground builder API, authored mount/definition context and live-vs-static variants. Ground LOD providers and WreckBatch behavior remain unchanged. If a small separate aircraft mesh provider is cleaner, it must use the same policy, assets contract, override and settings; do not duplicate policy thresholds or introduce per-aircraft switches.
+- In AirSquadronVisuals maintain cached Full/Reduced/Minimal mesh references and current requested/effective tier per existing type batch, using UnitLodPolicy.PixelsPerUnit, existing hysteresis and master toggle, and actual canonical airframe XZ span (max width/length or explicitly justified reference size). Use mesh dimensions in world units consistent with existing transform scale; never use the ground UnitOutline for aircraft. Full for free-roam/invalid projection per shared policy.
+- Change MultiMesh.Mesh only when effective quality changes. Do not rebuild instance arrays, buffers, materials, or shadows on camera zoom. Preserve per-instance color/pose, banking, crashing, and culling. Match the live AircraftMaterial override and shader UV/color contract; do not assume the mesh surface alone contains the material.
+- Strategic view takes precedence over 3D mesh quality. Maintain the selected 3D tier while strategic mode is active or recompute it before leaving, then restore the correct active mesh/material, not always Full. Preserve existing strategic icon sampling, exhaust suspension, shadows and cull margins.
+- Expose aircraft Full/Reduced/Minimal in Entity Editor using the same asset provider; report requested vs actual fallback truthfully. Default menu/painter thumbnails remain canonical unless an explicit LOD preview is requested. Honor existing forced LOD debugging (verify actual bindings) and include aircraft triangle/instance diagnostics in the existing diagnostics where practical.
+- Explicit custom AircraftMesh and legacy primitive aircraft fallback to Full until compatible tiers are authored. Do not pretend fallback is supported LOD.
+
+**Acceptance:** forced tiers, automatic threshold changes, master disable and strategic entry/exit use one quality policy; ground tiers remain unchanged; no per-aircraft allocations/LOD checks; provider fallback is honest. This milestone may have only infrastructure and canonical fallback until 05; do not mark production aircraft LOD complete yet.
+
+## 05 — AIR-LOD2: Authored V-wing and Heavy Bomber tiers
+
+**Objective:** Production LOD1 and LOD2 meshes for both deployable aircraft; no silhouette redesign.
+
+**Implementation contract**
+- Inspect live AirframeMeshes.Build and the existing AirframeArmor shader, canonical airframes, exhaust locations, wingtip positions, mesh bounds and artwork. Keep LOD0 byte-for-byte equivalent in geometry/material behavior. Reuse existing faceted geometry builder and baked brightness/masks; avoid creating a separate material or shader for each tier.
+- V-wing: preserve distinctive swept V-shaped wings, central nose/fuselage, tail/engine silhouette. LOD1 merges small armor plates, trims and bevel details. LOD2 uses simple recognizable wings/body/engine pieces; keep the correct +Z forward direction.
+- Heavy Bomber: retain wide heavy wings, hull, cockpit/engine silhouette, distinct proportions from V-wing; remove small vents, edge trim and layered plates first. LOD2 retains its heavy silhouette and engine nacelles. Preserve the existing bomb release and engine/wingtip attachment positions.
+- Keep canonical overall bounds, origin, faction masks, normal/winding conventions and special UVs needed for existing shader effects. Do not apply uniform size reduction to get lower triangle counts. Preserve real launch positions and existing shadows; adjust only purely visual geometry where needed for matching silhouettes. Support aircraft, repair drone/pod meshes are unchanged.
+- Register both enhanced providers with the shared quality assets; use cached meshes by actual asset identity/definition as appropriate. Validate nonempty triangle surfaces, bounds, strictly decreasing triangle counts (report actual indexed/nonindexed counts), and stable appearance for both factions, day/night, banked turns and crash poses. Do not automatically replace crash behavior with ground wrecks.
+- Update Unit Creation Standard: compatible new ground and air units now require all three authored tiers, shared registration and appropriate static previews; explicitly note legacy/custom fallback and deferred Worker.
+
+**Acceptance:** two aircraft use actual reduced/minimal geometry in combat and Entity Editor; LOD0/1/2 count comparison, recognizable silhouette, same muzzle/trails/engine locations and existing flight/crash behavior; strategic zoom restores correct tier; current ground models remain unchanged.
+
+## 06 — UNIT-PALETTE1: Unified All / grouped unit painting UI
+
+**Objective:** Make the shared bottom placement bar usable as the roster expands. Aircraft should be ordinary unit cards, not an appended special-case list. Categorization is a browsing aid, not gameplay permission.
+
+**Suggested UX (owner direction; exact labels/layout are implementation choices)**
+- Units page: a compact filter strip with **All**, **Infantry**, **Cavalry**, **Vehicles**, **Tanks**, **Artillery / Siege**, **Aircraft**, **Support** (combine categories when empty or crowded). All shows every catalogue unit available in the current context; optionally show unavailable entries disabled with clear reason when useful. Grouped browsing can be a category filter or collapsible groups, whichever best fits the existing bar. Keep a predictable default All view and an obvious way back to it.
+- Derive grouping from explicit authored presentation category or a centralized deterministic mapping based on domain/tags/role, not names or local UI hardcoded index ranges. If adding a presentation category enum, do not confuse it with combat tags, tier, or movement domain. Decide a stable primary display group for each unit so one card appears once in All. Multi-role filter membership is allowed only if it is clear and consistent. Include an exhaustive mapping for the existing 24 types and a safe fallback for new units. No changing combat tags just to make the category UI work.
+- Reuse UnitPlacementBar, shared SciFi styles, existing mesh thumbnails/stat displays/faction colors, selected card highlighting and two-row compact style. Add horizontal scroll or responsive row wrapping only as needed for the viewport; keep the battlefield view usable and the brush controls accessible. Consider compact search by display name/role if it does not crowd the bar; do not overbuild.
+- Keep current tabs for Defenses, Terrain, Scenery and any other live tools; do not move non-unit entities into this list. Reuse one card list model and common selection dispatcher in the Level Editor and player deployment/Test Clash bars wherever applicable. Mode-specific actions and editor-only tools remain local.
+- Maintain selected stable ID across filter changes where eligible; never auto-paint a different unit when the selected card becomes hidden. Make active category/faction obvious. Changing category must not reset brush size/density, Ctrl rectangle, faction, opening order mode or deployment settings. End active stroke cleanly before switching domain.
+- Aircraft cards call the same unit selection entrypoint, which routes to the existing air placement behavior; no ground occupancy test on a flying unit. Preserve aircraft bombing-order controls when an applicable aircraft is selected. Preserve ground facing toward deployment line, erase, move, undo/redo, reserve handling and deployment rules. Existing ineligible aircraft must not become paintable just because All includes them.
+- Build/filter card views when roster, mode, faction or filter changes, not on every frame. Reuse/cap expensive 3D thumbnail viewports; do not instantiate all thumbnails anew on filter toggles. Audit small-window behavior, scrolling, mouse-wheel input capture and click-through to battlefield. Persist filter preference only if existing settings infrastructure makes it cheap and appropriate; default All otherwise.
+
+**Acceptance:** All exposes every eligible ground/air unit in one browseable list, category filters select correct units without duplicate cards, new catalogue entries appear without UI edits, selection remains stable, mixed placement and undo/save/reopen work, existing faction/mission/cap/budget constraints remain enforced, no accidental painting when using filter controls. Check owner UI at actual target viewport and existing performance constraints. Update placement and UI authoring docs.
+
+## 07 — AIR-LOD3: Aircraft cosmetic effect quality (follow-on)
+
+**Objective:** Optional visual-only cost reduction for airframe exhaust, flame, wingtip trails and crash-related cosmetics using existing effect quality policy and VFX authoring contracts.
+
+Inventory supported effect emitters and budgets in AircraftExhaust, AirSquadronVisuals, crash/smoke and shared VFX. Identify which can safely reduce trail samples or emission cadence at lower quality. Prefer existing typed style resources, pooled batches, shared effect controls and strategic suppression. Do not suppress gameplay projectiles, targeting traces that are required feedback, actual crash damage, death cleanup or engine/weapon timing. Keep essential faction and motion cues at minimal tier; preserve existing effect settings and keep effect quality independent from mesh quality where the current policy permits. No new arbitrary global particle system or unbounded pools.
+
+**Acceptance:** reduced effects remain readable, existing lifetimes/cleanup and gameplay identical; no new per-instance work or duplicate shader/pool; document unsupported emitters and measured vs unmeasured improvements.
+
+## 08 — AIR-DEPLOYMENT1: Availability and lifecycle audit (decision gate)
+
+**Objective:** Determine remaining differences between catalogue presence and actual deployment/recruitment capabilities.
+
+Audit current 64-per-faction cap and tactical-only map authoring, budget skirmish Blue aircraft restriction, campaign persistent ownership/mission caps, conquest, reinforcement and Fortress Defense wave support, save/load, faction restrictions, battle completion and scoring. Separate intentional design from missing implementation. Produce a short report with exact source anchors, proposed behavior by mode, migration risks and performance considerations. Owner must approve gameplay/availability changes before implementing them; do not unlock aircraft everywhere or remove caps automatically. If approved later, break each change into an independent plan with tests and compatible storage.
+
+## 5. Completion definition and Codex handoff
+
+Core roadmap complete when one logical authored and compiled catalogue covers all 24 existing deployables, all common UI consumers use stable identity, ground and air keep specialized fast paths, V-wing and Heavy Bomber have real adaptive mesh tiers and Entity Editor previews, and the shared painting bar has All/grouped browsing with correct eligibility/dispatch. Worker remains deferred; optional air effects and new availability mechanics are separate.
+
+For each milestone update the status table (Planned / Source complete / Owner accepted / Blocked), add commit reference, report actual changes, explicit decisions, minimal validation and remaining owner checks. Update the Unit Creation Standard, unit/catalogue and visual authoring docs, relevant editor/deployment docs and devlog as required. If existing code differs from this snapshot, prefer current implementation and adjust the plan rather than introducing duplicate infrastructure.
+
+**Suggested Codex starting prompt:** Read AGENTS.md and this roadmap in full, including its prerequisites. Inspect main and implement UNIT-CATALOG1 only, preserving all stable IDs, ground indices, old maps/saves and existing gameplay/availability. Do not merge the air and ground simulation arrays. Follow minimal validation, update docs and roadmap status, commit and push to main without overwriting concurrent work. Report blockers and the next milestone. Continue with each subsequent milestone in order when authorized.
