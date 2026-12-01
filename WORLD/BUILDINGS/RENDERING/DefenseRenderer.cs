@@ -76,7 +76,7 @@ public partial class DefenseRenderer : Node3D
     private double qualityClock, renderClock;
     private readonly double[] nextPoseSample = new double[3];
     private UnitLodTier? previewQuality;
-    private static ShaderMaterial reducedArmor, minimalArmor;
+    private static ShaderMaterial reducedArmor, minimalArmor, reducedRailArmor, reducedAmmoArmor;
     private readonly Dictionary<(BuildingVisualProvider Provider, int Variant), VisualBatch> visualBatches = new();
     private readonly VisualBatch[] visualSlots = new VisualBatch[DeploymentLayout.MaxBuildings];
     private ShieldFieldDomeRenderer shieldDomes;
@@ -196,27 +196,32 @@ public partial class DefenseRenderer : Node3D
             UnitLodTier.Minimal => minimalArmor ??= SimplifiedArmor(false),
             _ => null
         };
-        Swap(batch.Base, BuildingVisualPart.Base, batch.Provider.MagazineVisual ? BarrageAmmoMaterial : TwoToneTowerMaterial);
-        Swap(batch.Head, BuildingVisualPart.Head, TwoToneTowerMaterial);
-        Swap(batch.Weapon, BuildingVisualPart.Weapon, batch.Provider.ChargeVisual ? RailChargeMaterial : TwoToneTowerMaterial);
-        Swap(batch.RightWeapon, BuildingVisualPart.Weapon, TwoToneTowerMaterial);
+        Swap(batch.Base, BuildingVisualPart.Base, batch.Provider.MagazineVisual ? BarrageAmmoMaterial : TwoToneTowerMaterial,
+            quality == UnitLodTier.Reduced && batch.Provider.MagazineVisual
+                ? reducedAmmoArmor ??= SimplifiedArmor(true, 2) : simple);
+        Swap(batch.Head, BuildingVisualPart.Head, TwoToneTowerMaterial, simple);
+        Swap(batch.Weapon, BuildingVisualPart.Weapon, batch.Provider.ChargeVisual ? RailChargeMaterial : TwoToneTowerMaterial,
+            quality == UnitLodTier.Reduced && batch.Provider.ChargeVisual
+                ? reducedRailArmor ??= SimplifiedArmor(true, 1) : simple);
+        Swap(batch.RightWeapon, BuildingVisualPart.Weapon, TwoToneTowerMaterial, simple);
 
-        void Swap(MultiMesh part, BuildingVisualPart kind, Material full)
+        void Swap(MultiMesh part, BuildingVisualPart kind, Material full, Material distant)
         {
             if (part == null) return;
             var mesh = batch.Provider.MeshFor(kind, batch.Variant, quality);
             if (part.Mesh != mesh) part.Mesh = mesh;
-            meshViews[part].MaterialOverride = simple ?? full;
+            meshViews[part].MaterialOverride = distant ?? full;
         }
     }
 
-    private static ShaderMaterial SimplifiedArmor(bool reduced)
+    private static ShaderMaterial SimplifiedArmor(bool reduced, int statusMode = 0)
     {
         var material = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://WORLD/BUILDINGS/RENDERING/StructureArmorLod.gdshader")
         };
         material.SetShaderParameter("reduced", reduced);
+        material.SetShaderParameter("status_mode", statusMode);
         return material;
     }
 

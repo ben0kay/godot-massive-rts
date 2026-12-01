@@ -39,9 +39,10 @@ internal static class PrefabShelterMeshes
         for (int side = -1; side <= 1; side += 2)
         {
             Box(side * .466f, 1.30f, 0, .035f, .40f, .66f, Steel(.25f) + Paint(.40f));
-            if (reduced)
-                Box(side * .466f, .69f, 0, .025f, .16f, .68f, Paint());
+            // Preserve faction stripes in both distant tiers, not just window tint.
+            Box(side * .466f, .69f, 0, .025f, .16f, .68f, Paint(.90f));
         }
+        Box(doorX, 1.46f, -.480f, .31f, .12f, .025f, Paint(.85f));
         switch (variant)
         {
             case 0:

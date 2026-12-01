@@ -18,9 +18,9 @@ Apply the relevant guidance from all three documents. Read any additional featur
 
 For glowing frames, buttons and sliders, read [UI/SciFi/README.md](UI/SciFi/README.md) and reuse the shared components and styling API.
 
-## Building authoring
+## Building creation
 
-Before adding or migrating a building, read [Building Authoring](WORLD/BUILDINGS/BUILDING_AUTHORING.md) and the linked tower implementation standard. Reuse catalog capabilities for compatible buildings.
+Before adding or materially changing a building, read the indexed [Building Creation Standard](WORLD/BUILDINGS/BUILDING_AUTHORING.md) in full and the linked tower technical standard and visual guide. Inspect the nearest live provider. Compatible new buildings require canonical LOD0, authored Reduced/Minimal meshes for all relevant components and variants, consistent faction palette, strategic representation and editor previews, with applicable gameplay/effect registration. Account for every requirement; do not silently skip unsupported capabilities or expand scope. Twin Minigun is the provider/LOD reference.
 
 ## Unit creation
 

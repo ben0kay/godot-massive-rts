@@ -156,6 +156,15 @@ internal static class RailgunTowerMeshes
                 Profile(t + .08f, .36f, Trim(.80f));
                 Profile(t + .10f, .22f, Steel(.80f));
             }
+        if (!reduced)
+            for (int i = 0; i < 2; i++)
+            {
+                float t = .26f + i * .34f;
+                Profile(t, .22f, Steel(.90f));
+                Profile(t + .02f, .36f, Steel(.80f));
+                Profile(t + .085f, .36f, Steel(.25f) + Paint(.65f));
+                Profile(t + .105f, .22f, Steel(.80f));
+            }
         Profile(.84f, .22f, Steel(.90f));
         Profile(.90f, .32f, Paint());
         Profile(1f, .23f, Steel(.90f));

@@ -52,7 +52,7 @@ internal static class AntiAirTowerMeshes
             {
                 for (int row = -1; row <= 1; row++)
                     SimpleBox(s, new Vector3(0, top - .02f, row * .22f),
-                        new Vector3(.72f, .04f, .15f), Steel(.24f) + Paint(.20f));
+                        new Vector3(.72f, .04f, .15f), Steel(.24f) + Paint(.35f));
             }
         }
         else
@@ -60,7 +60,8 @@ internal static class AntiAirTowerMeshes
             // Tall single silo remains distinct from the low barrage magazine.
             Shape(new Vector3(0, 1.12f, 0), new Vector3(.66f, .58f, .66f),
                 Steel(.78f), .36f);
-            Shape(new Vector3(0, 1.44f, 0), new Vector3(.53f, .22f, .53f), Paint(), .35f);
+            // Keep the distinctive tapered faction collar even in Minimal.
+            Plate(s, new Vector3(0, 1.44f, 0), new Vector3(.53f, .22f, .53f), .35f, .92f, Paint());
             Shape(new Vector3(0, (top + 1.55f) * .5f - .02f, 0),
                 new Vector3(.40f, top - 1.55f - .04f, .40f), Steel(.75f), .12f);
             SimpleBox(s, new Vector3(0, top - .025f, 0), new Vector3(.40f, .03f, .40f), Paint(.70f));

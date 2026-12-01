@@ -2,7 +2,7 @@
 
 > **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Reviewed:** 2026-11-21  
 > **Status:** Documentation / design guardrail. **This document does not authorize a framework refactor or implement a new tower.**  
-> **Current registration workflow:** Follow [Building Authoring](BUILDING_AUTHORING.md) for catalog visuals and Fortress construction. It supersedes the legacy registration examples below.
+> **Current creation workflow:** Follow the indexed [Building Creation Standard](BUILDING_AUTHORING.md) in full for catalog visuals, mandatory LOD/representation checks and Fortress construction. This document is a supplemental technical and historical reference; older hardcoded registration and cost examples below are superseded for migrated catalog providers.
 >
 > **Applies to:** buildable and authored stationary defense towers (Railgun, Rocket, Shield Generator, and future towers). Citadels, Fabricators, Carbon Extractors, and mobile support units have distinct responsibilities and are not automatically weapon towers.
 

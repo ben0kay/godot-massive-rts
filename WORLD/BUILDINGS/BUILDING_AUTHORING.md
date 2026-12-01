@@ -1,4 +1,214 @@
-# Building authoring
+# Building Creation Standard (STRUCTURE-STD1)
+
+> **Scope:** catalog-compatible buildings, defense towers and static shelters. Walls, mines, Citadels, Fabricators and Extractors have existing specialized paths; inspect their own owners instead of assuming all capabilities apply. This is a creation contract, not authorization to migrate the roster or implement planned mechanics.
+
+Before editing, read [AGENTS.md](../../AGENTS.md), [root README](../../README.md), [CodePreferences](../../CodePreferences.md), [endgoal](../../endgoal.md), this standard, the [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md), [building guide](README.md) and [faction visual guide](../../VISUALS/authoring.md). Inspect the nearest live definition, provider and current runtime. Follow the current catalog workflow over historical hardcoded examples.
+
+## Quick reference — what a complete building requires
+
+Review every item for new buildings, and affected items for material changes. Required means implement or deliberately reuse; required decision/assessment means explicitly choose and report; where applicable/authorized does not grant permission for new mechanics. Unsupported infrastructure must be disclosed, not silently skipped. The indexed requirements link to detail; the technical reference below preserves the live provider contracts.
+
+| # | Creation requirement | Obligation |
+| --- | --- | --- |
+| 01 | [Identity and battlefield role](#01-identity-and-battlefield-role) | Required |
+| 02 | [Definition and shared capabilities](#02-definition-and-shared-capabilities) | Required |
+| 03 | [Footprint dimensions and grounding](#03-footprint-dimensions-and-grounding) | Required |
+| 04 | [Health armour and damage resistance](#04-health-armour-and-damage-resistance) | Required |
+| 05 | [Costs valuation and availability](#05-costs-valuation-and-availability) | Required decision |
+| 06 | [Targeting range and line of sight](#06-targeting-range-and-line-of-sight) | Required decision |
+| 07 | [Damage cadence and weapon behavior](#07-damage-cadence-and-weapon-behavior) | Where applicable |
+| 08 | [Support abilities and special mechanics](#08-support-abilities-and-special-mechanics) | Where applicable |
+| 09 | [Canonical full detail mesh LOD0](#09-canonical-full-detail-mesh-lod0) | Required |
+| 10 | [Material palette and faction identity](#10-material-palette-and-faction-identity) | Required |
+| 11 | [Reduced and minimal mesh LOD](#11-reduced-and-minimal-mesh-lod) | Required for compatible providers |
+| 12 | [Material and animation LOD](#12-material-and-animation-lod) | Required assessment |
+| 13 | [Strategic representation](#13-strategic-representation) | Required decision |
+| 14 | [Weapon geometry and attachments](#14-weapon-geometry-and-attachments) | Where applicable |
+| 15 | [Shared visual effects](#15-shared-visual-effects) | Where applicable |
+| 16 | [Damage destruction and wrecks](#16-damage-destruction-and-wrecks) | Required assessment |
+| 17 | [Catalog registration and stable saves](#17-catalog-registration-and-stable-saves) | Required |
+| 18 | [Editors previews and mode integration](#18-editors-previews-and-mode-integration) | Required for supported workflows |
+| 19 | [Performance and lifecycle](#19-performance-and-lifecycle) | Required |
+| 20 | [Validation and completion report](#20-validation-and-completion-report) | Required |
+
+## Choose a reference before designing
+
+Twin Minigun is the reference for provider-based visual creation and shared structure LOD. Compare the closest gameplay archetype and its actual mesh before copying stats or proportions.
+
+| Design | Reference |
+| --- | --- |
+| Direct rapid-fire tower | Twin Minigun |
+| Heavy indirect artillery | Broadside |
+| Beam / pitched energy weapon | Railgun |
+| Vertical multi-launch or single silo AA | Missile Barrage / Long-Range AA |
+| Shield support | Shield Generator |
+| Passive static variants | Prefab Shelter |
+| Defensive wall | Existing faction wall LOD path under `WORLD/OBSTACLES/` (not a generic tower) |
+| Concealed trap / command or economic structure | Existing specialized feature owner; do not assume provider support |
+
+## Detailed creation requirements
+
+### 01. Identity and battlefield role
+
+**Requirement:** Required.
+
+Choose a unique stable snake_case ID, PascalCase definition file and clear DisplayName. Describe its intended role, strengths, weakness and nearest live building in the handoff; do not invent unsupported role/tag exports. Reuse one definition for all factions.
+
+**Implementation references:** `DEFINITIONS/BuildingDefinition.cs`, [existing references](#existing-references).
+
+### 02. Definition and shared capabilities
+
+**Requirement:** Required.
+
+Use a typed BuildingDefinition and definition-owned BuildingVisualProvider for compatible static, projectile, beam, AA and shield designs. Do not make a custom scene/script per tower or infer that unrelated command structures, walls or concealed mines already use the provider. For an unsupported capability report the gap before extending shared infrastructure.
+
+**Implementation references:** [Add a compatible building](#add-a-compatible-building), `CATALOG/BuildingCatalog.cs`.
+
+### 03. Footprint dimensions and grounding
+
+**Requirement:** Required.
+
+Specify Width and Depth in grid cells, check compiled world footprint, shared base-height scaling and placement clearance. Center the base over the footprint with grounded Y=0 or centered Y according to GroundedBase. Keep decorative overhangs deliberate and weapon reach independent of footprint. Inspect terrain sampling and physical obstruction; never alter collisions with visual quality.
+
+**Implementation references:** [Geometry and attachments](#geometry-and-attachments), `DEFENSE/CommandLaserPlacement.cs`.
+
+### 04. Health armour and damage resistance
+
+**Requirement:** Required.
+
+Choose Health and relevant DamageResistancePercent using the live shared StructureHealth/damage path; inspect current resistance representation and clamps. ArmourClass/Armour are retained legacy fields in BuildingDefinition; do not assume they drive modern damage resistance. Compare with nearby buildings. Do not silently grant immunity or new defenses.
+
+**Implementation references:** `DEFINITIONS/BuildingDefinition.cs`, `StructureHealth.cs`, [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md).
+
+### 05. Costs valuation and availability
+
+**Requirement:** Required decision.
+
+Choose CreditValue for authored Skirmish valuation and BuildCost for Fortress Carbon independently. Set FortressBuildOrder nonnegative only if authorized for the catalog build menu; otherwise retain -1 (placement-only/default mode-specific behavior). Do not change existing prices, budgets, unlocks or starting structures.
+
+**Implementation references:** [Add a compatible building](#add-a-compatible-building), `FABRICATION/CommandBuildings.cs`.
+
+### 06. Targeting range and line of sight
+
+**Requirement:** Required decision.
+
+For armed towers choose minimum/maximum range in world units, eligible ground or air targets, line-of-sight requirements and intended obstacle behavior. Ground targeting is not AA: inspect AttacksSoldiers, projectile/beam path and the separate guided-air capability. Explicitly disable attacks for passive/static structures; shield support is not a fake zero-damage weapon.
+
+**Implementation references:** `DEFENSE/DefenseSystem.cs`, `BuildingDefinition.cs`, [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md).
+
+### 07. Damage cadence and weapon behavior
+
+**Requirement:** Where applicable.
+
+Author Damage, DamageType, ShotsPerSecond, TurretDegreesPerSecond and the correct projectile/beam/AA capability. Beam Damage is per second with BeamSeconds and recovery; ordinary projectiles use the accepted-shot cadence; AA magazine/reload have their own semantics. Reuse the existing damage and projectile paths; review splash, dispersion, arc, minimum range and resistance interactions. Never duplicate damage for VFX.
+
+**Implementation references:** [Add a compatible building](#add-a-compatible-building), `DEFENSE/DefenseSystem.cs`, [projectile guide](../../GAMEPLAY/PROJECTILES/README.md).
+
+### 08. Support abilities and special mechanics
+
+**Requirement:** Where applicable.
+
+Reuse the existing shield emitter radius, capacity, regeneration and decay fields, guided AA magazine, beam burning and other approved capabilities. Keep support effects independent of visual geometry and actual recipients. New substantial optional mechanics require explicit scope and the existing shared master-toggle conventions. Do not activate every optional feature.
+
+**Implementation references:** `BuildingDefinition.cs`, [shield guide](../../GAMEPLAY/SHIELDS/README.md), [CodePreferences](../../CodePreferences.md).
+
+### 09. Canonical full detail mesh LOD0
+
+**Requirement:** Required.
+
+Create a distinct low-poly hard-surface silhouette recognizable from isometric and overhead views. Build cached Base, Head and Weapon components where applicable; use existing providers and shared TowerArmorGeometry. Keep stationary and moving parts separate; use the canonical rest-pose geometry in previews and wrecks. Author every stable variant, not just the first.
+
+**Implementation references:** [Geometry and attachments](#geometry-and-attachments), [faction visual guide](../../VISUALS/authoring.md).
+
+### 10. Material palette and faction identity
+
+**Requirement:** Required.
+
+Use shared RGB material masks: steel R, faction paint G, emissive trim B, not literal red/blue colors or unit-armor UV material IDs. Favor neutral gunmetal and steel, distinct faction panels on top and sides, restrained light strips and shared lighting. Match the placement and relative coverage of major colored panels at each LOD; faction identity must remain visible without animated emissives. No per-building material duplication.
+
+**Implementation references:** `RENDERING/TowerArmorGeometry.cs`, `BroadsideArmor.gdshader`, `StructureArmorLod.gdshader`, [visual guide](../../VISUALS/authoring.md).
+
+### 11. Reduced and minimal mesh LOD
+
+**Requirement:** Required for compatible providers.
+
+Supply Reduced (LOD1) and Minimal (LOD2) for each non-null component and each stable base variant through CreateLod. Preserve grounded bounds, pivot, orientation, outer height, recognizable proportions and silhouette, continuous structural connections, actual visible muzzle/silo endpoint and distinct faction accents. Reduce triangles monotonically; remove small decoration before major volumes. Use canonical dimensions or shared constants; avoid large bounding-box substitutes for recognizable geometry. Static core instead of animated reactor at distant tiers. A null fallback is compatibility, not finished authoring; document unsupported/irreducible cases. Do not bulk-migrate other buildings or add a renderer for unsupported systems without approval.
+
+**Implementation references:** [Structure mesh LOD](#structure-mesh-lod), `RENDERING/BuildingLodMeshes.cs`, `BuildingVisualProvider.cs`.
+
+### 12. Material and animation LOD
+
+**Requirement:** Required assessment.
+
+Reuse StructureLodSettings, existing cached materials and pose sampling, not custom per-building LOD timers. LOD1 retains simplified faction shading and inexpensive relevant charge/ammo feedback where the shared material supports it. LOD2 retains static faction accents but drops animated trim, charge, magazine, cracks, reactor animation and satin. Keep actual aiming, reload, firing, shields and damage at normal gameplay cadence. Verify return to full detail and independent debug overrides.
+
+**Implementation references:** [Structure mesh LOD](#structure-mesh-lod), `VISUALS/RENDERING/StructureLodSettings.tres`, `RENDERING/DefenseRenderer.cs`.
+
+### 13. Strategic representation
+
+**Requirement:** Required decision.
+
+Verify the shared strategic structure symbol, faction tint, concealment where applicable and restoration of 3D LOD on zoom-in. Current catalog buildings use a shared generic structure symbol; building-specific symbols are a future shared capability, not a completed feature. Do not add parallel icons or reveal concealed mines. Report whether the generic marker is suitable; use a dedicated symbol only through a supported shared registration path when available.
+
+**Implementation references:** `VISUALS/RENDERING/StrategicSymbols.cs`, `RENDERING/DefenseRenderer.cs`.
+
+### 14. Weapon geometry and attachments
+
+**Requirement:** Where applicable.
+
+Preserve local -Z muzzle, yaw/pitch/recoil pivots, correct receiver/casing ports and any separate barrel or silo socket transforms. Author visible ends at canonical launch positions across all LODs, with correct barrel count and no gap at the mount. Check aim at rest and extreme pitch/recoil. The same provider supplies combat and visual poses; never move actual launch points for cosmetic convenience.
+
+**Implementation references:** [Geometry and attachments](#geometry-and-attachments), `RENDERING/BuildingVisualProvider.cs`.
+
+### 15. Shared visual effects
+
+**Requirement:** Where applicable.
+
+Choose existing muzzle, projectile, impact, trail, smoke, beam, shield and casing effects appropriate to the design. Reuse typed styles and shared bounded pools; BuildingDefinition exposes WeaponMuzzleFlash, WeaponSmoke, DamageSmoke and InterceptorTrail where supported. Keep visual quality independent of combat RNG, cooldown and damage. Review cost at distant/strategic zoom, report unsupported effect throttling; no independent effect system or per-shot nodes.
+
+**Implementation references:** `BuildingDefinition.cs`, [projectiles](../../GAMEPLAY/PROJECTILES/README.md), [feedback](../../VISUALS/FEEDBACK/README.md).
+
+### 16. Damage destruction and wrecks
+
+**Requirement:** Required assessment.
+
+Use shared structure health, damage cracks, smoke and destruction paths. Select appropriate optional feedback; keep authoritative HP and obstacle removal unaffected by visibility. Normal building wrecks use canonical geometry and the latest weapon pose; no LOD change to collision or wreck lifetime. Verify reset and reused slots.
+
+**Implementation references:** `StructureHealth.cs`, `DEFENSE/DefenseSystem.cs`, `RENDERING/DefenseRenderer.cs`.
+
+### 17. Catalog registration and stable saves
+
+**Requirement:** Required.
+
+Register the definition once in DefaultBuildingCatalog.tres and use stable textual IDs and existing placement marker/resource paths. Follow catalog-based provider lookup rather than adding hardcoded renderer/menu branches for supported capabilities. Preserve existing saved levels and faction-specific placement. Check old maps, runtime compile and deployment save/reload.
+
+**Implementation references:** [Add a compatible building](#add-a-compatible-building), `CATALOG/DefaultBuildingCatalog.tres`.
+
+### 18. Editors previews and mode integration
+
+**Requirement:** Required for supported workflows.
+
+Check Entity Editor Defenses (faction, variants, yaw, pitch and quality controls), Benchmark, Level Editor palette/placement and deployment preview. Ensure supported modes show the correct definition and visual. Only add Fortress construction/purchases or other gameplay availability if authorized. Do not promise unsupported command-structure editing.
+
+**Implementation references:** [Review checklist](#review-checklist), `UI/Editor/RuntimeEntityEditor.Defenses.cs` (root-relative).
+
+### 19. Performance and lifecycle
+
+**Requirement:** Required.
+
+Cache each provider/variant/tier and share MultiMesh batches and shaders. No per-placed-building processing nodes, lights, materials, unbounded particles or full unit scans. Reuse bounded spatial/target queries, effect pools and existing pose sampling. New major optional features need a documented master switch and dormant disabled state. Check placement, pause, destruction, reset, slot reuse and scene exit.
+
+**Implementation references:** [CodePreferences](../../CodePreferences.md), [tower technical standard](TOWER_IMPLEMENTATION_STANDARD.md).
+
+### 20. Validation and completion report
+
+**Requirement:** Required.
+
+Compare all variants and forced Full/Reduced/Minimal/Strategic in Entity Editor and battle: same camera, faction, yaw and pitch; check silhouette, bounds, triangle counts, palette, muzzle positions, useful indicators and zoom transitions. Inspect both factions, lighting and destruction. Source/diff review plus at most one practical C# build; owner performs visual/gameplay/FPS validation. Report each requirement as implemented/reused, not applicable with reason, or blocked/not verified with reason. Update relevant docs and one devlog entry for source work; commit and push as authorized.
+
+**Implementation references:** [Review checklist](#review-checklist), [Structure mesh LOD](#structure-mesh-lod), [CodePreferences](../../CodePreferences.md).
+
+## Technical implementation reference
 
 The catalog-driven path supports static structures, direct and arcing projectiles, beams, vertical-launch AA and shield emitters. The Proximity Mine and command structures use their existing paths. See the [Tower Implementation Standard](TOWER_IMPLEMENTATION_STANDARD.md) and [faction visual guide](../../VISUALS/authoring.md).
 
@@ -43,12 +253,12 @@ Twin Minigun Tower is the reference. Its provider in `RENDERING/TwinMinigunTower
 
 To add geometry LODs for another building:
 
-1. Open that building's existing provider and implement `internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full)`. Return a mesh only for combinations you author. the signature is used for Reduced and Minimal only.
+1. Open that building's existing provider and implement `internal override Mesh CreateLod(BuildingVisualPart part, int variant, UnitLodTier tier, Mesh full)`. Return a mesh only for combinations you author. The signature is used for Reduced and Minimal only.
 2. Handle Base, Head and Weapon where present. Base receives the existing placement variant. The renderer reuses Weapon for both independent barrels. Keep each mesh in its original component coordinate system with matching dimensions, ground contact, pose origin, and visible muzzle end. Preserve the baked RGB steel, faction paint and trim masks. Use `TowerArmorGeometry.Plate` for a few faceted shapes and `SimpleBox` for cheap silhouette geometry.
 3. Return `null` for unhandled combinations. Minimal falls back to Reduced, then Full, per part and variant. The provider caches all results. Leave the definition, gameplay attachments, renderer and registration alone. Future custom decorative pieces can be baked into the matching component and omitted from its distant mesh.
 4. Open Entity Editor → Defenses, pick the tower and compare Full, Reduced, Minimal and Strategic. Check faction tint, the stats below the quality control, applicable turret and pitch controls, and all authored variants. Compare muzzle alignment and silhouettes at battle zoom and on leaving strategic view.
 
-The shared full armor is used at Full. Reduced retains simple faction shading, satin and any baked emissive trim. Minimal drops satin, emissive trim, cracks, reactor animation and other status-light shader work. Strategic uses the existing structure symbol. Cosmetic poses upload at up to 60/30/10 Hz in the three visible tiers and are refreshed immediately when leaving strategic view. Authoritative aim, muzzle transforms, firing and shield state continue on their existing schedules. Full shader-driven animation stays time-driven. The normal building wreck uses the canonical meshes and current pose.
+The shared full armor is used at Full. Reduced retains simple faction shading, satin, static luminous trim and shared Railgun charge/Barrage ammo indicators. Minimal drops satin, animated/emissive trim, cracks, reactor animation and other status-light shader work, but retains static faction-painted accents. Strategic uses the existing structure symbol. Cosmetic poses upload at up to 60/30/10 Hz in the three visible tiers and are refreshed immediately when leaving strategic view. Authoritative aim, muzzle transforms, firing and shield state continue on their existing schedules. Full shader-driven animation stays time-driven. The normal building wreck uses the canonical meshes and current pose.
 
 Use `VISUALS/RENDERING/StructureLodSettings.tres` to tune projected pixels or opt out of adaptive quality. The building reference is the longest footprint dimension, shared conservatively within each provider/variant batch. The four threshold entries are full exit, full re-entry, minimal entry and minimal exit. Benchmark and Fortress Defense expose session-only forced tiers and diagnostics. Strategic icons take precedence over those overrides. Preview choices are local to the Entity Editor.
 
@@ -56,4 +266,8 @@ The Missile Barrage and Long-Range AA towers share `AirDefenseBuildingVisual.Cre
 
 Broadside and Railgun provide Reduced and Minimal base, head and weapon meshes through `BuildingLodMeshes.CreateArtillery`; Railgun uses a simplified axial accelerator profile with eight or four sides. Existing weapon poses and muzzle attachments are unchanged.
 
-Shield Generator and all three Prefab Shelter variants now author Reduced and Minimal meshes through their existing providers. Reduced retains the shield reactor geometry; Minimal uses a static faction-masked core. Shelter LODs retain each variant's roof layout, grounding and stable placement-based variant selection.
+Shield Generator and all three Prefab Shelter variants now author Reduced and Minimal meshes through their existing providers. Reduced uses a cheap static faceted luminous reactor core; Minimal uses a static faction-painted core. Both retain the four corner faction plates. Shelter LODs retain each variant's roof layout, grounding and stable placement-based variant selection.
+
+## LOD refinement acceptance
+
+Compare component bounds and silhouettes at the same fixed camera before accepting a new mesh. Preserve collar connections, raised turret silhouette, barrel endpoints, distinct rail coils, AA socket count/height, shield pylons and each shelter roof variant. LOD0 remains canonical and is not modified just to match a distant tier. Use the Entity Editor triangle/surface/material diagnostics for each tier; a source estimate is not a measured FPS result. The simplified armor reuses the existing faction/status channels; only Reduced shows live charge and magazine feedback. No new structure-specific strategic artwork is supplied by this milestone.

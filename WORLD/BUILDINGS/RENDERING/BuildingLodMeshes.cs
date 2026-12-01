@@ -13,38 +13,49 @@ internal static class BuildingLodMeshes
         bool reduced = tier == UnitLodTier.Reduced;
         var bounds = full.GetAabb();
         var size = bounds.Size;
-        var center = bounds.Position + size * .5f;
         using var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
         s.SetUV(Vector2.Zero);
         if (part == BuildingVisualPart.Base)
         {
             float bottom = bounds.Position.Y;
-            Shape(new Vector3(0, bottom + size.Y * .18f, 0),
-                new Vector3(size.X, size.Y * .36f, size.Z), Steel(.62f), railgun ? .80f : .15f);
-            Shape(new Vector3(0, bottom + size.Y * .68f, 0),
-                new Vector3(size.X * (railgun ? .64f : .86f), size.Y * .64f, size.Z * (railgun ? .64f : .86f)),
-                Steel(.90f) + Paint(.30f), railgun ? .80f : .24f);
+            // Preserve the low plinth, tapered middle and narrow upper collar.
+            Shape(new Vector3(0, bottom + size.Y * .09f, 0),
+                new Vector3(size.X, size.Y * .18f, size.Z), Steel(.52f), railgun ? .80f : .15f);
+            Shape(new Vector3(0, bottom + size.Y * .40f, 0),
+                new Vector3(size.X * (railgun ? .83f : .96f), size.Y * .48f, size.Z * (railgun ? .83f : .96f)),
+                Steel(.90f), railgun ? .80f : .24f);
+            Shape(new Vector3(0, bottom + size.Y * .81f, 0),
+                new Vector3(size.X * (railgun ? .66f : .84f), size.Y * .38f, size.Z * (railgun ? .66f : .84f)),
+                Steel(.76f) + Paint(.52f), railgun ? .80f : .24f);
         }
         else if (part == BuildingVisualPart.Head)
         {
-            Shape(new Vector3(center.X, bounds.Position.Y + .12f, center.Z),
-                new Vector3(size.X, .24f, size.Z), Steel(.65f), .50f);
             if (railgun)
             {
+                Shape(new Vector3(0, -.24f, 0), new Vector3(1.95f, .22f, 1.95f), Steel(.65f), .80f);
+                Shape(new Vector3(0, -.08f, .18f), new Vector3(1.55f, .20f, 1.73f), Steel(.92f), .72f);
                 // Preserve the open pitching cradle and rear capacitor.
                 for (int side = -1; side <= 1; side += 2)
                     Shape(new Vector3(side * .56f, .12f, .02f),
                         new Vector3(.30f, .68f, .68f), Steel(.85f) + Paint(.32f), .40f);
-                Shape(new Vector3(0, .20f, .96f), new Vector3(.90f, .64f, .46f), Paint() + Steel(.25f), .34f);
+                Shape(new Vector3(0, .20f, .96f), new Vector3(.90f, .64f, .46f), Steel(.65f) + Paint(.55f), .34f);
             }
             else
             {
-                Shape(new Vector3(0, .40f, .25f), new Vector3(2.70f, .80f, 2.40f), Steel(.92f), .24f);
+                // The two original collar layers overlap the turret body, rather than
+                // leaving a gap. Retain the spine and raised twin yoke crowns.
+                Shape(new Vector3(0, -.21f, .12f), new Vector3(3.65f, .24f, 3.45f), Steel(.52f), .46f);
+                Shape(new Vector3(0, -.02f, .12f), new Vector3(3.40f, .24f, 3.15f), Steel(.92f), .46f);
+                Shape(new Vector3(0, .32f, .25f), new Vector3(2.70f, .62f, 2.40f), Steel(.92f), .24f);
+                Shape(new Vector3(0, .82f, .53f), new Vector3(1.20f, .68f, 1.87f), Steel(.92f) + Paint(.20f), .26f);
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    Shape(new Vector3(side * 1.37f, .55f, .32f), new Vector3(1.02f, .85f, 2.45f), Paint(), .26f);
+                    Shape(new Vector3(side * 1.37f, .55f, .32f), new Vector3(1.02f, .85f, 2.45f),
+                        Steel(.48f) + Paint(.72f), .26f);
                     Shape(new Vector3(side * .70f, .83f, -.83f), new Vector3(1.17f, 1.02f, 1.92f), Steel(.93f), .32f);
+                    Shape(new Vector3(side * .70f, 1.41f, -.69f), new Vector3(.69f, .22f, .66f),
+                        Steel(.82f) + Paint(.30f), .27f);
                 }
             }
         }
@@ -79,12 +90,16 @@ internal static class BuildingLodMeshes
         {
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 barrelSize = new(size.X * .39f, size.Y, size.Z);
-                Vector3 barrelCenter = new(side * barrelOffset, center.Y, center.Z);
-                Shape(barrelCenter, barrelSize, Steel(.88f), .55f);
+                float x = side * barrelOffset;
+                // Wider receiver, slender rotary cluster and retaining collar.
+                // The dark end cap reaches the existing local muzzle at -1.65.
+                Shape(new Vector3(x, 0, -.28f), new Vector3(.64f, .57f, .56f),
+                    Steel(.88f) + Paint(.20f), .35f);
+                Shape(new Vector3(x, 0, -1.04f), new Vector3(.43f, .43f, 1.22f), Steel(.81f), .65f);
+                Shape(new Vector3(x, 0, -1.43f), new Vector3(.48f, .48f, .22f), Steel(.68f), .50f);
+                SimpleBox(surface, new Vector3(x, 0, -1.625f), new Vector3(.20f, .20f, .05f), Steel(.20f));
                 if (reduced)
-                    Shape(barrelCenter + new Vector3(0, barrelSize.Y * .51f, barrelSize.Z * .28f),
-                        barrelSize * new Vector3(.66f, .10f, .32f), Paint() + Trim(.24f), .35f);
+                    SimpleBox(surface, new Vector3(x, .30f, -.28f), new Vector3(.43f, .06f, .40f), Paint());
             }
         }
         else if (part == BuildingVisualPart.Head)

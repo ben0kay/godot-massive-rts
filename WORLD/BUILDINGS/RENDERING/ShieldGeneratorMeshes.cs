@@ -16,9 +16,13 @@ internal static class ShieldGeneratorMeshes
         s.Begin(Mesh.PrimitiveType.Triangles);
         s.SetUV(Vector2.Zero);
         Shape(new Vector3(0, .10f, 0), new Vector3(1f, .20f, 1f), Steel(.50f), .25f);
-        Shape(new Vector3(0, .32f, 0), new Vector3(.92f, .32f, .92f), Steel(.91f) + Paint(.25f), .36f);
+        Shape(new Vector3(0, .32f, 0), new Vector3(.92f, .32f, .92f), Steel(.91f), .36f);
         Shape(new Vector3(0, .51f, 0), new Vector3(.75f, .20f, .75f), Steel(1f), .58f);
-        Shape(new Vector3(0, .70f, 0), new Vector3(.50f, .24f, .50f), Paint(), .66f);
+        Shape(new Vector3(0, .70f, 0), new Vector3(.50f, .24f, .50f), Steel(.50f) + Paint(.70f), .66f);
+        // Four visible faction corner plates preserve the full model's top-down identity.
+        for (int x = -1; x <= 1; x += 2)
+            for (int z = -1; z <= 1; z += 2)
+                Shape(new Vector3(x * .33f, .28f, z * .33f), new Vector3(.24f, .37f, .24f), Paint(.85f), .31f);
         for (int side = -1; side <= 1; side += 2)
         {
             Shape(new Vector3(side * .26f, .89f, 0), new Vector3(.17f, .62f, .22f), Steel(.94f) + Paint(.28f), .32f);
@@ -26,10 +30,8 @@ internal static class ShieldGeneratorMeshes
         }
         Shape(new Vector3(0, 1.22f, 0), new Vector3(.37f, .15f, .37f), Steel(.91f), .65f);
         Shape(new Vector3(0, 1.32f, 0), new Vector3(.22f, .09f, .22f), Paint(.65f) + Trim(.35f), .58f);
-        if (reduced)
-            ShieldReactorGeometry.Append(s, new Vector3(0, 1f, 0), new Vector3(.15f, .42f, .15f), Trim(1f));
-        else
-            SimpleBox(s, new Vector3(0, 1f, 0), new Vector3(.15f, .42f, .15f), Paint(.85f));
+        Shape(new Vector3(0, 1f, 0), new Vector3(.15f, .42f, .15f),
+            reduced ? Paint(.70f) + Trim(.65f) : Paint(.90f), .65f);
         return s.Commit();
 
         void Shape(Vector3 center, Vector3 size, Color mask, float corners)

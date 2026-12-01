@@ -1,6 +1,6 @@
 # BUILDINGS — Static Defenses
 
-For future tower and structure visual work, read [Faction Visual Authoring Guide](../../VISUALS/authoring.md) alongside the [Tower Implementation Standard](TOWER_IMPLEMENTATION_STANDARD.md).
+For new or materially changed buildings, follow the indexed [Building Creation Standard](BUILDING_AUTHORING.md), then the [Faction Visual Authoring Guide](../../VISUALS/authoring.md) and supplemental [Tower Implementation Standard](TOWER_IMPLEMENTATION_STANDARD.md).
 
 ## Railgun Tower
 
@@ -99,3 +99,7 @@ Tower and shelter definitions select their visual provider. Fortress Defense rea
 ### Air-defense mesh LOD
 
 Missile Barrage and Long-Range AA use the shared structure LOD provider with authored Reduced and Minimal meshes. Barrage retains its wide magazine silhouette and Long-Range AA its raised single silo. Full meshes, launch sockets, gameplay and strategic markers are unchanged. Owner visual validation pending.
+
+### STRUCTURE-LOD-REFINE1
+
+Refined existing distant tower geometry and shelter faction panels, retaining canonical LOD0, mounts, collision and combat. Reduced Railgun and Missile Barrage retain cheap shared charge/ammo feedback; Minimal retains static faction accents. Shield Reduced uses a static faceted core. See [Building Creation Standard](BUILDING_AUTHORING.md) for the visual acceptance checklist. Owner Godot validation pending.
