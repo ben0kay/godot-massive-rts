@@ -209,7 +209,7 @@ public partial class CommandSandbox : Node3D
             Wrecks = WreckField.Create(this, catalog, terrain)
         };
         boundedTerrainNavigationOptIn = settings.EnableBoundedTerrainNavigation;
-        movement = new CommandMovement(units, halfWidth);
+        movement = new CommandMovement(units, halfWidth, boundedTerrainNavigationOptIn);
         var paint = GetNodeOrNull<WorldPaint>("WorldPaint");
         var (rocks, water) = paint?.Compile() ??
             (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());

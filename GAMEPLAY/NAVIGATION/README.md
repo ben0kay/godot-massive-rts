@@ -30,4 +30,14 @@ Tactical and Fortress Defense field assembly layer terrain, structures and wreck
 
 **Next-phase sizing proposal.** Evaluate a starting ceiling of 256 total candidates per type, including reserved fitting bridge approaches. That implies at most 32,640 graph edge checks and 256 KiB of matrix payload per type. Start refinement trials with up to 512 expansions per shared queued slice and 4,096 per request over multiple slices, using the existing route request budget. A slice or request limit should return a retryable result, with safe exact movement and backoff. Tune these proposed numbers against river, bridge and forest snapshots before adopting them.
 
-**Configuration.** In `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`, open **Terrain Navigation → Enable Bounded Terrain Navigation**. Default is off. Restart the battle or level session after changing it. This milestone samples and reports the opt-in only. Both settings use legacy routing and the same editor, generator and save limits.
+## NAV-TERRAIN1B
+
+**Source implemented. Awaiting owner validation.**
+
+In `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`, open **Terrain Navigation → Enable Bounded Terrain Navigation**. Default is off. Restart the battle or level session after changing it. Off uses legacy routing. Both settings retain the same exact obstacle fields and editor, generator and save limits.
+
+With the switch on, graphs build as unit types request detours. Simple fields (up to 32 rectangles per tier) retain legacy corner candidates. On larger fields, local occupancy samples remove straight or buried rock/water vertices, and surviving clearance points are deduplicated in deterministic order. Fitting bridge approaches get first allocation. The graph accepts at most 256 total points and inspects at most 2,048 blocker rectangles per type. Overflow falls back to the fitting bridge approaches plus refinement. Every graph link uses the tier-specific exact corridor check.
+
+A missed graph route starts a shared, resumable grid search in the existing request queue. One active search takes up to 512 frontier pops per update and 4,096 total. It begins on a one-unit lattice anchored at the representative start. Backed-off retries use half-unit spacing. Legal bridge endpoints act as exact links even when they fall between samples. The search validates footprint bounds, diagonal sweeps, smoothing skips and the final approach. Field refresh replaces the router and its pending searches along with the existing route caches.
+
+The exact field can conclusively reject a point goal that cannot fit. A grid miss or budget limit remains inconclusive. The cache backs off retries for 120 router updates, and structure probes can try other attack positions. The bounded grid can still miss a very narrow or long detour. **Shift+F4** reports refinement attempts, solves and inconclusive results alongside graph sizes and queue depth. For owner validation, compare the same river/forest map with the switch off and on, including a narrow bridge for infantry and tanks and an impossible crossing.

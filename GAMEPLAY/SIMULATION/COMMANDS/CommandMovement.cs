@@ -11,6 +11,7 @@ internal sealed class CommandMovement
     public const int SquadSize = 20;
     public const int DefaultColumns = 5;
     private readonly UnitState units;
+    private readonly bool boundedTerrainNavigation;
     private readonly int[] active;
     private readonly bool[] ordered, hasExit, pursuing, attackMove, engaged;
     private readonly Vector3[] exits, engagementGoals;
@@ -23,9 +24,10 @@ internal sealed class CommandMovement
     private ObstacleNavigation navigation;
     private bool deferObstacleGraphs;
 
-    public CommandMovement(UnitState units, float mapHalfWidth)
+    public CommandMovement(UnitState units, float mapHalfWidth, bool boundedTerrainNavigation)
     {
         this.units = units;
+        this.boundedTerrainNavigation = boundedTerrainNavigation;
         MapHalfWidth = mapHalfWidth;
         int capacity = units.Position.Length;
         active = new int[capacity];
@@ -49,12 +51,12 @@ internal sealed class CommandMovement
         ObstacleNavigation.DescribeTerrain(field, navigation, paint, boundedOptIn);
 
     internal ObstacleNavigation StructureNavigation() =>
-        field == null ? null : (navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs));
+        field == null ? null : (navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs, boundedTerrainNavigation));
 
     internal void PrepareBridgeRoutes()
     {
         if (field?.Bridges.Length > 0)
-            navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs);
+            navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs, boundedTerrainNavigation);
     }
 
     internal static (Vector3 Front, Vector3 Right, int Columns) DragFormation(
@@ -176,7 +178,7 @@ internal sealed class CommandMovement
             var movementField = field?.ForTier(stats.SizeTier);
             if (movementField?.BlocksCorridor(start, waypoint, stats.Footprint) == true)
             {
-                navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs);
+                navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs, boundedTerrainNavigation);
                 waypoint = navigation.Steer(id, type, start, waypoint, 0, out _, out _);
             }
             float speed = units.TravelSpeed(id, stats) * (hasExit[id] ? FabricatorExitSpeedMultiplier : 1f);

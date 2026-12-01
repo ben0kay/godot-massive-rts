@@ -158,8 +158,9 @@ internal sealed class StructureCombat
         for (int i = 0; i < count; i++)
         {
             Vector3 candidate = candidates[i];
-            bool? reachable = navigation.ProbeStructureRoute(id, units.Type[id], ObstacleField.Xz(origin), ObstacleField.Xz(candidate));
-            if (reachable == false) continue;
+            bool? reachable = navigation.ProbeStructureRoute(id, units.Type[id], ObstacleField.Xz(origin),
+                ObstacleField.Xz(candidate), out bool inconclusive);
+            if (reachable == false || inconclusive) continue;
             towerApproaches[key] = new TowerApproach(origin, candidate, tick + TowerRetryTicks, reachable == true);
             if (reachable == null) return false;
             goal = candidate;

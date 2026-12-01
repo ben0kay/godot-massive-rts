@@ -27,7 +27,7 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "0.05,2,0.05")] public float ForestRefreshInterval { get; set; } = .25f;
 
     [ExportGroup("Terrain Navigation")]
-    // Reserved opt-in. NAV-TERRAIN1A reports the setting but uses the legacy router.
+    // Sampled at battle initialization. Off keeps legacy routing.
     [Export] public bool EnableBoundedTerrainNavigation { get; set; }
 
     public float EffectiveMovementSpeedMultiplier =>

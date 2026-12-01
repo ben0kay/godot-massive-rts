@@ -5,8 +5,12 @@ using Godot;
 
 namespace MassiveRts;
 
-public sealed class ObstacleNavigation
+public sealed partial class ObstacleNavigation
 {
+    private const int MaxRouteCandidates = 256;
+    private const int MaxCandidateRectangles = 2048;
+    private const int DetailedTerrainThreshold = 32;
+    private const int RefinementRetryFrames = 120;
     private const float CornerClearance = 0.35f;
     private const int MaxDynamicForestRouteRectangles = 128;
     private const float ArrivalDistance = 0.004f;
@@ -21,8 +25,8 @@ public sealed class ObstacleNavigation
         public bool Valid, Clear, HasMargin;
     }
     private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier);
-    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame);
-    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint);
+    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid);
+    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint, bool Inconclusive);
     private struct Follower
     {
         public Route Route;
@@ -48,7 +52,12 @@ public sealed class ObstacleNavigation
     private readonly HashSet<RouteKey> pending = new();
     private readonly float sectorSize;
     private readonly int capacity, budget;
+    private readonly bool boundedTerrain;
+    private RouteRefinement refinement;
     private int frame;
+    public int RefinementsStarted { get; private set; }
+    public int RefinementsResolved { get; private set; }
+    public int RefinementsLimited { get; private set; }
     public int QueueDepth => requests.Count;
     public int CacheHits { get; private set; }
     public int CacheMisses { get; private set; }
@@ -61,9 +70,10 @@ public sealed class ObstacleNavigation
     public string LastIndividualFailure { get; private set; } = "";
 
     public ObstacleNavigation(ObstacleField field, RuntimeUnitCatalog catalog, int soldiers,
-        float sectorSize, int capacity, int budget, bool deferGraphs = false)
+        float sectorSize, int capacity, int budget, bool deferGraphs = false, bool boundedTerrain = false)
     {
         this.catalog = catalog;
+        this.boundedTerrain = boundedTerrain;
         fields = new ObstacleField[catalog.Count];
         this.sectorSize = sectorSize;
         this.capacity = capacity;
@@ -72,7 +82,7 @@ public sealed class ObstacleNavigation
         for (int i = 0; i < graphs.Length; i++)
         {
             fields[i] = field.ForTier(catalog[i].SizeTier);
-            if (!deferGraphs) graphs[i] = new Graph(fields[i], catalog[i].Footprint);
+            if (!deferGraphs && !boundedTerrain) graphs[i] = new Graph(fields[i], catalog[i].Footprint, false);
         }
         followers = new Follower[soldiers];
         approachMemos = new ApproachMemo[soldiers];
@@ -82,14 +92,15 @@ public sealed class ObstacleNavigation
     {
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
         RouteWaits = CachedRouteStalls = QueueFullWaits = 0;
+        RefinementsStarted = RefinementsResolved = RefinementsLimited = 0;
     }
 
     // =========================================================
     // Build a one-shot snapshot from the current field and existing graph buffers.
     internal static string DescribeTerrain(ObstacleField field, ObstacleNavigation navigation, WorldPaint paint, bool boundedOptIn)
     {
-        var report = new System.Text.StringBuilder("Terrain navigation · legacy routing");
-        report.AppendLine(boundedOptIn ? " · bounded opt-in on (reserved)" : " · bounded opt-in off");
+        var report = new System.Text.StringBuilder(boundedOptIn
+            ? "Terrain navigation · bounded routing enabled\n" : "Terrain navigation · legacy routing\n");
         if (!string.IsNullOrEmpty(paint?.NavigationPaintReport)) report.AppendLine(paint.NavigationPaintReport);
         if (field != null)
         {
@@ -104,6 +115,8 @@ public sealed class ObstacleNavigation
         else report.AppendLine("No live movement field.");
         if (navigation == null) return report.Append("No live route graph or queue.").ToString();
         report.AppendLine($"Route requests (current counters): cache hit / miss {navigation.CacheHits:N0} / {navigation.CacheMisses:N0} · built / failed {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0} · queued {navigation.QueueDepth:N0} · longest wait {navigation.MaxWaitFrames:N0} frames");
+        if (boundedOptIn)
+            report.AppendLine($"Refinement started / solved / inconclusive: {navigation.RefinementsStarted:N0} / {navigation.RefinementsResolved:N0} / {navigation.RefinementsLimited:N0} · active {navigation.refinement != null}");
         report.AppendLine("Per type: candidates after clearance / unique positions · pair checks · matrix bytes · graph build ms");
         int built = 0;
         for (int i = 0; i < navigation.graphs.Length; i++)
@@ -112,7 +125,7 @@ public sealed class ObstacleNavigation
             if (graph == null) continue;
             built++;
             int count = graph.CandidateCount;
-            report.AppendLine($"{navigation.catalog[i].Id}: {count:N0} / {graph.UniqueCandidateCount():N0} · {(long)count * (count - 1) / 2:N0} · {(long)count * count * sizeof(float):N0} · {graph.BuildMs:F3}");
+            report.AppendLine($"{navigation.catalog[i].Id}: {count:N0} / {graph.UniqueCandidateCount():N0} · {(long)count * (count - 1) / 2:N0} · {(long)count * count * sizeof(float):N0} · {graph.BuildMs:F3}{(graph.PortalOnly ? " · refinement fallback (candidate budget)" : "")}");
         }
         return report.Append($"Graphs built: {built} / {navigation.graphs.Length}").ToString();
     }
@@ -130,15 +143,39 @@ public sealed class ObstacleNavigation
             var graph = graphs[type];
             if (graph == null)
             {
-                // After a wreck refresh, build at most one requested unit graph this update.
+                // Deferred graphs are built at most once per queue update.
                 if (builtGraph) break;
-                graph = graphs[type] = new Graph(field, catalog[type].Footprint);
+                graph = graphs[type] = new Graph(field, catalog[type].Footprint, boundedTerrain);
                 builtGraph = true;
+            }
+            Vector2[] points = null;
+            bool hasReachableCorner = false, endsAtAttackPoint = false, inconclusive = false;
+            int validAttackPoints = 0;
+            if (refinement == null)
+            {
+                // Exact point goals that cannot fit are conclusively blocked for this footprint.
+                bool canFinish = !boundedTerrain || request.Stop > 0f || Fits(field, request.Goal, graph.Radius);
+                if (canFinish)
+                    points = graph.FindRoute(field, request.Start, request.Goal, request.Stop, out hasReachableCorner,
+                        out endsAtAttackPoint, out validAttackPoints);
+                if (boundedTerrain && canFinish && points == null)
+                {
+                    refinement = new RouteRefinement(field, request, graph);
+                    RefinementsStarted++;
+                }
+            }
+            bool usedRefinement = refinement != null;
+            if (usedRefinement)
+            {
+                // The head owns the single search workspace. Resume it on the next update.
+                if (!refinement.Step(out points)) break;
+                refinement = null;
+                inconclusive = points == null;
+                if (inconclusive) RefinementsLimited++;
+                else RefinementsResolved++;
             }
             requests.Dequeue();
             pending.Remove(request.Key);
-            Vector2[] points = graph.FindRoute(field, request.Start, request.Goal, request.Stop, out bool hasReachableCorner,
-                out bool endsAtAttackPoint, out int validAttackPoints);
             if (points == null && request.Key.Soldier >= 0 && request.Key.Detail == 2)
             {
                 bool overlaps = field.IntersectsCircle(request.Start, graph.Radius);
@@ -156,10 +193,11 @@ public sealed class ObstacleNavigation
                 if (routes.Count == capacity) routes.Remove(cacheOrder.Dequeue());
                 cacheOrder.Enqueue(request.Key);
             }
-            routes[request.Key] = new Route(points, request.Start, request.Goal, request.Stop, frame, endsAtAttackPoint);
-            if (points == null) FailedRoutes++;
+            routes[request.Key] = new Route(points, request.Start, request.Goal, request.Stop, frame, endsAtAttackPoint, inconclusive);
+            if (points == null && !inconclusive) FailedRoutes++;
             RoutesBuilt++;
             MaxWaitFrames = Math.Max(MaxWaitFrames, frame - request.Frame);
+            if (usedRefinement) break;
         }
     }
 
@@ -252,9 +290,20 @@ public sealed class ObstacleNavigation
                 }
                 // Even a half-unit sector can straddle a rock corner or shoreline.
                 // An unusable shared result must not freeze another soldier in that sector.
-                if (!individual) continue;
-                if (frame - route.Frame < RetryFrames ||
-                    (points == null && start.DistanceSquaredTo(route.Start) < 0.0064f && goal.DistanceSquaredTo(route.Goal) < 0.0064f &&
+                if (!individual)
+                {
+                    // Identical endpoints in the fine sector share a single backed-off retry.
+                    if (detail == 1 && route.Inconclusive && start.DistanceSquaredTo(route.Start) < 0.0064f &&
+                        goal.DistanceSquaredTo(route.Goal) < 0.0064f && Mathf.Abs(stop - route.Stop) < 0.08f)
+                    {
+                        if (frame - route.Frame >= RefinementRetryFrames)
+                            QueueRoute(key, start, goal, stop, fineGrid: true);
+                        break;
+                    }
+                    continue;
+                }
+                if (frame - route.Frame < (route.Inconclusive ? RefinementRetryFrames : RetryFrames) ||
+                    (!route.Inconclusive && points == null && start.DistanceSquaredTo(route.Start) < 0.0064f && goal.DistanceSquaredTo(route.Goal) < 0.0064f &&
                     Mathf.Abs(stop - route.Stop) < 0.08f))
                 {
                     CacheMisses++;
@@ -263,7 +312,7 @@ public sealed class ObstacleNavigation
                 }
 
                 // Keep the existing key in the FIFO. Its representative endpoints can be refreshed.
-                QueueRoute(key, start, goal, stop);
+                QueueRoute(key, start, goal, stop, route.Inconclusive);
                 break;
             }
             QueueRoute(key, start, goal, stop);
@@ -274,26 +323,35 @@ public sealed class ObstacleNavigation
         return start;
     }
 
-    // A tower needs an exact attack position. A missing result means the shared queue
-    // has not answered yet, including when the queue was full.
-    internal bool? ProbeStructureRoute(int id, byte type, Vector2 start, Vector2 goal)
+    // Towers can try another face after an inconclusive search. A pending answer
+    // keeps the existing approach origin while the shared queue works.
+    internal bool? ProbeStructureRoute(int id, byte type, Vector2 start, Vector2 goal, out bool inconclusive)
     {
         static Vector2I Exact(Vector2 point) =>
             new(BitConverter.SingleToInt32Bits(point.X), BitConverter.SingleToInt32Bits(point.Y));
 
+        inconclusive = false;
         var key = new RouteKey(Exact(start), Exact(goal), type, 3, id);
         if (!routes.TryGetValue(key, out Route route))
         {
             QueueRoute(key, start, goal, 0f);
             return null;
         }
-        return route.Points != null;
+        if (!route.Inconclusive) return route.Points != null;
+        if (pending.Contains(key)) return null;
+        if (frame - route.Frame >= RefinementRetryFrames)
+        {
+            QueueRoute(key, start, goal, 0f, fineGrid: true);
+            return null;
+        }
+        inconclusive = true;
+        return null;
     }
 
     private bool CanFinish(ObstacleField field, Route route, Vector2 goal, float radius, float stop)
     {
         Vector2 last = route.Points[^1];
-        if (!route.EndsAtAttackPoint) return CanApproach(field, last, goal, radius, stop);
+        if (!route.EndsAtAttackPoint) return CanApproach(field, last, goal, radius, stop, boundedTerrain);
         if (stop <= 0f || last.DistanceSquaredTo(goal) > stop * stop) return false;
         return goal == route.Goal || !field.BlocksCorridor(last, goal, 0f);
     }
@@ -343,16 +401,18 @@ public sealed class ObstacleNavigation
 
     // An enemy can stand closer to a wall than a larger attacker can. Test the firing
     // position before the enemy center, and require the remaining line to be unobstructed.
-    private static bool CanApproach(ObstacleField field, Vector2 from, Vector2 goal, float radius, float stop)
+    private static bool CanApproach(ObstacleField field, Vector2 from, Vector2 goal, float radius, float stop, bool checkBoundary = false)
     {
-        if (!field.BlocksCorridor(from, goal, radius)) return true;
+        if ((!checkBoundary || InsideBoundary(field, goal, radius)) &&
+            !field.BlocksCorridor(from, goal, radius)) return true;
         if (stop <= 0f) return false;
         float distance = from.DistanceTo(goal);
         Vector2 end = distance > stop ? goal.Lerp(from, stop / distance) : from;
-        return !field.BlocksCorridor(from, end, radius) && !field.BlocksCorridor(end, goal, 0f);
+        return (!checkBoundary || InsideBoundary(field, end, radius)) &&
+            !field.BlocksCorridor(from, end, radius) && !field.BlocksCorridor(end, goal, 0f);
     }
 
-    private void QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop)
+    private void QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
     {
         if (pending.Contains(key)) return;
         if (requests.Count >= capacity)
@@ -361,7 +421,7 @@ public sealed class ObstacleNavigation
             return;
         }
         pending.Add(key);
-        requests.Enqueue(new Request(key, start, goal, stop, frame));
+        requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
     }
 
     private static Vector2I Sector(Vector2 point, float size) =>
@@ -371,28 +431,41 @@ public sealed class ObstacleNavigation
     {
         public float Radius { get; }
         internal double BuildMs { get; }
+        internal bool PortalOnly { get; }
+        internal (Vector2 Start, Vector2 End)[] Bridges { get; }
         internal int CandidateCount => points.Length;
         internal int UniqueCandidateCount() => new HashSet<Vector2>(points).Count;
+        private readonly bool bounded;
         private readonly Vector2[] points;
         private readonly float[,] edges;
         private readonly float[] distances;
         private readonly int[] previous;
         private readonly bool[] visited;
 
-        public Graph(ObstacleField field, float radius)
+        public Graph(ObstacleField field, float radius, bool bounded)
         {
             long buildStart = System.Diagnostics.Stopwatch.GetTimestamp();
             Radius = radius;
+            this.bounded = bounded;
             // Fragmented dynamic forest may produce many small blockers. Keep the
             // exact collision field, while bounding its contribution to the all-pairs graph.
             int dynamicAreas = 0;
-            if (field.HasDynamicDenseForest)
+            if (!bounded && field.HasDynamicDenseForest)
                 foreach (var rectangle in field.Rectangles)
                     if (rectangle.MaximumBlockingTierExclusive > 0f) dynamicAreas++;
-            var corners = new List<Vector2>((field.Rectangles.Length - dynamicAreas + Mathf.Min(dynamicAreas, MaxDynamicForestRouteRectangles)) * 4);
+            var corners = new List<Vector2>(bounded ? MaxRouteCandidates :
+                (field.Rectangles.Length - dynamicAreas + Mathf.Min(dynamicAreas, MaxDynamicForestRouteRectangles)) * 4);
+            bool simplify = bounded && field.RectangleCount > DetailedTerrainThreshold;
+            var unique = simplify ? new HashSet<Vector2>() : null;
+            var portals = bounded ? new List<(Vector2, Vector2)>() : null;
+            bool unsupportedBridges = bounded && field.Bridges.Length > WorldPaint.MaxBridges;
+            if (simplify && !unsupportedBridges) AddBridges();
+            int reserved = corners.Count;
+            PortalOnly = unsupportedBridges || (bounded && field.RectangleCount > MaxCandidateRectangles);
             int dynamicIndex = 0;
             foreach (ObstacleRectangle rectangle in field.Rectangles)
             {
+                if (PortalOnly) break;
                 if (dynamicAreas > MaxDynamicForestRouteRectangles && rectangle.MaximumBlockingTierExclusive > 0f)
                 {
                     int previousSample = dynamicIndex * MaxDynamicForestRouteRectangles / dynamicAreas;
@@ -400,21 +473,16 @@ public sealed class ObstacleNavigation
                     if (previousSample == dynamicIndex * MaxDynamicForestRouteRectangles / dynamicAreas) continue;
                 }
                 Vector2 min = rectangle.Min, max = rectangle.Max;
-                AddCorner(corners, field, min, new Vector2(-1, -1));
-                AddCorner(corners, field, max, new Vector2(1, 1));
-                AddCorner(corners, field, new Vector2(min.X, max.Y), new Vector2(-1, 1));
-                AddCorner(corners, field, new Vector2(max.X, min.Y), new Vector2(1, -1));
+                AddTerrainCorner(min, new Vector2(-1, -1), rectangle.Source);
+                AddTerrainCorner(max, new Vector2(1, 1), rectangle.Source);
+                AddTerrainCorner(new Vector2(min.X, max.Y), new Vector2(-1, 1), rectangle.Source);
+                AddTerrainCorner(new Vector2(max.X, min.Y), new Vector2(1, -1), rectangle.Source);
+                if (bounded && corners.Count > MaxRouteCandidates) PortalOnly = true;
             }
 
-            foreach (Rect2 bridge in field.Bridges)
-            {
-                Vector2 center = bridge.GetCenter();
-                // Cache only approaches whose cross-section fits this catalogue footprint.
-                if (bridge.Size.X >= bridge.Size.Y)
-                    AddBridgeApproaches(bridge.Size.Y, center, new Vector2(bridge.Size.X * 0.5f, 0f));
-                if (bridge.Size.Y >= bridge.Size.X)
-                    AddBridgeApproaches(bridge.Size.X, center, new Vector2(0f, bridge.Size.Y * 0.5f));
-            }
+            if (PortalOnly) corners.RemoveRange(reserved, corners.Count - reserved);
+            if (!simplify && !unsupportedBridges) AddBridges();
+            Bridges = portals?.ToArray();
 
             points = corners.ToArray();
             int count = points.Length;
@@ -431,6 +499,42 @@ public sealed class ObstacleNavigation
             visited = new bool[count];
             BuildMs = System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
 
+            void AddTerrainCorner(Vector2 corner, Vector2 direction, ObstacleSource source)
+            {
+                if (simplify && (source is ObstacleSource.Rock or ObstacleSource.Water) &&
+                    IsStraightOrInterior(corner, direction)) return;
+                if (TryCorner(field, corner, direction, out Vector2 point)) AddPoint(point);
+            }
+
+            bool IsStraightOrInterior(Vector2 vertex, Vector2 outward)
+            {
+                // The opposite quadrant belongs to this rectangle. Exactly one filled
+                // quadrant beside it is a straight edge; preserve turns and kissing corners.
+                Vector2 delta = outward * .01f;
+                bool x = field.IntersectsCircle(vertex + new Vector2(delta.X, -delta.Y), 0f);
+                bool y = field.IntersectsCircle(vertex + new Vector2(-delta.X, delta.Y), 0f);
+                bool diagonal = field.IntersectsCircle(vertex + delta, 0f);
+                return x && y && diagonal || !diagonal && (x != y);
+            }
+
+            void AddPoint(Vector2 point)
+            {
+                if (unique == null || unique.Add(point)) corners.Add(point);
+            }
+
+            void AddBridges()
+            {
+                foreach (Rect2 bridge in field.Bridges)
+                {
+                    Vector2 center = bridge.GetCenter();
+                    // Cache only approaches whose cross-section fits this catalogue footprint.
+                    if (bridge.Size.X >= bridge.Size.Y)
+                        AddBridgeApproaches(bridge.Size.Y, center, new Vector2(bridge.Size.X * 0.5f, 0f));
+                    if (bridge.Size.Y >= bridge.Size.X)
+                        AddBridgeApproaches(bridge.Size.X, center, new Vector2(0f, bridge.Size.Y * 0.5f));
+                }
+            }
+
             void AddBridgeApproaches(float width, Vector2 center, Vector2 halfSpan)
             {
                 if (width <= radius * 2f) return;
@@ -438,24 +542,28 @@ public sealed class ObstacleNavigation
                 float edge = field.Boundary - radius;
                 if (Mathf.Abs(a.X) >= edge || Mathf.Abs(a.Y) >= edge || Mathf.Abs(b.X) >= edge ||
                     Mathf.Abs(b.Y) >= edge || field.BlocksCorridor(a, b, radius)) return;
-                corners.Add(a);
-                corners.Add(b);
+                // At most 32 authored bridges, each with up to four points. Small
+                // graphs contribute at most 128 other points; large graphs reserve these first.
+                AddPoint(a);
+                AddPoint(b);
+                portals?.Add((a, b));
             }
         }
 
-        private void AddCorner(List<Vector2> corners, ObstacleField field, Vector2 corner, Vector2 direction)
+        private bool TryCorner(ObstacleField field, Vector2 corner, Vector2 direction, out Vector2 point)
         {
             float edge = field.Boundary - Radius - 0.005f;
-            if (edge <= 0f) return;
+            point = default;
+            if (edge <= 0f) return false;
             var bounds = Vector2.One * edge;
-            Vector2 point = (corner + direction * (Radius + CornerClearance)).Clamp(-bounds, bounds);
+            point = (corner + direction * (Radius + CornerClearance)).Clamp(-bounds, bounds);
             if (field.IntersectsCircle(point, Radius))
             {
                 // A stepped bank or map edge can consume the usual waypoint margin.
                 point = (corner + direction * (Radius + 0.025f)).Clamp(-bounds, bounds);
-                if (field.IntersectsCircle(point, Radius)) return;
+                if (field.IntersectsCircle(point, Radius)) return false;
             }
-            corners.Add(point);
+            return true;
         }
 
         // Solve once for a shared request. Distances are seeded by all corners reachable from the start.
@@ -469,7 +577,8 @@ public sealed class ObstacleNavigation
             hasReachableCorner = false;
             for (int i = 0; i < points.Length; i++)
             {
-                bool blocked = field.BlocksCorridor(start, points[i], Radius);
+                bool blocked = (bounded && !InsideBoundary(field, start, Radius)) ||
+                    field.BlocksCorridor(start, points[i], Radius);
                 distances[i] = blocked ? float.PositiveInfinity : start.DistanceTo(points[i]);
                 hasReachableCorner |= !blocked;
             }
@@ -488,7 +597,7 @@ public sealed class ObstacleNavigation
                 if (current < 0) break;
                 visited[current] = true;
                 float total = distance + Mathf.Max(0f, points[current].DistanceTo(goal) - stop);
-                if (total < bestDistance && CanApproach(field, points[current], goal, Radius, stop))
+                if (total < bestDistance && CanApproach(field, points[current], goal, Radius, stop, bounded))
                 {
                     bestDistance = total;
                     end = current;
@@ -533,7 +642,7 @@ public sealed class ObstacleNavigation
 
                 float direct = start.DistanceTo(point);
                 if (direct >= best) continue;
-                if (!field.BlocksCorridor(start, point, Radius))
+                if ((!bounded || InsideBoundary(field, start, Radius)) && !field.BlocksCorridor(start, point, Radius))
                 {
                     best = direct;
                     end = -1;
