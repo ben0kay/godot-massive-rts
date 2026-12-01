@@ -41,7 +41,7 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 | 01 | UNIT-CATALOG1 — unified authored identity and domain | None | Source complete (`635fd04`) |
 | 02 | UNIT-CATALOG2 — shared runtime metadata, specialized compiled views | 01 | Source complete (`626b18d`) |
 | 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Source complete (UNIT-CATALOG3 implementation commit) |
-| 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Planned |
+| 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Source complete (AIR-LOD1 implementation commit); owner validation pending |
 | 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Planned |
 | 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Planned |
 | 07 | AIR-LOD3 — optional cosmetic quality pass | 05 | Planned; after core milestones |
@@ -99,6 +99,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 ## 04 — AIR-LOD1: Reuse shared adaptive mesh policy for aircraft
 
 **Objective:** Extend the existing unit visual LOD infrastructure to AirSquadronVisuals without rewriting flight simulation or creating a parallel policy.
+
+**Implementation status:** Shared Assets and aircraft stable-ID provider/cache implemented; existing aircraft batches evaluate shared quality per type using actual canonical XZ span; strategic exit restores active mesh; editor quality selector and CPU diagnostics connected. The aircraft builder registry is intentionally empty until AIR-LOD2, so all current 3D aircraft fall back to LOD0. Source review only; owner build/runtime validation pending.
 
 **Implementation contract**
 - Generalize the mesh registration/asset cache to accept common unit identity and a domain-appropriate builder while preserving existing ground builder API, authored mount/definition context and live-vs-static variants. Ground LOD providers and WreckBatch behavior remain unchanged. If a small separate aircraft mesh provider is cleaner, it must use the same policy, assets contract, override and settings; do not duplicate policy thresholds or introduce per-aircraft switches.

@@ -261,3 +261,7 @@ For projectile and battlefield effect styles, see [VFX authoring](VFX_AUTHORING.
 ## Structure visual quality
 
 Structure renderers reuse the unit orthographic scale and hysteresis policy. In a perspective camera, Automatic keeps Full detail. Painted faction walls measure the projected size of one section using wall height and a two-world-unit minimum, so long merged spans do not keep close-up shading solely because of their length. Building and wall geometry are swapped on the existing batches. CPU turret and recoil poses are sampled separately from gameplay transforms. See the [building LOD authoring reference](../WORLD/BUILDINGS/BUILDING_AUTHORING.md#structure-mesh-lod) and [painted walls](../WORLD/OBSTACLES/README.md#adaptive-faction-wall-visuals).
+
+### AIR-LOD1 aircraft integration
+
+Use UnitLodMeshes.ForAircraft through AirSquadronVisuals.AircraftLodAssets for both live and explicit Entity Editor quality previews. Register authored enhanced airframe builders by stable ID in AircraftRegistered for AIR-LOD2; return null for unprovided tiers and preserve canonical XZ bounds, +Z flight direction, UV armor masks and existing material override. The shared Assets fallback, thresholds, master toggle and debug override apply without per-instance LOD. Legacy/custom AircraftMesh variants stay full. No aircraft lower geometry exists yet; ordinary thumbnails remain canonical. Keep current support aircraft, flight, crash and cosmetic effect paths unchanged.

@@ -15,6 +15,9 @@ internal sealed partial class AirSquadronVisuals : Node3D
         internal MultiMeshInstance3D View;
         internal Mesh Full;
         internal Material FullMaterial;
+        internal UnitLodMeshes.Assets Assets;
+        internal UnitLodTier Requested, Effective;
+        internal Mesh ActiveMesh => Assets?.Resolve(Effective, Full) ?? Full;
         internal int Visible;
     }
 
@@ -25,6 +28,9 @@ internal sealed partial class AirSquadronVisuals : Node3D
     private readonly int[] trailHeads, trailCounts;
     private float trailTimer;
     private bool strategic;
+    private readonly UnitVisualConfig lodConfig;
+    private readonly UnitLodThresholds lodThresholds;
+    private float lodPixelsPerUnit;
     private ulong nextIconSyncMs;
     private float iconCullMargin;
     internal int StrategicIconCount { get; private set; }
@@ -37,7 +43,9 @@ internal sealed partial class AirSquadronVisuals : Node3D
         int capacity = fighters.Length;
         var counts = new Dictionary<UnitDefinition, int>();
         foreach (var fighter in fighters) counts[fighter.Unit] = counts.GetValueOrDefault(fighter.Unit) + 1;
-        var visualConfig = UnitVisualConfig.Load();
+        var visualConfig = lodConfig = UnitVisualConfig.Load();
+        lodThresholds = UnitLodThresholds.Ordered(lodConfig.MeshFullExitPixels, lodConfig.MeshFullEnterPixels,
+            lodConfig.MeshMinimalEnterPixels, lodConfig.MeshMinimalExitPixels);
         foreach (var (unit, count) in counts)
         {
             var full = AircraftMesh(unit, visualConfig);
@@ -46,6 +54,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
             aircraft.Add(unit, new Batch
             {
                 Mesh = mesh, View = view, Full = full, FullMaterial = material,
+                Assets = AircraftLodAssets(unit, visualConfig, full),
                 Shadow = MakeBatch(MakeWing(unit.CanBombGround, shadow: true), count, out _, transparent: true)
             });
         }
@@ -118,6 +127,35 @@ internal sealed partial class AirSquadronVisuals : Node3D
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         });
 
+    // The editor and live batches resolve the same authored assets and fallback.
+    internal static UnitLodMeshes.Assets AircraftLodAssets(UnitDefinition unit, UnitVisualConfig visuals, Mesh full) =>
+        UnitLodMeshes.ForAircraft(unit, full, AircraftMaterial(unit, visuals), Enhanced(unit, visuals));
+
+    internal string MeshLodStats
+    {
+        get
+        {
+            var stats = new System.Text.StringBuilder();
+            stats.Append($"Aircraft mesh LOD · {UnitLodPolicy.MeshOverride} · {lodPixelsPerUnit:F2} px/unit · {(strategic ? "icons" : "3D")}\n");
+            foreach (var (unit, batch) in aircraft)
+            {
+                float pixels = lodPixelsPerUnit * (batch.Assets?.ReferenceSize ?? 0f);
+                stats.Append($"{unit.Id} · {pixels:F1} px · requested {batch.Requested} · effective {batch.Effective} · {batch.Visible:N0} instances\n");
+                stats.Append($"Aircraft triangles / mesh · LOD0 {Triangles(batch.Full)} · LOD1 {Triangles(batch.Assets?.Reduced)} · LOD2 {Triangles(batch.Assets?.Minimal)}\n");
+            }
+            return stats.ToString();
+        }
+    }
+
+    private static string Triangles(Mesh mesh)
+    {
+        if (mesh == null) return "unavailable";
+        if (mesh is not ArrayMesh array || array.GetSurfaceCount() != 1 ||
+            array.SurfaceGetPrimitiveType(0) != Mesh.PrimitiveType.Triangles) return "n/a";
+        int indices = array.SurfaceGetArrayIndexLen(0);
+        return ((indices > 0 ? indices : array.SurfaceGetArrayLen(0)) / 3).ToString("N0");
+    }
+
     private static Vector3 WingtipFor(UnitDefinition unit) => unit.CanBombGround ? new Vector3(3.1f, 0f, -0.62f) : Wingtip;
 
     private static Mesh MakeWing(bool bomber, bool shadow = false)
@@ -180,6 +218,19 @@ internal sealed partial class AirSquadronVisuals : Node3D
     {
         bool next = StrategicSymbols.Active(GetViewport());
         float margin = next ? StrategicSymbols.CullMargin(GetViewport()) : 0f;
+        // Track the 3D tier even while icons are displayed. On exit the
+        // transition below restores ActiveMesh, not always the full mesh.
+        lodPixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
+        foreach (var batch in aircraft.Values)
+        {
+            if (batch.Assets == null) continue;
+            batch.Requested = lodThresholds.Select(batch.Requested, UnitLodPolicy.MeshOverride,
+                lodConfig.EnableAdaptiveUnitMeshLOD, lodPixelsPerUnit * batch.Assets.ReferenceSize);
+            var effective = batch.Assets.Effective(batch.Requested);
+            if (effective == batch.Effective) continue;
+            batch.Effective = effective;
+            if (!strategic && !next) batch.Mesh.Mesh = batch.ActiveMesh;
+        }
         if (next == strategic)
         {
             if (next && margin != iconCullMargin)
@@ -193,7 +244,7 @@ internal sealed partial class AirSquadronVisuals : Node3D
         if (strategic) exhaust?.SuspendRendering();
         foreach (var (unit, batch) in aircraft)
         {
-            batch.Mesh.Mesh = strategic ? StrategicSymbols.AirMesh(unit) : batch.Full;
+            batch.Mesh.Mesh = strategic ? StrategicSymbols.AirMesh(unit) : batch.ActiveMesh;
             batch.View.MaterialOverride = strategic ? StrategicSymbols.Material : batch.FullMaterial;
             batch.View.ExtraCullMargin = iconCullMargin;
         }

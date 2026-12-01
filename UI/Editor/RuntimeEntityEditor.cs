@@ -403,7 +403,7 @@ public partial class RuntimeEntityEditor : Control
             unitLodChoice.Select(0);
         }
         unitFactionChoice.Disabled = current.Aircraft;
-        unitLodChoice.Disabled = current.Aircraft;
+        unitLodChoice.Disabled = false;
         BuildUnitFields();
         if (changed)
         {
@@ -853,8 +853,16 @@ public partial class RuntimeEntityEditor : Control
     private void RefreshPreview()
     {
         selectedMesh = PreviewMesh(current);
-        unitLodStatus.Text = current.Aircraft ? "Aircraft: canonical preview" : "LOD0 · canonical preview";
-        if (!current.Aircraft && previewUnitQuality != UnitLodTier.Full)
+        unitLodStatus.Text = "LOD0 · canonical preview";
+        if (current.Aircraft && previewUnitQuality != UnitLodTier.Full)
+        {
+            var assets = AirSquadronVisuals.AircraftLodAssets(current.Unit, UnitVisualConfig.Load(), selectedMesh);
+            var actual = assets?.Effective(previewUnitQuality) ?? UnitLodTier.Full;
+            selectedMesh = assets?.Resolve(actual, selectedMesh) ?? selectedMesh;
+            unitLodStatus.Text = actual == previewUnitQuality ? $"LOD{(int)actual} · authored aircraft mesh"
+                : $"Requested LOD{(int)previewUnitQuality} unavailable · showing LOD{(int)actual}";
+        }
+        else if (!current.Aircraft && previewUnitQuality != UnitLodTier.Full)
         {
             try
             {

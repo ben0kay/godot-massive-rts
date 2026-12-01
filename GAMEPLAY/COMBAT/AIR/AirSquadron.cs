@@ -48,6 +48,7 @@ public partial class AirSquadron : Node3D
     private AirSpatialGrid grid;
     private AirSquadronVisuals visuals;
     internal int StrategicIconCount => visuals?.StrategicIconCount ?? 0;
+    internal string MeshLodStats => visuals?.MeshLodStats ?? "";
     private InterceptorLauncher interceptors;
     internal bool HasInterceptorEffects => interceptors?.HasEffects == true;
     private TerrainHeightField terrain;

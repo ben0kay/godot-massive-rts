@@ -42,6 +42,34 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.MobileGeneratorId] = new(FacetedSoldierMeshes.CreateInfantryLod)
     };
 
+    // Aircraft use canonical airframe dimensions and a material override,
+    // not a compiled ground outline or a ground mesh surface material.
+    // AIR-LOD2 will register production builders here; no placeholder tiers.
+    private static readonly Dictionary<string, Func<UnitDefinition, Material, bool, Mesh>> AircraftRegistered =
+        new(StringComparer.Ordinal);
+    private static readonly ConditionalWeakTable<Mesh, Dictionary<string, Assets>> AircraftCache = new();
+
+    internal static Assets ForAircraft(UnitDefinition definition, Mesh canonical, Material material, bool enhanced)
+    {
+        if (canonical == null) return null;
+        Vector3 size = canonical.GetAabb().Size;
+        float reference = Mathf.Max(size.X, size.Z);
+        if (!enhanced || definition == null || definition.AircraftMesh != null ||
+            canonical.GetSurfaceCount() != 1 || !AircraftRegistered.TryGetValue(definition.Id, out var build))
+            return new Assets(null, null, reference);
+
+        // Canonical enhanced airframes are cached and can be shared by ID.
+        // Separate entries prevent cross-ID reuse if a draft shares a model.
+        var entries = AircraftCache.GetValue(canonical, _ => new Dictionary<string, Assets>(StringComparer.Ordinal));
+        if (!entries.TryGetValue(definition.Id, out var assets))
+        {
+            assets = new Assets(Valid(build(definition, material, false)),
+                Valid(build(definition, material, true)), reference);
+            entries.Add(definition.Id, assets);
+        }
+        return assets;
+    }
+
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)
     {
         internal UnitLodTier Effective(UnitLodTier requested)
@@ -100,6 +128,7 @@ internal static class UnitLodMeshes
                 registration.ReferenceSize > 0f ? registration.ReferenceSize : UnitLodPolicy.ReferenceSize(type));
         });
 
-        static Mesh Valid(Mesh mesh) => mesh?.GetSurfaceCount() == 1 && mesh.GetAabb().Size.LengthSquared() > 0f ? mesh : null;
     }
+
+    private static Mesh Valid(Mesh mesh) => mesh?.GetSurfaceCount() == 1 && mesh.GetAabb().Size.LengthSquared() > 0f ? mesh : null;
 }
