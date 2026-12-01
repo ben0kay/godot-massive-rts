@@ -73,6 +73,38 @@ public partial class WorldPaintData : Resource
         set { groundVegetationCells = value ?? new(); EmitChanged(); }
     }
 
+    private Godot.Collections.Dictionary<Vector2I, string> shrubCells = new(), smallStoneCells = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> ShrubCells
+    {
+        get => shrubCells;
+        set { shrubCells = value ?? new(); EmitChanged(); }
+    }
+
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> SmallStoneCells
+    {
+        get => smallStoneCells;
+        set { smallStoneCells = value ?? new(); EmitChanged(); }
+    }
+
+    internal int DecorativeCount => GroundVegetationCells.Count + ShrubCells.Count + SmallStoneCells.Count;
+
+    internal Godot.Collections.Dictionary<Vector2I, string> DecorativeCells(DecorativeLayer layer) => layer switch
+    {
+        DecorativeLayer.Shrubs => ShrubCells,
+        DecorativeLayer.SmallStones => SmallStoneCells,
+        _ => GroundVegetationCells
+    };
+
+    internal void SetDecorativeCells(DecorativeLayer layer, Godot.Collections.Dictionary<Vector2I, string> cells)
+    {
+        switch (layer)
+        {
+            case DecorativeLayer.Shrubs: ShrubCells = cells; break;
+            case DecorativeLayer.SmallStones: SmallStoneCells = cells; break;
+            default: GroundVegetationCells = cells; break;
+        }
+    }
+
     private float oakAutumnCoverage = .5f, oakAutumnProgression = .5f, oakColourVariation = .65f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float OakAutumnCoverage
     {

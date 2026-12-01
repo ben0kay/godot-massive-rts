@@ -13,7 +13,24 @@ public partial class SceneryLodSettings : Resource
     [Export(PropertyHint.Range, "0,4096,1")] public int GroundVegetationInstanceLimit { get; set; } = 2048;
     [Export] public float GroundVegetationReferenceSize { get; set; } = .7f;
 
-    internal int GroundVegetationBudget => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 4096);
+    [Export] public bool EnableShrubs { get; set; } = true;
+    [Export] public bool EnableSmallStones { get; set; } = true;
+    [Export(PropertyHint.Range, "0,2048,1")] public int ShrubInstanceLimit { get; set; } = 768;
+    [Export(PropertyHint.Range, "0,2048,1")] public int SmallStoneInstanceLimit { get; set; } = 1024;
+
+    internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
+    {
+        DecorativeLayer.Shrubs => EnableShrubs,
+        DecorativeLayer.SmallStones => EnableSmallStones,
+        _ => EnableGroundVegetation
+    };
+
+    internal int DecorationBudget(DecorativeLayer layer) => layer switch
+    {
+        DecorativeLayer.Shrubs => Mathf.Clamp(ShrubInstanceLimit, 0, 2048),
+        DecorativeLayer.SmallStones => Mathf.Clamp(SmallStoneInstanceLimit, 0, 2048),
+        _ => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 4096)
+    };
 
     [Export] public float TreeReferenceSize { get; set; } = 2f;
     [Export] public float RockReferenceSize { get; set; } = 1.6f;

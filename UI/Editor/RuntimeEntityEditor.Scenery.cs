@@ -39,6 +39,7 @@ public partial class RuntimeEntityEditor
             {
                 SceneryCategory.RuinsAndRubble => "Ruins & Rubble",
                 SceneryCategory.GroundVegetation => "Ground vegetation",
+                SceneryCategory.SmallStones => "Small stones",
                 _ => category.ToString()
             }, (int)category);
         sceneryCategory.Select(0);

@@ -190,3 +190,8 @@ vegetation coverage, clustering and an automatic or explicit plant species.
 Coverage starts at zero. The preview tints planted cells and reports placed
 and requested plant counts. Each planted cell holds one decorative plant.
 Plants have no effect on movement, sight or projectiles.
+
+**Low Scrub Bush** and **Small Stone Cluster** are also individual Scenery
+cards. Right-click with a card selected to erase from that card's layer.
+Each layer has its own procedural coverage, clustering and asset picker
+under **Decorative Scenery**, and starts at zero coverage.

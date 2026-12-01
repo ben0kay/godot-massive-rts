@@ -6,8 +6,8 @@ namespace MassiveRts;
 internal static class UndergrowthMeshes
 {
     internal static readonly string[] Presets = { "Grassland", "Rocky", "Marsh" };
-    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern }
-    internal const int ShapeCount = 8;
+    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern, LowShrub, LowShrubSimplified }
+    internal const int ShapeCount = 10;
     private static Mesh[] meshes;
     private static ShaderMaterial material;
 
@@ -99,6 +99,16 @@ internal static class UndergrowthMeshes
                         }
                     }
                 }
+                break;
+            case Shape.LowShrub:
+                Facet(new Vector3(-.23f, 0f, .04f), .29f, .24f, .37f);
+                Facet(new Vector3(.16f, .025f, -.10f), .32f, .30f, .52f);
+                Facet(new Vector3(.20f, 0f, .22f), .22f, .20f, .31f);
+                Facet(new Vector3(-.08f, .12f, -.21f), .24f, .21f, .43f);
+                break;
+            case Shape.LowShrubSimplified:
+                Facet(new Vector3(-.21f, 0f, .04f), .31f, .31f, .39f);
+                Facet(new Vector3(.14f, .015f, .015f), .36f, .39f, .53f);
                 break;
             case Shape.Scrub:
                 Facet(new Vector3(-.066f, 0f, .02f), .17f, .14f, .24f);

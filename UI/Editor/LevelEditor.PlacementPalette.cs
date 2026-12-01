@@ -182,7 +182,7 @@ public partial class LevelEditor
         {
             var entries = SceneryCatalog.All.Where(item => item.Brush != null &&
                 (item.Placement is SceneryPlacement.ForestCell or SceneryPlacement.RockCell ||
-                SceneryCatalog.GroundProp(item.Id) != null)).ToArray();
+                SceneryCatalog.DecorativeProp(item.Id) != null)).ToArray();
             var tools = new (string Name, Tool Tool, System.Func<Node3D, Aabb> Preview)[]
             {
                 ("Dense Forest", Tool.DenseForest, root => AddForestPreview(root, SceneryCatalog.Pine, 3)),

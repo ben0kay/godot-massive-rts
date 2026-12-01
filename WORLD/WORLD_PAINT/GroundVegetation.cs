@@ -5,7 +5,7 @@ namespace MassiveRts;
 
 internal static class GroundVegetation
 {
-    internal const float MaxFootprint = .75f;
+    internal const float MaxFootprint = .95f;
 
     internal static Vector2 Center(Vector2I cell) => ((Vector2)cell + Vector2.One * .5f) * WorldPaint.CellSize;
 
@@ -34,7 +34,7 @@ internal static class GroundVegetation
 
     internal static (Transform3D Pose, Color Tint) Appearance(Vector2I cell, float height, DecorativeAppearance asset)
     {
-        uint seed = ForestCover.CellSeed(cell) ^ 0xCB56964Bu;
+        uint seed = ForestCover.CellSeed(cell) ^ 0xCB56964Bu ^ unchecked((uint)asset.Layer * 0xB71D138Bu);
         var point = Center(cell);
         float scale = Mathf.Lerp(asset.MinScale, asset.MaxScale, Sample(seed, 0));
         var basis = new Basis(Vector3.Up, Sample(seed, 1) * Mathf.Tau).Scaled(Vector3.One * scale);

@@ -12,7 +12,7 @@ public partial class LevelEditor
 
     private void GroundPropControls()
     {
-        var choices = SceneryCatalog.All.Where(item => SceneryCatalog.GroundProp(item.Id) != null).ToArray();
+        var choices = SceneryCatalog.All.Where(item => SceneryCatalog.DecorativeProp(item.Id) != null).ToArray();
         groundPropAsset ??= choices[0];
         if (mode.IsAutoBattler) Heading(context, groundPropAsset.Name, 15);
         else
@@ -24,21 +24,22 @@ public partial class LevelEditor
             picker.ItemSelected += index => groundPropAsset = choices[(int)index];
             SciFiUI.StyleButton(picker, SciFiButtonStyle.Compact);
         }
-        Heading(context, "Click a cell to place one plant. Right-click to remove it.", 13);
+        Heading(context, "Click a cell to place one prop. Right-click to remove it from this layer.", 13);
     }
 
     private void EditGroundProp(Vector2I cell, bool erase)
     {
         EndPaint();
         if (!paint.Contains(cell)) return;
-        var before = paint.Data.GroundVegetationCells;
+        var layer = groundPropAsset.Decoration.Layer;
+        var before = paint.Data.DecorativeCells(layer);
         if (erase && !before.ContainsKey(cell)) return;
         if (!erase)
         {
             if (before.TryGetValue(cell, out string assetId) && assetId == groundPropAsset.Id) return;
-            if (!before.ContainsKey(cell) && before.Count >= SceneryLodSettings.Current.GroundVegetationBudget)
+            if (!before.ContainsKey(cell) && before.Count >= SceneryLodSettings.Current.DecorationBudget(layer))
             {
-                SetStatus("Ground vegetation has reached its map limit.");
+                SetStatus("This decorative layer has reached its map limit.");
                 return;
             }
             if (!paint.CanPlaceGroundProp(cell, groundPropAsset.Decoration))
@@ -53,7 +54,7 @@ public partial class LevelEditor
         else after[cell] = groundPropAsset.Id;
         void Apply(Godot.Collections.Dictionary<Vector2I, string> cells)
         {
-            paint.Data.GroundVegetationCells = cells;
+            paint.Data.SetDecorativeCells(layer, cells);
             paint.RebuildUndergrowth();
         }
         Apply(after);

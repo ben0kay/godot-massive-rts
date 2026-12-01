@@ -1242,3 +1242,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — Increased shared UI text/heading defaults to 12/18 px and added a toggleable fixed-size production pine reference to unit previews, including paired camera framing and isolated lighting. Editor-only; owner visual validation pending.
 
 - 2026-11-30 — SCENERY-LAYERS1A: Added individual Grass Tuft and Woodland Fern props, climate-filtered procedural scatter, and shared chunked rendering with vegetation limits and distant hiding.
+
+- 2026-11-30 — SCENERY-LAYERS1B: Added individual Low Scrub Bush and Small Stone Cluster props, independently saved and generated decorative layers, and shared chunked rendering with simplified shrub meshes.

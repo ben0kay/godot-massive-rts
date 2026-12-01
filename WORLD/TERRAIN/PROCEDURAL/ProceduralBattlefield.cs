@@ -20,7 +20,8 @@ internal static class ProceduralBattlefield
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
         string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
-        string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null);
+        string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null,
+        DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -29,6 +30,8 @@ internal static class ProceduralBattlefield
     {
         internal WoodlandRegions.SpeciesCount[] WoodlandSpecies { get; init; } = Array.Empty<WoodlandRegions.SpeciesCount>();
         internal DecorativeScatter.Counts GroundVegetation { get; init; }
+        internal DecorativeScatter.Counts Shrubs { get; init; }
+        internal DecorativeScatter.Counts SmallStones { get; init; }
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal float FlatBaseShare { get; init; }
@@ -257,14 +260,23 @@ internal static class ProceduralBattlefield
         }
         float half = size * 0.5f;
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
-        var vegetation = DecorativeScatter.Populate(paint, climate, settings.Decoration, settings.Seed, edge, surface,
-            cell => !water.Contains(cell) && !rocks.Contains(cell), point => Protected(point) || OnCliff(point));
         var plantPreview = new Dictionary<Vector2I, Color>();
-        foreach (var stamp in paint.GroundVegetationCells)
+        DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
         {
-            var asset = SceneryCatalog.GroundProp(stamp.Value);
-            plantPreview.Add(stamp.Key, asset.PreviewColor ?? asset.Decoration.Tint);
+            if (options == null) return default;
+            var counts = DecorativeScatter.Populate(paint, climate, options, settings.Seed, layer, edge, surface,
+                cell => !water.Contains(cell) && !rocks.Contains(cell), point => Protected(point) || OnCliff(point));
+            foreach (var stamp in paint.DecorativeCells(layer))
+            {
+                var asset = SceneryCatalog.DecorativeProp(stamp.Value);
+                var color = asset.PreviewColor ?? asset.Decoration.Tint;
+                plantPreview[stamp.Key] = plantPreview.TryGetValue(stamp.Key, out var prior) ? prior.Lerp(color, .5f) : color;
+            }
+            return counts;
         }
+        var vegetation = Scatter(DecorativeLayer.GroundVegetation, settings.Decoration);
+        var shrubs = Scatter(DecorativeLayer.Shrubs, settings.Shrubs);
+        var stones = Scatter(DecorativeLayer.SmallStones, settings.SmallStones);
         // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
@@ -312,7 +324,7 @@ internal static class ProceduralBattlefield
             preview.SetPixel(x, z, color);
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
-            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Rocks = rockCounts, Liquids = liquidCounts,
+            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, Rocks = rockCounts, Liquids = liquidCounts,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
         };
     }

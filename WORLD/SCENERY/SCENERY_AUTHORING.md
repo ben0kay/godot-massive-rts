@@ -102,7 +102,7 @@ Register a stable ID in `SceneryCatalog` with `GroundVegetation` category,
 tags, a shared mesh provider, and `DecorativeAppearance` metadata. Grass
 Tuft reuses the existing grass mesh. Woodland Fern uses broad faceted
 fronds on the shared undergrowth material. Set the radius for the whole
-scaled silhouette and keep it at or below 0.75 world units. The mesh origin
+scaled silhouette and keep it at or below 0.95 world units. The mesh origin
 sits on the ground. Use tint and the scale range for seeded visual variation.
 
 One prop occupies the centre of a two-unit paint cell. The saved
@@ -118,3 +118,21 @@ The existing 16-cell undergrowth chunks batch individual props by asset.
 `GroundVegetationReferenceSize` (default 0.7). Reopen or rebuild the map
 after editing the render toggle or cap. The visual layer follows the
 existing rock debug tier override and hides at flat or strategic zoom.
+
+### Shrubs and small stones
+
+Choose the corresponding category and `DecorativeLayer`. The renderer shares
+the ground vegetation chunk and batch paths. Shrubs provide a full and a
+simplified mesh. Small stones share the ground vegetation visibility policy.
+Both hide at strategic zoom. Use a conservative radius for the fully scaled
+asset. Placement checks the footprint against solids and samples terrain at
+its corners. Low Scrub Bush uses a new faceted mesh at full detail and the
+a two-cluster silhouette at mid zoom. Small Stone Cluster reuses the existing
+stone geometry.
+
+`ShrubCells` and `SmallStoneCells` store separate stable-ID stamps, so placing
+or erasing one layer leaves the others intact. Bounds, blockers and budgets
+still apply. The caps in `SceneryLodSettings` default to 768 shrubs and 1,024
+small stones, with a maximum of 2,048 each. Separate render toggles default on.
+Procedural coverage defaults to zero and uses a separate seed stream per
+layer. The combined ceiling is the sum of the per-layer caps.

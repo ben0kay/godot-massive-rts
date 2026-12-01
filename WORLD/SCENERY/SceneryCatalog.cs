@@ -6,14 +6,14 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, RuinsAndRubble, Other }
+internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, Shrubs, SmallStones, RuinsAndRubble, Other }
 internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell, DecorativeCell }
 
 [Flags]
 internal enum ClimateTags { Unrestricted = 0, Temperate = 1, Boreal = 2, Snowy = 4, Arctic = 8, Tropical = 16, Arid = 32, Exotic = 64 }
 internal enum TreeRole { Living, Dead, SnowAppearance }
 internal enum SceneryGameplay { Decorative, AffectsBattlefield }
-internal enum DecorativeLayer { GroundVegetation }
+internal enum DecorativeLayer { GroundVegetation, Shrubs, SmallStones }
 internal sealed record DecorativeAppearance(DecorativeLayer Layer, float Radius, Color Tint,
     float MinScale = .85f, float MaxScale = 1.15f);
 
@@ -29,6 +29,7 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
     {
         SceneryPlacement.ForestCell => 4,
         SceneryPlacement.RockCell => 3,
+        SceneryPlacement.DecorativeCell when Decoration?.Layer == DecorativeLayer.Shrubs => 2,
         _ => 1
     };
     internal bool Snow => Role == TreeRole.SnowAppearance;
@@ -66,6 +67,16 @@ internal static class SceneryCatalog
             "An open rosette of broad, faceted fronds.", "Woodland Fern", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.WoodlandFern),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#7d9c56"),
             Decoration: new(DecorativeLayer.GroundVegetation, .58f, new Color("#7d9c56"))),
+        new("decorative-scrub", "Low Scrub Bush", SceneryCategory.Shrubs, SceneryPlacement.DecorativeCell,
+            "A low, irregular cluster of faceted foliage.", "Low Scrub Bush",
+            MeshProvider: lod => UndergrowthMeshes.Get(lod == 0 ? UndergrowthMeshes.Shape.LowShrub : UndergrowthMeshes.Shape.LowShrubSimplified),
+            Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#71804f"),
+            Decoration: new(DecorativeLayer.Shrubs, .88f, new Color("#71804f"))),
+        new("decorative-stones", "Small Stone Cluster", SceneryCategory.SmallStones, SceneryPlacement.DecorativeCell,
+            "A few loose, faceted stones.", "Small Stone Cluster",
+            MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Stone),
+            PreviewColor: new Color("#858077"),
+            Decoration: new(DecorativeLayer.SmallStones, .40f, new Color("#858077"))),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
         SceneryPlacement.UndergrowthCell, "Decorative undergrowth preset.", MeshProvider: _ => UndergrowthMeshes.Get(index == 1 ? UndergrowthMeshes.Shape.Stone : index == 2 ? UndergrowthMeshes.Shape.Reeds : UndergrowthMeshes.Shape.Grass),
@@ -75,9 +86,15 @@ internal static class SceneryCatalog
         item.Placement == SceneryPlacement.DecorativeCell && item.Decoration != null && item.MeshProvider != null)
         .ToDictionary(item => item.Id, StringComparer.Ordinal);
 
-    internal static SceneryDefinition GroundProp(string id) =>
-        id != null && Decorations.TryGetValue(id, out var asset) &&
-        asset.Decoration.Layer == DecorativeLayer.GroundVegetation ? asset : null;
+    internal static SceneryDefinition DecorativeProp(string id) =>
+        id != null && Decorations.TryGetValue(id, out var asset) ? asset : null;
+
+    internal static SceneryCategory CategoryFor(DecorativeLayer layer) => layer switch
+    {
+        DecorativeLayer.Shrubs => SceneryCategory.Shrubs,
+        DecorativeLayer.SmallStones => SceneryCategory.SmallStones,
+        _ => SceneryCategory.GroundVegetation
+    };
 
     internal static readonly SceneryDefinition[] ForestBrushes = All.Where(item =>
         item.Placement == SceneryPlacement.ForestCell && item.Brush != null).ToArray();

@@ -12,17 +12,17 @@ internal static class DecorativeScatter
     internal readonly record struct Counts(int Eligible, int Requested, int Placed, bool Unavailable);
 
     internal static Counts Populate(WorldPaintData paint, ClimateDefinition climate, Settings settings, int seed,
-        int edge, TerrainHeightField field, Func<Vector2I, bool> openCell, Func<Vector2, bool> protectedPoint)
+        DecorativeLayer layer, int edge, TerrainHeightField field, Func<Vector2I, bool> openCell, Func<Vector2, bool> protectedPoint)
     {
         if (settings == null || settings.Coverage <= 0f) return default;
-        var assets = ClimateCatalog.Eligible(climate, SceneryCategory.GroundVegetation)
+        var assets = ClimateCatalog.Eligible(climate, SceneryCatalog.CategoryFor(layer))
             .Where(asset => settings.AssetId == null || asset.Id == settings.AssetId)
             .OrderBy(asset => asset.Id, StringComparer.Ordinal).ToArray();
         if (assets.Length == 0) return new Counts(Unavailable: true, Eligible: 0, Requested: 0, Placed: 0);
 
-        int budget = SceneryLodSettings.Current.GroundVegetationBudget;
+        int budget = SceneryLodSettings.Current.DecorationBudget(layer);
         float clustering = Mathf.Clamp(settings.Clustering, 0f, 1f);
-        int scatterSeed = seed ^ 0x335F910D;
+        int scatterSeed = seed ^ 0x335F910D ^ unchecked((int)layer * 0x1F4A7C95);
         using var noise = clustering > 0f ? new FastNoiseLite { Seed = scatterSeed, Frequency = .042f } : null;
         var candidates = new PriorityQueue<(Vector2I Cell, string Id), (float Rank, int Order)>();
         int eligible = 0;
@@ -54,7 +54,7 @@ internal static class DecorativeScatter
         }
         int desired = Mathf.RoundToInt(eligible * Mathf.Clamp(settings.Coverage, 0f, 1f));
         while (candidates.Count > desired) candidates.Dequeue();
-        var stamps = paint.GroundVegetationCells;
+        var stamps = paint.DecorativeCells(layer);
         while (candidates.TryDequeue(out var stamp, out _)) stamps.Add(stamp.Cell, stamp.Id);
         return new Counts(eligible, desired, stamps.Count, false);
     }

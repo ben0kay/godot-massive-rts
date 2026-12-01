@@ -387,7 +387,7 @@ public partial class WorldPaint : Node3D
         $"({pixelsPerUnit * SceneryLodSettings.Current.TreeReferenceSize:F1} px, {Forest?.ActiveTreeBatches ?? 0} batches) · " +
         $"rocks {rockTier} ({pixelsPerUnit * SceneryLodSettings.Current.RockReferenceSize:F1} px) · " +
         $"{lodTransitions:N0} transitions · last {lodTransitionMs:F2} ms\n" +
-        $"Ground vegetation · {data?.GroundVegetationCells.Count ?? 0:N0} saved props · {GroundVegetationBatches:N0} batches";
+        $"Decorative scenery · {data?.DecorativeCount ?? 0:N0} saved props · {DecorativeBatches:N0} batches";
 
     // =========================================================
     // Rebuild only the render groups when changing the debug strategy.
@@ -457,7 +457,7 @@ public partial class WorldPaint : Node3D
 
     private void UpdateSceneryLod()
     {
-        if (Forest == null && rockGroups.Count == 0 && data?.GroundVegetationCells.Count is not > 0) return;
+        if (Forest == null && rockGroups.Count == 0 && data?.DecorativeCount is not > 0) return;
         var camera = GetViewport().GetCamera3D();
         pixelsPerUnit = OrthographicScale.PixelsPerUnit(GetViewport(), camera);
         bool overhead = camera != null && Mathf.Abs(camera.GlobalTransform.Basis.Z.Normalized().Y) > .94f;
