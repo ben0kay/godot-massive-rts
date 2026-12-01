@@ -49,6 +49,23 @@ public partial class WorldPaintData : Resource
         set { forestFamilies = value ?? new(); EmitChanged(); }
     }
 
+    private Godot.Collections.Dictionary<Vector2I, string> generatedForestFamilies = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> GeneratedForestFamilies
+    {
+        get => generatedForestFamilies;
+        set { generatedForestFamilies = value ?? new(); EmitChanged(); }
+    }
+
+    internal (string Family, bool Painted) ForestFamilyAt(Vector2I cell)
+    {
+        if (forestFamilies.TryGetValue(cell, out string manual))
+            return (manual ?? defaultForestFamily, true);
+        if (generatedForestFamilies.Count != 0 && generatedForestFamilies.TryGetValue(cell, out string generated) &&
+            SceneryCatalog.Variant(generated) >= 0)
+            return (generated, false);
+        return (defaultForestFamily, false);
+    }
+
     private float oakAutumnCoverage = .5f, oakAutumnProgression = .5f, oakColourVariation = .65f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float OakAutumnCoverage
     {

@@ -14,7 +14,8 @@ semantics. The rock inspector uses a small contiguous outcrop sample. Compatible
 entries can use the existing rock brush. Undergrowth presets supply a preview
 mesh and their existing paint stamp value for the shared preset picker.
 
-Forest species are stored as a map default and sparse per-cell overrides.
+Forest species are stored as a map default and separate sparse generated and
+manual overrides. Regional composition assigns species only during generation.
 Density continues to live in the ordinary and dense forest cell lists. Snow
 remains an appearance property of pine and dead trees. Existing maps load as
 pine with the same seeded dead and snow variation.
@@ -44,8 +45,8 @@ flattened crown with no trunk. Its own green-to-gold seasonal palette is used
 by runtime and preview sampling. The existing two Temperate climate presets
 offer Birch as an explicit species; seasonal controls are available in the
 Deciduous preset. No snow appearance is registered. Manual painting and dense
-forest use the ordinary woodland gameplay contract; no regional mixing is
-introduced.
+forest use the ordinary woodland gameplay contract. Temperate regional
+woodlands can draw Birch from the eligible living species pool.
 
 For a cross-feature check, generate a deciduous map with both regular and dense
 forest, inspect all three visible tiers, paint pine and dead trees into the

@@ -16,7 +16,11 @@ Eligibility requires a supported placement provider and at least one matching
 climate tag. Definitions marked `Unrestricted` are eligible across climates
 if their placement is supported. The living forest selector excludes dead
 trees and snow appearances. Dead-tree percentage and seasonal and snow
-settings are separate. Each generated map uses one living forest family.
+settings are separate. **Single species** uses one living family. **Regional
+woodlands** uses the same eligibility filter for its species pool. Switching
+climate preserves exclusions for still-eligible species and enables newly
+eligible species. An empty regional selection requires selecting a species
+before generation.
 
 Unknown climate IDs use legacy terrain and forest-family inference. Unknown
 or incompatible species fall back to the climate default, then the first

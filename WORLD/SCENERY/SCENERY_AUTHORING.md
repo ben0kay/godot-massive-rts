@@ -65,9 +65,6 @@ Map saves retain a default forest family and sparse per-cell IDs, with separate
 ordinary and dense cell sets. Existing Oak-prefixed resource fields still store
 the seasonal controls for compatibility. Cosmetic changes must leave those
 cell footprints and their navigation, concealment and density rules intact.
-Regional composition and new placement layers are outside this standard's
-current implementation.
-
 
 ## Procedural eligibility
 
@@ -78,3 +75,20 @@ The climate default remains independent of the eligible list. Snow appearances
 are selected by the seeded snow fraction through the living species' linked
 variant. Only presets with seasonal support expose seasonal controls for
 species with a palette. This selection affects procedural generation only.
+
+
+## Regional woodlands
+
+The generator uses the same registered living species for the regional pool
+and the single-species picker. Regional assignments use stable IDs in
+`GeneratedForestFamilies` for cells that differ from `DefaultForestFamily`.
+The most common generated family becomes the map default. Both generated
+sources use the usual seeded dead and snow variation. `ForestFamilies` holds
+explicit brush overrides, which take precedence and retain manual dead-tree
+behavior.
+
+Density-only conversions preserve the family's origin. Explicit painting
+replaces a cell's generated assignment. Erasing forest or replacing it with
+water or rock clears both assignments. Undo restores the original data.
+Resizing retains out-of-bounds paint and its assignments, consistent with
+existing map resize behavior. Reopening a map uses the stored assignments.

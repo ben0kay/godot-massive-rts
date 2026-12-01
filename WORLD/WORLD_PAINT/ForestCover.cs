@@ -536,11 +536,13 @@ internal sealed class ForestCover
 
     private static bool IsDead(int variant) => variant is 1 or 2 or 5 or 6;
 
-    private int Variant(Vector2I cell, uint seed)
+    private int Variant(Vector2I cell, uint seed) =>
+        ResolveVariant(appearance, cell, seed, deadFraction, snowFraction);
+
+    internal static int ResolveVariant(WorldPaintData data, Vector2I cell, uint seed, float deadFraction, float snowFraction)
     {
-        string family = null;
-        bool painted = appearance != null && appearance.ForestFamilies.TryGetValue(cell, out family);
-        return ResolveVariant(family ?? appearance?.DefaultForestFamily, painted, seed, deadFraction, snowFraction);
+        var (family, painted) = data?.ForestFamilyAt(cell) ?? (null, false);
+        return ResolveVariant(family, painted, seed, deadFraction, snowFraction);
     }
 
     internal static int ResolveVariant(string family, bool painted, uint seed, float deadFraction, float snowFraction)

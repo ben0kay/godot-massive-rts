@@ -1237,3 +1237,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-PREVIEW: Explicitly initialize Entity Editor scenery instance tint to opaque white and sway data to zero, matching battlefield batches and preventing uninitialized trunk opacity. Source implemented; awaiting owner preview validation.
 
 - 2026-11-30 — Level Editor: Moved scenery tools into the Scenery tab and added mesh thumbnails using the shared placement cards.
+
+- 2026-11-30 — SCENERY-REGIONS1: Added deterministic regional woodland composition with climate-filtered species, boundary blending, preview counts and saved assignments that preserve dead-tree variation and manual brush history.

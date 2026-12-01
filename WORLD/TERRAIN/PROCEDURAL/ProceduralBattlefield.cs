@@ -20,13 +20,14 @@ internal static class ProceduralBattlefield
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
         string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
-        string ClimateId = null);
+        string ClimateId = null, WoodlandRegions.Settings Regions = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
     internal readonly record struct LiquidCounts(int Bodies, int Cells, int TargetCells);
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
     {
+        internal WoodlandRegions.SpeciesCount[] WoodlandSpecies { get; init; } = Array.Empty<WoodlandRegions.SpeciesCount>();
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal float FlatBaseShare { get; init; }
@@ -52,13 +53,17 @@ internal static class ProceduralBattlefield
         var terrain = climate.SupportsTerrain(settings.BaseTerrain) ? settings.BaseTerrain : climate.DefaultTerrain;
         bool snowy = climate.Snow;
         var forestSpecies = ClimateCatalog.ResolveForest(climate, settings.ForestFamily);
-        string family = forestSpecies.Id;
-        var autumn = new SeasonalFoliage(ClimateCatalog.ShowsSeasonalFoliage(climate, forestSpecies)
-            ? settings.AutumnCoverage : 0f, settings.AutumnProgression, settings.AutumnVariation);
+        var pool = settings.Regions == null ? null : WoodlandRegions.EligiblePool(climate, settings.Regions.SpeciesIds);
+        if (pool is { Length: 0 } && settings.Regions.SpeciesIds == null)
+            pool = new[] { ClimateCatalog.DefaultForest(climate) };
+        bool seasonal = pool == null ? ClimateCatalog.ShowsSeasonalFoliage(climate, forestSpecies) : climate.Seasonal;
+        var autumn = new SeasonalFoliage(seasonal ? settings.AutumnCoverage : 0f,
+            settings.AutumnProgression, settings.AutumnVariation);
         var paint = new WorldPaintData
         {
-            ResourceLocalToScene = true, DefaultForestFamily = family, DeadTreeFraction = settings.DeadTrees,
-            SnowTreeFraction = snowy ? settings.SnowTrees : 0f, OakAutumnCoverage = forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
+            ResourceLocalToScene = true, DefaultForestFamily = forestSpecies.Id, DeadTreeFraction = settings.DeadTrees,
+            SnowTreeFraction = snowy ? settings.SnowTrees : 0f,
+            OakAutumnCoverage = pool != null || forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
             OakAutumnProgression = autumn.Progression, OakColourVariation = autumn.Variation
         };
 
@@ -139,6 +144,9 @@ internal static class ProceduralBattlefield
             if (denseForest.Contains(cell)) paint.DenseForestCells.Add(cell);
             else paint.ForestCells.Add(cell);
         }
+
+        var woodlandSpecies = pool == null ? Array.Empty<WoodlandRegions.SpeciesCount>()
+            : WoodlandRegions.Assign(paint, forest, settings.Seed, settings.Regions, pool, ClimateCatalog.DefaultForest(climate));
 
         // Keep the default relief and give the low end finer control over nearly flat maps.
         float relief = settings.Relief < 9f ? settings.Relief * settings.Relief / 9f : settings.Relief;
@@ -279,11 +287,12 @@ internal static class ProceduralBattlefield
             if (forest.Contains(cell))
             {
                 uint treeSeed = ForestCover.CellSeed(cell);
-                int variant = ForestCover.ResolveVariant(family, false, treeSeed, deadFraction, snowFraction);
+                int variant = ForestCover.ResolveVariant(paint, cell, treeSeed, deadFraction, snowFraction);
                 var definition = SceneryCatalog.Tree(variant);
                 if (definition.Tree?.Palette is { WoodlandTint: false } palette)
                     color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn).Darkened(denseForest.Contains(cell) ? .19f : .08f);
-                else if (definition.PreviewColor is { } previewColor) color = previewColor;
+                else if (definition.PreviewColor is { } previewColor)
+                    color = pool == null || !denseForest.Contains(cell) ? previewColor : previewColor.Darkened(.19f);
                 else if (snowy && !definition.Snow) color = new Color("#28543d");
             }
             if (rocks.Contains(cell)) color = new Color("#626b75");
@@ -291,7 +300,10 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
-        return new Candidate(size, heights, paint, preview, cliffs) { Rocks = rockCounts, Liquids = liquidCounts, FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage };
+        return new Candidate(size, heights, paint, preview, cliffs) {
+            WoodlandSpecies = woodlandSpecies, Rocks = rockCounts, Liquids = liquidCounts,
+            FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
+        };
     }
 
     // =========================================================

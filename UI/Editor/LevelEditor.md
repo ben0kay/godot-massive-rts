@@ -159,6 +159,16 @@ appear when the climate and selection support them. The map preview samples
 the same seeded foliage palette as the runtime. See the
 [climate catalogue](../../WORLD/CLIMATE/README.md) for eligibility and defaults.
 
+In **Forest settings → Species distribution**, **Single species** is the
+default. Choose **Regional woodlands** to assign different species to connected
+groves and to regions within large woods. Select the eligible species to use.
+**Species diversity** limits how many may appear. **Region size** sets anchor
+spacing from roughly 24 to 112 world units. **Species blending** affects only
+the one-cell boundary between different families. The preview legend counts
+forest cells per living family, including dense cells. Dead and snow appearance
+still vary by tree. Manual painting, save/reopen and undo/redo use the resulting
+assignments.
+
 Use Pine Forest, Oak Forest or Dead Forest in the Scenery palette. Scenery cards show mesh thumbnails and group trees, dense forest, rocks, undergrowth and destroyed buildings. Brush settings are in the left sidebar. Painting
 existing forest with these brushes sets its species and preserves density.
 Choose Dense Forest to thicken woodland, with an optional explicit species.

@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** SCENERY-STANDARD1 and CLIMATE1 source implemented; awaiting owner validation. Future milestones require authorization.
+**Status:** SCENERY-STANDARD1, CLIMATE1 and SCENERY-REGIONS1 source implemented; awaiting owner validation. Future milestones require authorization.
 
 ## 1. Objective and handoff
 
@@ -13,7 +13,7 @@ Climate determines eligibility; scenery definitions determine appearance and sup
 
 **Codex: implement SCENERY-STANDARD1 and CLIMATE1 sequentially when authorized. Do not implement the birch tree. The owner will have regular ChatGPT add Birch after the first two milestones, as a practical demonstration of the new authoring contract.** Birch must be able to use distinctive white bark, slender proportions, its own foliage palette and appropriate LODs, with catalogue-driven editor discovery and climate eligibility. Do not add birch-specific infrastructure or placeholder assets in advance. If its later authoring exposes a missing shared capability, report it and address the narrowly scoped gap with owner approval.
 
-Milestones 3–4 are detailed future plans; milestones 5–7 remain briefs. None is authorization to implement without the owner's direction. Preserve existing content, gameplay and saves throughout.
+Milestone 3 is source implemented. Milestone 4 is a detailed future plan, and milestones 5–7 remain briefs. Future implementation requires the owner's direction. Preserve existing content, gameplay and saves throughout.
 
 ## 2. Mandatory reading and workflow
 
@@ -243,7 +243,7 @@ No new bespoke renderer, generation branches or gameplay effects. Verify that th
 
 # 03 — SCENERY-REGIONS1: Regional woodland composition
 
-**Status:** Planned  
+**Status:** Source implemented — awaiting owner validation. Single species and Regional woodlands are available. Mixed woodland remains optional future work.
 **Dependency:** SCENERY-STANDARD1 and CLIMATE1 source implemented and owner-reviewed. Birch is a separate regular ChatGPT content pass after milestones 1–2; preferably validate with Birch first, but never hardcode a dependency on it.  
 **Scope:** Forest species assignment during procedural generation, supporting authoring/persistence and preview integration. No new species meshes or new gameplay mechanics.
 

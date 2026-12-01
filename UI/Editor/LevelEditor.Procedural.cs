@@ -263,6 +263,48 @@ public partial class LevelEditor
             }
             species.Select(selected);
         }
+        var distributionRow = Field(forestOptions, "Species distribution");
+        var distribution = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        distribution.AddItem("Single species");
+        distribution.AddItem("Regional woodlands");
+        distribution.Select(0);
+        distributionRow.AddChild(distribution);
+        bool Regional() => distribution.Selected == 1;
+
+        var regionFields = new VBoxContainer();
+        forestOptions.AddChild(regionFields);
+        var poolFields = new VBoxContainer();
+        regionFields.AddChild(poolFields);
+        var excludedSpecies = new HashSet<string>(StringComparer.Ordinal);
+        var eligibleSpecies = Array.Empty<SceneryDefinition>();
+        var diversity = Percentage(regionFields, "Species diversity", "", "Limits how many enabled species can form regions.", initial: 100);
+        var regionSize = Percentage(regionFields, "Region size", "", "Sets the spacing of regions inside large woodlands.", initial: 60);
+        var blending = Percentage(regionFields, "Species blending", "", "Mixes neighboring species along region edges.", initial: 10);
+        SceneryDefinition[] SelectedPool() => eligibleSpecies.Where(tree => !excludedSpecies.Contains(tree.Id)).ToArray();
+
+        void PopulateSpeciesPool()
+        {
+            eligibleSpecies = WoodlandRegions.EligiblePool(SelectedClimate(), null);
+            excludedSpecies.IntersectWith(eligibleSpecies.Select(tree => tree.Id));
+            foreach (Node child in poolFields.GetChildren())
+            {
+                poolFields.RemoveChild(child);
+                child.QueueFree();
+            }
+            foreach (var tree in eligibleSpecies)
+            {
+                var choice = new CheckBox { Text = tree.Name, ButtonPressed = !excludedSpecies.Contains(tree.Id) };
+                poolFields.AddChild(choice);
+                SciFiUI.StyleButton(choice, SciFiButtonStyle.Compact);
+                choice.Toggled += enabled =>
+                {
+                    if (enabled) excludedSpecies.Remove(tree.Id);
+                    else excludedSpecies.Add(tree.Id);
+                    RefreshAppearanceControls();
+                    Invalidate();
+                };
+            }
+        }
         var forestSnow = new VBoxContainer();
         forestOptions.AddChild(forestSnow);
         var snowTrees = Percentage(forestSnow, "Snow-covered trees", " of trees", "Snow on live and dead trees.", initial: 100);
@@ -287,7 +329,9 @@ public partial class LevelEditor
         {
             if (!autumnFields.Visible) return;
             var foliage = Foliage();
-            var palette = SelectedForest().Palette;
+            var palette = Regional()
+                ? SelectedPool().FirstOrDefault(tree => tree.SeasonalFoliage)?.Palette : SelectedForest().Palette;
+            if (palette == null) return;
             var colors = Enumerable.Range(0, swatches.Length)
                 .Select(i => palette.Sample((uint)i, 0, foliage)).OrderByDescending(color => color.H).ToArray();
             for (int i = 0; i < swatches.Length; i++) swatches[i].Color = colors[i];
@@ -296,14 +340,16 @@ public partial class LevelEditor
         {
             var definition = SelectedClimate();
             var tree = SelectedForest();
-            forestSnow.Visible = definition.Snow && (ClimateCatalog.SupportsSnowyTrees(tree) || deadTrees.Value > 0);
-            autumnFields.Visible = ClimateCatalog.ShowsSeasonalFoliage(definition, tree);
+            bool regional = Regional();
+            speciesRow.Visible = !regional;
+            regionFields.Visible = regional;
+            var activeSpecies = regional ? SelectedPool() : new[] { tree };
+            forestSnow.Visible = definition.Snow && (activeSpecies.Any(ClimateCatalog.SupportsSnowyTrees) || deadTrees.Value > 0);
+            autumnFields.Visible = activeSpecies.Any(item => ClimateCatalog.ShowsSeasonalFoliage(definition, item));
             species.TooltipText = species.Selected == 0
                 ? $"Climate default: {ClimateCatalog.DefaultForest(definition).Name}" : tree.Description;
             RefreshSwatches();
         }
-        PopulateSpecies();
-        RefreshAppearanceControls();
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
         var rockOptions = Section(sceneryForm, "Rock settings", expanded: wide);
@@ -364,9 +410,30 @@ public partial class LevelEditor
             VerticalScrollMode = ScrollContainer.ScrollMode.Auto
         };
         previewPanel.AddChild(statistics);
-        var message = Heading(statistics, "", 13);
+        var previewStats = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        statistics.AddChild(previewStats);
+        var message = Heading(previewStats, "", 13);
         message.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var woodlandLegend = new VBoxContainer();
+        previewStats.AddChild(woodlandLegend);
+
+        void RefreshWoodlandLegend(WoodlandRegions.SpeciesCount[] counts)
+        {
+            foreach (Node child in woodlandLegend.GetChildren())
+            {
+                woodlandLegend.RemoveChild(child);
+                child.QueueFree();
+            }
+            foreach (var entry in counts)
+            {
+                var row = new HBoxContainer();
+                woodlandLegend.AddChild(row);
+                row.AddChild(new ColorRect { Color = entry.Color, CustomMinimumSize = new Vector2(12, 12),
+                    SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                Heading(row, $"{entry.Name} · {entry.Cells:N0} forest cells", 12);
+            }
+        }
 
         ProceduralBattlefield.Candidate candidate = null;
         var footer = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 6, 8, SciFiFrameStyle.Header);
@@ -397,7 +464,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species })
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution })
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -426,9 +493,11 @@ public partial class LevelEditor
         {
             PopulateTerrain((CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
             PopulateSpecies();
+            PopulateSpeciesPool();
             RefreshAppearanceControls();
             Invalidate();
         };
+        distribution.ItemSelected += _ => { RefreshAppearanceControls(); Invalidate(); };
         species.ItemSelected += _ =>
         {
             RefreshAppearanceControls();
@@ -440,8 +509,11 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
+        PopulateSpecies();
+        PopulateSpeciesPool();
+        RefreshAppearanceControls();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
 
@@ -449,7 +521,10 @@ public partial class LevelEditor
         {
             candidate = null;
             generateButton.Disabled = true;
-            message.Text = "Settings changed. Select Preview to update the map.";
+            RefreshWoodlandLegend(Array.Empty<WoodlandRegions.SpeciesCount>());
+            message.Text = Regional() && SelectedPool().Length == 0
+                ? "Select at least one eligible species for Regional woodlands."
+                : "Settings changed. Select Preview to update the map.";
         }
 
         void RefreshPreview()
@@ -458,6 +533,9 @@ public partial class LevelEditor
             try
             {
                 var foliage = Foliage();
+                var regions = Regional() ? new WoodlandRegions.Settings((float)diversity.Value / 100f,
+                    (float)regionSize.Value / 100f, (float)blending.Value / 100f,
+                    SelectedPool().Select(tree => tree.Id).ToArray()) : null;
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
@@ -465,11 +543,13 @@ public partial class LevelEditor
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
                     (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f, (float)deadTrees.Value / 100f, (float)snowTrees.Value / 100f,
-                    SelectedSpeciesId(), foliage.Coverage, foliage.Progression, foliage.Variation, SelectedClimate().Id);
+                    Regional() ? null : SelectedSpeciesId(), foliage.Coverage, foliage.Progression,
+                    foliage.Variation, SelectedClimate().Id, regions);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
                 candidate = result;
+                RefreshWoodlandLegend(result.WoodlandSpecies);
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
                 int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
@@ -508,6 +588,7 @@ public partial class LevelEditor
             catch (Exception error)
             {
                 image.Texture = null;
+                RefreshWoodlandLegend(Array.Empty<WoodlandRegions.SpeciesCount>());
                 message.Text = error.Message;
             }
             generateButton.Disabled = candidate == null;
