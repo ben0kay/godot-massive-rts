@@ -12,7 +12,7 @@ internal enum TerrainLayerSlots { Base = 1, Layer1 = 2, Layer2 = 4 }
 internal enum TerrainSurfaceFamily { Slate, NaturalEarth }
 
 // Natural pigments share the original noise, detail and lighting shader.
-internal sealed record NaturalTerrainPalette(Color Earth, Color Shale, Color Gravel, float GravelAmount, Color Preview);
+internal sealed record NaturalTerrainPalette(Color Earth, Color Shale, Color Gravel, float GravelAmount, Color Preview, float GrassGrain = 0f);
 
 internal sealed record TerrainDefinition(string Id, string Name, string Description,
     Terrain LegacyStyle, ClimateTags Climates, TerrainSurfaceFamily Family,
@@ -56,6 +56,7 @@ internal sealed record TerrainDefinition(string Id, string Name, string Descript
         material.SetShaderParameter(prefix + "_shale", palette.Shale);
         material.SetShaderParameter(prefix + "_gravel", palette.Gravel);
         material.SetShaderParameter(prefix + "_gravel_amount", palette.GravelAmount);
+        material.SetShaderParameter(prefix + "_grass_grain", palette.GrassGrain);
     }
 }
 
@@ -88,13 +89,13 @@ internal static class TerrainCatalog
             Winter, TerrainSurfaceFamily.NaturalEarth, Snowy: true, SoftSnow: true),
         new(Grass, "Grass Terrain", "Muted green grassy ground with fine soil detail.", Terrain.Grass,
             ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
-                new Color("#677b4b"), new Color("#566641"), new Color("#85866c"), .12f, new Color("#64764a"))),
+                new Color("#677b4b"), new Color("#566641"), new Color("#85866c"), .12f, new Color("#64764a"), GrassGrain: .12f)),
         new(DryGrass, "Dry Grass", "Pale, dry ochre grass and exposed soil.", Terrain.DryGrass,
             ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
-                new Color("#a1925f"), new Color("#80744b"), new Color("#aaa084"), .19f, new Color("#94865b"))),
+                new Color("#a1925f"), new Color("#80744b"), new Color("#aaa084"), .19f, new Color("#94865b"), GrassGrain: .13f)),
         new(RichGrass, "Rich Grass", "Darker lush green grass on fertile soil.", Terrain.RichGrass,
             ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
-                new Color("#486a3c"), new Color("#365633"), new Color("#708367"), .07f, new Color("#41623a")))
+                new Color("#486a3c"), new Color("#365633"), new Color("#708367"), .07f, new Color("#41623a"), GrassGrain: .10f))
     });
 
     private static readonly Dictionary<Terrain, TerrainDefinition> ByStyle = All.ToDictionary(item => item.LegacyStyle);

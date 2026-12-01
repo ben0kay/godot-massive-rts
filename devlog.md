@@ -1321,3 +1321,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — AIR-LOD2: Registered enhanced V-wing and Heavy Bomber reduced/minimal geometry using original airframe builder and shared cached bounds/triangle validation. Preserved canonical geometry, flight, wingtip/engine anchors and support actors; Entity Editor shares live aircraft material. Source review only; owner build/visual/FPS checks pending.
 
 - 2026-12-01 — TERRAIN-SURFACE1: Disabled inherited mottled soil/fine grain/gravel noise by default across the shared natural ground material, retaining organic composition masks, winter coverage, slope shading and an authoring-only legacy detail opt-in. Source reviewed; owner shader/visual validation pending.
+
+- 2026-12-01 — TERRAIN-SURFACE2: Added low-contrast, fine-scale grass pigment grain to the three grass profiles, blending its strength through existing composition masks. Legacy mottling remains disabled; reuses one existing mipmapped texture sample. Source reviewed; shader/visual validation pending.

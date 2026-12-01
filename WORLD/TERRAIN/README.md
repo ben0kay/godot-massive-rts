@@ -85,3 +85,5 @@ See the [Terrain authoring standard](TERRAIN_AUTHORING.md) for stable IDs, descr
 ## TERRAIN-LAYERS1 — Organic terrain composition
 
 Source implemented, awaiting owner validation. The procedural Terrain tab has two optional compatible natural terrain layers, with coverage, patch size, edge blending, opacity and opacity variation. Three lightweight Grass Terrain/Dry Grass/Rich Grass profiles share the Natural Earth shader. A deterministic 256² map-local mask blends pigments in the existing opaque material; no additional meshes or simulation work. Saved scene roots retain layer IDs/parameters/seed, not a generated texture. See [Terrain authoring](TERRAIN_AUTHORING.md). Legacy maps and specialized slate/snow ground remain unchanged. Future scenery integration is separate.
+
+**TERRAIN-SURFACE2:** Natural grass profiles use one subtle fine-grain pigment sample at .14 world-space scale with catalogue-specific strength (.10–.13); legacy mottling remains off. Grain blends with terrain layers and fades through texture mipmaps at distance. Non-grass profiles retain their clean finish. Source implemented; awaiting owner visual validation.

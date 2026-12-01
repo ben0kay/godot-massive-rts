@@ -41,3 +41,7 @@ Existing scenes and levels still serialize the exact original BaseTerrain enum v
 ## Clean natural surfaces
 
 The shared NaturalEarth material defaults to `surface_noise_enabled = false` for all natural earth, grass and snow profiles. It skips the legacy soil tone/contrast, fine grain and gravel relief samples on plain non-snow ground. Pigments use the midpoint of the authored earth/shale colours; map-local layer masks, opacity, slope/height shading, grid and exposure are unchanged. Snow keeps its existing broad coverage noise, but its internal pigment variation is disabled too. To deliberately restore the old detailed finish, enable the material's authoring-only flag. Do not conflate this with the independent composition mask or change specialized slate/industrial panels.
+
+### Subtle grass grain (TERRAIN-SURFACE2)
+
+Grass Terrain, Dry Grass and Rich Grass author a separate low-contrast GrassGrain strength in NaturalTerrainPalette (.12, .13 and .10). The existing mipmapped soil texture is sampled once at a finer world-space scale (.14) for this pigment-only finish. Layer weights blend grain strength with the palette; non-grass profiles default to zero. This does not re-enable the old broad mottling, fine/gravel detail or change layer regions. The strength is a multiplier, not an opacity percentage; at .12 the theoretical brightness range is ±6%. Mip filtering softens the grain in distant views. No new texture, mesh or simulation work. Legacy detailed finish and winter paths remain separate. Owner visual tuning pending.

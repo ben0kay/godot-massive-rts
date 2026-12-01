@@ -10,6 +10,8 @@ uniform vec4 shale_color : source_color = vec4(0.30, 0.32, 0.34, 1.0);
 uniform vec4 gravel_color : source_color = vec4(0.48, 0.49, 0.48, 1.0);
 // Legacy surface mottling is opt-in. Regional layer masks are independent.
 uniform bool surface_noise_enabled = false;
+// Fine, low-contrast grass pigment only; independent of legacy mottling.
+uniform float grass_grain_scale : hint_range(0.05, 0.5) = 0.14;
 uniform float patch_scale : hint_range(0.002, 0.08) = 0.014;
 uniform float patch_contrast : hint_range(0.0, 0.5) = 0.18;
 uniform float detail_scale : hint_range(0.02, 0.8) = 0.17;
@@ -28,16 +30,19 @@ uniform vec4 profile_earth : source_color = vec4(0.37, 0.35, 0.33, 1.0);
 uniform vec4 profile_shale : source_color = vec4(0.30, 0.32, 0.34, 1.0);
 uniform vec4 profile_gravel : source_color = vec4(0.48, 0.49, 0.48, 1.0);
 uniform float profile_gravel_amount = 0.32;
+uniform float profile_grass_grain = 0.0;
 uniform bool layers_enabled = false;
 uniform sampler2D layer_mask : repeat_disable, filter_linear_mipmap;
 uniform vec4 layer1_earth : source_color = vec4(0.37, 0.35, 0.33, 1.0);
 uniform vec4 layer1_shale : source_color = vec4(0.30, 0.32, 0.34, 1.0);
 uniform vec4 layer1_gravel : source_color = vec4(0.48, 0.49, 0.48, 1.0);
 uniform float layer1_gravel_amount = 0.32;
+uniform float layer1_grass_grain = 0.0;
 uniform vec4 layer2_earth : source_color = vec4(0.37, 0.35, 0.33, 1.0);
 uniform vec4 layer2_shale : source_color = vec4(0.30, 0.32, 0.34, 1.0);
 uniform vec4 layer2_gravel : source_color = vec4(0.48, 0.49, 0.48, 1.0);
 uniform float layer2_gravel_amount = 0.32;
+uniform float layer2_grass_grain = 0.0;
 
 uniform bool show_map_boundary = true;
 uniform float map_half_width = 2500.0;
@@ -75,12 +80,14 @@ void fragment() {
     vec3 shale = profile_override ? profile_shale.rgb : shale_color.rgb;
     vec3 gravel = profile_override ? profile_gravel.rgb : gravel_color.rgb;
     float gravel_density = profile_override ? profile_gravel_amount : gravel_amount;
+    float grass_grain = profile_override ? profile_grass_grain : 0.0;
     if (layers_enabled) {
         vec2 weights = texture(layer_mask, clamp(p / max(map_half_width * 2.0, 0.001) + 0.5, vec2(0.0), vec2(1.0))).rg;
         earth = mix(mix(earth, layer1_earth.rgb, weights.x), layer2_earth.rgb, weights.y);
         shale = mix(mix(shale, layer1_shale.rgb, weights.x), layer2_shale.rgb, weights.y);
         gravel = mix(mix(gravel, layer1_gravel.rgb, weights.x), layer2_gravel.rgb, weights.y);
         gravel_density = mix(mix(gravel_density, layer1_gravel_amount, weights.x), layer2_gravel_amount, weights.y);
+        grass_grain = mix(mix(grass_grain, layer1_grass_grain, weights.x), layer2_grass_grain, weights.y);
     }
     vec3 ground = mix(earth, shale, tone);
     float fine = 0.5;
@@ -103,6 +110,18 @@ void fragment() {
             * smoothstep(0.27, 0.57, medium) * fine_fade * step(0.001, gravel_density);
         float rim = clamp((shifted - distance) * 1.5, -0.18, 0.18);
         ground = mix(ground, gravel * (0.86 + fine * 0.21 + rim), stone * 0.85);
+    }
+
+    // A single fine-scale mipmapped sample, with no broad earth/shale
+    // contrast, gravel flecks or screen-space noise. The profile strengths
+    // blend with the same region weights as the pigments.
+    // Sample outside the spatially varying branch so implicit mip gradients
+    // remain well-defined at layer edges.
+    if (!surface_noise_enabled && !snowy &&
+        ((profile_override && profile_grass_grain > 0.0) ||
+         (layers_enabled && (layer1_grass_grain > 0.0 || layer2_grass_grain > 0.0)))) {
+        float grain = texture(soil_noise, rotated * grass_grain_scale + vec2(0.43, 0.79)).r;
+        ground *= 1.0 + (grain - 0.5) * grass_grain;
     }
 
     // WINTER1: preserve the broad coverage mask; use clean pigments by default.
