@@ -901,15 +901,16 @@ public partial class LevelEditor
         if (!paintPreviewPending || beforePaint is not { } previous) return;
         paintPreviewPending = false;
         paintPreviewCooldown = PaintPreviewInterval;
-        if (undergrowth.Count > WorldPaint.MaxPaintedCells ||
-            (tool != Tool.Undergrowth && !paint.TryMerge(new(rocks), new(water), out _, out _)) || forest.Count + denseForest.Count > WorldPaint.MaxPaintedCells ||
+        string terrainError = tool == Tool.Undergrowth ? null : paint.TerrainValidationError(new(rocks), new(water));
+        if (terrainError != null || undergrowth.Count > WorldPaint.MaxPaintedCells ||
+            forest.Count + denseForest.Count > WorldPaint.MaxPaintedCells ||
             !WorldPaint.ValidDenseForest(denseForest) ||
             marsh.Count > WorldPaint.MaxPaintedCells || roads.Count > WorldPaint.MaxPaintedCells || !WorldPaint.ValidRubble(rubble) || deployment.Count > WorldPaint.MaxPaintedCells)
         {
             beforePaint = null;
             previousCell = null;
             SetPaint(previous, strokeZoneFaction, refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth, forestBrush: ForestBrush);
-            SetStatus("Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted.");
+            SetStatus(terrainError ?? "Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted.");
             return;
         }
         paintChanged = true;

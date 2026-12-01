@@ -6,7 +6,9 @@ Each cell is 2 × 2 world units and aligns to the build grid. Preview and gamepl
 
 The level owns a paint resource containing its cells and appearance. Meshes are generated on load and in the editor. For another command level, add a level-owned Node3D named `WorldPaint` with the `WorldPaint.cs` script. The first stroke creates its embedded data. Manual Command Walls remain under `Obstacles`.
 
-The painter accepts up to 16,384 in-bounds occupied cells and 128 merged rectangles across both layers. The rectangle limit bounds the input to the existing dense corner visibility graph, which also includes authored walls and buildings. Winding or fragmented shorelines consume more of that budget than straight banks. The painter rejects an entire stroke if its resulting layout exceeds the budget. Out-of-bounds cells after a map resize are retained in the scene and skipped until they fit again.
+The painter accepts up to 16,384 in-bounds rock and water cells combined. The shared exact rectangle authoring limit defaults to 192 and applies before and after bridge openings. Tune **Terrain Navigation → Exact Terrain Rectangle Limit** (128–256) in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`. Painting, generation and save validation share this limit. A stroke that exceeds it is reverted. Out-of-bounds cells after a map resize are retained in the scene and skipped until they fit again.
+
+Saved layouts load with exact collision up to the 256-rectangle hard ceiling, even if the authoring setting has since been lowered. Maps that exceed 128 rectangles before or after opening the bridges automatically use bounded routing. The [navigation guide](../../GAMEPLAY/NAVIGATION/README.md#nav-terrain1c) describes the diagnostics.
 
 `CommandBuildings` composes painted footprints with existing obstacles and updates the movement and cover fields when structure footprints change. The two fields share one instance on maps without painted water. Painted rock tops set terrain-relative shell impact bounds per footprint. On steep terrain those bounds conservatively enclose the rock mesh.
 

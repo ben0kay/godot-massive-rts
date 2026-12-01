@@ -950,24 +950,32 @@ public partial class LevelEditor
                         : $"\n{name} · {counts.Placed:N0}/{counts.Requested:N0} props ({counts.Eligible:N0} eligible cells)";
                 }
                 message.Text += $"\nGenerated cells · rock {result.Paint.RockCells.Count:N0} · water {result.Paint.WaterCells.Count:N0} · dense forest {denseCount:N0}";
+                message.Text += $"\nExact terrain rectangles before bridges · {result.ExactTerrainRectangles:N0} / {result.ExactTerrainRectangleLimit:N0}";
                 var liquids = result.Liquids;
                 message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";
                 if (liquids.TargetCells > 0)
                 {
                     message.Text += $" ({liquids.Cells / mapCells:P1} / {liquids.TargetCells / mapCells:P1} requested extra)";
                     if (liquids.Cells < liquids.TargetCells)
-                        message.Text += "\nLiquid coverage limited by shape, available land or obstacle budget.";
+                        AppendTerrainLimits("Liquid coverage", liquids.CellLimited, liquids.RectangleLimited);
                 }
                 var rockCounts = result.Rocks;
                 message.Text += $"\nOutcrops {rockCounts.Cores}/{rockCounts.CoreTarget} · Small {rockCounts.Scatter}/{rockCounts.ScatterTarget} · Fringe {rockCounts.Fringe}/{rockCounts.FringeTarget}";
                 if (rockCounts.Cores < rockCounts.CoreTarget || rockCounts.Scatter < rockCounts.ScatterTarget || rockCounts.Fringe < rockCounts.FringeTarget)
-                    message.Text += "\nRock detail limited by available land or obstacle budget.";
+                    AppendTerrainLimits("Rock detail", rockCounts.CellLimited, rockCounts.RectangleLimited);
+
+                void AppendTerrainLimits(string label, bool cells, bool rectangles)
+                {
+                    if (cells) message.Text += $"\n{label} reached the paint cell limit.";
+                    if (rectangles) message.Text += $"\nSome {label.ToLowerInvariant()} exceeded its exact rectangle allocation.";
+                    if (!cells && !rectangles) message.Text += $"\n{label} limited by shape and available land.";
+                }
                 if (settings.Preset == ProceduralBattlefield.Layout.Cliffs)
                     message.Text += $"\nCliffs {result.Cliffs.Count} / {settings.CliffDensity} requested";
                 if (settings.Preset == ProceduralBattlefield.Layout.RiverDivide)
                 {
-                    if (result.RiverShapeSimplified)
-                        message.Text += "\nRiver profile simplified to fit terrain/obstacle budgets.";
+                    if (result.RiverProfileLimit is string limit)
+                        message.Text += $"\nRiver profile simplified to fit {limit}.";
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
                 }
                 if (forestCoverage + 0.0001f < settings.Forest)
@@ -1207,10 +1215,10 @@ public partial class LevelEditor
             var world = new WorldPaint { Data = candidate.Paint };
             root.AddChild(world);
             if (candidate.Paint.ForestCells.Count + candidate.Paint.DenseForestCells.Count > WorldPaint.MaxPaintedCells ||
-                !WorldPaint.ValidDenseForest(new HashSet<Vector2I>(candidate.Paint.DenseForestCells)) ||
-                !world.TryMerge(new HashSet<Vector2I>(candidate.Paint.RockCells),
-                    new HashSet<Vector2I>(candidate.Paint.WaterCells), out _, out _))
-                throw new InvalidOperationException("This terrain exceeds the world-paint budget. Reduce the river, forest or rock settings.");
+                !WorldPaint.ValidDenseForest(new HashSet<Vector2I>(candidate.Paint.DenseForestCells)))
+                throw new InvalidOperationException("This forest exceeds the world-paint budget. Reduce forest coverage or density.");
+            string error = world.TerrainValidationError(new(candidate.Paint.RockCells), new(candidate.Paint.WaterCells));
+            if (error != null) throw new InvalidOperationException(error);
         }
         finally { root.Free(); }
     }

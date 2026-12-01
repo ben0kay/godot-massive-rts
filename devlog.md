@@ -1311,3 +1311,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — BATTLE-LOAD0: Shared modal Fight loading overlay, real unit/target/legacy graph counts, frame-driven startup and cleanup; bounded routing remains lazy. Source reviewed, Godot build/visual validation pending. Expensive individual preparation operations still synchronous.
 
 - 2026-12-01 — AIR-LOD1: Integrated aircraft type batches and explicit Entity Editor previews with shared unit mesh LOD policy, asset fallback/cache, strategic restoration and existing diagnostics. No aircraft lower meshes authored yet (AIR-LOD2); flight, effects and ground providers unchanged. Source review only; owner build/runtime validation pending.
+
+- 2026-12-01 — NAV-TERRAIN1C: Added configurable exact rock/water authoring capacity, finer procedural banks, actionable validation, and automatic bounded routing for expanded saved maps. Source implemented, awaiting owner validation.

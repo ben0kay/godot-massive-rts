@@ -12,8 +12,10 @@ public partial class WorldPaint : Node3D
 {
     internal const float CellSize = DeploymentLayout.CellSize;
     internal const int MaxPaintedCells = 16384;
-    // Shared rock/water exact field cap, applied before and after bridge openings.
-    internal const int MaxTerrainRectangles = 128;
+    internal static int ReadExactTerrainRectangleLimit() =>
+        (GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings()).EffectiveExactTerrainRectangleLimit;
+
+    internal bool RequiresBoundedTerrainRouting { get; private set; }
     internal const int MaxWallRectangles = 128;
     private const int MaxDenseForestRectangles = 512;
 
@@ -148,51 +150,63 @@ public partial class WorldPaint : Node3D
         return cell.X >= -edge && cell.X < edge && cell.Y >= -edge && cell.Y < edge;
     }
 
-    internal bool TryMerge(HashSet<Vector2I> rocks, HashSet<Vector2I> water,
-        out ObstacleRectangle[] rockAreas, out ObstacleRectangle[] waterAreas,
+    internal string TerrainValidationError(HashSet<Vector2I> rocks, HashSet<Vector2I> water,
         Godot.Collections.Array<Rect2I> bridges = null) =>
-        TryMerge(rocks, water, out rockAreas, out waterAreas, out _, bridges ?? data?.Bridges);
+        MergeTerrain(rocks, water, bridges ?? data?.Bridges, ReadExactTerrainRectangleLimit(), out _, out _, out _);
 
-    private bool TryMerge(HashSet<Vector2I> rocks, HashSet<Vector2I> water,
-        out ObstacleRectangle[] rockAreas, out ObstacleRectangle[] waterAreas,
-        out ObstacleRectangle[] movementWater, Godot.Collections.Array<Rect2I> bridges)
+    // A null error means all authored cells fit both exact terrain fields.
+    private string MergeTerrain(HashSet<Vector2I> rocks, HashSet<Vector2I> water,
+        Godot.Collections.Array<Rect2I> bridges, int rectangleLimit,
+        out ObstacleRectangle[] rockAreas, out ObstacleRectangle[] waterAreas, out ObstacleRectangle[] movementWater)
     {
         rockAreas = waterAreas = movementWater = null;
         rocks.RemoveWhere(cell => !Contains(cell));
         water.RemoveWhere(cell => !Contains(cell));
         water.ExceptWith(rocks);
-        if (rocks.Count + water.Count > MaxPaintedCells) return false;
-        rockAreas = ObstacleCellCompiler.Merge(rocks, CellSize, MaxTerrainRectangles);
-        if (rockAreas == null) return false;
-        waterAreas = ObstacleCellCompiler.Merge(water, CellSize, MaxTerrainRectangles - rockAreas.Length);
-        if (waterAreas == null) return false;
+        if (rocks.Count + water.Count > MaxPaintedCells)
+            return $"Rock and water exceed the {MaxPaintedCells:N0}-cell paint limit. Reduce the painted area.";
+        string limitHint = rectangleLimit < SimulationSettings.MaxExactTerrainRectangles
+            ? " You can also raise Exact Terrain Rectangle Limit under Terrain Navigation." : "";
+        rockAreas = ObstacleCellCompiler.Merge(rocks, CellSize, rectangleLimit);
+        if (rockAreas == null)
+            return $"Rock exceeds the {rectangleLimit:N0}-rectangle exact terrain limit. Simplify the rock outline.{limitHint}";
+        waterAreas = ObstacleCellCompiler.Merge(water, CellSize, rectangleLimit - rockAreas.Length);
+        if (waterAreas == null)
+            return $"Rock and water before bridge openings exceed the {rectangleLimit:N0}-rectangle exact terrain limit. Simplify the banks.{limitHint}";
         if (bridges == null || bridges.Count == 0)
         {
             movementWater = waterAreas;
-            return true;
+            return null;
         }
-        if (bridges.Count > MaxBridges) return false;
+        if (bridges.Count > MaxBridges) return $"A map supports up to {MaxBridges} bridges.";
         long deckCells = 0;
         foreach (var bridge in bridges)
             if (BridgeFits(bridge)) deckCells += (long)bridge.Size.X * bridge.Size.Y;
-        if (deckCells > MaxPaintedCells) return false;
+        if (deckCells > MaxPaintedCells) return $"Bridge decks exceed the {MaxPaintedCells:N0}-cell limit.";
         var openWater = new HashSet<Vector2I>(water);
         OpenBridgeCells(openWater, bridges);
-        movementWater = ObstacleCellCompiler.Merge(openWater, CellSize, MaxTerrainRectangles - rockAreas.Length);
-        return movementWater != null;
+        movementWater = ObstacleCellCompiler.Merge(openWater, CellSize, rectangleLimit - rockAreas.Length);
+        return movementWater != null ? null :
+            $"Rock and water after bridge openings exceed the {rectangleLimit:N0}-rectangle exact terrain limit. Adjust the crossings.{limitHint}";
     }
 
     internal (ObstacleRectangle[] Rocks, ObstacleRectangle[] Water) Compile()
     {
         var rocks = new HashSet<Vector2I>(data?.RockCells ?? new Cells());
         var water = new HashSet<Vector2I>(data?.WaterCells ?? new Cells());
-        if (!TryMerge(rocks, water, out var rockAreas, out var waterAreas, out var movementWater, data?.Bridges))
-            throw new InvalidOperationException("World Paint exceeds the Fortress navigation budget. Reduce its painted area or simplify fragmented banks.");
+        // A lower authoring setting must not prevent loading previously valid maps.
+        const int rectangleLimit = SimulationSettings.MaxExactTerrainRectangles;
+        string error = MergeTerrain(rocks, water, data?.Bridges, rectangleLimit,
+            out var rockAreas, out var waterAreas, out var movementWater);
+        if (error != null) throw new InvalidOperationException(error);
+        RequiresBoundedTerrainRouting = rockAreas.Length + Math.Max(waterAreas.Length, movementWater.Length) >
+            SimulationSettings.LegacyTerrainRectangleLimit;
 
         NavigationPaintReport =
             $"Authored paint entries (rock / water / dense forest): {data?.RockCells.Count ?? 0:N0} / {data?.WaterCells.Count ?? 0:N0} / {data?.DenseForestCells.Count ?? 0:N0}\n" +
             $"Compiled rock / water cells before bridge openings: {rocks.Count:N0} / {water.Count:N0}\n" +
-            $"Exact rock / water before bridges / water after bridges: {rockAreas.Length:N0} / {waterAreas.Length:N0} / {movementWater.Length:N0}";
+            $"Exact rock / water before bridges / water after bridges: {rockAreas.Length:N0} / {waterAreas.Length:N0} / {movementWater.Length:N0} · hard load limit {rectangleLimit:N0}" +
+            (RequiresBoundedTerrainRouting ? "\nTerrain exceeds legacy rectangle capacity and uses bounded routing." : "");
         if (!ReferenceEquals(waterAreas, movementWater))
             for (int i = 0; i < waterAreas.Length; i++)
                 waterAreas[i] = waterAreas[i] with { Source = ObstacleSource.Water };

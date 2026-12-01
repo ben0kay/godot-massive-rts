@@ -33,8 +33,10 @@ internal static class ProceduralBattlefield
         float LiquidIrregularity = 0f, float LiquidBranching = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
-    internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
-    internal readonly record struct LiquidCounts(int Bodies, int Cells, int TargetCells);
+    internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
+        int Fringe, int FringeTarget, bool CellLimited, bool RectangleLimited);
+    internal readonly record struct LiquidCounts(int Bodies, int Cells, int TargetCells,
+        bool CellLimited, bool RectangleLimited);
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
     {
         internal WoodlandRegions.SpeciesCount[] WoodlandSpecies { get; init; } = Array.Empty<WoodlandRegions.SpeciesCount>();
@@ -45,7 +47,9 @@ internal static class ProceduralBattlefield
         internal DecorativeScatter.Counts FallenWood { get; init; }
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
-        internal bool RiverShapeSimplified { get; init; }
+        internal string RiverProfileLimit { get; init; }
+        internal int ExactTerrainRectangles { get; init; }
+        internal int ExactTerrainRectangleLimit { get; init; }
         internal float FlatBaseShare { get; init; }
         internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
         internal float SnowCoverage { get; init; } = .85f;
@@ -59,6 +63,7 @@ internal static class ProceduralBattlefield
             throw new ArgumentException("Choose a supported map size in steps of four.");
 
         int edge = Mathf.FloorToInt(size / (2f * Cell));
+        int rectangleLimit = WorldPaint.ReadExactTerrainRectangleLimit();
         int riverCenter = settings.Fortress ? Mathf.RoundToInt(edge * 0.48f) : 0;
         int riverHalf = Mathf.CeilToInt(settings.RiverWidth / (2f * Cell));
         int swing = Mathf.RoundToInt(riverHalf * settings.Meander);
@@ -95,7 +100,7 @@ internal static class ProceduralBattlefield
         }
 
         int[] riverLower = null, riverUpper = null;
-        bool riverShapeSimplified = false;
+        string riverProfileLimit = null;
         if (river)
         {
             if (settings.Fortress && (riverCenter - riverHalf - swing) * Cell <= 18f)
@@ -104,10 +109,10 @@ internal static class ProceduralBattlefield
             bool varied = settings.RiverFrequency > 0f || settings.RiverWidthVariation > 0f || settings.RiverBankIrregularity > 0f;
             if (varied)
             {
-                var profile = BuildRiverProfile(settings, edge, riverCenter, riverHalf, phase);
+                var profile = BuildRiverProfile(settings, edge, riverCenter, riverHalf, phase, rectangleLimit);
                 riverLower = profile.Lower;
                 riverUpper = profile.Upper;
-                riverShapeSimplified = profile.Simplified;
+                riverProfileLimit = profile.LimitingFactor;
             }
             for (int x = -edge; x < edge; x++)
             {
@@ -138,15 +143,17 @@ internal static class ProceduralBattlefield
         // Water has priority over all scenery. Preserve the preset river and keep additional
         // bodies outside cliffs and the fortress build area.
         int riverCells = water.Count;
-        var liquidCounts = BuildLiquidBodies(settings, edge, water,
+        if (riverCells > WorldPaint.MaxPaintedCells)
+            throw new InvalidOperationException("River width exceeds the terrain paint cell limit. Narrow it or reduce map size.");
+        var liquidCounts = BuildLiquidBodies(settings, edge, water, rectangleLimit,
             cell => !Protected(Center(cell)) && !OnCliff(Center(cell)));
         if (water.Count != riverCells)
         {
             paint.WaterCells.Clear();
             foreach (var cell in water) paint.WaterCells.Add(cell);
         }
-        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxTerrainRectangles)?.Length
-            ?? throw new InvalidOperationException("Liquid bodies exceed the existing terrain obstacle budget.");
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, rectangleLimit)?.Length
+            ?? throw new InvalidOperationException($"Water exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
         var rocks = new HashSet<Vector2I>();
         bool OpenForScenery(Vector2I cell)
         {
@@ -160,8 +167,10 @@ internal static class ProceduralBattlefield
             cell.X >= -edge && cell.X < edge && cell.Y >= -edge && cell.Y < edge &&
             !Protected(Center(cell)) && OpenForScenery(cell) && !rocks.Contains(cell);
 
-        var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, CanPlaceRock, rocks);
+        var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, rectangleLimit, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
+        int rockRectangles = ObstacleCellCompiler.Merge(rocks, Cell, rectangleLimit - waterRectangles)?.Length
+            ?? throw new InvalidOperationException($"Generated terrain exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
 
         var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell));
         var denseForest = SelectDenseForest(rankedForest, settings);
@@ -402,7 +411,9 @@ internal static class ProceduralBattlefield
         return new Candidate(size, heights, paint, preview, cliffs) {
             WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage,
-            RiverShapeSimplified = riverShapeSimplified
+            RiverProfileLimit = riverProfileLimit,
+            ExactTerrainRectangleLimit = rectangleLimit,
+            ExactTerrainRectangles = waterRectangles + rockRectangles
         };
     }
 
@@ -456,8 +467,8 @@ internal static class ProceduralBattlefield
     // bands approximate rounded or meandering shapes without per-cell nav obstacles.
     // Sample the continuous seeded curve at the finest affordable profile resolution.
     // Every accepted cross-section is connected to its predecessor and remains in bounds.
-    private static (int[] Lower, int[] Upper, bool Simplified) BuildRiverProfile(
-        Settings settings, int edge, int center, int halfWidth, float phase)
+    private static (int[] Lower, int[] Upper, string LimitingFactor) BuildRiverProfile(
+        Settings settings, int edge, int center, int halfWidth, float phase, int rectangleLimit)
     {
         int columns = edge * 2;
         float frequency = Mathf.Clamp(settings.RiverFrequency, 0f, 1f);
@@ -472,13 +483,14 @@ internal static class ProceduralBattlefield
         int minBank = settings.Fortress ? Mathf.FloorToInt(18f / Cell) + 1 : -edge;
         int preferredBudget = settings.LiquidCoverage > 0f || settings.Rock > 0f ||
             settings.RockNoise > 0f || settings.RockFringe > 0f
-            ? WorldPaint.MaxTerrainRectangles / 2 : WorldPaint.MaxTerrainRectangles;
-        int[] resolutions = { columns, Math.Min(columns, 48), 32, 24, 16, 12, 8, 4 };
-        foreach (int budget in new[] { preferredBudget, WorldPaint.MaxTerrainRectangles })
+            ? rectangleLimit / 2 : rectangleLimit;
+        int[] resolutions = { columns, 192, 128, 96, 64, 48, 32, 24, 16, 12, 8, 4 };
+        string limitingFactor = null;
+        foreach (int budget in new[] { preferredBudget, rectangleLimit })
         {
-            foreach (int resolution in resolutions)
+            foreach (int bands in resolutions)
             {
-                int bands = Math.Min(columns, resolution);
+                if (bands > columns) continue;
                 cells.Clear();
                 int lastBand = -1, low = 0, high = 0, priorLow = 0, priorHigh = 0;
                 for (int x = 0; x < columns; x++)
@@ -510,11 +522,15 @@ internal static class ProceduralBattlefield
                     for (int z = a; z < b; z++) cells.Add(new Vector2I(x - edge, z));
                     priorLow = a; priorHigh = b; lastBand = band;
                 }
-                if (cells.Count <= WorldPaint.MaxPaintedCells &&
-                    ObstacleCellCompiler.Merge(cells, Cell, budget) != null)
-                    return (lower, upper, bands != columns || budget != preferredBudget);
+                bool cellsFit = cells.Count <= WorldPaint.MaxPaintedCells;
+                if (cellsFit && ObstacleCellCompiler.Merge(cells, Cell, budget) != null)
+                    return (lower, upper, bands == columns ? null : limitingFactor);
+                if (bands == columns)
+                    limitingFactor = !cellsFit ? "the paint cell limit" :
+                        budget < rectangleLimit ? "the river's rectangle allocation (room reserved for lakes or rocks)" :
+                        "the exact terrain rectangle limit";
             }
-            if (preferredBudget == WorldPaint.MaxTerrainRectangles) break;
+            if (preferredBudget == rectangleLimit) break;
         }
         // Never silently exceed the paint/navigation budget. A straight safe river
         // is the final bounded fallback, with explicit preview feedback.
@@ -524,21 +540,21 @@ internal static class ProceduralBattlefield
             throw new InvalidOperationException("River width exceeds the terrain paint budget. Narrow it or reduce map size.");
         Array.Fill(lower, start);
         Array.Fill(upper, end);
-        return (lower, upper, true);
+        return (lower, upper, limitingFactor);
     }
 
     // =========================================================
-    private static LiquidCounts BuildLiquidBodies(Settings settings, int edge, HashSet<Vector2I> water,
+    private static LiquidCounts BuildLiquidBodies(Settings settings, int edge, HashSet<Vector2I> water, int rectangleLimit,
         Func<Vector2I, bool> eligible)
     {
         int requested = Mathf.RoundToInt(4f * edge * edge * Mathf.Clamp(settings.LiquidCoverage, 0f, .25f));
         if (requested <= 0) return default;
         int target = Math.Min(requested, Math.Max(0, WorldPaint.MaxPaintedCells - water.Count));
-        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxTerrainRectangles)?.Length
-            ?? throw new InvalidOperationException("Preset river exceeds the terrain obstacle budget.");
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, rectangleLimit)?.Length
+            ?? throw new InvalidOperationException($"Preset river exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
         // Leave some room for the requested rocks without changing the shared hard cap.
-        int reserve = settings.Rock > 0f || settings.RockNoise > 0f ? 32 : 0;
-        int budget = Math.Max(0, WorldPaint.MaxTerrainRectangles - reserve - waterRectangles);
+        int reserve = settings.Rock > 0f || settings.RockNoise > 0f || settings.RockFringe > 0f ? 32 : 0;
+        int budget = Math.Max(0, rectangleLimit - reserve - waterRectangles);
         var random = new Random(unchecked(settings.Seed ^ 0x52D7A841));
         float shape = Mathf.Clamp(settings.LiquidElongation, 0f, 1f);
         float aspect = Mathf.Lerp(1f, 9f, shape);
@@ -547,6 +563,7 @@ internal static class ProceduralBattlefield
         bool varied = irregularity > 0f || branching > 0f;
         float baseSize = Mathf.Lerp(6f, Mathf.Max(10f, edge * .48f), Mathf.Clamp(settings.LiquidSize, 0f, 1f));
         int accepted = 0, cells = 0;
+        bool rectangleLimited = budget == 0;
         var patch = new HashSet<Vector2I>();
 
         for (int attempt = 0; attempt < 384 && accepted < 32 && budget > 0 && target - cells >= 9; attempt++)
@@ -556,7 +573,7 @@ internal static class ProceduralBattlefield
             int length = Mathf.Clamp(Mathf.RoundToInt(scale * Mathf.Sqrt(aspect)), 3, Mathf.Max(3, edge * 6 / 5));
             int width = Mathf.Clamp(Mathf.RoundToInt(scale / Mathf.Sqrt(aspect)), 2, Mathf.Max(2, edge / 2));
             // Quantize the profile along the long axis; adjacent bands share cells.
-            int bands = Math.Min(length, varied ? 12 : 7);
+            int bands = Math.Min(length, varied ? (rectangleLimit > SimulationSettings.LegacyTerrainRectangleLimit ? 18 : 12) : 7);
             bool turn = random.Next(2) == 0;
             int cx = random.Next(-edge, edge), cz = random.Next(-edge, edge);
             float phase = (float)random.NextDouble() * Mathf.Tau;
@@ -606,18 +623,18 @@ internal static class ProceduralBattlefield
             if (!valid || patch.Count == 0 || patch.Count > remaining) continue;
             // Separated patches cannot merge with the existing water rectangles.
             var merged = ObstacleCellCompiler.Merge(patch, Cell, budget);
-            if (merged == null) continue;
+            if (merged == null) { rectangleLimited = true; continue; }
             water.UnionWith(patch);
             budget -= merged.Length;
             cells += patch.Count;
             accepted++;
         }
-        return new LiquidCounts(accepted, cells, requested);
+        return new LiquidCounts(accepted, cells, requested, target < requested, rectangleLimited || budget == 0);
     }
 
     // =========================================================
     // Preserve the seeded broad-outcrop algorithm; scatter and fringe are optional compact patches.
-    private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount, int waterRectangles,
+    private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount, int waterRectangles, int rectangleLimit,
         Func<Vector2I, bool> canPlace, HashSet<Vector2I> rocks)
     {
         bool mountain = settings.Preset == Layout.MountainPass;
@@ -626,12 +643,13 @@ internal static class ProceduralBattlefield
         float noise = Mathf.Clamp(settings.RockNoise, 0f, 1f), fringe = Mathf.Clamp(settings.RockFringe, 0f, 1f);
         int scatterTarget = Mathf.RoundToInt(noise * Mathf.Clamp(edge / 3, 18, 48));
         int rectangleBudget = settings.Preset == Layout.RiverDivide
-            ? WorldPaint.MaxTerrainRectangles / 2 : WorldPaint.MaxTerrainRectangles;
-        rectangleBudget = Math.Min(rectangleBudget, Math.Max(0, WorldPaint.MaxTerrainRectangles - waterRectangles));
-        // Give optional detail some room without increasing the existing navigation budget.
+            ? rectangleLimit / 2 : rectangleLimit;
+        rectangleBudget = Math.Min(rectangleBudget, Math.Max(0, rectangleLimit - waterRectangles));
+        // Give optional detail some room inside the exact terrain allocation.
         int detailReserve = Math.Min(rectangleBudget * 2 / 3,
             scatterTarget + Mathf.RoundToInt(target * fringe * 4f));
         int coreBudget = rectangleBudget - detailReserve;
+        bool cellLimited = false, rectangleLimited = false;
         var largeBounds = new List<Rect2I>();
         int accepted = 0;
         for (int attempt = 0; attempt < target * 8 && accepted < target; attempt++)
@@ -659,12 +677,17 @@ internal static class ProceduralBattlefield
                     if (canPlace(cell)) patch.Add(cell);
                 }
             }
-            if (patch.Count < length * depth * 0.4f || rocks.Count + patch.Count + waterCount > WorldPaint.MaxPaintedCells)
+            if (patch.Count < length * depth * 0.4f) continue;
+            if (rocks.Count + patch.Count + waterCount > WorldPaint.MaxPaintedCells)
+            {
+                cellLimited = true;
                 continue;
+            }
 
             rocks.UnionWith(patch);
             if (ObstacleCellCompiler.Merge(rocks, Cell, coreBudget) == null)
             {
+                rectangleLimited = true;
                 rocks.ExceptWith(patch);
                 continue;
             }
@@ -683,7 +706,7 @@ internal static class ProceduralBattlefield
 
         int fringeTarget = Mathf.RoundToInt(largeBounds.Count * 6f * fringe);
         if (scatterTarget == 0 && fringeTarget == 0)
-            return new RockCounts(accepted, target, 0, scatterTarget, 0, fringeTarget);
+            return new RockCounts(accepted, target, 0, scatterTarget, 0, fringeTarget, cellLimited, rectangleLimited);
 
         // Independent streams preserve broad-outcrop placement when only the detail sliders change.
         var scatterRandom = new Random(unchecked(settings.Seed ^ 0x13A7B2C1));
@@ -695,7 +718,12 @@ internal static class ProceduralBattlefield
 
         bool TryDetail(Vector2I start, int width, int depth)
         {
-            if (remaining <= 0 || rocks.Count + width * depth + waterCount > WorldPaint.MaxPaintedCells) return false;
+            if (remaining <= 0) return false;
+            if (rocks.Count + width * depth + waterCount > WorldPaint.MaxPaintedCells)
+            {
+                cellLimited = true;
+                return false;
+            }
             detail.Clear();
             for (int z = -1; z <= depth; z++)
             for (int x = -1; x <= width; x++)
@@ -740,7 +768,7 @@ internal static class ProceduralBattlefield
                 if (TryDetail(start, width, depth)) satellites++;
             }
         }
-        return new RockCounts(accepted, target, scatter, scatterTarget, satellites, fringeTarget);
+        return new RockCounts(accepted, target, scatter, scatterTarget, satellites, fringeTarget, cellLimited, rectangleLimited || remaining == 0);
     }
 
     // =========================================================

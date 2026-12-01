@@ -72,9 +72,9 @@ public partial class LevelEditor
         var previous = paint.Data.Bridges;
         if (previous.Contains(bounds)) return;
         var next = new Bridges(previous) { bounds };
-        if (!paint.TryMerge(new(paint.Data.RockCells), new(paint.Data.WaterCells), out _, out _, next))
+        if (paint.TerrainValidationError(new(paint.Data.RockCells), new(paint.Data.WaterCells), next) is string error)
         {
-            SetStatus("Bridge exceeds the map navigation budget.");
+            SetStatus(error);
             return;
         }
         SetValue(previous, next, value => paint.Data.Bridges = value);
@@ -88,9 +88,9 @@ public partial class LevelEditor
             if (!previous[i].HasPoint(cell)) continue;
             var next = new Bridges(previous);
             next.RemoveAt(i);
-            if (!paint.TryMerge(new(paint.Data.RockCells), new(paint.Data.WaterCells), out _, out _, next))
+            if (paint.TerrainValidationError(new(paint.Data.RockCells), new(paint.Data.WaterCells), next) is string error)
             {
-                SetStatus("Removing the bridge would exceed the map navigation budget.");
+                SetStatus(error);
                 return true;
             }
             SetValue(previous, next, value => paint.Data.Bridges = value);

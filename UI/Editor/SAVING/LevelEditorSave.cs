@@ -194,8 +194,9 @@ internal static class LevelEditorSave
         if (cliffs.Length > TerrainCliff.MaxCliffs || cliffs.Any(cliff => !cliff.TryCompile(map.MapSize * 0.5f, out _, out _)))
             throw new InvalidOperationException("Cliffs must have valid closed outlines within the map and fit the terrain budget.");
         var paint = map.GetNodeOrNull<WorldPaint>("WorldPaint");
-        if (paint?.Data is WorldPaintData data && !paint.TryMerge(new(data.RockCells), new(data.WaterCells), out _, out _))
-            throw new InvalidOperationException("The rock, water and bridge layout exceeds the navigation budget. Simplify the painted banks or bridge layout.");
+        if (paint?.Data is WorldPaintData data &&
+            paint.TerrainValidationError(new(data.RockCells), new(data.WaterCells)) is string terrainError)
+            throw new InvalidOperationException(terrainError);
         if (paint?.Data is WorldPaintData barricadeData &&
             barricadeData.BlueBarricadeCells.Count + barricadeData.RedBarricadeCells.Count > WorldPaint.MaxBarricades)
             throw new InvalidOperationException("The light barricade layout exceeds the map paint budget.");

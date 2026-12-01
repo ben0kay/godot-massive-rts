@@ -118,7 +118,7 @@ public partial class BenchmarkArena : Node3D
             return;
         }
 
-        string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, boundedTerrainNavigationOptIn);
+        string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, UseBoundedTerrainNavigation);
         DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,
             panel.EngineMetrics.Text, terrainReport).Trim());
         const string copied = "Performance and terrain navigation report copied.";

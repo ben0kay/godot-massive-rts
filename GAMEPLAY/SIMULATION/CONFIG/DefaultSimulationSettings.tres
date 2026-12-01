@@ -10,3 +10,4 @@ EnableDenseForestCrushing = false
 MinimumDenseForestCrushTier = 7.0
 MinimumForestCrushTier = 4.0
 EnableBoundedTerrainNavigation = false
+ExactTerrainRectangleLimit = 192

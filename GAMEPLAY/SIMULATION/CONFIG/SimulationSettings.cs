@@ -30,6 +30,15 @@ public partial class SimulationSettings : Resource
     // Sampled at battle initialization. Off keeps legacy routing.
     [Export] public bool EnableBoundedTerrainNavigation { get; set; }
 
+    internal const int LegacyTerrainRectangleLimit = 128;
+    internal const int MaxExactTerrainRectangles = 256;
+
+    [Export(PropertyHint.Range, "128,256,1")]
+    public int ExactTerrainRectangleLimit { get; set; } = 192;
+
+    internal int EffectiveExactTerrainRectangleLimit =>
+        Mathf.Clamp(ExactTerrainRectangleLimit, LegacyTerrainRectangleLimit, MaxExactTerrainRectangles);
+
     public float EffectiveMovementSpeedMultiplier =>
         float.IsFinite(MovementSpeedMultiplier) && MovementSpeedMultiplier > 0f
             ? Mathf.Clamp(MovementSpeedMultiplier, 0.1f, 4f) : DefaultMovementSpeedMultiplier;

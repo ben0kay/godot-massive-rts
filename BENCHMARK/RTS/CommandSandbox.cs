@@ -18,14 +18,14 @@ public partial class CommandSandbox : Node3D
     private CommandOverlay overlay;
     private BenchmarkSummary summary;
     private CommandPerformanceHud performance;
-    private bool boundedTerrainNavigationOptIn;
+    private bool useBoundedTerrainNavigation;
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
         if (movement == null || input is not InputEventKey
             { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false }) return;
 
-        string terrainReport = movement.DescribeTerrainNavigation(GetNodeOrNull<WorldPaint>("WorldPaint"), boundedTerrainNavigationOptIn);
+        string terrainReport = movement.DescribeTerrainNavigation(GetNodeOrNull<WorldPaint>("WorldPaint"), useBoundedTerrainNavigation);
         DisplayServer.ClipboardSet(terrainReport);
         performance?.ReportCopy();
         GD.Print("Terrain navigation report copied.");
@@ -194,6 +194,9 @@ public partial class CommandSandbox : Node3D
             return;
         }
 
+        var paint = GetNodeOrNull<WorldPaint>("WorldPaint");
+        var (rocks, water) = paint?.Compile() ??
+            (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());
         var settings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(settings.EffectiveMovementSpeedMultiplier);
         int capacity = NonWaveUnitCapacity + CountWaveSlots();
@@ -208,11 +211,8 @@ public partial class CommandSandbox : Node3D
             DeathFeedback = deathFeedback,
             Wrecks = WreckField.Create(this, catalog, terrain)
         };
-        boundedTerrainNavigationOptIn = settings.EnableBoundedTerrainNavigation;
-        movement = new CommandMovement(units, halfWidth, boundedTerrainNavigationOptIn);
-        var paint = GetNodeOrNull<WorldPaint>("WorldPaint");
-        var (rocks, water) = paint?.Compile() ??
-            (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());
+        useBoundedTerrainNavigation = settings.EnableBoundedTerrainNavigation || paint?.RequiresBoundedTerrainRouting == true;
+        movement = new CommandMovement(units, halfWidth, useBoundedTerrainNavigation);
         units.Forest = paint?.Forest;
         units.ForestCrushing = ForestCrushing.Create(units.Forest, settings, halfWidth);
         units.MarshCells = paint?.MarshCells;
