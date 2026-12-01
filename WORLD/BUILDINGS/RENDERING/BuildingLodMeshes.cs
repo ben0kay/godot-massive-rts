@@ -95,9 +95,10 @@ internal static class BuildingLodMeshes
                 // The dark end cap reaches the existing local muzzle at -1.65.
                 Shape(new Vector3(x, 0, -.28f), new Vector3(.64f, .57f, .56f),
                     Steel(.88f) + Paint(.20f), .35f);
-                Shape(new Vector3(x, 0, -1.04f), new Vector3(.43f, .43f, 1.22f), Steel(.81f), .65f);
+                // Stop the solid cluster just behind the dark muzzle face to avoid coplanar faces.
+                Shape(new Vector3(x, 0, -1.02f), new Vector3(.43f, .43f, 1.18f), Steel(.81f), .65f);
                 Shape(new Vector3(x, 0, -1.43f), new Vector3(.48f, .48f, .22f), Steel(.68f), .50f);
-                SimpleBox(surface, new Vector3(x, 0, -1.625f), new Vector3(.20f, .20f, .05f), Steel(.20f));
+                SimpleBox(surface, new Vector3(x, 0, -TwinMinigunTowerMeshes.BarrelLength + .025f), new Vector3(.20f, .20f, .05f), Steel(.20f));
                 if (reduced)
                     SimpleBox(surface, new Vector3(x, .30f, -.28f), new Vector3(.43f, .06f, .40f), Paint());
             }
