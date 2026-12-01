@@ -1286,3 +1286,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-01 — MAPGEN-UI2: Reorganized procedural setup into Terrain, Liquids, Forests, Rocks, Scenery and Habitat tabs, retaining existing controls, preview and review settings. No generation changes; source reviewed, owner Godot layout validation pending.
 - 2026-12-01 — Sorted forest floor, marsh and road overlays before tactical weather so mist and rain can composite over them.
+
+- 2026-12-01 — FOREST-CORE1: Added shape-following dense woodland cores, seeded boundary irregularity and largest/proportional/every-woodland allocation in the Forests tab. Legacy compact mode and obstacle budget retained; source reviewed, Godot validation pending.

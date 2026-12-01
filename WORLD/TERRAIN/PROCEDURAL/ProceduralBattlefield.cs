@@ -10,6 +10,7 @@ internal static class ProceduralBattlefield
 {
     internal enum Layout { OpenPlains, RiverDivide, MountainPass, Cliffs }
     internal enum ForestPattern { Groves, LargeForest }
+    internal enum DenseCoreDistribution { LargestFirst, Proportional, EveryWoodland }
     internal const int MinSize = 192;
     internal const int MaxSize = 1024;
     private const float Cell = WorldPaint.CellSize;
@@ -24,7 +25,8 @@ internal static class ProceduralBattlefield
         DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null,
         HabitatPreview HabitatView = HabitatPreview.None, float HabitatInfluence = 0f,
         HabitatAnalysisSettings HabitatAnalysis = null,
-        DecorativeScatter.Settings FallenWood = null);
+        DecorativeScatter.Settings FallenWood = null, float CoreShapeFollowing = 0f, float CoreIrregularity = 0f,
+        DenseCoreDistribution CoreDistribution = DenseCoreDistribution.LargestFirst);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -145,7 +147,7 @@ internal static class ProceduralBattlefield
 
         var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
             Mathf.Abs(Center(cell).Y) < size * (0.5f - settings.FlatBand * 0.5f));
-        var denseForest = SelectDenseForest(rankedForest, settings.DenseForest);
+        var denseForest = SelectDenseForest(rankedForest, settings);
         var forest = new HashSet<Vector2I>(rankedForest);
         foreach (var cell in rankedForest)
         {
@@ -646,15 +648,15 @@ internal static class ProceduralBattlefield
     // =========================================================
     // Convert coherent woodland pockets, not individual canopy noise peaks.
     // Four-neighbour components cannot cross gaps, water or rocks. Prefer the largest
-    // woodland and grow a compact region from its interior before starting another.
+    // woodland or allocate across patches; shape following ranks cells by interior depth.
     private static readonly Vector2I[] ForestNeighbours =
     {
         new(1, 0), new(-1, 0), new(0, 1), new(0, -1)
     };
 
-    private static HashSet<Vector2I> SelectDenseForest(List<Vector2I> ranked, float proportion)
+    private static HashSet<Vector2I> SelectDenseForest(List<Vector2I> ranked, Settings settings)
     {
-        int requested = Mathf.RoundToInt(ranked.Count * Mathf.Clamp(proportion, 0f, 1f));
+        int requested = Mathf.RoundToInt(ranked.Count * Mathf.Clamp(settings.DenseForest, 0f, 1f));
         if (requested == 0) return new HashSet<Vector2I>();
 
         var remaining = new HashSet<Vector2I>(ranked);
@@ -684,10 +686,23 @@ internal static class ProceduralBattlefield
             return row != 0 ? row : a[0].X.CompareTo(b[0].X);
         });
 
-        var ordered = new List<Vector2I>(requested);
-        foreach (var component in components)
+        float shape = Mathf.Clamp(settings.CoreShapeFollowing, 0f, 1f);
+        float irregularity = Mathf.Clamp(settings.CoreIrregularity, 0f, 1f);
+        var noise = irregularity > 0f ? new FastNoiseLite
         {
-            if (ordered.Count == requested) break;
+            Seed = unchecked(settings.Seed ^ 0x37F04E21), Frequency = .18f
+        } : null;
+        int[] quotas = AllocateDenseCoreQuotas(components, requested, settings.CoreDistribution);
+        var ordered = new List<Vector2I>(requested);
+        bool distributed = settings.CoreDistribution != DenseCoreDistribution.LargestFirst;
+        var selections = distributed ? new List<List<Vector2I>>() : null;
+        for (int patch = 0; patch < components.Count; patch++)
+        {
+            int quota = quotas[patch];
+            if (quota == 0) continue;
+            var component = components[patch];
+            var selected = distributed ? new List<Vector2I>(quota) : ordered;
+            int target = selected.Count + quota;
             var cells = new HashSet<Vector2I>(component);
 
             // Distance from the forest edge gives a stable interior seed, rather
@@ -720,25 +735,76 @@ internal static class ProceduralBattlefield
                 }
             }
 
-            // Expand only from already selected neighbours, prioritizing proximity
-            // to the seed. This yields one connected, filled pocket at low settings;
-            // the original forest boundary supplies its natural irregular outline.
-            var frontier = new PriorityQueue<Vector2I, (long Distance, int Row, int Column)>();
-            void Enqueue(Vector2I cell)
+            if (shape > 0f || irregularity > 0f)
             {
-                if (!cells.Remove(cell)) return;
-                long dx = cell.X - seed.X, dy = cell.Y - seed.Y;
-                frontier.Enqueue(cell, (dx * dx + dy * dy, cell.Y, cell.X));
+                // Blend normalized interior depth with compactness. At full shape
+                // following, long narrow strips retain their medial core rather than
+                // being filled from one end. Low-frequency noise perturbs boundaries.
+                float Distance(Vector2I cell)
+                {
+                    float dx = cell.X - seed.X, dy = cell.Y - seed.Y;
+                    return Mathf.Sqrt(dx * dx + dy * dy);
+                }
+                float radius = 1f;
+                foreach (var cell in component) radius = Mathf.Max(radius, Distance(cell));
+                var scores = new List<(Vector2I Cell, float Score, float Distance)>(component.Count);
+                foreach (var cell in component)
+                {
+                    float distance = Distance(cell);
+                    float interior = depth[cell] / (float)Math.Max(1, deepest);
+                    float compact = 1f - distance / radius;
+                    float variation = noise == null ? 0f : noise.GetNoise2D(cell.X, cell.Y) * irregularity * .35f;
+                    scores.Add((cell, Mathf.Lerp(compact, interior, shape) + variation, distance));
+                }
+                scores.Sort((a, b) =>
+                {
+                    int score = b.Score.CompareTo(a.Score);
+                    if (score != 0) return score;
+                    int distance = a.Distance.CompareTo(b.Distance);
+                    if (distance != 0) return distance;
+                    int row = a.Cell.Y.CompareTo(b.Cell.Y);
+                    return row != 0 ? row : a.Cell.X.CompareTo(b.Cell.X);
+                });
+                for (int i = 0; i < quota; i++) selected.Add(scores[i].Cell);
             }
-            Enqueue(seed);
-            while (ordered.Count < requested && frontier.TryDequeue(out var cell, out _))
+            else
             {
-                ordered.Add(cell);
-                foreach (var offset in ForestNeighbours) Enqueue(cell + offset);
+                // Exact legacy compact connected growth when both shape controls are zero.
+                var frontier = new PriorityQueue<Vector2I, (long Distance, int Row, int Column)>();
+                void Enqueue(Vector2I cell)
+                {
+                    if (!cells.Remove(cell)) return;
+                    long dx = cell.X - seed.X, dy = cell.Y - seed.Y;
+                    frontier.Enqueue(cell, (dx * dx + dy * dy, cell.Y, cell.X));
+                }
+                Enqueue(seed);
+                while (selected.Count < target && frontier.TryDequeue(out var cell, out _))
+                {
+                    selected.Add(cell);
+                    foreach (var offset in ForestNeighbours) Enqueue(cell + offset);
+                }
+            }
+            if (distributed) selections.Add(selected);
+        }
+
+        // Interleave distributed patches so a budget-limited prefix still retains
+        // roughly the requested balance instead of deleting the last patches first.
+        if (distributed)
+        {
+            var merge = new PriorityQueue<(int Patch, int Index), (double Fraction, int Patch)>();
+            for (int i = 0; i < selections.Count; i++)
+                if (selections[i].Count > 0) merge.Enqueue((i, 0), (0d, i));
+            while (merge.TryDequeue(out var next, out _))
+            {
+                var patch = selections[next.Patch];
+                ordered.Add(patch[next.Index]);
+                int index = next.Index + 1;
+                if (index < patch.Count)
+                    merge.Enqueue((next.Patch, index), (index / (double)patch.Count, next.Patch));
             }
         }
 
-        // Keep a valid prefix of the same connected growth order if the existing
+        // Keep a valid prefix of the same deterministic selection order if the existing
         // dense-forest obstacle rectangle budget prevents the requested coverage.
         HashSet<Vector2I> Prefix(int count) => new(ordered.GetRange(0, count));
         requested = ordered.Count;
@@ -762,4 +828,48 @@ internal static class ProceduralBattlefield
         }
         return dense;
     }
+
+    // =========================================================
+    // Allocate the requested area without exceeding any connected patch's capacity.
+    private static int[] AllocateDenseCoreQuotas(List<List<Vector2I>> components, int requested, DenseCoreDistribution mode)
+    {
+        var quotas = new int[components.Count];
+        if (mode == DenseCoreDistribution.LargestFirst)
+        {
+            for (int i = 0; i < quotas.Length && requested > 0; i++)
+            {
+                quotas[i] = Math.Min(requested, components[i].Count);
+                requested -= quotas[i];
+            }
+            return quotas;
+        }
+        if (mode == DenseCoreDistribution.EveryWoodland)
+        {
+            // Tiny fragments do not require a core. Seed larger patches first,
+            // using four cells each when affordable, otherwise one each.
+            int eligible = 0;
+            foreach (var component in components)
+                if (component.Count >= 9) eligible++;
+            int minimum = requested >= (long)eligible * 4 ? 4 : 1;
+            for (int i = 0; i < quotas.Length && requested > 0; i++)
+            {
+                if (components[i].Count < 9) continue;
+                quotas[i] = Math.Min(minimum, requested);
+                requested -= quotas[i];
+            }
+        }
+        long capacity = 0;
+        for (int i = 0; i < quotas.Length; i++) capacity += components[i].Count - quotas[i];
+        if (capacity == 0 || requested == 0) return quotas;
+        long cumulative = 0, assigned = 0;
+        for (int i = 0; i < quotas.Length; i++)
+        {
+            cumulative += components[i].Count - quotas[i];
+            long target = cumulative * requested / capacity;
+            quotas[i] += (int)(target - assigned);
+            assigned = target;
+        }
+        return quotas;
+    }
+
 }

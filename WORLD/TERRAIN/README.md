@@ -18,6 +18,8 @@ Command levels compile only the chunks around authored hills. The shared surface
 
 `PROCEDURAL/ProceduralBattlefield.cs` generates seeded elevation samples and `WorldPaintData` for the Level Editor. River Divide keeps the banks level for crossings placed manually with Draw bridge. Units find routes through the generated terrain during play. The editor checks the candidate against the existing world-paint compiler before applying it. Generated maps save the editable output and use the existing terrain rendering and navigation systems in play.
 
+**FOREST-CORE1:** The Forests tab adds core shape following, boundary irregularity and patch allocation controls. The dense share remains a fraction of the existing woodland mask, with deterministic edge-distance ranking, seeded noise and the existing dense obstacle budget. Compact legacy growth is preserved at zero shape/irregularity with Largest woodland first. Editor defaults are 85% shape, 25% irregularity and Proportional allocation; direct generator callers retain legacy optional defaults. Dense forest zero bypasses the selection pass. Saved maps retain normal regular/dense paint cells; no runtime or tree-spacing changes.
+
 ## Tiered elevation
 
 The Tiered Elevation tool writes absolute plateau heights with blended edges to the same samples as Organic Elevation. The default levels are 0, 3, 6, 9, 12, 15 and 18 world units. Edit `CommandTerrain.ElevationTierHeights` to customize the brush targets. Saved terrain and gameplay use the sampled surface.

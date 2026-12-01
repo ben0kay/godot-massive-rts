@@ -264,7 +264,26 @@ public partial class LevelEditor
         var forest = Percentage(forestOptions, "Forest coverage", " of map",
             "Target total woodland coverage, including any dense forest.");
         var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
-            "Convert existing woodland into solid connected dense pockets, starting with the largest forest.");
+            "Convert this share of existing woodland into dense forest without increasing total forest coverage.");
+        var coreShape = Percentage(forestOptions, "Core shape following", "",
+            "0% favours compact pockets; 100% follows the deepest parts of each forest, including long narrow interiors.", initial: 85);
+        var coreIrregularity = Percentage(forestOptions, "Core irregularity", "",
+            "Adds seeded variation to dense woodland boundaries. Zero keeps the ranking smooth.", initial: 25);
+        var coreDistribution = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Allocate dense forest to the largest woodland first, proportionally by area, or seed every sufficiently large woodland." };
+        coreDistribution.AddItem("Largest woodland first", (int)ProceduralBattlefield.DenseCoreDistribution.LargestFirst);
+        coreDistribution.AddItem("Proportional", (int)ProceduralBattlefield.DenseCoreDistribution.Proportional);
+        coreDistribution.AddItem("Every woodland", (int)ProceduralBattlefield.DenseCoreDistribution.EveryWoodland);
+        coreDistribution.Select(1);
+        Field(forestOptions, "Core distribution").AddChild(coreDistribution);
+        void RefreshCoreControls()
+        {
+            bool active = denseForest.Value > 0;
+            coreShape.Editable = coreIrregularity.Editable = active;
+            coreDistribution.Disabled = !active;
+        }
+        denseForest.ValueChanged += _ => RefreshCoreControls();
+        RefreshCoreControls();
         var deadTrees = Percentage(forestOptions, "Dead trees", " of trees", "Seeded proportion of bare trees.", initial: 0);
         var speciesRow = Field(forestOptions, "Forest species");
         var species = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -599,7 +618,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution }.Concat(scatterControls.Select(layer => layer.Asset)))
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, coreDistribution }.Concat(scatterControls.Select(layer => layer.Asset)))
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -663,10 +682,11 @@ public partial class LevelEditor
         habitatView.ItemSelected += _ => Invalidate();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
+        coreDistribution.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         PopulateSpecies();
         PopulateSpeciesPool();
@@ -713,7 +733,9 @@ public partial class LevelEditor
                     habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f,
                     new HabitatAnalysisSettings((float)woodlandWidth.Value, (float)waterWidth.Value,
                         (float)rockWidth.Value),
-                    ScatterSettings(fallenWood.Coverage, fallenWood.Clustering, fallenWood.Asset));
+                    ScatterSettings(fallenWood.Coverage, fallenWood.Clustering, fallenWood.Asset),
+                    (float)coreShape.Value / 100f, (float)coreIrregularity.Value / 100f,
+                    (ProceduralBattlefield.DenseCoreDistribution)coreDistribution.GetSelectedId());
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
