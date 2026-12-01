@@ -1147,6 +1147,131 @@ public static class FacetedSoldierMeshes
         return surface.Commit();
     }
 
+    // =========================================================
+    // Heavy vehicle LODs retain their role silhouettes and authored mount poses.
+    // The Dreadnaught's live weapons are separate; static wreck/preview meshes
+    // include those same weapons in their rest poses.
+    internal static Mesh CreateHeavyVehicleLod(UnitStats type, UnitDefinition unit, Material material,
+        bool minimal, bool includeIndependent)
+    {
+        if (unit == null || material is not ShaderMaterial armor ||
+            !armor.GetShaderParameter("use_two_tone_armor").AsBool()) return null;
+        bool ram = type.Id == RuntimeUnitCatalog.SiegeRamId;
+        bool twin = type.Id == RuntimeUnitCatalog.TwinRocketLauncherId;
+        bool dread = type.Id == RuntimeUnitCatalog.DreadnaughtId;
+        if (!ram && !twin && !dread) return null;
+        if ((twin && !type.Outline.IsDeepFork) || (dread && !type.Outline.IsDreadnaught)) return null;
+        if (ram && (unit.RocketMounts?.Count ?? 0) != 0) return null;
+        foreach (var mount in unit.RocketMounts ?? new())
+            if (mount == null || mount.ReplacePrimaryWeapon || mount.AttachToPrimaryTurret ||
+                (twin && (mount.IndependentAim || mount.TwinMinigunModel)) ||
+                (dread && !mount.IndependentAim)) return null;
+
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        var outline = type.Outline;
+        const float k = .70710678f;
+        float x = outline.RadiusX * (ram ? k : 1f);
+        float z = outline.RadiusZ * (ram ? k : 1f);
+        float h = type.Height;
+        Color Steel(float shade) => new(shade, 0f, 0f);
+        Color Paint(float shade) => new(0f, shade, 0f);
+        void Block(float px, float py, float pz, float w, float height, float d, Color mask,
+            bool piston = false, bool rear = false, float variant = 0f)
+        {
+            if (rear) { pz += d * .06f; d *= 1.12f; }
+            var center = new Vector3(px * x, py * h, pz * z);
+            // Keep fractional armor variants on the shared bevel helper.
+            if (minimal && variant == 0f)
+                AppendFlatInfantryLodPrism(surface, 4, w * x * k, d * z * k, height * h,
+                    Mathf.Pi * .25f, center, mask, piston, false);
+            else
+                AppendPrism(surface, 4, w * x * k, d * z * k, height * h,
+                    Mathf.Pi * .25f, center, mask, sideShade: SoldierSideShade,
+                    armorMask: true, swingPart: piston, armorVariant: variant);
+        }
+
+        if (ram)
+        {
+            // Rear-only extension matches the full hull. Preserve the two
+            // moving piston pieces and their fixed guides/contact face.
+            Block(0f, -.18f, .08f, 1.75f, .42f, 1.62f, Steel(.8f), rear: true);
+            Block(0f, .18f, .22f, 1.34f, .54f, 1.20f, Steel(.96f), rear: true);
+            Block(0f, .46f, .25f, .76f, .08f, .52f, Paint(.92f), rear: true);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Block(side * .76f, -.33f, .07f, .45f, .34f, 1.8f, Steel(.36f), rear: true);
+                if (!minimal)
+                {
+                    Block(side * .77f, -.04f, .15f, .42f, .22f, 1.58f, Paint(.9f), rear: true);
+                    Block(side * .30f, .04f, -.48f, .18f, .25f, .62f, Steel(.85f));
+                }
+            }
+            Block(0f, .04f, -.48f, .29f, .17f, .86f, Steel(1f), piston: true);
+            Block(0f, .04f, -.89f, .94f, .38f, .22f, Steel(.84f), piston: true);
+        }
+        else if (twin)
+        {
+            // One continuous concave fork with an open front notch, rather
+            // than a rectangular approximation that bridges the launchers.
+            Vector2[] silhouette =
+            {
+                new(.46f,-1f), new(.78f,-1f), new(.96f,-.62f), new(1f,.40f),
+                new(.70f,1f), new(-.70f,1f), new(-1f,.40f), new(-.96f,-.62f),
+                new(-.78f,-1f), new(-.46f,-1f), new(-.31f,.28f), new(.31f,.28f)
+            };
+            AppendPrism(surface, outline.Sides, x, z, h, outline.Rotation,
+                Vector3.Zero, Steel(.92f), customOutline: outline,
+                sideShade: SoldierSideShade, armorMask: true, visualOutline: silhouette);
+            Block(0f, .60f, .66f, 1.10f, .26f, .48f, Paint(.96f));
+            if (!minimal)
+                for (int side = -1; side <= 1; side += 2)
+                    Block(side * .70f, .59f, .37f, .34f, .15f, .57f, Paint(.98f));
+            foreach (var mount in unit.RocketMounts ?? new())
+                AppendEnhancedRocketBarrel(surface, MountedRocket.LocalPose(mount, UnitOutline.EffectiveSize(unit)),
+                    minimal ? UnitLodTier.Minimal : UnitLodTier.Reduced);
+        }
+        else
+        {
+            // Pointed prow, exposed track belts, tiered central citadel and
+            // four weapon stations. Keep mounts at their authored heights.
+            void HullLayer(float width, float length, float y, float height, Color mask)
+            {
+                var layer = outline with { RadiusX = x * width, RadiusZ = z * length };
+                AppendPrism(surface, layer.Sides, layer.RadiusX, layer.RadiusZ, h * height,
+                    layer.Rotation, new Vector3(0f, y * h, 0f), mask, customOutline: layer,
+                    sideShade: SoldierSideShade, armorMask: true);
+            }
+            HullLayer(.71f, 1f, -.25f, .45f, Steel(.83f));
+            HullLayer(.84f, .97f, .045f, .31f, Steel(.95f));
+            Block(0f, .13f, -.52f, .82f, .20f, .40f, Paint(.96f));
+            Block(0f, .29f, -.015f, 1.05f, .41f, .83f, Steel(.94f));
+            Block(0f, .465f, 0f, .84f, .07f, .47f, Steel(.97f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Block(side * .74f, -.24f, .25f, .50f, .52f, 1.42f, Steel(.92f), variant: .125f);
+                Block(side * .76f, .035f, .25f, .44f, .19f, 1.39f, Paint(.88f));
+                // The gun station tops support the separately aimed weapon bases.
+                Block(side * .68f, .18f, -.36f, .39f, .26f, .22f, Steel(.94f));
+                Block(side * .68f, .18f, .64f, .39f, .26f, .22f, Steel(.94f));
+                if (!minimal)
+                    Block(side * .49f, .29f, .015f, .11f, .22f, .43f, Paint(.86f));
+            }
+            if (!minimal)
+                Block(0f, .24f, .66f, .86f, .26f, .34f, Steel(.86f));
+            if (includeIndependent)
+            {
+                float scale = UnitOutline.EffectiveSize(unit);
+                foreach (var mount in unit.RocketMounts ?? new())
+                    if (mount.Projectile != null || mount.TwinMinigunModel)
+                        AppendDreadnaughtWeapon(surface, MountedRocket.LocalPose(mount, scale),
+                            mount.TwinMinigunModel, scale, minimal ? UnitLodTier.Minimal : UnitLodTier.Reduced);
+            }
+        }
+        return surface.Commit();
+    }
+
     // Faceted assault tank. Keep original track centers, rest muzzle and
     // recoil tags. All detail is baked into the existing masked surface.
     private static void AppendSleekTank(SurfaceTool surface, UnitOutline outline, float height, bool integratedTurret)
@@ -1720,7 +1845,7 @@ public static class FacetedSoldierMeshes
     // Fixed rocket mount geometry follows the authored pose (including yaw/scale).
     // The rectangular muzzle collar is open at local -Z; the real shot origin
     // stays exactly at MountedRocket.Muzzle, not at a new decorative offset.
-    private static void AppendEnhancedRocketBarrel(SurfaceTool surface, Transform3D pose)
+    private static void AppendEnhancedRocketBarrel(SurfaceTool surface, Transform3D pose, UnitLodTier tier = UnitLodTier.Full)
     {
         const float k = 0.70710678f;
         Vector3 scale = new(pose.Basis.X.Length(), pose.Basis.Y.Length(), pose.Basis.Z.Length());
@@ -1736,9 +1861,17 @@ public static class FacetedSoldierMeshes
                 0.16f, sideShade: SoldierSideShade, armorMask: true, orientation: orientation);
         }
 
+        if (tier == UnitLodTier.Minimal)
+        {
+            // Single tube to the exact local -1 muzzle with a dark face.
+            Box(new Vector3(0f, 0f, -.49f), new Vector3(.92f, 1f, .98f), Steel(.90f));
+            Box(new Vector3(0f, 0f, -.99f), new Vector3(.65f, .70f, .02f), Steel(.30f));
+            return;
+        }
         Box(new Vector3(0f, 0f, -0.44f), new Vector3(0.83f, 0.90f, 0.88f), Steel(0.90f));
         Box(new Vector3(0f, 0f, -0.19f), new Vector3(1.12f, 1.16f, 0.38f), Paint(0.96f));
-        Box(new Vector3(0f, 0.49f, -0.57f), new Vector3(0.31f, 0.09f, 0.31f), Trim(0.90f));
+        if (tier == UnitLodTier.Full)
+            Box(new Vector3(0f, 0.49f, -0.57f), new Vector3(0.31f, 0.09f, 0.31f), Trim(0.90f));
         // Four tapered rim faces and inner walls: one small open muzzle, no extra
         // nodes, and no geometry beyond the original local z = -1 endpoint.
         Vector3 Point(float x, float y, float z) => pose * new Vector3(x, y, z);
@@ -2019,16 +2152,18 @@ public static class FacetedSoldierMeshes
 
     // =========================================================
     // One weapon geometry contract for placement portraits, wrecks and independently aiming live mounts.
-    internal static Mesh CreateDreadnaughtWeapon(Vector3 dimensions, bool minigun, float hullScale, Color tint)
+    internal static Mesh CreateDreadnaughtWeapon(Vector3 dimensions, bool minigun, float hullScale, Color tint,
+        UnitLodTier tier = UnitLodTier.Full)
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(CreatePreviewArmor(tint, true, wreck: false));
-        AppendDreadnaughtWeapon(surface, new Transform3D(Basis.FromScale(dimensions), Vector3.Zero), minigun, hullScale);
+        AppendDreadnaughtWeapon(surface, new Transform3D(Basis.FromScale(dimensions), Vector3.Zero), minigun, hullScale, tier);
         return surface.Commit();
     }
 
-    private static void AppendDreadnaughtWeapon(SurfaceTool surface, Transform3D pose, bool minigun, float hullScale)
+    private static void AppendDreadnaughtWeapon(SurfaceTool surface, Transform3D pose, bool minigun, float hullScale,
+        UnitLodTier tier = UnitLodTier.Full)
     {
         const float diagonal = .70710678f;
         Vector3 dims = new(pose.Basis.X.Length(), pose.Basis.Y.Length(), pose.Basis.Z.Length());
@@ -2045,30 +2180,39 @@ public static class FacetedSoldierMeshes
             Vector3 scale = new(dims.X / .16f, dims.Y / .16f, dims.Z / 1.35f);
             void GunBlock(Vector3 offset, Vector3 size, Color mask, float variant = 0f)
                 => Block(offset * scale, size * scale, mask, variant);
-            GunBlock(new Vector3(0f, -.25f, 0f), new Vector3(1.16f, .15f, 1.10f), Steel(.83f), .125f);
+            if (tier == UnitLodTier.Full)
+                GunBlock(new Vector3(0f, -.25f, 0f), new Vector3(1.16f, .15f, 1.10f), Steel(.83f), .125f);
             GunBlock(Vector3.Zero, new Vector3(1.10f, .58f, 1.02f), Steel(.94f));
-            GunBlock(new Vector3(0f, .31f, .08f), new Vector3(.77f, .10f, .67f), Paint(.98f));
-            GunBlock(new Vector3(0f, .015f, -.47f), new Vector3(.76f, .32f, .24f), Steel(.97f), .25f);
+            if (tier != UnitLodTier.Minimal)
+                GunBlock(new Vector3(0f, .31f, .08f), new Vector3(.77f, .10f, .67f), Paint(.98f));
+            if (tier == UnitLodTier.Full)
+                GunBlock(new Vector3(0f, .015f, -.47f), new Vector3(.76f, .32f, .24f), Steel(.97f), .25f);
             for (int side = -1; side <= 1; side += 2)
             {
                 GunBlock(new Vector3(side * .19f, 0f, -.675f),
                     new Vector3(.16f, .16f, 1.35f), Steel(.96f), .25f);
-                GunBlock(new Vector3(side * .19f, 0f, -1.26f),
-                    new Vector3(.23f, .23f, .18f), Steel(.9f));
+                if (tier == UnitLodTier.Full)
+                    GunBlock(new Vector3(side * .19f, 0f, -1.26f),
+                        new Vector3(.23f, .23f, .18f), Steel(.9f));
             }
             return;
         }
 
         void Housing(Vector3 offset, Vector3 size, Color mask, float variant = 0f)
             => Block(offset * hullScale, size * hullScale, mask, variant);
-        Housing(new Vector3(0f, -.55f, 0f), new Vector3(2.25f, .68f, 2.10f), Steel(.77f), .125f);
+        if (tier == UnitLodTier.Full)
+            Housing(new Vector3(0f, -.55f, 0f), new Vector3(2.25f, .68f, 2.10f), Steel(.77f), .125f);
         Housing(Vector3.Zero, new Vector3(2.28f, 1.02f, 2.08f), Steel(.97f));
-        Housing(new Vector3(0f, .54f, .13f), new Vector3(1.56f, .13f, 1.32f), Paint(.97f));
-        Housing(new Vector3(0f, .02f, -.88f), new Vector3(1.32f, .68f, .50f), Steel(.94f), .25f);
+        if (tier != UnitLodTier.Minimal)
+            Housing(new Vector3(0f, .54f, .13f), new Vector3(1.56f, .13f, 1.32f), Paint(.97f));
+        if (tier == UnitLodTier.Full)
+            Housing(new Vector3(0f, .02f, -.88f), new Vector3(1.32f, .68f, .50f), Steel(.94f), .25f);
         float length = dims.Z;
         Block(new Vector3(0f, 0f, -length * .5f), new Vector3(dims.X * .68f, dims.Y * .68f, length), Steel(.97f), .25f);
-        Block(new Vector3(0f, 0f, -length * .21f), new Vector3(dims.X * 1.30f, dims.Y * 1.30f, length * .42f), Steel(.91f));
-        Block(new Vector3(0f, 0f, -length * .69f), new Vector3(dims.X * .92f, dims.Y * .92f, length * .10f), Steel(.94f));
+        if (tier != UnitLodTier.Minimal)
+            Block(new Vector3(0f, 0f, -length * .21f), new Vector3(dims.X * 1.30f, dims.Y * 1.30f, length * .42f), Steel(.91f));
+        if (tier == UnitLodTier.Full)
+            Block(new Vector3(0f, 0f, -length * .69f), new Vector3(dims.X * .92f, dims.Y * .92f, length * .10f), Steel(.94f));
         Block(new Vector3(0f, 0f, -length * .965f), new Vector3(dims.X * 1.30f, dims.Y * 1.30f, length * .07f), Steel(.93f));
     }
 

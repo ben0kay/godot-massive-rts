@@ -1269,3 +1269,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-01 — UNIT-LOD-VEHICLES1: Registered Light Tank, Tank Destroyer and Light Artillery reduced/minimal meshes with definition-aware mount alignment in live, editor-preview and wreck batches. Canonical visuals, lighting, combat and effects unchanged; unsupported custom mounts retain full detail. Source review only; owner validation pending.
 - 2026-12-01 — Removed five higher-numbered Campaign Clash maps and four higher-numbered Clash skirmishes. Kept Level001 and its existing identity in each populated catalog.
+
+- 2026-12-01 — UNIT-LOD-VEHICLES2: Registered reduced/minimal Dreadnaught, Siege Ram and Twin Rocket Launcher meshes, including cached separate Dreadnaught weapon tiers and complete static preview/wreck geometry. Preserved piston tags, open fork, mount poses, gameplay and canonical models. Source review only; owner visual/build/FPS checks pending.

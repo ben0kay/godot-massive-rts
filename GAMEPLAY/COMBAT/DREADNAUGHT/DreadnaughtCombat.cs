@@ -16,7 +16,10 @@ internal partial class DreadnaughtCombat : Node3D
     private readonly List<Hull> hulls = new();
     private Mesh housing, basePlate, topCap, barrel, rocketHousing, rocketPedestal, rocketBarrel;
     private readonly bool fortressVisuals;
-    private readonly Dictionary<(byte Faction, bool Minigun, Vector3 Dimensions, float HullScale), Mesh> fortressWeapons = new();
+    private readonly Dictionary<(byte Faction, bool Minigun, Vector3 Dimensions, float HullScale), Mesh[]> fortressWeapons = new();
+    private UnitVisualConfig lodConfig;
+    private UnitLodThresholds lodThresholds;
+    private UnitLodTier weaponTier;
     private float time;
 
     private sealed class Hull
@@ -38,6 +41,7 @@ internal partial class DreadnaughtCombat : Node3D
         public int Target;
         public float RefreshAt, Cooldown, Yaw, VisualScale;
         public MeshInstance3D Model;
+        public Mesh[] LodMeshes;
         public Vector3 ModelScale;
         public MountedRocket? Rocket;
     }
@@ -57,7 +61,11 @@ internal partial class DreadnaughtCombat : Node3D
     private DreadnaughtCombat(UnitState units, List<int> ids)
     {
         this.units = units;
-        fortressVisuals = UnitVisualConfig.Load().UseEnhancedDreadnaughtMesh;
+        lodConfig = UnitVisualConfig.Load();
+        fortressVisuals = lodConfig.UseEnhancedDreadnaughtMesh;
+        lodThresholds = UnitLodThresholds.Ordered(lodConfig.MeshFullExitPixels, lodConfig.MeshFullEnterPixels,
+            lodConfig.MeshMinimalEnterPixels, lodConfig.MeshMinimalExitPixels);
+        SetProcess(false);
 
         var housingMaterial = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color("#344353") };
@@ -110,15 +118,18 @@ internal partial class DreadnaughtCombat : Node3D
                 Vector3 dims = new(pose.X.Length(), pose.Y.Length(), pose.Z.Length());
                 float hullScale = UnitOutline.EffectiveSize(units.Catalog.Definition(type));
                 var key = (units.Faction[id], fortressMount.TwinMinigunModel, dims, hullScale);
-                if (!fortressWeapons.TryGetValue(key, out Mesh weapon))
+                if (!fortressWeapons.TryGetValue(key, out Mesh[] weapons))
                 {
-                    weapon = FacetedSoldierMeshes.CreateDreadnaughtWeapon(dims, fortressMount.TwinMinigunModel,
-                        hullScale, ArmyRenderer.FactionColor(units.Faction[id]));
-                    fortressWeapons.Add(key, weapon);
+                    weapons = new Mesh[3];
+                    for (int tier = 0; tier < weapons.Length; tier++)
+                        weapons[tier] = FacetedSoldierMeshes.CreateDreadnaughtWeapon(dims, fortressMount.TwinMinigunModel,
+                            hullScale, ArmyRenderer.FactionColor(units.Faction[id]), (UnitLodTier)tier);
+                    fortressWeapons.Add(key, weapons);
                 }
-                var fortressModel = new MeshInstance3D { Mesh = weapon };
+                SetProcess(true);
+                var fortressModel = new MeshInstance3D { Mesh = weapons[(int)weaponTier] };
                 AddChild(fortressModel);
-                hull.Guns[slot] = new Gun { Model = fortressModel, ModelScale = Vector3.One,
+                hull.Guns[slot] = new Gun { Model = fortressModel, ModelScale = Vector3.One, LodMeshes = weapons,
                     VisualScale = visualScale, Rocket = mount, Yaw = InitialYaw(id, fortressMount),
                     Target = -1, RefreshAt = time + ((index + slot) % GunsPerHull) * TargetRefresh / GunsPerHull };
                 continue;
@@ -150,6 +161,25 @@ internal partial class DreadnaughtCombat : Node3D
                 Yaw = mount.HasValue ? InitialYaw(id, mount.Value) : 0f,
                 Target = -1, RefreshAt = time + ((index + slot) % GunsPerHull) * TargetRefresh / GunsPerHull };
         }
+    }
+
+    // Camera-only quality: use the same hull reference size and hysteresis as
+    // ArmyRenderer. Existing weapon nodes/poses are not rebuilt or reallocated.
+    public override void _Process(double delta)
+    {
+        if (lodConfig == null || fortressWeapons.Count == 0) return;
+        float pixels = UnitLodPolicy.PixelsPerUnit(GetViewport()) *
+            UnitLodPolicy.ReferenceSize(units.Catalog[RuntimeUnitCatalog.Dreadnaught]);
+        var next = lodThresholds.Select(weaponTier, UnitLodPolicy.MeshOverride,
+            lodConfig.EnableAdaptiveUnitMeshLOD, pixels);
+        if (next == weaponTier) return;
+        weaponTier = next;
+        foreach (var hull in hulls)
+            for (int slot = 0; slot < hull.Guns.Length; slot++)
+            {
+                ref var gun = ref hull.Guns[slot];
+                if (gun.LodMeshes != null) gun.Model.Mesh = gun.LodMeshes[(int)next];
+            }
     }
 
     public void SyncVisuals()

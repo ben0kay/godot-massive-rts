@@ -8,12 +8,14 @@ namespace MassiveRts;
 
 internal static class UnitLodMeshes
 {
-    private sealed record Registration(Func<UnitStats, UnitDefinition, Material, bool, Mesh> Build, float ReferenceSize = 0f)
+    private sealed record Registration(Func<UnitStats, UnitDefinition, Material, bool, bool, Mesh> Build, float ReferenceSize = 0f)
     {
         // Existing builders need only compiled geometry; definition-aware
         // vehicle builders also receive the original authored weapon mounts.
         internal Registration(Func<UnitStats, Material, bool, Mesh> build)
-            : this((stats, _, material, minimal) => build(stats, material, minimal)) { }
+            : this((stats, _, material, minimal, _) => build(stats, material, minimal)) { }
+        internal Registration(Func<UnitStats, UnitDefinition, Material, bool, Mesh> build)
+            : this((stats, definition, material, minimal, _) => build(stats, definition, material, minimal)) { }
     }
     private static readonly Dictionary<string, Registration> Registered = new(StringComparer.Ordinal)
     {
@@ -31,7 +33,10 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.InterceptorId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.LightTankId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
         [RuntimeUnitCatalog.TankDestroyerId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
-        [RuntimeUnitCatalog.ChevronId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod)
+        [RuntimeUnitCatalog.ChevronId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
+        [RuntimeUnitCatalog.DreadnaughtId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod),
+        [RuntimeUnitCatalog.SiegeRamId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod),
+        [RuntimeUnitCatalog.TwinRocketLauncherId] = new(FacetedSoldierMeshes.CreateHeavyVehicleLod)
     };
 
     internal sealed record Assets(Mesh Reduced, Mesh Minimal, float ReferenceSize)
@@ -61,7 +66,7 @@ internal static class UnitLodMeshes
         internal WreckBatch(in UnitStats stats, UnitDefinition definition, Mesh canonical)
         {
             full = canonical;
-            assets = For(stats, definition, canonical);
+            assets = For(stats, definition, canonical, includeIndependent: true);
         }
 
         internal void Update(MultiMesh batch, UnitLodThresholds thresholds, bool enabled, float pixelsPerUnit)
@@ -78,7 +83,7 @@ internal static class UnitLodMeshes
 
     private static readonly ConditionalWeakTable<Mesh, Assets> Cache = new();
 
-    internal static Assets For(in UnitStats stats, UnitDefinition definition, Mesh canonical)
+    internal static Assets For(in UnitStats stats, UnitDefinition definition, Mesh canonical, bool includeIndependent = false)
     {
         if (canonical == null || canonical.GetSurfaceCount() != 1 || !Registered.TryGetValue(stats.Id, out var registration))
             return null;
@@ -86,8 +91,8 @@ internal static class UnitLodMeshes
         return Cache.GetValue(canonical, full =>
         {
             Material material = full.SurfaceGetMaterial(0);
-            Mesh reduced = registration.Build(type, definition, material, false);
-            Mesh minimal = registration.Build(type, definition, material, true);
+            Mesh reduced = registration.Build(type, definition, material, false, includeIndependent);
+            Mesh minimal = registration.Build(type, definition, material, true, includeIndependent);
             return new Assets(Valid(reduced), Valid(minimal),
                 registration.ReferenceSize > 0f ? registration.ReferenceSize : UnitLodPolicy.ReferenceSize(type));
         });
