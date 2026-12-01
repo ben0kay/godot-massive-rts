@@ -320,12 +320,7 @@ public partial class LevelEditor : Node
         try { next = adapter.Open(existing, out nextMetadata); }
         catch (Exception error) { startStatus.Text = error.Message; return; }
         if (existing == null) next.BaseTerrain = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
-        if (generated != null)
-        {
-            nextMetadata.MapSize = generated.Size;
-            next.BaseTerrain = generated.BaseTerrain;
-            next.SnowCoverage = generated.SnowCoverage;
-        }
+        if (generated != null) ConfigureGeneratedMap(next, nextMetadata, generated);
         EndPaint();
         CancelBridge();
         CancelWallStroke();

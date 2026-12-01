@@ -760,11 +760,89 @@ public partial class LevelEditor
         {
             if (candidate == null) return;
             var result = candidate;
+            CommandSandbox review;
+            try { review = adapter.Open(null, out _); }
+            catch (Exception error) { message.Text = error.Message; return; }
+
+            ConfigureGeneratedMap(review, review.LevelSettings, result);
+            var terrain = review.GetNode<CommandTerrain>("Terrain");
+            terrain.Elevation = result.Elevation;
+            foreach (var cliff in CreateGeneratedCliffs(result))
+                terrain.AddChild(cliff, true);
+            var reviewPaint = new WorldPaint { Name = "WorldPaint", Data = result.Paint };
+            review.AddChild(reviewPaint);
+
             dialog.Hide();
-            dialog.QueueFree();
-            void OpenGenerated() => OpenMap(adapter, null, result);
-            if (dirty) Confirm("Discard unsaved changes?", "Opening the generated map replaces this editing session.", OpenGenerated);
-            else OpenGenerated();
+            var home = start.GetParent<Control>();
+            home.Hide();
+            var previousCameraMode = camera?.ProcessMode;
+            if (camera != null) camera.ProcessMode = ProcessModeEnum.Disabled;
+            AddChild(review);
+            editorNight ??= BattlefieldLighting.LoadNightConfig();
+            BattlefieldLighting.Apply(null, editorNight, 0f);
+            review.UpdateGroundBounds();
+            review.ReadAuthoredWalls(updateVisuals: true);
+            reviewPaint.Compile();
+
+            var reviewCamera = new IsometricCamera
+            {
+                MapOverviewEnabled = true,
+                ArrowsAlwaysPan = true,
+                MaximumZoomSize = result.Size * 1.6f
+            };
+            review.AddChild(reviewCamera);
+            reviewCamera.SetOpeningView(Vector3.Zero, result.Size * 0.95f, 45);
+            reviewCamera.MakeCurrent();
+
+            var bar = Panel(interfaceRoot, Control.LayoutPreset.TopWide, 12, 12, -12, 66);
+            var actions = new HBoxContainer();
+            bar.AddChild(actions);
+            var title = Heading(actions, "Review generated map", 22);
+            title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            actions.AddChild(UIButtonFactory.CreateSciFi("Back", Back, SciFiButtonStyle.Secondary));
+            actions.AddChild(UIButtonFactory.CreateSciFi("Finalize", Finalize, SciFiButtonStyle.Primary));
+
+            void CloseReview()
+            {
+                bar.Hide();
+                bar.QueueFree();
+                RemoveChild(review);
+                review.QueueFree();
+                if (camera != null && previousCameraMode.HasValue)
+                {
+                    camera.ProcessMode = previousCameraMode.Value;
+                    camera.MakeCurrent();
+                    PreviewEditorDarkness(metadata.DarknessPercent);
+                }
+                else BattlefieldLighting.Reset();
+                home.Show();
+            }
+
+            void Back()
+            {
+                CloseReview();
+                dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
+            }
+
+            void Finalize()
+            {
+                if (dirty)
+                    Confirm("Discard unsaved changes?", "Finalizing replaces the previous editing session.", OpenGenerated);
+                else OpenGenerated();
+            }
+
+            void OpenGenerated()
+            {
+                CloseReview();
+                OpenMap(adapter, null, result);
+                if (!home.Visible)
+                    dialog.QueueFree();
+                else
+                {
+                    message.Text = startStatus.Text;
+                    dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
+                }
+            }
         }
     }
 
@@ -877,17 +955,28 @@ public partial class LevelEditor
         finally { root.Free(); }
     }
 
-    private void ApplyGeneratedTerrain(ProceduralBattlefield.Candidate candidate)
+    private static void ConfigureGeneratedMap(CommandSandbox target, LevelDefinition settings,
+        ProceduralBattlefield.Candidate candidate)
     {
-        var terrain = map.GetNode<CommandTerrain>("Terrain");
-        var before = (terrain.Elevation, paint.Data);
-        var after = (candidate.Elevation, candidate.Paint);
-        var cliffs = candidate.Cliffs.Select(cliff => new TerrainCliff
+        settings.MapSize = candidate.Size;
+        target.BaseTerrain = candidate.BaseTerrain;
+        target.SnowCoverage = candidate.SnowCoverage;
+    }
+
+    private static TerrainCliff[] CreateGeneratedCliffs(ProceduralBattlefield.Candidate candidate) =>
+        candidate.Cliffs.Select(cliff => new TerrainCliff
         {
             Name = "Cliff",
             Points = cliff.Points,
             Rise = cliff.Rise
         }).ToArray();
+
+    private void ApplyGeneratedTerrain(ProceduralBattlefield.Candidate candidate)
+    {
+        var terrain = map.GetNode<CommandTerrain>("Terrain");
+        var before = (terrain.Elevation, paint.Data);
+        var after = (candidate.Elevation, candidate.Paint);
+        var cliffs = CreateGeneratedCliffs(candidate);
         detached.AddRange(cliffs);
         void Apply((Godot.Collections.Dictionary<Vector2I, float> Heights, WorldPaintData Paint) data, bool generated)
         {
