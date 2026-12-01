@@ -273,12 +273,12 @@ public partial class BenchmarkArena
 
     private void StartCampaignBattle()
     {
+        if (BattleLoading) return;
         string error = CampaignStartError();
         if (error != null) { campaignHud.Report(error); return; }
         campaignInitialBlue = painter.Layout.Placements.Count;
         var settings = new DeploymentPainter.BattleSettings(12345, new GuardOrder[Factions.Count], 0);
         StartPaintedBattle(painter.Layout, settings, painter.ObstacleMesh);
-        if (spawning) campaignHud.ShowPreparing();
     }
 
     private void UpdateCampaignOutcome(int steps)

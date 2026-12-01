@@ -1307,3 +1307,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 
 - 2026-12-01 — UNIT-CATALOG3: routed placement and thumbnails through shared unit identity, migrated roster lookups and retained existing deployment eligibility and saved placement formats. C# build passed.
+
+- 2026-12-01 — BATTLE-LOAD0: Shared modal Fight loading overlay, real unit/target/legacy graph counts, frame-driven startup and cleanup; bounded routing remains lazy. Source reviewed, Godot build/visual validation pending. Expensive individual preparation operations still synchronous.

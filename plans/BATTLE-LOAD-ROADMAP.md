@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Planned. Documentation only; implement individual milestones when authorized.  
+**Status:** BATTLE-LOAD0 source implemented, awaiting owner validation. Later milestones require separate authorization.  
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
 ## Objective
@@ -13,7 +13,7 @@ Owner reports approximately 60 seconds between pressing Fight and battle start o
 
 | Order | Milestone | Scope |
 | --- | --- | --- |
-| 0 | BATTLE-LOAD0 | Small shared loading screen, real stage progress and responsive yielding |
+| 0 | BATTLE-LOAD0 | Source implemented / awaiting owner validation: shared loading screen and staged progress |
 | 1 | BATTLE-LOAD1 | Startup timing, reuse NAV-TERRAIN1A diagnostics |
 | 2 | BATTLE-LOAD2 | Incremental, demand-aware graph preparation |
 | 3 | NAV-CACHE1 | Reuse immutable map navigation data, revision-aware invalidation |
@@ -41,7 +41,7 @@ Current graph constructor generates clearance-checked corners and bridge approac
 
 # BATTLE-LOAD0 — Loading screen and real stage progress
 
-**First implementation. Small UI/lifecycle pass; no navigation redesign.**
+**Source implemented / awaiting owner validation.** The shared painted-battle owner shows a modal overlay, yields before synchronous setup, reports spawn/target counts and prepares the legacy graphs one per frame. Bounded navigation stays lazy. Individual legacy graph/field/renderer builds can still block; LOAD1 measures and LOAD2 slices expensive work. No algorithm or balance changes.
 
 ## Desired player experience
 

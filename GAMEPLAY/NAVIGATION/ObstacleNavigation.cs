@@ -88,6 +88,16 @@ public sealed partial class ObstacleNavigation
         approachMemos = new ApproachMemo[soldiers];
     }
 
+    // LOAD0 preserves legacy eager graph coverage while allowing the startup
+    // owner to present progress between graphs. Bounded mode remains lazy.
+    internal int StartupGraphCount => boundedTerrain ? 0 : graphs.Length;
+
+    internal void PrepareStartupGraph(int type)
+    {
+        if (boundedTerrain || (uint)type >= (uint)graphs.Length) return;
+        graphs[type] ??= new Graph(fields[type], catalog[type].Footprint, false);
+    }
+
     public void ResetCounters()
     {
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
