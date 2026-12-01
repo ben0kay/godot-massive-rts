@@ -210,6 +210,64 @@ public sealed class TerrainHeightField
         return new Vector2(far - south, far - east);
     }
 
+    // =========================================================
+    // Inclination of the same triangle used for grounding (plateau tops are flat).
+    internal float SlopeDegreesAt(Vector3 position) =>
+        Mathf.RadToDeg(Mathf.Atan(HeightGradient(position).Length() / Spacing));
+
+    [Flags]
+    internal enum SteepTriangles : byte { None = 0, Near = 1, Far = 2 }
+
+    // =========================================================
+    // On-demand analysis of the compiled natural heightfield, not the noise inputs.
+    // Keys are global 2.1-unit terrain cells, NOT the 2-unit world-paint grid.
+    // Near = (NW, NE, SW); Far = (SE, SW, NE), matching BaseHeight's diagonal.
+    // Only positive-area intersections with the requested playable bounds are retained.
+    // Authored plateau overrides, bridge decks and other explicit rules are resolved
+    // by later obstacle integration; this is not a movement blocker mask.
+    internal Dictionary<Vector2I, SteepTriangles> BuildNaturalSlopeMask(Rect2 bounds, float maximumSlopeDegrees)
+    {
+        if (!float.IsFinite(maximumSlopeDegrees) || maximumSlopeDegrees < 0f || maximumSlopeDegrees > 90f)
+            throw new ArgumentOutOfRangeException(nameof(maximumSlopeDegrees));
+
+        var result = new Dictionary<Vector2I, SteepTriangles>();
+        if (!hasNonzeroSamples || maximumSlopeDegrees == 90f || bounds.Size.X <= 0f || bounds.Size.Y <= 0f)
+            return result;
+
+        float riseLimit = Spacing * Mathf.Tan(Mathf.DegToRad(maximumSlopeDegrees));
+        float limitSquared = riseLimit * riseLimit;
+        foreach (var entry in chunks)
+        {
+            Vector2I chunk = entry.Key;
+            float[] heights = entry.Value;
+            if (!new Rect2(Vertex(chunk, 0, 0), new Vector2(ChunkSize, ChunkSize)).Intersects(bounds))
+                continue;
+            for (int row = 0; row < ChunkCells; row++)
+            for (int col = 0; col < ChunkCells; col++)
+            {
+                Vector2 origin = Vertex(chunk, col, row);
+                Vector2 low = bounds.Position - origin, high = bounds.End - origin;
+                float minX = Mathf.Max(0f, low.X), minZ = Mathf.Max(0f, low.Y);
+                float maxX = Mathf.Min(Spacing, high.X), maxZ = Mathf.Min(Spacing, high.Y);
+                if (minX >= maxX || minZ >= maxZ) continue;
+
+                int a = row * Stride + col;
+                float near = heights[a], east = heights[a + 1];
+                float south = heights[a + Stride], far = heights[a + Stride + 1];
+                SteepTriangles flags = SteepTriangles.None;
+                if (minX + minZ < Spacing &&
+                    new Vector2(east - near, south - near).LengthSquared() > limitSquared)
+                    flags |= SteepTriangles.Near;
+                if (maxX + maxZ > Spacing &&
+                    new Vector2(far - south, far - east).LengthSquared() > limitSquared)
+                    flags |= SteepTriangles.Far;
+                if (flags != SteepTriangles.None)
+                    result.Add(new Vector2I(chunk.X * ChunkCells + col, chunk.Y * ChunkCells + row), flags);
+            }
+        }
+        return result;
+    }
+
     public float At(float x, float z)
     {
         if (plateaus.Length != 0 && TryPlateau(new Vector2(x, z), out float plateauHeight)) return plateauHeight;

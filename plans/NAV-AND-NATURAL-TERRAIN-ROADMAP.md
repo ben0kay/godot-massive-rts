@@ -2,24 +2,28 @@
 
 **Repository:** ben0kay/godot-massive-rts, main
 **Engine:** Godot 4 .NET / C#
-**Status:** NAV-TERRAIN1A–C source implemented, awaiting owner validation. All later milestones remain planned. This document defines execution order, not authorization to start all milestones at once.
+**Status:** NAV-TERRAIN1A–C and TERRAIN-SLOPE1A.1 source implemented, awaiting owner validation. All later terrain passes remain planned. This document defines execution order, not authorization to start all milestones at once.
 
 ## 1. Required sequence
 
-**Startup performance prerequisite:** Follow [BATTLE-LOAD-ROADMAP.md](BATTLE-LOAD-ROADMAP.md) first for the new Fight loading overlay (BATTLE-LOAD0), startup measurement (BATTLE-LOAD1), incremental graph preparation (BATTLE-LOAD2) and NAV-CACHE1 before NAV-TERRAIN1B, as authorized. NAV-TERRAIN1A is already source implemented; do not repeat it. NAV-REGIONS1 is the conditional NAV-TERRAIN1D follow-up; WORLD-ACTIVITY1 is separately conditional and does not gate natural terrain.
+**Separate performance roadmap:** [BATTLE-LOAD-ROADMAP.md](BATTLE-LOAD-ROADMAP.md) is independent, not a prerequisite for terrain milestones. NAV-TERRAIN1A–C are source implemented; do not repeat them. NAV-REGIONS1 is the conditional NAV-TERRAIN1D follow-up; WORLD-ACTIVITY1 is separately conditional. Owner validation of bounded routing remains a gate before introducing slope movement blockers.
 
 | Order | Milestone | Scope | Dependency | Status |
 | --- | --- | --- | --- | --- |
 | 1 | NAV-TERRAIN1A | Audit and separate budgets; diagnostics | None | Source Implemented / Awaiting Owner Validation |
 | 2 | NAV-TERRAIN1B | Bounded shared routing with accurate collision and refinement | 1A | Source Implemented / Awaiting Owner Validation |
 | 3 | NAV-TERRAIN1C | Relax river/lake authoring restrictions safely | 1B + owner review | Source Implemented / Awaiting Owner Validation |
-| 4 | TERRAIN-SLOPE1 | Automatic natural cliffs and movement blockers | 1C + navigation acceptance | Planned |
+| 4a | TERRAIN-SLOPE1A.1 | On-demand natural slope math and triangle mask | 1C source | Source Implemented / Awaiting Owner Validation |
+| 4b | TERRAIN-SLOPE1A.2 | Generator toggle and threshold; invoke analysis after height generation | A.1 | Planned |
+| 4c | TERRAIN-SLOPE1A.3 | Traversability preview and proposed blocked-area diagnostics | A.2 | Planned |
+| 4d | TERRAIN-SLOPE1B | Actual movement blockers and navigation integration | A.3 + navigation acceptance | Planned |
+| 4e | TERRAIN-SLOPE1C | Persistence, editor invalidation and placement validation | 1B | Planned |
 | 5 | TERRAIN-RUGGED1 | Separate terrain ruggedness from elevation | SLOPE1 | Planned |
 | 6 | TERRAIN-SLOPE2 | Slope-based terrain finishes and scenery suitability | RUGGED1 | Planned |
 | Optional | NAV-TERRAIN1D | Hierarchical shared navigation | Only if evidence shows 1A–C cannot adequately handle terrain complexity | Conditional |
 | Optional | TERRAIN-SLOPE3 | Unit-specific climbing capabilities | Accepted SLOPE1, RUGGED1, SLOPE2 | Conditional |
 
-After the startup prerequisite, continue with [NAV-TERRAIN1.md](NAV-TERRAIN1.md), which contains the full navigation implementation plan, trade-offs, source baseline and acceptance checks for 1A–D. Do not replace that plan with this summary. If 1D is proven necessary to support complex slope blockers safely, obtain approval and complete it before SLOPE1; otherwise defer it. Unit-specific climbing is not a prerequisite.
+For navigation details, see [NAV-TERRAIN1.md](NAV-TERRAIN1.md), which contains the full navigation implementation plan, trade-offs, source baseline and acceptance checks for 1A–D. Do not replace that plan with this summary. If 1D is proven necessary to support complex slope blockers safely, obtain approval and complete it before SLOPE1; otherwise defer it. Unit-specific climbing is not a prerequisite.
 
 ## 2. Design and preparation
 
@@ -39,7 +43,15 @@ Current baseline: Elevation 0–24 is relief amplitude, not maximum height. Belo
 
 ## 3. TERRAIN-SLOPE1 — Automatic natural cliffs
 
-**Precondition:** NAV-TERRAIN1A–C source implemented and representative navigation accepted by owner. Verify the bounded route candidate system can accept slope blockers as an explicit source, with exact contact and safe refinement. Do not add arbitrary cliff rectangles to an unbounded legacy corner graph. If unavailable or inadequate, document blocker and request approval for necessary navigation follow-up.
+**Precondition:** NAV-TERRAIN1A–C source implemented for analysis-only SLOPE1A; representative navigation accepted by owner before SLOPE1B movement integration. Verify the bounded route candidate system can accept slope blockers as an explicit source, with exact contact and safe refinement. Do not add arbitrary cliff rectangles to an unbounded legacy corner graph. If unavailable or inadequate, document blocker and request approval for necessary navigation follow-up.
+
+### Focused implementation passes
+
+- **A.1 (source implemented):** On-demand natural slope analysis from compiled heightfield triangles, with clipped native-cell Near/Far bits and point slope query. No caller or live processing yet. Not world-paint occupancy. Shared bounded navigation setting now on by owner request, independently of slope analysis.
+- **A.2:** Generator enable/angle controls and invoke the shared analyzer after final height shaping only when enabled. Do not create movement blockers or alter saves yet.
+- **A.3:** Proposed traversability preview and counts/area diagnostics. Clearly label these as potential restrictions until B. All three A passes preserve slope gameplay.
+- **B:** Convert candidate slopes to authoritative movement-only occupancy, resolve explicit authored plateau/trench/bridge rules and integrate exact movement and bounded routing. Validate safe fallback and limits; no incomplete gameplay activation.
+- **C:** Finalize map-local persistence, editing/invalidation and placement checks. Any settings needed for safe B activation must be wired or gated in B; never leave a saved map with silently missing blockers. Each pass must be independently usable.
 
 ### Controls and persistence
 
@@ -112,4 +124,4 @@ Follow CodePreferences.md: source/diff review, one practical build if available,
 
 Suggested owner scenarios: 256/512/1024 maps; flat terrain, high elevation, rugged hills, accessible/isolated summits, complex rivers and lakes, narrow/wide bridges, dense forest at cliffs, mixed infantry/armor and large formations. Compare identical seeds, settings and roster; record actual graph build, route queue, memory and frame-time diagnostics where measured. No promised FPS or arbitrary expanded rectangle caps. No new gameplay scope, unit balancing or navigation agent per soldier.
 
-**Codex entry point:** Read this roadmap, BATTLE-LOAD-ROADMAP.md and NAV-TERRAIN1.md. Begin with the first authorized outstanding startup milestone; NAV-TERRAIN1A is already source implemented. Complete the required navigation foundation first; then implement SLOPE1, RUGGED1 and SLOPE2 in order as authorized. Keep optional phases separate.
+**Terrain entry point:** Read this roadmap and NAV-TERRAIN1.md. Continue at SLOPE1A.2 when authorized. Complete slope analysis/preview before movement integration, then RUGGED1 and SLOPE2 in order as authorized. Keep battle-load and optional phases separate.
