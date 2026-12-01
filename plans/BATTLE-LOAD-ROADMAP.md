@@ -1,0 +1,138 @@
+# BATTLE-LOAD ROADMAP — Responsive Fight startup and scalable battlefield activity
+
+**Repository:** ben0kay/godot-massive-rts, main  
+**Engine:** Godot 4 .NET / C#  
+**Status:** Planned. Documentation only; implement individual milestones when authorized.  
+**Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
+
+## Objective
+
+Owner reports approximately 60 seconds between pressing Fight and battle start on a 768 × 768 map with 1,000 soldiers per faction; 256 × 256 is much faster. No timing capture yet. First expose honest loading progress, then diagnose and eliminate unnecessary startup work, preserve simulation correctness, and improve scaling to 1024 maps and 10k–25k units. Do not confuse loading latency with live FPS.
+
+## Order and dependencies
+
+| Order | Milestone | Scope |
+| --- | --- | --- |
+| 0 | BATTLE-LOAD0 | Small shared loading screen, real stage progress and responsive yielding |
+| 1 | BATTLE-LOAD1 | Startup timing, reuse NAV-TERRAIN1A diagnostics |
+| 2 | BATTLE-LOAD2 | Incremental, demand-aware graph preparation |
+| 3 | NAV-CACHE1 | Reuse immutable map navigation data, revision-aware invalidation |
+| 4 | NAV-TERRAIN1B / 1C | Existing bounded routing then terrain authoring unlock, as specified in NAV-TERRAIN1.md |
+| 5 | NAV-REGIONS1 | Conditional; same scope as existing NAV-TERRAIN1D, not a second system |
+| 6 | WORLD-ACTIVITY1 | Conditional distance-based environmental processing |
+
+NAV-TERRAIN1A is already source implemented; do not repeat it. BATTLE-LOAD1 extends startup timing, not its obstacle diagnostics. Integrate with [NAV-TERRAIN1.md](NAV-TERRAIN1.md) and [combined terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Preserve the existing dependencies for SLOPE1, RUGGED1 and SLOPE2; regional routing and world activity are optional evidence-driven follow-ups, not blanket prerequisites. BATTLE-LOAD0 is intentionally small and can be implemented separately by the assistant before Codex handles later phases.
+
+## Mandatory preparation and source anchors
+
+Read AGENTS.md and mandatory root documents in full; relevant UI/SciFi, BENCHMARK, navigation, obstacle, scenery and terrain guides. Inspect the live implementation before editing. Key paths:
+
+- BENCHMARK/BenchmarkArena.cs: StartPaintedBattle overloads, spawning branch of _Process, initial target preparation (512/frame), finalization, renderer initialization, Clear and scene exit.
+- BENCHMARK/BenchmarkArena.AutoBattlerPlaytest.cs: RefreshAutoBattlerFields, RebuildBattleNavigation, deployment restrictions.
+- Tactical HUD and campaign deployment Fight callbacks, editor Test Clash/return, Benchmark panel, pause/withdraw/reset.
+- GAMEPLAY/NAVIGATION/ObstacleNavigation.cs: per-catalog-type graphs, deferred constructor mode, BuildQueuedRoutes, exact corridor checks and route followers/cache.
+- WORLD/OBSTACLES/ObstacleField.cs, ObstacleCellCompiler.cs; WorldPaint, ForestCover, ForestCrushing, WreckField, CommandBuildings; tier fields and bridge openings.
+- GAMEPLAY/SIMULATION/SpatialGrid.cs, UnitState, CombatSystem.PrepareTargets; current simulation config.
+- BENCHMARK/RTS/CommandSandbox.cs and Fortress Defense navigation lifecycle; inspect shared consumers, don't expand the initial loading UI to unrelated entrypoints unless they actually use Fight.
+
+Current graph constructor generates clearance-checked corners and bridge approaches and allocates N² floats; checks N(N−1)/2 pairs per unit type. At Fight finalization RebuildBattleNavigation() is eager by default, including catalogue types not deployed. Deferred construction exists for some refreshes but still builds one entire graph synchronously when requested; merely enabling it can shift a freeze into live combat. NAV-TERRAIN1A already reports per-type constructor times, candidate counts, edge checks and memory, and has an opt-in bounded navigation setting (currently diagnostic only). Read its current docs. A 768 map has 9× the area of 256, but graph cost depends on obstacle/waypoint counts, not area alone. Static terrain is not inherently simulated every frame: SpatialGrid rebuilds occupied cells, and forests already have batching and event-driven work.
+
+---
+
+# BATTLE-LOAD0 — Loading screen and real stage progress
+
+**First implementation. Small UI/lifecycle pass; no navigation redesign.**
+
+## Desired player experience
+
+When Fight is accepted, immediately show a small centered navy/cyan loading overlay over the deployment view, dim the background and block duplicate input. Reuse existing UIMasterConfig and UI/SciFi styling and native Godot ProgressBar, not a new theme or interactive slider pretending to be progress. Keep it compact, readable and responsive at different viewport sizes. Suggested text (not new mandatory exact dimensions):
+
+    PREPARING BATTLE
+    Building navigation…
+    [==================------]  ~75%
+    Preparing battlefield routes
+
+Stage names should reflect actual work, and measured counts should be displayed when available. A progress label is not a performance fix. No decorative delay or mandatory minimum duration once loading completes.
+
+## Implementation
+
+1. Locate actual Fight callbacks for tactical campaign/skirmish, Level Editor Test Clash and painted Benchmark battle. Create one reusable loading overlay/controller at the shared battle-start owner, or reuse an existing equivalent. Bind once; no separate screens per mode. Leave unrelated menu transitions and normal procedural generator loading untouched.
+2. Validate deployment using existing rules before committing to startup. On accepted start, capture immutable deployment/settings (including authored headings, opening orders, priority, traps, seed) once, disable Fight and painting, display the overlay and yield a genuinely rendered frame before expensive synchronous initialization. A deferred call alone may run before a frame is presented; use the existing Godot frame-driven startup lifecycle or an explicit draw/frame boundary. Reject re-entrant starts. No simulation time, combat, reserves or mission dialogue advances while preparing.
+3. Expose actual stage boundaries from StartPaintedBattle and the existing spawning _Process branch. Suggested phases: validating deployment (if substantial work), preparing battlefield/obstacles, spawning units (count/total), preparing targets (count/total), building navigation (graphs completed/total where available), initializing visuals/effects, ready. Use actual phases applicable to the mode, skip absent work, don't invent a completed count. Stage weights can be approximate and monotonic, explicitly labelled approximate. Within known-count phases use actual progress; unknown-length synchronous work may hold at the current value and show its label or native indeterminate mode. Never fake a time-based percentage or claim ETA.
+4. Existing preparation already spans frames for unit spawning and initial targets. Preserve those budgets and counts. To show transitions before each costly phase, split orchestration at safe stage boundaries and yield between them. The initial small pass may still block during a single graph build; expose the navigation stage before that call. Where low-risk, split eager catalogue graph construction into one graph per preparation slice, retaining exact old graphs and routing behavior. Do not require a full incremental edge builder in LOAD0 (LOAD2 owns it). If even one graph is expensive, document the remaining freeze; don't claim an animated bar stays responsive during a blocked main thread. Keep Godot node/material/MultiMesh and RenderingServer work on the correct main thread; no unsafe Task.Run around engine objects.
+5. Only mark 100% / close the overlay when the existing successful battle-ready transition has completed (units, initial targets, required navigation and renderers ready), immediately before normal simulation/HUD begins. Preserve pause, support controls, target initialization, army balance, mission dialogue and clock semantics. Do not run a second battle initialization on the next frame.
+6. Handle invalid deployment, thrown preparation failures, scene exit, editor Return from Test, withdraw/reset and retry: hide/free overlay and clear pending state, restore appropriate UI and preserve valid deployment. Existing error reporting must remain visible. If cancellation during preparation is not safely supported, do not add a fake Cancel button; allow existing scene lifecycle to clean up. Cancel/exit invalidates any queued continuation. Preserve original exception context and do not swallow errors silently.
+7. Minimal instrumentation needed for progress is allowed (counts/phase events); full timing report belongs to LOAD1. Reuse existing shared UI pattern, no loading scene duplication or extensive animation framework.
+
+## Acceptance
+
+- Fight immediately produces a visible overlay before expensive work, including on a 768 map; repeated clicks cannot launch duplicates.
+- Labels and progress correspond to real work; phase count and completion are monotonic; graph stage is visible even if a graph stalls.
+- Small maps do not wait unnecessarily. On successful battle, overlay disappears and normal HUD/clock/start events occur once.
+- Invalid placement, retry and scene exit do not leave a stuck overlay or orphaned pending start.
+- Same deployment, exact collision, combat and timing semantics once simulation starts; no graph algorithm or balance changes.
+- Owner tests normal Skirmish/Campaign and editor Test Clash, 256 and 768 maps. Source review plus one practical build if available; note actual limitations. Update relevant docs and devlog, commit and push to main.
+
+---
+
+# BATTLE-LOAD1 — Measure the startup path
+
+**Dependency:** LOAD0; reuse completed NAV-TERRAIN1A.
+
+Add one low-overhead startup timing snapshot with Stopwatch, starting at accepted Fight (optionally separately report validation), ending at battle-ready. Reuse the loading stage boundaries and existing Shift+F4 report; retain the last startup report across normal in-battle diagnostic sampling. Report total wall-clock time separately from CPU phase time, number of rendered preparation frames, and any large blocking slice. Do not log per soldier, run continuously or force lazy graphs to build for reporting.
+
+Break down: deployment validation/snapshot, unit arrays and initialization, terrain/paint/forest/structure field assembly, exact movement and sight fields, tier filters, authored wrecks, unit spawning, grid and initial target acquisition, eager graph construction (aggregate and NAV-TERRAIN1A per-type details), army mesh/material/buffer initialization, aircraft/projectile/effect initialization, other finalization. Capture counts of deployed/reserve types vs catalogue types, blockers by source, graph candidates/edge checks/memory, and any reused/deferred data. Avoid double counting nested durations; explicitly label inclusive vs exclusive.
+
+Owner compares 256/512/768/1024 with 1k vs 1k on open and obstacle-heavy maps, identical roster, settings and repeatable seeds; include retry on unchanged map. Distinguish first-use shader/asset costs from warm starts. Do not infer timings from map area. Confirm principal blocker before choosing next optimization; if not navigation, prioritize measured bottleneck within separately authorized scope. No game behavior changes.
+
+# BATTLE-LOAD2 — Demand-aware and incremental navigation preparation
+
+**Dependency:** LOAD1 evidence; NAV-TERRAIN1A diagnostics. Preserve original exact field and legacy router while adding bounded preparation.
+
+- Stop unconditional graph creation for all catalogue types. Determine deployed ground types and relevant known reserves/reinforcement roster; reuse existing deferred mode and direct-corridor bypass. Types not in use need no graph until an actual request or bounded prewarm. Keep exact tier fields available; consider lazy tier creation as appropriate. Do not omit later valid unit spawns.
+- Split expensive graph creation into bounded candidate processing and edge-validation slices, with cursors and actual work/time budget. A limit of one full graph per frame is not sufficient for large graphs. Publish only completed immutable topology; route solver scratch state remains local to its owner. Share graph topology only for proven identical field version, footprint/clearance and capability; not merely identical unit name or similar radius.
+- During deployment, optionally prewarm relevant static data while idle under the same budget. Do not freeze painting or rebuild on each brush event; coalesce edits, cancel stale jobs, invalidate using actual revisions. Avoid speculative full-map work if direct corridors need no graph. LOAD0 reports any required pre-start work using real progress.
+- At live request, pending graph is not unreachable. Keep safe exact steering/clearance and existing queue budget/backoff. Resume graph slices across frames; do not stall SIM60 with an entire construction call. Preserve target/route follower, attack-stop and bridge behavior. Both factions share same rules and request scheduling; do not grant one faction a head start while preparing initial required paths. Choose pre-start gating vs live lazy work explicitly and verify fairness.
+- Bound total memory, candidate allocation and work per slice; until NAV-TERRAIN1B lands, do not truncate exact collision or silently change legacy reachability to fit a budget. If legacy matrix is too large, report and advance bounded routing rather than silently dropping waypoints. Reuse the existing navigation owner, configuration and diagnostics, no second router.
+- Keep existing dynamic field refresh semantics, version jobs and reject stale topology. Audit defense destruction, wrecks, forest crushing, bridge/terrain edits, reset and scene disposal.
+- Main-thread staged work is preferred; a pure-data worker is optional only with immutable copied inputs, deterministic publication and no Godot API access. No task per unit.
+
+Acceptance: unused types never eagerly build; clear corridor workloads start without unnecessary graphs; delayed requests complete safely and no new first-combat hitch from an unbounded synchronous graph build. Record real startup and worst slice timing, queues, memory, behavior and master switch compatibility. Aspirational 768 startup under ~3 seconds on owner's hardware, not guarantee. If graph preparation still dominates, NAV-TERRAIN1B is the next architectural fix.
+
+# NAV-CACHE1 — Reusable static navigation data
+
+**Dependency:** LOAD2 architecture stable; coordinate with NAV-TERRAIN1B rather than hard-wire cache to a soon-replaced dense matrix.
+
+Separate immutable authored/static terrain and exact blocker data from battle-local dynamic state (defenses, destroyed structures, dense forest crushing, wrecks and temporary changes). Reuse compiled static terrain, paint rectangles, bridge portals and safe graph topology across deployment, same-map battle and retry only where identity/version/clearance/capability match. Preserve exact authored blocker provenance and field composition. Share read-only data rather than carrying route followers, queues, solver scratch arrays, runtime counters or damaged state into a new battle.
+
+Define version/cache keys covering map identity/content revision, dimensions, paint/elevation/cliff/trench/bridge changes, forest/crushing tier, applicable structure geometry and movement profile. Undo/redo, map switching and procedural regeneration invalidate correctly. Dynamic blocker additions/removals version affected field and cached route validity; validate exact segments against current obstacles and keep bounded refresh. No stale paths through new obstacles or past-battle damage surviving retry. Prefer in-memory bounded cache/LRU with explicit disposal; do not introduce persistent disk cache until evidence justifies it and schema/versioning is designed. Separate static caches from mutable field profiling counters.
+
+Reuse existing diagnostics to show cold/warm cost, hits, misses, invalidations, bytes and actual reused work. Test same-map retry, changed army, added wall, edited bridge, destroyed building and changed settings. If obstacle data is already inexpensive, avoid caching it merely for completeness.
+
+# NAV-TERRAIN1B / 1C — Bounded shared route planning
+
+Use the existing [NAV-TERRAIN1.md](NAV-TERRAIN1.md) full plan, not duplicate implementation. 1A is already source implemented. Complete 1B's candidate simplification, exact collision/clearance, safe local refinement and bounded work before 1C increases authoring limits. Integrate LOAD2 scheduler/cache rather than introducing independent jobs or keys. Keep exact collision on all cells, including distant ones. Preserve river and bridge connectivity, tier-specific movement, both factions, attack ranges and saved maps. Then proceed with the existing natural slope roadmap as authorized.
+
+# NAV-REGIONS1 — Conditional regional navigation
+
+This is the same architectural follow-up as NAV-TERRAIN1D. Do not create a separate regional router. Only implement if measured startup/live costs or reachability demonstrate bounded corner routing is inadequate, or necessary before slope blockers. Use coarse region/portal connectivity, exact clearance and bounded local refinement, cached shared goals, correct crossing and region invalidation as in NAV-TERRAIN1D. Keep legacy comparison. No per-unit Godot navigation agents or path search every frame.
+
+# WORLD-ACTIVITY1 — Conditional active/dormant environmental chunks
+
+**Dependency:** startup and live profiling establish an actual remaining map-size-dependent cost. Not needed just because a map is large. Reuse existing terrain/scenery chunk batching, occupied-cell grid and event-driven effects.
+
+Prototype 64 × 64 world-unit activity regions and activation radius 128 units (proposed starting values, not mandatory tuning). Track nearby units, active relevant buildings, projectiles/hazards and effects through existing spatial/event data at bounded cadence. Consider larger wake radius and shorter sleep hysteresis, or conservative swept-motion prewake so fast movers, reserves, teleport/support arrivals and long-range actions do not miss effects. Distinguish render visibility from gameplay activity; camera can inspect unoccupied terrain, and strategic view still shows the entire map.
+
+- Static heightfields, exact collision, LOS, navigation and map boundary remain queryable everywhere. Do not delete or deactivate blockers because no units are nearby; never make an empty river traversable or invalidate a long-distance route.
+- Gate only measured expensive local cosmetic or environmental update work (tree fade/sway/leaf feedback, inactive cosmetic effects, local presentation updates) not already event-driven. Use existing active lists; settle/restore tree opacity and sway before sleep, wake without pop or stale visuals. Existing ForestCrushing.Step early-outs when inactive; don't add another scan to optimize an already idle subsystem.
+- Active projectiles, damage, fire with gameplay consequences, geothermal hazards, timers, reinforcement/citadels, building production, targeting and AI remain authoritative; no sleeping distant units or changing combat resolution in this milestone. If a gameplay system needs local indexing, prove equivalent behavior including offscreen interactions and wake-ahead.
+- Rendering uses camera culling/LOD independent of unit activity. Lazy visual streaming only if profiling proves loading or memory benefits, with prefetch, bounded upload, hysteresis and no disappearance in visible map/preview. Keep existing static data loaded where cheap.
+- Add optional shared config/master switch with dormant disabled path, debug active region/counts and measured avoided work. No per-frame full-map scan, per-chunk process node, individual terrain simulation objects or duplicated spatial grid. Start with one demonstrated expensive subsystem, measure and expand only if justified.
+
+Acceptance: same battle outcome/authoritative effects with feature on/off under identical conditions (account for existing route timing variability); camera over empty terrain still works; fast arrivals wake safely; long-range shots, water/cliffs/bridges and offscreen destruction remain correct. Report active regions, CPU/GPU costs and actual savings. Reject if extra bookkeeping outweighs benefit.
+
+## Shared validation and targets
+
+Aspirational Fight-to-ready targets for already loaded maps with 2,000 soldiers: 256 under 1 s, 512 under 2 s, 768 under 3 s, 1024 under 5 s. These are goals, not measured results. Also compare 10k and 25k soldiers when owner chooses. Measure actual phases and first live-frame spikes separately; do not merely shift cost into deployment or combat. Include cold and warm/retry timings, direct/open and complex obstacles, bridge clearance, mixed infantry/armor, later reinforcements, wreck/forest changes, and editor Test Clash. Keep loading overlay understandable if time targets are missed.
+
+Follow repository minimal validation: focused diff/source review, one practical build if available, owner gameplay/FPS checks. For each authorized implementation update docs and roadmap status, append one concise devlog entry and push a focused commit to main. No code or devlog change for this plan-only commit. Never claim engine tests or actual speedup without evidence.

@@ -6,6 +6,8 @@
 
 ## 1. Required sequence
 
+**Startup performance prerequisite:** Follow [BATTLE-LOAD-ROADMAP.md](BATTLE-LOAD-ROADMAP.md) first for the new Fight loading overlay (BATTLE-LOAD0), startup measurement (BATTLE-LOAD1), incremental graph preparation (BATTLE-LOAD2) and NAV-CACHE1 before NAV-TERRAIN1B, as authorized. NAV-TERRAIN1A is already source implemented; do not repeat it. NAV-REGIONS1 is the conditional NAV-TERRAIN1D follow-up; WORLD-ACTIVITY1 is separately conditional and does not gate natural terrain.
+
 | Order | Milestone | Scope | Dependency | Status |
 | --- | --- | --- | --- | --- |
 | 1 | NAV-TERRAIN1A | Audit and separate budgets; diagnostics | None | Source Implemented / Awaiting Owner Validation |
@@ -17,7 +19,7 @@
 | Optional | NAV-TERRAIN1D | Hierarchical shared navigation | Only if evidence shows 1A–C cannot adequately handle terrain complexity | Conditional |
 | Optional | TERRAIN-SLOPE3 | Unit-specific climbing capabilities | Accepted SLOPE1, RUGGED1, SLOPE2 | Conditional |
 
-Start with [NAV-TERRAIN1.md](NAV-TERRAIN1.md), which contains the full navigation implementation plan, trade-offs, source baseline and acceptance checks for 1A–D. Do not replace that plan with this summary. If 1D is proven necessary to support complex slope blockers safely, obtain approval and complete it before SLOPE1; otherwise defer it. Unit-specific climbing is not a prerequisite.
+After the startup prerequisite, continue with [NAV-TERRAIN1.md](NAV-TERRAIN1.md), which contains the full navigation implementation plan, trade-offs, source baseline and acceptance checks for 1A–D. Do not replace that plan with this summary. If 1D is proven necessary to support complex slope blockers safely, obtain approval and complete it before SLOPE1; otherwise defer it. Unit-specific climbing is not a prerequisite.
 
 ## 2. Design and preparation
 
@@ -95,4 +97,4 @@ Follow CodePreferences.md: source/diff review, one practical build if available,
 
 Suggested owner scenarios: 256/512/1024 maps; flat terrain, high elevation, rugged hills, accessible/isolated summits, complex rivers and lakes, narrow/wide bridges, dense forest at cliffs, mixed infantry/armor and large formations. Compare identical seeds, settings and roster; record actual graph build, route queue, memory and frame-time diagnostics where measured. No promised FPS or arbitrary expanded rectangle caps. No new gameplay scope, unit balancing or navigation agent per soldier.
 
-**Codex entry point:** Read this roadmap, then NAV-TERRAIN1.md. Start at NAV-TERRAIN1A only when instructed to implement. Complete the required navigation foundation first; then implement SLOPE1, RUGGED1 and SLOPE2 in order as authorized. Keep optional phases separate.
+**Codex entry point:** Read this roadmap, BATTLE-LOAD-ROADMAP.md and NAV-TERRAIN1.md. Begin with the first authorized outstanding startup milestone; NAV-TERRAIN1A is already source implemented. Complete the required navigation foundation first; then implement SLOPE1, RUGGED1 and SLOPE2 in order as authorized. Keep optional phases separate.
