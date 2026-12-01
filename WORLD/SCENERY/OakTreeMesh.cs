@@ -32,7 +32,7 @@ internal static class OakTreeMesh
     {
         using var foliage = new SurfaceTool();
         foliage.Begin(Mesh.PrimitiveType.Triangles);
-        foliage.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true));
+        foliage.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true, finish: SurfaceFinish.MatteFoliage));
         var cluster = new SphereMesh { RadialSegments = 6, Rings = 2, Height = 2f, Radius = 1f };
         if (lod == 0)
         {
@@ -51,7 +51,7 @@ internal static class OakTreeMesh
         if (lod > 1) return mesh;
         using var wood = new SurfaceTool();
         wood.Begin(Mesh.PrimitiveType.Triangles);
-        wood.SetMaterial(ForestCover.TreeMaterial(new Color("#68503b"), oak: true, wood: true));
+        wood.SetMaterial(ForestCover.TreeMaterial(new Color("#68503b"), wood: true, finish: SurfaceFinish.WoodBark));
         var branch = new CylinderMesh { TopRadius = .035f, BottomRadius = .081f, Height = 1f, RadialSegments = 5, Rings = 0 };
         int branches = lod == 0 ? 4 : 2;
         for (int i = 0; i < branches; i++)

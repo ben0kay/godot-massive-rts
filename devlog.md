@@ -1278,3 +1278,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — HUD triangle counter: Added the viewport visible-pass primitive count beneath FPS in the tactical battle HUD, using the existing refresh cycle. Source reviewed; Godot owner validation pending.
 
 - 2026-12-01 — Compact Test Clash deployment: moved aircraft paint buttons into the two-row unit roster with shared selection styling and width calculations; retained aircraft painting and bombing behavior. Source reviewed; Godot visual validation pending.
+- 2026-12-01 — LIGHTING-SCENERY1: Bound broadleaf and decorative scenery to shared natural finishes. Preserved pine and snow compatibility, palettes and instance packing.

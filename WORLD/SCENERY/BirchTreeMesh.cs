@@ -30,7 +30,7 @@ internal static class BirchTreeMesh
     {
         using var leaves = new SurfaceTool();
         leaves.Begin(Mesh.PrimitiveType.Triangles);
-        leaves.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true));
+        leaves.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true, finish: SurfaceFinish.MatteFoliage));
         if (lod == 0)
         {
             for (int i = 0; i < Full.Length; i++)
@@ -53,7 +53,7 @@ internal static class BirchTreeMesh
         // Branches share one wood surface and remain neutral when autumn tint changes.
         using var wood = new SurfaceTool();
         wood.Begin(Mesh.PrimitiveType.Triangles);
-        wood.SetMaterial(ForestCover.TreeMaterial(new Color("#d0c9b4"), oak: true, wood: true));
+        wood.SetMaterial(ForestCover.TreeMaterial(new Color("#d0c9b4"), wood: true, finish: SurfaceFinish.WoodBark));
         var branch = new CylinderMesh { TopRadius = .012f, BottomRadius = .042f,
             Height = 1f, RadialSegments = lod == 0 ? 5 : 4, Rings = 0 };
         AddBranch(new(0f, -.22f, 0f), new(-.04f, .79f, -.03f));
@@ -119,7 +119,7 @@ internal static class BirchTreeMesh
         if (lod == 3) return null;
         using var bark = new SurfaceTool();
         bark.Begin(Mesh.PrimitiveType.Triangles);
-        bark.SetMaterial(ForestCover.TreeMaterial(Colors.White, oak: true));
+        bark.SetMaterial(ForestCover.TreeMaterial(Colors.White, finish: SurfaceFinish.WoodBark));
         int sides = lod == 0 ? 6 : lod == 1 ? 5 : 4;
         float[] levels = lod == 0
             ? new[] { -.5f, -.40f, -.35f, -.23f, -.18f, -.02f, .025f, .19f, .235f, .38f, .42f, .5f }

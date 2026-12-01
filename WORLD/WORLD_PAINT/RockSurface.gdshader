@@ -7,7 +7,7 @@ global uniform float battlefield_ambient_fill;
 
 void fragment() {
     ALBEDO = COLOR.rgb;
-    EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
+    EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, MATTE_AMBIENT_GAIN);
 }
 
 void light() {

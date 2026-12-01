@@ -18,7 +18,7 @@ internal static class FallenLogMesh
     {
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        material ??= BattlefieldLighting.CreateDecorativeSurface();
+        material ??= BattlefieldLighting.CreateDecorativeSurface(SurfaceFinish.WoodBark);
         surface.SetMaterial(material);
         Tube(new(-1.13f, .25f, -.03f), new(1.16f, .21f, .05f), .25f, .17f, tier == 0 ? 8 : 5);
         Tube(new(-.35f, .32f, .07f), new(.11f, .49f, .42f), .10f, .042f, 5);

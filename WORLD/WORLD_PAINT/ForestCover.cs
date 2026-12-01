@@ -583,7 +583,8 @@ internal sealed class ForestCover
         if (material == null)
         {
             bool dead = IsDead(variant);
-            material = VariantMaterials[variant] = TreeMaterial(new Color(dead ? "#654b39" : "#3b683d"), foliage: !dead);
+            material = VariantMaterials[variant] = TreeMaterial(new Color(dead ? "#654b39" : "#3b683d"), foliage: !dead,
+                finish: dead && variant < 3 ? SurfaceFinish.WoodBark : SurfaceFinish.Legacy);
             material.SetShaderParameter("snowy", variant >= 3);
             material.SetShaderParameter("bare_snow", dead && variant >= 3);
         }

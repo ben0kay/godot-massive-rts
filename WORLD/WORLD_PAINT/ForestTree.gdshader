@@ -45,7 +45,7 @@ void fragment() {
 
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
-    vec3 sun_color = foliage && !snowy && !oak ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
+    vec3 sun_color = foliage && !snowy && !oak && natural_moonlight_gain < 0.0 ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
     DIFFUSE_LIGHT += battlefield_diffuse(sun_color, LIGHT_COLOR, facing, ATTENUATION, MATTE_DIFFUSE_GAIN);
     DIFFUSE_LIGHT += natural_surface_moonlight(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
 }

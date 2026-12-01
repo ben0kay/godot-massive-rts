@@ -9,7 +9,7 @@ internal static class UndergrowthMeshes
     internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern, LowShrub, LowShrubSimplified }
     internal const int ShapeCount = 10;
     private static Mesh[] meshes;
-    private static ShaderMaterial material;
+    private static readonly ShaderMaterial[] Materials = new ShaderMaterial[(int)SurfaceFinish.NaturalStone + 1];
 
     internal static Mesh Get(Shape shape)
     {
@@ -19,7 +19,13 @@ internal static class UndergrowthMeshes
 
     private static Mesh Build(Shape shape)
     {
-        material ??= BattlefieldLighting.CreateDecorativeSurface();
+        var finish = shape switch
+        {
+            Shape.Stone => SurfaceFinish.NaturalStone,
+            Shape.Twig => SurfaceFinish.WoodBark,
+            _ => SurfaceFinish.MatteFoliage
+        };
+        var material = Materials[(int)finish] ??= BattlefieldLighting.CreateDecorativeSurface(finish);
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);

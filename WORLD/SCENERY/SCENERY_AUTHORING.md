@@ -50,8 +50,8 @@ left **Tool settings** panel, alongside the existing brush settings.
   sway. Keep materials on mesh surfaces and reuse them across compatible tiers.
   Wood can use its own surface material. The shared finish API accepts
   `SurfaceFinish.MatteFoliage` for crowns and `SurfaceFinish.WoodBark` for
-  wood. Existing providers retain their legacy binding pending SCENERY1.
-  The existing oak shader flag controls the legacy diffuse tint.
+  wood. Oak and birch use these finishes. Pine crowns, the shared default
+  trunk and snowy variants retain Legacy for visual compatibility.
 - Configure `FoliagePalette` with base and secondary colours and brightness
   limits. Optional named seasonal stops run in increasing order from 0 to 1.
   Runtime, previews and swatches use the shared seeded sampler. A species with
@@ -104,7 +104,7 @@ Register a stable ID in `SceneryCatalog` with `GroundVegetation` category,
 tags, a shared mesh provider, and `DecorativeAppearance` metadata. Grass
 Tuft reuses the existing grass mesh. Woodland Fern uses broad faceted
 fronds on the shared undergrowth material. All shared undergrowth meshes use
-`BattlefieldLighting.CreateDecorativeSurface()` (opaque, double-sided,
+`BattlefieldLighting.CreateDecorativeSurface(finish)` (opaque, double-sided,
 directional and ambient fill matching trees, shared moonlight). Author explicit
 flat face normals and baked tonal vertex colours multiplied by instance tint.
 Do not use the unlit vertex surface for ordinary vegetation. Avoid separate

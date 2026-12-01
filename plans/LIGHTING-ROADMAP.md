@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1 and LIGHTING-MATERIALS1 source implemented, awaiting owner visual validation. Later milestones require separate authorization.
+**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1, MATERIALS1 and SCENERY1 source implemented. Owner reports tanks retain their appearance. Scenery visual validation is pending. Later milestones require separate authorization.
 
 ## 1. Objective and owner direction
 
@@ -215,7 +215,8 @@ Profiles are selected once per shared material/surface, never per unit, tree or 
 
 # 04 — LIGHTING-SCENERY1: Fix natural surface lighting
 
-**Status:** Planned.  
+**Status:** Source implemented. Awaiting owner visual validation.
+
 **Dependency:** MATERIALS1 source implemented; CORE1 and unit compatibility reviewed; use the AUDIT1 colour findings.  
 **Scope:** Intentional natural-surface visual correction, without altering global lighting, units or gameplay. Implement as a focused scenery migration; if the scope proves too risky, report and split into reviewable subpasses with owner approval.
 
@@ -476,7 +477,7 @@ Document actual shared environment ownership, shader functions, material profile
 | 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Complete |
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Source implemented |
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Source implemented |
-| 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
+| 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Source implemented |
 | 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Planned |
 | 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Planned |
 | 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |

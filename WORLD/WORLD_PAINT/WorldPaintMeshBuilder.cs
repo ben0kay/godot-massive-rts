@@ -25,6 +25,7 @@ internal static class WorldPaintMeshBuilder
             this.height = height;
             this.tint = tint.Lerp(new Color("#384256"), 0.65f);
             rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/RockSurface.gdshader") };
+            SurfaceFinishBinding.ApplyNaturalSurface(rock, SurfaceFinish.NaturalStone);
             shadow = GroundShadowMeshes.SilhouetteMaterial(0.30f);
             broadAnchors = SelectBroadBoulders(cells, out var occupied);
             covered = occupied;
