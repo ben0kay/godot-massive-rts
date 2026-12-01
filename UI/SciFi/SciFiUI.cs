@@ -103,6 +103,7 @@ public static class SciFiUI
         private readonly Button button;
         private readonly Action restoreBoxes;
         private readonly Color?[] previousColors;
+        private readonly int? previousFontSize;
         private readonly ColorRect glow = new() { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         private ShaderMaterial material;
         private SciFiUIConfig config;
@@ -116,6 +117,7 @@ public static class SciFiUI
         {
             this.button = button;
             restoreBoxes = CaptureBoxes(button, SciFiTheme.ButtonStates);
+            previousFontSize = button.HasThemeFontSizeOverride("font_size") ? button.GetThemeFontSize("font_size") : null;
             previousColors = Array.ConvertAll(SciFiTheme.ButtonColors, name =>
                 button.HasThemeColorOverride(name) ? (Color?)button.GetThemeColor(name) : null);
             button.AddChild(glow);
@@ -131,6 +133,8 @@ public static class SciFiUI
             preset = style;
             var boxes = SciFiTheme.ButtonBoxes(style, accent, settings);
             UIMasterConfig ui = UIMasterConfig.Current;
+            // Native option buttons and manually created buttons also follow the shared text scale.
+            button.AddThemeFontSizeOverride("font_size", Math.Min(previousFontSize ?? ui.TextSize, ui.TextSize));
             for (int i = 0; i < boxes.Length; i++)
                 button.AddThemeStyleboxOverride(SciFiTheme.ButtonStates[i], boxes[i]);
             for (int i = 0; i < SciFiTheme.ButtonColors.Length; i++)
@@ -171,6 +175,8 @@ public static class SciFiUI
             glow.Hide();
             glow.QueueFree();
             restoreBoxes();
+            if (previousFontSize is int size) button.AddThemeFontSizeOverride("font_size", size);
+            else button.RemoveThemeFontSizeOverride("font_size");
             for (int i = 0; i < previousColors.Length; i++)
             {
                 StringName name = SciFiTheme.ButtonColors[i];

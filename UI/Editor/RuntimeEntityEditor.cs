@@ -45,7 +45,16 @@ public partial class RuntimeEntityEditor : Control
     private PopupPanel unitPopup;
     private VBoxContainer unitList;
     private Mesh selectedMesh;
-    private VBoxContainer editScreen, fields;
+    private VBoxContainer editScreen, fields, unitPreviewDetails;
+    private HBoxContainer entityPickerRow, unitTabs;
+    private ScrollContainer inspectorScroll;
+    private Label unitQuickStats, unitLodStatus;
+    private OptionButton unitFactionChoice, unitLodChoice;
+    private readonly List<Button> unitTabButtons = new();
+    private enum UnitInspectorTab { General, Combat, Visuals, Advanced }
+    private UnitInspectorTab unitTab;
+    private byte previewUnitFaction = Factions.Blue;
+    private UnitLodTier previewUnitQuality = UnitLodTier.Full;
     private SubViewportContainer testScreen;
     private SubViewport testViewport;
     private BenchmarkArena arena;
@@ -83,6 +92,7 @@ public partial class RuntimeEntityEditor : Control
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
             margin.AddThemeConstantOverride("margin_" + edge, 12);
         var body = new VBoxContainer();
+        body.AddThemeConstantOverride("separation", 5);
         margin.AddChild(body);
         var toolbar = new HBoxContainer();
         body.AddChild(toolbar);
@@ -93,6 +103,8 @@ public partial class RuntimeEntityEditor : Control
         saveButton = UIButtonFactory.CreateSciFi("Save to Project", SaveCurrent, SciFiButtonStyle.Secondary);
         saveButton.Disabled = true;
         toolbar.AddChild(saveButton);
+        foreach (var child in toolbar.GetChildren())
+            if (child is Button button) button.CustomMinimumSize = new Vector2(0, 30);
         status = MenuLayout.Label("", muted: true);
         body.AddChild(status);
 
@@ -103,13 +115,17 @@ public partial class RuntimeEntityEditor : Control
         heading.AddThemeFontSizeOverride("font_size", UIMasterConfig.Current.HeadingSize);
         if (SciFiUIConfig.Current.EnableSciFiEffects)
             heading.AddThemeColorOverride("font_color", SciFiUIConfig.Current.BorderColor);
-        editScreen.AddChild(heading);
+        entityPickerRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        entityPickerRow.AddThemeConstantOverride("separation", 8);
+        editScreen.AddChild(entityPickerRow);
+        entityPickerRow.AddChild(heading);
         BuildUnitPicker();
         BuildSceneryPicker();
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 16);
         editScreen.AddChild(columns);
-        var previewPanel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var previewPanel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = .8f };
         columns.AddChild(previewPanel);
         var (preview, world) = CreateViewport();
         previewPanel.AddChild(preview);
@@ -125,6 +141,7 @@ public partial class RuntimeEntityEditor : Control
         previewPanel.AddChild(detection);
         detectionLabel = MenuLayout.Label("", muted: true);
         previewPanel.AddChild(detectionLabel);
+        BuildUnitPreviewDetails(previewPanel);
         detection.Toggled += enabled => { showDetection = enabled; RefreshDetection(); };
         preview.GuiInput += OrbitPreview;
         previewCamera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
@@ -141,19 +158,24 @@ public partial class RuntimeEntityEditor : Control
         // Keep the shared inspector frame outside the scroll content so clearing
         // fields never deletes the decoration. Scroll horizontally only as a narrow-window fallback.
         var inspector = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill };
+            SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.2f };
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
             inspector.AddThemeConstantOverride("margin_" + edge, 10);
         columns.AddChild(inspector);
         SciFiUI.AttachFrame(inspector, SciFiFrameStyle.Panel, extendGlow: false);
-        var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        var inspectorBody = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill };
+        inspectorBody.AddThemeConstantOverride("separation", 6);
+        inspector.AddChild(inspectorBody);
+        BuildUnitTabs(inspectorBody);
+        inspectorScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
-        inspector.AddChild(scroll);
+        inspectorBody.AddChild(inspectorScroll);
         fields = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(360, 0) };
-        fields.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(fields);
+            CustomMinimumSize = new Vector2(310, 0) };
+        fields.AddThemeConstantOverride("separation", 4);
+        inspectorScroll.AddChild(fields);
 
         (testScreen, testViewport) = CreateViewport();
         body.AddChild(testScreen);
@@ -187,9 +209,9 @@ public partial class RuntimeEntityEditor : Control
         unitChoice = new Button
         {
             Text = "Choose unit ▾", Alignment = HorizontalAlignment.Left, ClipText = true,
-            CustomMinimumSize = new Vector2(240f, 0f), SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Disabled = true
+            CustomMinimumSize = new Vector2(200f, 28f), SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Disabled = true
         };
-        editScreen.AddChild(unitChoice);
+        entityPickerRow.AddChild(unitChoice);
         SciFiUI.StyleButton(unitChoice, SciFiButtonStyle.Compact);
         unitPopup = new PopupPanel();
         unitChoice.AddChild(unitPopup);
@@ -235,6 +257,7 @@ public partial class RuntimeEntityEditor : Control
 
         model.Mesh = PreviewMesh(draft);
         ShowPreviewTags(draft.Unit.Tags);
+        UpdateUnitQuickStats(draft);
         detectionRing.Hide();
         attackRing.Hide();
         detectionLabel.Hide();
@@ -246,6 +269,7 @@ public partial class RuntimeEntityEditor : Control
         if (selectedMesh == null || model.Mesh == selectedMesh) return;
         model.Mesh = selectedMesh;
         ShowPreviewTags(current.Unit.Tags);
+        UpdateUnitQuickStats(current);
         detectionRing.Visible = detectionRadius > 0f;
         attackRing.Visible = attackRadius > 0f;
         detectionLabel.Show();
@@ -262,64 +286,277 @@ public partial class RuntimeEntityEditor : Control
         return (container, world);
     }
 
+    private void BuildUnitTabs(VBoxContainer parent)
+    {
+        unitTabs = new HBoxContainer();
+        unitTabs.AddThemeConstantOverride("separation", 6);
+        parent.AddChild(unitTabs);
+        foreach (var tab in Enum.GetValues<UnitInspectorTab>())
+        {
+            var button = UIButtonFactory.CreateSciFi(tab.ToString(), () =>
+            {
+                if (current == null || unitTab == tab) return;
+                unitTab = tab;
+                BuildUnitFields();
+                inspectorScroll.ScrollVertical = 0;
+                inspectorScroll.ScrollHorizontal = 0;
+            }, SciFiButtonStyle.Compact);
+            button.CustomMinimumSize = new Vector2(0, 28);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            unitTabs.AddChild(button);
+            unitTabButtons.Add(button);
+        }
+        UpdateUnitTabs();
+    }
+
+    private void UpdateUnitTabs()
+    {
+        for (int i = 0; i < unitTabButtons.Count; i++)
+            SciFiUI.StyleButton(unitTabButtons[i], i == (int)unitTab ? SciFiButtonStyle.Selected : SciFiButtonStyle.Compact);
+    }
+
+    private void BuildUnitPreviewDetails(VBoxContainer parent)
+    {
+        unitPreviewDetails = new VBoxContainer();
+        unitPreviewDetails.AddThemeConstantOverride("separation", 4);
+        parent.AddChild(unitPreviewDetails);
+        var choices = new HBoxContainer();
+        unitPreviewDetails.AddChild(choices);
+        choices.AddChild(MenuLayout.Label("Faction"));
+        unitFactionChoice = new OptionButton();
+        unitFactionChoice.AddItem("Blue", Factions.Blue);
+        unitFactionChoice.AddItem("Red", Factions.Red);
+        unitFactionChoice.AddItem("Green", Factions.Green);
+        choices.AddChild(unitFactionChoice);
+        SciFiUI.StyleButton(unitFactionChoice, SciFiButtonStyle.Compact);
+        choices.AddChild(MenuLayout.Label("Mesh LOD"));
+        unitLodChoice = new OptionButton();
+        unitLodChoice.AddItem("Full", (int)UnitLodTier.Full);
+        unitLodChoice.AddItem("Reduced", (int)UnitLodTier.Reduced);
+        unitLodChoice.AddItem("Minimal", (int)UnitLodTier.Minimal);
+        choices.AddChild(unitLodChoice);
+        SciFiUI.StyleButton(unitLodChoice, SciFiButtonStyle.Compact);
+        unitFactionChoice.ItemSelected += _ =>
+        {
+            previewUnitFaction = (byte)unitFactionChoice.GetSelectedId();
+            if (current != null) RefreshPreview();
+        };
+        unitLodChoice.ItemSelected += _ =>
+        {
+            previewUnitQuality = (UnitLodTier)unitLodChoice.GetSelectedId();
+            if (current != null) RefreshPreview();
+        };
+        unitLodStatus = MenuLayout.Label("", muted: true);
+        unitPreviewDetails.AddChild(unitLodStatus);
+        var statsPanel = new MarginContainer();
+        foreach (string edge in new[] { "left", "right", "top", "bottom" })
+            statsPanel.AddThemeConstantOverride("margin_" + edge, 6);
+        unitPreviewDetails.AddChild(statsPanel);
+        SciFiUI.AttachFrame(statsPanel, SciFiFrameStyle.Card, extendGlow: false);
+        var stats = new VBoxContainer();
+        statsPanel.AddChild(stats);
+        stats.AddChild(MenuLayout.Label("Quick statistics"));
+        unitQuickStats = MenuLayout.Label("", muted: true);
+        stats.AddChild(unitQuickStats);
+    }
+
+    private void UpdateUnitQuickStats(Draft draft)
+    {
+        if (unitQuickStats == null || draft == null) return;
+        var unit = draft.Unit;
+        unitQuickStats.Text = $"HP {unit.Health:0.##}    ·    Damage {unit.Damage:0.##}    ·    Speed {unit.Speed:0.##} u/s\n"
+            + $"Range {unit.Reach:0.##} u    ·    Battle Rating {unit.BattleRating:N0}    ·    Credits {unit.CreditPrice:N0}";
+    }
+
     private void SelectUnit(int index)
     {
         if (index < 0 || index >= drafts.Count) return;
+        bool changed = current != drafts[index];
         current = drafts[index];
         unitChoice.Text = current.Unit.DisplayName + " ▾";
         unitChoice.Disabled = false;
-        foreach (var child in fields.GetChildren())
+        if (changed)
         {
-            fields.RemoveChild(child);
-            child.QueueFree();
+            previewUnitQuality = UnitLodTier.Full;
+            unitLodChoice.Select(0);
         }
-        fields.AddChild(MenuLayout.Label(current.Unit.Id, muted: true));
-        AddUnitSection("Battle Rating");
-        var rating = Number(fields, current.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating, 1);
-        var draft = current;
-        rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
-        BattleRatingControls.Add(fields, draft.Unit, rating, sciFi: true);
-        AddUnitSection("Credit Price (per unit)");
-        var price = Number(fields, draft.Unit.CreditPrice, 0, EntityCreditPricing.Maximum, 1);
-        price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
-        AddUnitSection("Unit Tags");
-        foreach (var group in UnitTagPresentation.Groups)
+        unitFactionChoice.Disabled = current.Aircraft;
+        unitLodChoice.Disabled = current.Aircraft;
+        BuildUnitFields();
+        if (changed)
         {
-            fields.AddChild(TacticalHudStyle.Label(group.Name, 13, group.Colour));
-            var choices = new HFlowContainer();
-            fields.AddChild(choices);
-            foreach (var tag in group.Tags)
-            {
-                var check = new CheckBox { Text = UnitTagPresentation.Label(tag), ButtonPressed = (current.Unit.Tags & tag) != 0 };
-                choices.AddChild(check);
-                check.Toggled += enabled =>
-                {
-                    draft.Unit.Tags = enabled ? draft.Unit.Tags | tag : draft.Unit.Tags & ~tag;
-                    ShowPreviewTags(draft.Unit.Tags);
-                    UpdateStatus();
-                };
-            }
+            inspectorScroll.ScrollVertical = 0;
+            inspectorScroll.ScrollHorizontal = 0;
         }
-        AddUnitSection("Unit properties");
-        foreach (var field in EditableFields)
-        {
-            if (field.Name == nameof(UnitDefinition.Tags)) continue;
-            if (field.Name is nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice) || IsWreckField(field)) continue;
-            bool dreadOnly = field.Name.StartsWith("Turret", StringComparison.Ordinal) || field.Name == nameof(UnitDefinition.HullLength) ||
-                field.Name == nameof(UnitDefinition.UseLegacyMiniguns);
-            if (dreadOnly && current.Unit.Id != RuntimeUnitCatalog.DreadnaughtId) continue;
-            if (field.Name == nameof(UnitDefinition.Shape) && current.Unit.Id == RuntimeUnitCatalog.DreadnaughtId) continue;
-            AddField(current, field);
-        }
-        if (!current.Aircraft)
-        {
-            AddUnitSection("Death & Wreckage");
-            foreach (var field in EditableFields)
-                if (IsWreckField(field)) AddField(current, field);
-        }
-        AddMountFields(current);
         RefreshPreview();
         UpdateStatus();
+    }
+
+    private void BuildUnitFields()
+    {
+        if (current == null) return;
+        ClearSceneryFields();
+        UpdateUnitTabs();
+        var draft = current;
+        fields.AddChild(MenuLayout.Label(draft.Unit.Id, muted: true));
+
+        if (unitTab == UnitInspectorTab.General)
+        {
+            AddUnitSection("Identity & classification");
+            AddNamedFields(nameof(UnitDefinition.DisplayName), nameof(UnitDefinition.Role));
+            foreach (var group in UnitTagPresentation.Groups)
+            {
+                var tagRow = UnitFieldRow();
+                fields.AddChild(tagRow);
+                var title = UnitFieldLabel(group.Name, 74);
+                title.SizeFlagsHorizontal = SizeFlags.Fill;
+                title.AddThemeColorOverride("font_color", group.Colour);
+                tagRow.AddChild(title);
+                var choices = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                tagRow.AddChild(choices);
+                foreach (var tag in group.Tags)
+                {
+                    var check = new CheckBox { Text = UnitTagPresentation.Label(tag),
+                        ButtonPressed = (draft.Unit.Tags & tag) != 0 };
+                    choices.AddChild(check);
+                    check.Toggled += enabled =>
+                    {
+                        draft.Unit.Tags = enabled ? draft.Unit.Tags | tag : draft.Unit.Tags & ~tag;
+                        ShowPreviewTags(draft.Unit.Tags);
+                        UpdateStatus();
+                    };
+                }
+            }
+            AddUnitSection("Economy");
+            var ratingRow = UnitFieldRow();
+            fields.AddChild(ratingRow);
+            ratingRow.AddChild(UnitFieldLabel("Battle Rating"));
+            var rating = Number(ratingRow, draft.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating, 1);
+            rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
+            BattleRatingControls.Add(fields, draft.Unit, rating, sciFi: true);
+            AddNamedFields(nameof(UnitDefinition.CreditPrice));
+            AddUnitSection("Physical dimensions");
+            AddNamedFields(nameof(UnitDefinition.Shape), nameof(UnitDefinition.SizeTier), nameof(UnitDefinition.Width),
+                nameof(UnitDefinition.Height), nameof(UnitDefinition.SizeMultiplier), nameof(UnitDefinition.FootprintRadius));
+            AddUnitSection("Movement");
+            AddNamedFields(nameof(UnitDefinition.Speed), nameof(UnitDefinition.AccelerationSecondsOverride),
+                nameof(UnitDefinition.TurnDegreesPerSecond));
+        }
+        else if (unitTab == UnitInspectorTab.Combat)
+        {
+            AddUnitSection("Health & defenses");
+            AddNamedFields(nameof(UnitDefinition.Health), nameof(UnitDefinition.ChargeResistance), nameof(UnitDefinition.DamageResistancePercent));
+            AddUnitSection("Primary attack & targeting");
+            AddNamedFields(nameof(UnitDefinition.Style), nameof(UnitDefinition.DamageType), nameof(UnitDefinition.Damage),
+                nameof(UnitDefinition.Interval), nameof(UnitDefinition.Reach), nameof(UnitDefinition.AllowedTargets),
+                nameof(UnitDefinition.PreferredTarget), nameof(UnitDefinition.StructureDetectionRange), nameof(UnitDefinition.MinimumFireRange),
+                nameof(UnitDefinition.UnitDamagePercent), nameof(UnitDefinition.StructureDamagePercent), nameof(UnitDefinition.MeleeLungeDistance),
+                nameof(UnitDefinition.MeleeFacingAngleDegrees), nameof(UnitDefinition.AimSpreadDegrees), nameof(UnitDefinition.ImpactDispersionRadius),
+                nameof(UnitDefinition.ForestDeflectionChance), nameof(UnitDefinition.MeleeBonusTargetId), nameof(UnitDefinition.MeleeBonusMultiplier),
+                nameof(UnitDefinition.DamageBonusTargetTag), nameof(UnitDefinition.DamageBonusTargetMultiplier), nameof(UnitDefinition.FirstHitMultiplier),
+                nameof(UnitDefinition.CanTargetAircraft));
+            AddUnitSection("Special abilities");
+            foreach (var field in EditableFields)
+                if (UnitFieldGroup(field.Name) == UnitInspectorTab.Combat && IsAbilityField(field.Name) && IsUnitFieldAvailable(draft, field))
+                    AddField(draft, field);
+            if (draft.Aircraft)
+            {
+                AddUnitSection("Aircraft combat");
+                AddNamedFields(nameof(UnitDefinition.CanBombGround), nameof(UnitDefinition.BombProjectile));
+            }
+            AddMountFields(draft);
+        }
+        else if (unitTab == UnitInspectorTab.Visuals)
+        {
+            AddUnitSection("Appearance & feedback");
+            foreach (var field in EditableFields)
+                if (UnitFieldGroup(field.Name) == UnitInspectorTab.Visuals && !IsWreckField(field) && IsUnitFieldAvailable(draft, field))
+                    AddField(draft, field);
+            if (!draft.Aircraft)
+            {
+                AddUnitSection("Death & wreckage");
+                foreach (var field in EditableFields)
+                    if (IsWreckField(field) && IsUnitFieldAvailable(draft, field)) AddField(draft, field);
+            }
+            AddUnitSection("Shared effects");
+            fields.AddChild(MenuLayout.Label("Effect style resources are authored in their owning definitions. Use Effects to preview the shared providers.", muted: true));
+        }
+        else
+        {
+            AddUnitSection("Specialized properties");
+            foreach (var field in EditableFields)
+                if (UnitFieldGroup(field.Name) == UnitInspectorTab.Advanced && IsUnitFieldAvailable(draft, field))
+                    AddField(draft, field);
+            fields.AddChild(MenuLayout.Label("Unsupported resource editors are omitted; their existing values are preserved.", muted: true));
+        }
+
+        void AddNamedFields(params string[] names)
+        {
+            foreach (string name in names)
+            {
+                var field = EditableFields.FirstOrDefault(item => item.Name == name);
+                if (field != null && IsUnitFieldAvailable(draft, field)) AddField(draft, field);
+            }
+        }
+    }
+
+    private static bool IsAbilityField(string name) =>
+        name.StartsWith("Cleave", StringComparison.Ordinal) || name.StartsWith("Shockwave", StringComparison.Ordinal)
+        || name.StartsWith("Trample", StringComparison.Ordinal) || name.StartsWith("Shield", StringComparison.Ordinal)
+        || name.StartsWith("Prism", StringComparison.Ordinal) && name != nameof(UnitDefinition.PrismFlashSeconds);
+
+    // Explicit known groups plus an Advanced fallback retain future supported fields.
+    private static UnitInspectorTab UnitFieldGroup(string name)
+    {
+        if (name is nameof(UnitDefinition.Id) or nameof(UnitDefinition.DisplayName) or nameof(UnitDefinition.Role)
+            or nameof(UnitDefinition.Tags) or nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice)
+            or nameof(UnitDefinition.Shape) or nameof(UnitDefinition.SizeTier) or nameof(UnitDefinition.Width)
+            or nameof(UnitDefinition.Height) or nameof(UnitDefinition.SizeMultiplier) or nameof(UnitDefinition.FootprintRadius)
+            or nameof(UnitDefinition.Speed) or nameof(UnitDefinition.AccelerationSecondsOverride) or nameof(UnitDefinition.TurnDegreesPerSecond))
+            return UnitInspectorTab.General;
+        if (name is nameof(UnitDefinition.PulseOnAttack) or nameof(UnitDefinition.LeavesTreadMarks) or nameof(UnitDefinition.UseGroundAura)
+            or nameof(UnitDefinition.EjectShellCasings) or nameof(UnitDefinition.ShellCasingScale)
+            or nameof(UnitDefinition.PrismFlashSeconds) or nameof(UnitDefinition.LeavesVisualWreck)
+            or nameof(UnitDefinition.VisualWreckLifetime) or nameof(UnitDefinition.LeavesNavigationWreck) or nameof(UnitDefinition.BurningWreckEnabled)
+            || name.StartsWith("Wreck", StringComparison.Ordinal) || name.StartsWith("GroundAura", StringComparison.Ordinal)
+            || name.StartsWith("RangedRecoil", StringComparison.Ordinal))
+            return UnitInspectorTab.Visuals;
+        if (IsAbilityField(name) || name is nameof(UnitDefinition.Health) or nameof(UnitDefinition.ChargeResistance)
+            or nameof(UnitDefinition.DamageResistancePercent) or nameof(UnitDefinition.Style) or nameof(UnitDefinition.DamageType)
+            or nameof(UnitDefinition.Damage) or nameof(UnitDefinition.Interval) or nameof(UnitDefinition.Reach)
+            or nameof(UnitDefinition.AllowedTargets) or nameof(UnitDefinition.PreferredTarget) or nameof(UnitDefinition.StructureDetectionRange)
+            or nameof(UnitDefinition.MinimumFireRange) or nameof(UnitDefinition.UnitDamagePercent) or nameof(UnitDefinition.StructureDamagePercent)
+            or nameof(UnitDefinition.MeleeLungeDistance) or nameof(UnitDefinition.MeleeFacingAngleDegrees) or nameof(UnitDefinition.AimSpreadDegrees)
+            or nameof(UnitDefinition.ImpactDispersionRadius) or nameof(UnitDefinition.ForestDeflectionChance) or nameof(UnitDefinition.MeleeBonusTargetId)
+            or nameof(UnitDefinition.MeleeBonusMultiplier) or nameof(UnitDefinition.DamageBonusTargetTag)
+            or nameof(UnitDefinition.DamageBonusTargetMultiplier) or nameof(UnitDefinition.FirstHitMultiplier)
+            or nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
+            return UnitInspectorTab.Combat;
+        return UnitInspectorTab.Advanced;
+    }
+
+    private static bool IsEditableUnitField(PropertyInfo field)
+    {
+        var type = field.PropertyType;
+        return type == typeof(bool) || type == typeof(string) || type.IsEnum || type == typeof(int) || type == typeof(float)
+            || type == typeof(Vector3) || type == typeof(Vector4) || type == typeof(ProjectileDefinition)
+            || field.Name == nameof(UnitDefinition.DamageResistancePercent);
+    }
+
+    private static bool IsUnitFieldAvailable(Draft draft, PropertyInfo field)
+    {
+        if (!IsEditableUnitField(field)) return false;
+        string name = field.Name;
+        if (!draft.Aircraft && (name.StartsWith("Aircraft", StringComparison.Ordinal)
+            || name is nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
+            && name != nameof(UnitDefinition.CanTargetAircraft)) return false;
+        bool dreadOnly = name.StartsWith("Turret", StringComparison.Ordinal) || name == nameof(UnitDefinition.HullLength)
+            || name == nameof(UnitDefinition.UseLegacyMiniguns);
+        if (dreadOnly && draft.Unit.Id != RuntimeUnitCatalog.DreadnaughtId) return false;
+        if (name == nameof(UnitDefinition.Shape) && draft.Unit.Id == RuntimeUnitCatalog.DreadnaughtId) return false;
+        // Do not hide currently authored non-default specialized properties solely
+        // because their capability is disabled: owners may be preparing a new design.
+        return true;
     }
 
     private void AddMountFields(Draft draft)
@@ -347,6 +584,7 @@ public partial class RuntimeEntityEditor : Control
 
     private void AddField(Draft draft, PropertyInfo field, RocketMount mount = null)
     {
+        if (!IsEditableUnitField(field)) return;
         object owner = (object)mount ?? draft.Unit;
         var label = Regex.Replace(field.Name, "(?<!^)([A-Z])", " $1");
         var row = UnitFieldRow();
@@ -534,11 +772,11 @@ public partial class RuntimeEntityEditor : Control
     private static HBoxContainer UnitFieldRow()
     {
         var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 8);
+        row.AddThemeConstantOverride("separation", 6);
         return row;
     }
 
-    private static Label UnitFieldLabel(string text, float minimumWidth = 150)
+    private static Label UnitFieldLabel(string text, float minimumWidth = 130)
     {
         var label = MenuLayout.Label(text);
         label.AutowrapMode = TextServer.AutowrapMode.Word;
@@ -553,11 +791,12 @@ public partial class RuntimeEntityEditor : Control
         var section = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         section.AddThemeConstantOverride("margin_left", 8);
         section.AddThemeConstantOverride("margin_right", 8);
-        section.AddThemeConstantOverride("margin_top", 5);
-        section.AddThemeConstantOverride("margin_bottom", 5);
+        section.AddThemeConstantOverride("margin_top", 3);
+        section.AddThemeConstantOverride("margin_bottom", 3);
         fields.AddChild(section);
         SciFiUI.AttachFrame(section, SciFiFrameStyle.Header, extendGlow: false);
         var label = MenuLayout.Label(text);
+        label.AddThemeFontSizeOverride("font_size", UIMasterConfig.Current.TextSize + 2);
         if (SciFiUIConfig.Current.EnableSciFiEffects)
             label.AddThemeColorOverride("font_color", SciFiUIConfig.Current.BorderColor);
         section.AddChild(label);
@@ -572,9 +811,9 @@ public partial class RuntimeEntityEditor : Control
         return number;
     }
 
-    private static Mesh PreviewMesh(Draft draft) => draft.Aircraft
+    private Mesh PreviewMesh(Draft draft) => draft.Aircraft
         ? AirSquadronVisuals.AircraftMesh(draft.Unit, UnitVisualConfig.Load())
-        : FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(Factions.Blue));
+        : FacetedSoldierMeshes.CreatePlacementPreview(draft.Unit, ArmyRenderer.FactionColor(previewUnitFaction));
 
     private void ShowPreviewTags(UnitTags tags)
     {
@@ -588,8 +827,29 @@ public partial class RuntimeEntityEditor : Control
     private void RefreshPreview()
     {
         selectedMesh = PreviewMesh(current);
+        unitLodStatus.Text = current.Aircraft ? "Aircraft: canonical preview" : "LOD0 · canonical preview";
+        if (!current.Aircraft && previewUnitQuality != UnitLodTier.Full)
+        {
+            try
+            {
+                var compiled = DraftCatalog().Compile(1f);
+                if (compiled.TryResolve(current.Unit.Id, out byte id))
+                {
+                    var assets = UnitLodMeshes.For(compiled[id], selectedMesh);
+                    var actual = assets?.Effective(previewUnitQuality) ?? UnitLodTier.Full;
+                    selectedMesh = assets?.Resolve(actual, selectedMesh) ?? selectedMesh;
+                    unitLodStatus.Text = actual == previewUnitQuality ? $"LOD{(int)actual} · authored mesh"
+                        : $"Requested LOD{(int)previewUnitQuality} unavailable · showing LOD{(int)actual}";
+                }
+            }
+            catch (Exception)
+            {
+                unitLodStatus.Text = "LOD preview requires a valid draft · showing canonical mesh";
+            }
+        }
         model.Mesh = selectedMesh;
         ShowPreviewTags(current.Unit.Tags);
+        UpdateUnitQuickStats(current);
         RefreshDetection();
     }
 
@@ -740,6 +1000,7 @@ public partial class RuntimeEntityEditor : Control
     private void UpdateStatus()
     {
         if (showScenery || showDefenses || showEffects || current == null) return;
+        UpdateUnitQuickStats(current);
         saveButton.Disabled = !current.Changed;
         status.Text = current.Changed ? $"Unsaved changes · {current.Path}" : current.Path;
     }

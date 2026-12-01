@@ -42,11 +42,24 @@ internal static class BattleRatingControls
             }
         }
 
-        parent.AddChild(sciFi
-            ? UIButtonFactory.CreateSciFi("Calculate Recommended Rating", () => Calculate(false), SciFiButtonStyle.Compact)
-            : UIButtonFactory.Create("Calculate Recommended Rating", () => Calculate(false), UIButtonStyle.Compact));
-        parent.AddChild(sciFi
-            ? UIButtonFactory.CreateSciFi("Apply Recommended Rating", () => Calculate(true), SciFiButtonStyle.Primary)
-            : UIButtonFactory.Create("Apply Recommended Rating", () => Calculate(true), UIButtonStyle.Compact));
+        if (sciFi)
+        {
+            var actions = new HBoxContainer();
+            actions.AddThemeConstantOverride("separation", 6);
+            parent.AddChild(actions);
+            var calculate = UIButtonFactory.CreateSciFi("Calculate", () => Calculate(false), SciFiButtonStyle.Compact);
+            var apply = UIButtonFactory.CreateSciFi("Apply recommendation", () => Calculate(true), SciFiButtonStyle.Primary);
+            foreach (var button in new[] { calculate, apply })
+            {
+                button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                button.CustomMinimumSize = new Vector2(0, 28);
+                actions.AddChild(button);
+            }
+        }
+        else
+        {
+            parent.AddChild(UIButtonFactory.Create("Calculate Recommended Rating", () => Calculate(false), UIButtonStyle.Compact));
+            parent.AddChild(UIButtonFactory.Create("Apply Recommended Rating", () => Calculate(true), UIButtonStyle.Compact));
+        }
     }
 }

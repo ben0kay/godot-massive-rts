@@ -72,3 +72,7 @@ Open `Demo/SciFiUIShowcase.tscn` and press **F6** in Godot .NET. Try Tab and arr
 ## Instructions for future AI agents
 
 Read this guide and inspect the target screen's existing setup. Reuse these APIs for glowing borders, buttons and sliders. Apply presets and accents to existing native controls. Keep screen-specific spacing, panel layout, labels and signal wiring in the owning menu. Put reusable effect changes here so future screens can share them.
+
+## Shared typography
+
+The shared `UI/UIMasterConfig.cs` / `UI/DefaultUIConfig.tres` text and heading defaults are 11 and 17 px (half the previous 22 and 34). This affects shared front-end labels, factory buttons and scoped Sci-Fi themes; intentionally authored fixed font sizes elsewhere are not globally rewritten. The shared Sci-Fi button style also follows the common text size, restoring original overrides when disabled. Reopen menus after tuning. Layout-specific spacing and minimum sizes remain owned by each screen.

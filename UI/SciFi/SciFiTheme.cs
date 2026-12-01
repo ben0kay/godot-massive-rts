@@ -30,8 +30,7 @@ internal static class SciFiTheme
     {
         var theme = original == null ? new Theme() : (Theme)original.Duplicate();
         UIMasterConfig ui = UIMasterConfig.Current;
-        if (original == null)
-            theme.DefaultFontSize = ui.TextSize;
+        theme.DefaultFontSize = ui.TextSize;
         theme.SetColor("font_color", "Label", ui.Text);
         return theme;
     }

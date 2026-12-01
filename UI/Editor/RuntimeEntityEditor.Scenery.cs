@@ -24,14 +24,14 @@ public partial class RuntimeEntityEditor
         selector.AddItem("Defenses");
         selector.AddItem("Effects");
         SciFiUI.StyleButton(selector, SciFiButtonStyle.Compact);
-        editScreen.AddChild(selector);
-        editScreen.MoveChild(selector, unitChoice.GetIndex());
+        entityPickerRow.AddChild(selector);
+        entityPickerRow.MoveChild(selector, unitChoice.GetIndex());
         var pickers = new HBoxContainer { Visible = false };
         defenseChoice = new OptionButton { Visible = false };
-        editScreen.AddChild(defenseChoice);
+        entityPickerRow.AddChild(defenseChoice);
         SciFiUI.StyleButton(defenseChoice, SciFiButtonStyle.Compact);
         defenseChoice.ItemSelected += _ => SelectDefense();
-        editScreen.AddChild(pickers);
+        entityPickerRow.AddChild(pickers);
         sceneryCategory = new OptionButton();
         sceneryChoice = new OptionButton();
         foreach (var category in Enum.GetValues<SceneryCategory>())
@@ -50,6 +50,9 @@ public partial class RuntimeEntityEditor
             showEffects = index == 3;
             if (!showEffects) StopEffectPreview();
             unitChoice.Visible = model.Visible = detectionToggle.Visible = detectionLabel.Visible = index == 0;
+            unitTabs.Visible = unitPreviewDetails.Visible = index == 0;
+            inspectorScroll.ScrollVertical = 0;
+            inspectorScroll.ScrollHorizontal = 0;
             pickers.Visible = showScenery;
             sceneryLight.Visible = index != 0;
             defenseChoice.Visible = showDefenses;
