@@ -113,7 +113,7 @@ void fragment() {
 // Neutral scenery retains its original matte response. Only faction armor gets satin.
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
-    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.72 / PI) * facing * ATTENUATION;
+    DIFFUSE_LIGHT += battlefield_diffuse(ALBEDO, LIGHT_COLOR, facing, ATTENUATION, STRUCTURE_DIFFUSE_GAIN);
     DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
     if (faction_wall && !basin_trim) {
         SPECULAR_LIGHT += tower_satin_highlight(ALBEDO, NORMAL, LIGHT, VIEW, LIGHT_COLOR, facing, ATTENUATION);

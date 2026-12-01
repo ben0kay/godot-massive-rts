@@ -7,5 +7,5 @@ global uniform float battlefield_ambient_fill;
 
 void fragment() {
     ALBEDO = COLOR.rgb;
-    EMISSION = ALBEDO * 0.55 * battlefield_ambient_fill;
+    EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, 0.55);
 }

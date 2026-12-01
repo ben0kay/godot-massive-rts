@@ -79,3 +79,7 @@ Benchmark **Rendering → Strategic View** and Test Clash **DEBUG → Rendering 
 Strategic unit icons use a single unlit surface per batch with a dark border and optional internal markings. Icon size is measured in viewport pixels, with a configurable scale, outline thickness and limits. The optional density policy reduces ground icon size using the existing live count. See [strategic icon authoring](../authoring.md#adding-a-strategic-unit-icon) for the four reference icons and stable-ID registration.
 
 Ground and aircraft icons refresh their transforms at up to 20 Hz by default. Tune `IconUpdatesPerSecond` in `StrategicViewSettings.tres`. The normal 3D render paths use their usual update cadence.
+
+### Structure lighting
+
+`TowerSatinHighlight.gdshaderinc` routes towers and walls through the same diffuse and satin functions as unit armor. The structure finish uses 0.72 diffuse gain, 0.23 satin strength and exponent 20, with the existing 0.01 facing gate and 40% cool highlight tint. Full towers and industrial walls retain their original moonlight term. Reduced armor and faction walls retain their existing matte or satin tier gates, and Minimal and Strategic keep their inexpensive paths. Steel retains its nonlinear fill where authored. Lamps, shield cores, charge cues and other true emission remain in their owning materials. Bridges use the original matte wrapper with amber rail emission. Wrecks retain the dark exposure-aware finish, and specialized building materials keep their existing providers.

@@ -291,7 +291,8 @@ Source/diff review and one basic build if practical; report Godot shader import/
 
 # 05 — LIGHTING-STRUCTURES1: Buildings, defenses, walls, bridges
 
-**Status:** Planned.  
+**Status:** Source implemented. Awaiting owner visual validation.
+
 **Dependency:** LIGHTING-AUDIT1, CORE1, MATERIALS1 and SCENERY1 source implemented; confirm compatibility and record owner visual review status before migrating.  
 **Scope:** Consolidate active structure lighting onto the shared lighting model, retaining the established structure palette, satin finish, emission and material LOD behavior. Separate compatibility extraction from any intentional visual correction. No unit, scenery or terrain rebalancing.
 
@@ -478,7 +479,7 @@ Document actual shared environment ownership, shader functions, material profile
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Source implemented |
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Source implemented |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Source implemented |
-| 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Planned |
+| 5 | LIGHTING-STRUCTURES1 | Full plan; structure satin, LOD and emission compatibility | Source implemented |
 | 6 | LIGHTING-TERRAIN1 | Full plan; baked/hybrid terrain, water and direction | Planned |
 | 7 | LIGHTING-AUTHORING1 | Brief; final documentation and consolidation | Planned |
 

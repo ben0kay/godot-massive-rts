@@ -48,7 +48,7 @@ void fragment() {
 void light() {
     if (quality == 3) return;
     float facing = max(dot(NORMAL, LIGHT), 0.0);
-    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.72 / PI) * facing * ATTENUATION;
+    DIFFUSE_LIGHT += battlefield_diffuse(ALBEDO, LIGHT_COLOR, facing, ATTENUATION, STRUCTURE_DIFFUSE_GAIN);
     if (quality == 1) {
         SPECULAR_LIGHT += tower_satin_highlight(ALBEDO, NORMAL, LIGHT, VIEW, LIGHT_COLOR, facing, ATTENUATION);
     }

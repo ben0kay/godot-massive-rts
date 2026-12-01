@@ -41,7 +41,7 @@ void fragment() {
     ALBEDO = steel_armor + painted_armor;
     // Lift neutral steel in shade while keeping faction paint and trim distinct.
     float steel_fill = 0.78 * sqrt(battlefield_ambient_fill);
-    EMISSION = steel_armor * steel_fill + painted_armor * 0.55 * battlefield_ambient_fill
+    EMISSION = steel_armor * steel_fill + battlefield_ambient(painted_armor, battlefield_ambient_fill, 0.55)
         + (indicator + paint * 1.15) * armor_mask.b;
 
     // Damaged base lights flicker without extra per-instance state or uploads.
@@ -63,7 +63,7 @@ void fragment() {
     if (status_mode == 1 && armor_mask.b > 0.0 && abs(plate_point.y) < 3.0) {
         float progress = 0.5 - plate_point.y / 7.6;
         float charge = smoothstep(progress - 0.15, progress + 0.06, status_value);
-        EMISSION = steel_armor * steel_fill + painted_armor * 0.55 * battlefield_ambient_fill
+        EMISSION = steel_armor * steel_fill + battlefield_ambient(painted_armor, battlefield_ambient_fill, 0.55)
             + vec3(0.22 + charge * 2.2) * armor_mask.b;
     }
     // Barrage: illuminate the existing recessed socket floors, not extra meshes.

@@ -290,3 +290,12 @@ Shield Generator and all three Prefab Shelter variants now author Reduced and Mi
 ## LOD refinement acceptance
 
 Compare component bounds and silhouettes at the same fixed camera before accepting a new mesh. Preserve collar connections, raised turret silhouette, barrel endpoints, distinct rail coils, AA socket count/height, shield pylons and each shelter roof variant. LOD0 remains canonical and is not modified just to match a distant tier. Use the Entity Editor triangle/surface/material diagnostics for each tier; a source estimate is not a measured FPS result. The simplified armor reuses the existing faction/status channels; only Reduced shows live charge and magazine feedback. No new structure-specific strategic artwork is supplied by this milestone.
+
+## Structure lighting finish
+
+Keep the shared providers and material LODs. Tower and faction wall armor use
+the structure satin response via `TowerSatinHighlight.gdshaderinc`. Preserve
+RGB material-mask lanes and the shader's separate status, lamp and reactor
+emission. Minimal stays diffuse-only. Bridge rail glow and destroyed
+structure materials retain their existing dedicated paths. See the
+[rendering guide](../../VISUALS/RENDERING/README.md#structure-lighting).
