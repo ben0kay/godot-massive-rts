@@ -359,6 +359,28 @@ public partial class LevelEditor
             "Adds independent scattered single rocks and small compact bundles across eligible land.");
         var rockFringe = Percentage(rockOptions, "Outcrop fringe", "",
             "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
+        var decorativeOptions = Section(sceneryForm, "Decorative Scenery", expanded: false);
+        var plantCoverage = Percentage(decorativeOptions, "Ground vegetation", " of eligible cells",
+            "Zero turns scatter off. Each covered cell receives one decorative plant.");
+        var plantClustering = Percentage(decorativeOptions, "Plant clustering", "", "Higher values group plants into patches.", initial: 55);
+        var plantAsset = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        Field(decorativeOptions, "Plant species").AddChild(plantAsset);
+        string PlantAssetId() => plantAsset.Selected > 0 ? plantAsset.GetItemMetadata(plantAsset.Selected).AsString() : null;
+        void PopulatePlants()
+        {
+            string previous = PlantAssetId();
+            plantAsset.Clear();
+            plantAsset.AddItem("Automatic");
+            int selection = 0;
+            foreach (var item in ClimateCatalog.Eligible(SelectedClimate(), SceneryCategory.GroundVegetation))
+            {
+                plantAsset.AddItem(item.Name);
+                int index = plantAsset.ItemCount - 1;
+                plantAsset.SetItemMetadata(index, item.Id);
+                if (item.Id == previous) selection = index;
+            }
+            plantAsset.Select(selection);
+        }
         var riverOptions = new VBoxContainer();
         form.AddChild(riverOptions);
         var riverFields = Section(riverOptions, "River settings", expanded: true);
@@ -464,7 +486,7 @@ public partial class LevelEditor
         SciFiUI.StyleButton(previewButton, SciFiButtonStyle.Secondary, config: cosmetics);
         SciFiUI.StyleButton(generateButton, SciFiButtonStyle.Primary, config: cosmetics);
         SciFiUI.StyleButton(cancelButton, SciFiButtonStyle.Secondary, accent: ProceduralAccent.Darkened(.28f), config: cosmetics);
-        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution })
+        foreach (var dropdown in new[] { climate, baseTerrain, preset, trees, species, distribution, plantAsset })
             SciFiUI.StyleButton(dropdown, SciFiButtonStyle.Compact, config: cosmetics);
 
         // Footer is a sibling of the body, never part of either scroll area.
@@ -494,6 +516,7 @@ public partial class LevelEditor
             PopulateTerrain((CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId());
             PopulateSpecies();
             PopulateSpeciesPool();
+            PopulatePlants();
             RefreshAppearanceControls();
             Invalidate();
         };
@@ -504,15 +527,17 @@ public partial class LevelEditor
             Invalidate();
         };
         deadTrees.ValueChanged += _ => RefreshAppearanceControls();
+        plantAsset.ItemSelected += _ => Invalidate();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending, plantCoverage, plantClustering })
             slider.ValueChanged += _ => Invalidate();
         PopulateSpecies();
         PopulateSpeciesPool();
+        PopulatePlants();
         RefreshAppearanceControls();
         RefreshPreview();
         dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
@@ -536,6 +561,8 @@ public partial class LevelEditor
                 var regions = Regional() ? new WoodlandRegions.Settings((float)diversity.Value / 100f,
                     (float)regionSize.Value / 100f, (float)blending.Value / 100f,
                     SelectedPool().Select(tree => tree.Id).ToArray()) : null;
+                var decoration = plantCoverage.Value > 0 ? new DecorativeScatter.Settings((float)plantCoverage.Value / 100f,
+                    (float)plantClustering.Value / 100f, PlantAssetId()) : null;
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
@@ -544,7 +571,7 @@ public partial class LevelEditor
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
                     (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f, (float)deadTrees.Value / 100f, (float)snowTrees.Value / 100f,
                     Regional() ? null : SelectedSpeciesId(), foliage.Coverage, foliage.Progression,
-                    foliage.Variation, SelectedClimate().Id, regions);
+                    foliage.Variation, SelectedClimate().Id, regions, decoration);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -562,6 +589,12 @@ public partial class LevelEditor
                     $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
                     $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
                     $"Regular {regularCount / mapCells:P1} of map";
+                if (decoration != null)
+                {
+                    var plants = result.GroundVegetation;
+                    message.Text += plants.Unavailable ? "\nGround vegetation · No eligible plants for this climate"
+                        : $"\nGround vegetation · {plants.Placed:N0}/{plants.Requested:N0} plants ({plants.Eligible:N0} eligible cells)";
+                }
                 var liquids = result.Liquids;
                 message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";
                 if (liquids.TargetCells > 0)

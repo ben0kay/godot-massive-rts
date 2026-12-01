@@ -6,21 +6,24 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum SceneryCategory { Trees, Rocks, Undergrowth, RuinsAndRubble, Other }
-internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell }
+internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, RuinsAndRubble, Other }
+internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell, DecorativeCell }
 
 [Flags]
 internal enum ClimateTags { Unrestricted = 0, Temperate = 1, Boreal = 2, Snowy = 4, Arctic = 8, Tropical = 16, Arid = 32, Exotic = 64 }
 internal enum TreeRole { Living, Dead, SnowAppearance }
 internal enum SceneryGameplay { Decorative, AffectsBattlefield }
+internal enum DecorativeLayer { GroundVegetation }
+internal sealed record DecorativeAppearance(DecorativeLayer Layer, float Radius, Color Tint,
+    float MinScale = .85f, float MaxScale = 1.15f);
 
 internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory Category,
     SceneryPlacement Placement, string Description, string Brush = null, int LegacyTreeVariant = -1,
     Func<int, Mesh> MeshProvider = null, TreeAppearance Tree = null, int UndergrowthPreset = -1,
     ClimateTags Climates = ClimateTags.Unrestricted, TreeRole Role = TreeRole.Living,
-    string UnsnowedId = null, Color? PreviewColor = null)
+    string UnsnowedId = null, Color? PreviewColor = null, DecorativeAppearance Decoration = null)
 {
-    internal SceneryGameplay Gameplay => Placement == SceneryPlacement.UndergrowthCell
+    internal SceneryGameplay Gameplay => Placement is SceneryPlacement.UndergrowthCell or SceneryPlacement.DecorativeCell
         ? SceneryGameplay.Decorative : SceneryGameplay.AffectsBattlefield;
     internal int LodCount => Placement switch
     {
@@ -55,10 +58,26 @@ internal static class SceneryCatalog
                 CrownHeightScale: .79f, TrunkWidthScale: .74f, TrunkProvider: BirchTreeMesh.BuildTrunk,
                 BoundsRadius: 5.5f, Palette: BirchTreeMesh.Palette), Climates: ClimateTags.Temperate | ClimateTags.Boreal),
         new("rock-outcrop", "Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell, "Faceted boulders and smaller stones.", "Rocks", MeshProvider: RockPreview),
+        new("ground-grass-tuft", "Grass Tuft", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
+            "Short olive grass with an open silhouette.", "Grass Tuft", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
+            Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#788348"),
+            Decoration: new(DecorativeLayer.GroundVegetation, .42f, new Color("#788348"))),
+        new("ground-woodland-fern", "Woodland Fern", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
+            "An open rosette of broad, faceted fronds.", "Woodland Fern", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.WoodlandFern),
+            Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#7d9c56"),
+            Decoration: new(DecorativeLayer.GroundVegetation, .58f, new Color("#7d9c56"))),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
         SceneryPlacement.UndergrowthCell, "Decorative undergrowth preset.", MeshProvider: _ => UndergrowthMeshes.Get(index == 1 ? UndergrowthMeshes.Shape.Stone : index == 2 ? UndergrowthMeshes.Shape.Reeds : UndergrowthMeshes.Shape.Grass),
         UndergrowthPreset: index))).ToArray();
+
+    private static readonly Dictionary<string, SceneryDefinition> Decorations = All.Where(item =>
+        item.Placement == SceneryPlacement.DecorativeCell && item.Decoration != null && item.MeshProvider != null)
+        .ToDictionary(item => item.Id, StringComparer.Ordinal);
+
+    internal static SceneryDefinition GroundProp(string id) =>
+        id != null && Decorations.TryGetValue(id, out var asset) &&
+        asset.Decoration.Layer == DecorativeLayer.GroundVegetation ? asset : null;
 
     internal static readonly SceneryDefinition[] ForestBrushes = All.Where(item =>
         item.Placement == SceneryPlacement.ForestCell && item.Brush != null).ToArray();

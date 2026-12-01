@@ -20,7 +20,7 @@ internal static class ProceduralBattlefield
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
         string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
-        string ClimateId = null, WoodlandRegions.Settings Regions = null);
+        string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -28,6 +28,7 @@ internal static class ProceduralBattlefield
     internal sealed record Candidate(int Size, Samples Elevation, WorldPaintData Paint, Image Preview, List<Cliff> Cliffs)
     {
         internal WoodlandRegions.SpeciesCount[] WoodlandSpecies { get; init; } = Array.Empty<WoodlandRegions.SpeciesCount>();
+        internal DecorativeScatter.Counts GroundVegetation { get; init; }
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal float FlatBaseShare { get; init; }
@@ -256,6 +257,14 @@ internal static class ProceduralBattlefield
         }
         float half = size * 0.5f;
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
+        var vegetation = DecorativeScatter.Populate(paint, climate, settings.Decoration, settings.Seed, edge, surface,
+            cell => !water.Contains(cell) && !rocks.Contains(cell), point => Protected(point) || OnCliff(point));
+        var plantPreview = new Dictionary<Vector2I, Color>();
+        foreach (var stamp in paint.GroundVegetationCells)
+        {
+            var asset = SceneryCatalog.GroundProp(stamp.Value);
+            plantPreview.Add(stamp.Key, asset.PreviewColor ?? asset.Decoration.Tint);
+        }
         // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
@@ -295,13 +304,15 @@ internal static class ProceduralBattlefield
                     color = pool == null || !denseForest.Contains(cell) ? previewColor : previewColor.Darkened(.19f);
                 else if (snowy && !definition.Snow) color = new Color("#28543d");
             }
+            if (plantPreview.Count != 0 && plantPreview.TryGetValue(cell, out var plantColor))
+                color = color.Lerp(plantColor, forest.Contains(cell) ? .16f : .42f);
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
-            WoodlandSpecies = woodlandSpecies, Rocks = rockCounts, Liquids = liquidCounts,
+            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Rocks = rockCounts, Liquids = liquidCounts,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
         };
     }

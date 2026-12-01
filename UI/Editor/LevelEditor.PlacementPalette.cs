@@ -181,7 +181,8 @@ public partial class LevelEditor
         Control BuildScenery()
         {
             var entries = SceneryCatalog.All.Where(item => item.Brush != null &&
-                item.Placement is SceneryPlacement.ForestCell or SceneryPlacement.RockCell).ToArray();
+                (item.Placement is SceneryPlacement.ForestCell or SceneryPlacement.RockCell ||
+                SceneryCatalog.GroundProp(item.Id) != null)).ToArray();
             var tools = new (string Name, Tool Tool, System.Func<Node3D, Aabb> Preview)[]
             {
                 ("Dense Forest", Tool.DenseForest, root => AddForestPreview(root, SceneryCatalog.Pine, 3)),
@@ -199,11 +200,16 @@ public partial class LevelEditor
                     else if (entries[i].Placement == SceneryPlacement.ForestCell)
                         icon.SetMeshPreview(root => AddForestPreview(root, entries[i].Id, 1));
                     else icon.SetMeshPreview(root => AddPreviewPart(root, entries[i].MeshProvider(0),
-                        Transform3D.Identity, Colors.White));
+                        Transform3D.Identity, entries[i].Decoration?.Tint ?? Colors.White));
                 }, i =>
                 {
                     if (i >= entries.Length) PickPaletteTool(tools[i - entries.Length].Tool);
                     else if (entries[i].Placement == SceneryPlacement.RockCell) PickPaletteTool(Tool.Rock);
+                    else if (entries[i].Placement == SceneryPlacement.DecorativeCell)
+                    {
+                        groundPropAsset = entries[i];
+                        PickPaletteTool(Tool.GroundProp);
+                    }
                     else
                     {
                         EndPaint();

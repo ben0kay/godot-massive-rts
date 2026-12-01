@@ -9,6 +9,12 @@ internal enum SceneryLodOverride { Automatic, ForceFull, ForceSimplified, ForceF
 public partial class SceneryLodSettings : Resource
 {
     [Export] public bool EnableAdaptiveSceneryLod { get; set; } = true;
+    [Export] public bool EnableGroundVegetation { get; set; } = true;
+    [Export(PropertyHint.Range, "0,4096,1")] public int GroundVegetationInstanceLimit { get; set; } = 2048;
+    [Export] public float GroundVegetationReferenceSize { get; set; } = .7f;
+
+    internal int GroundVegetationBudget => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 4096);
+
     [Export] public float TreeReferenceSize { get; set; } = 2f;
     [Export] public float RockReferenceSize { get; set; } = 1.6f;
     [Export] public float FullExitPixels { get; set; } = 16f;

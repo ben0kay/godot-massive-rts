@@ -35,7 +35,12 @@ public partial class RuntimeEntityEditor
         sceneryCategory = new OptionButton();
         sceneryChoice = new OptionButton();
         foreach (var category in Enum.GetValues<SceneryCategory>())
-            sceneryCategory.AddItem(category == SceneryCategory.RuinsAndRubble ? "Ruins & Rubble" : category.ToString(), (int)category);
+            sceneryCategory.AddItem(category switch
+            {
+                SceneryCategory.RuinsAndRubble => "Ruins & Rubble",
+                SceneryCategory.GroundVegetation => "Ground vegetation",
+                _ => category.ToString()
+            }, (int)category);
         sceneryCategory.Select(0);
         pickers.AddChild(sceneryCategory);
         pickers.AddChild(sceneryChoice);
@@ -227,6 +232,7 @@ public partial class RuntimeEntityEditor
             {
                 SceneryPlacement.ForestCell => "Forest cell",
                 SceneryPlacement.RockCell => "Rock cell",
+                SceneryPlacement.DecorativeCell => "Single decorative prop",
                 _ => "Undergrowth cell"
             };
             info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? "Full / simplified / distant" : "Full")}\n" +
@@ -242,7 +248,7 @@ public partial class RuntimeEntityEditor
             var tilt = new Basis(Vector3.Back, Mathf.DegToRad((float)(lean?.Value ?? 0)));
             var basis = tilt * new Basis(Vector3.Up, Mathf.DegToRad((float)rotation.Value)) * Basis.FromScale(Vector3.One * size);
             var crown = new Transform3D(basis, Vector3.Zero);
-            Color tint = Colors.White;
+            Color tint = item.Decoration?.Tint ?? Colors.White;
             if (tree)
             {
                 var dimensions = SceneryCatalog.Appearance(previewVariant).Sample(treeSeed, shape, false);

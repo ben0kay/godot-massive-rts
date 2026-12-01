@@ -11,7 +11,7 @@ namespace MassiveRts;
 
 public partial class LevelEditor
 {
-    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest }
+    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest, GroundProp }
     private const float Grid = DeploymentLayout.CellSize;
     private Tool tool;
     private Node3D selected, layout;
@@ -61,6 +61,7 @@ public partial class LevelEditor
                 Tool.Bridge => "Draw bridge",
                 Tool.DeploymentLine => "Set deployment line",
                 Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.DenseForest => "Dense Forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
+                Tool.GroundProp => "Place ground vegetation",
                 Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Trench => "Trench", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
                 Tool.Deployment => "Paint deployment zone", Tool.Move => "Move selection",
                 Tool.Camera => "Place opening camera", Tool.Carbon => "Place Carbon deposit",
@@ -222,6 +223,9 @@ public partial class LevelEditor
                 break;
             case Tool.Bridge:
                 Heading(context, "Drag to place a bridge. Right-click to erase or cancel a drag.", 15);
+                break;
+            case Tool.GroundProp:
+                GroundPropControls();
                 break;
             case Tool.Rock:
             case Tool.Water:
@@ -564,6 +568,12 @@ public partial class LevelEditor
             return;
         }
         if (!WorldPoint(mouse.Position, out var hit)) return;
+        if (tool == Tool.GroundProp)
+        {
+            EditGroundProp(Cell(hit), mouse.ButtonIndex == MouseButton.Right);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (tool == Tool.Erase && mouse.ButtonIndex == MouseButton.Left && EraseBridge(Cell(hit)))
         {
             GetViewport().SetInputAsHandled();
@@ -650,6 +660,7 @@ public partial class LevelEditor
             Tool.Wall => new(Grid, 1, Grid),
             Tool.Vent => new(ventPlacementRadius * 2f, 1f, ventPlacementRadius * 2f),
             Tool.Citadel or Tool.Ruin => new(10, 1, 10),
+            Tool.GroundProp => new(Grid, .1f, Grid),
             Tool.Defense => TowerCursor(),
             Tool.Carbon or Tool.Fabricator => new(6, 1, 6),
             _ when brush => new(Grid * (brushRadius * 2 - 1), 1, Grid * (brushRadius * 2 - 1)),

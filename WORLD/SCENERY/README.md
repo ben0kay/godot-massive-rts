@@ -53,3 +53,11 @@ forest, inspect all three visible tiers, paint pine and dead trees into the
 woodland, then check undo, redo and save/reopen. Compare a coniferous and snowy
 map against existing scenes. Force the scenery tiers from the rendering debug
 panel and check tree crushing and canopy fading in a tactical playtest.
+
+
+## Individual ground vegetation
+
+Grass Tuft and Woodland Fern are saved as individual props and use the
+shared undergrowth batches. The procedural generator can scatter the same
+props. See the [authoring standard](SCENERY_AUTHORING.md#individual-ground-vegetation)
+for registration, placement and visibility settings.

@@ -30,3 +30,9 @@ their terrain, family and per-cell overrides and load directly. The generator
 uses the climate ID in its input settings. Authored maps continue to save the
 resolved terrain, forest family and appearance controls, so they require no
 climate field or conversion. Manual brushes remain available across climates.
+
+
+The procedural **Decorative Scenery** section also filters its ground
+vegetation asset picker by climate. Automatic scatter uses the compatible
+pool. A climate without eligible plants reports an empty layer. Manual
+plant cards remain available in all climates.

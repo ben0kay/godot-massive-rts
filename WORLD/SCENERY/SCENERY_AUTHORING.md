@@ -16,6 +16,7 @@ is intentionally broad. Manual paint tools work independently of climate.
 | ForestCell | A brush label enables ordinary and dense painting. Forest cells participate in existing woodland mechanics. | Full, simplified, distant, overhead |
 | RockCell | Existing obstacle paint and outcrop provider. | Full, simplified, distant |
 | UndergrowthCell | Decorative paint with an existing preset value. | Full preview |
+| DecorativeCell | Individual decorative ground vegetation. | Full mesh near and mid, hidden far and in strategic view |
 
 New rock shapes or ground layers need compatible placement support before they
 can become functional brushes. The existing providers own their battlefield
@@ -92,3 +93,28 @@ replaces a cell's generated assignment. Erasing forest or replacing it with
 water or rock clears both assignments. Undo restores the original data.
 Resizing retains out-of-bounds paint and its assignments, consistent with
 existing map resize behavior. Reopening a map uses the stored assignments.
+
+
+## Individual ground vegetation
+
+Register a stable ID in `SceneryCatalog` with `GroundVegetation` category,
+`DecorativeCell` placement, a `Brush` label for the Scenery card, climate
+tags, a shared mesh provider, and `DecorativeAppearance` metadata. Grass
+Tuft reuses the existing grass mesh. Woodland Fern uses broad faceted
+fronds on the shared undergrowth material. Set the radius for the whole
+scaled silhouette and keep it at or below 0.75 world units. The mesh origin
+sits on the ground. Use tint and the scale range for seeded visual variation.
+
+One prop occupies the centre of a two-unit paint cell. The saved
+`GroundVegetationCells` dictionary stores the chosen asset ID. Position,
+rotation, scale and tint are resolved from the cell and current terrain.
+Unknown IDs are kept in the save and skipped by the renderer. Ground
+vegetation has separate data from the legacy undergrowth brush, and neither
+layer overwrites the other. No gameplay collision or cover is created.
+
+The existing 16-cell undergrowth chunks batch individual props by asset.
+`SceneryLodSettings` exposes `EnableGroundVegetation`,
+`GroundVegetationInstanceLimit` (default 2,048, maximum 4,096) and
+`GroundVegetationReferenceSize` (default 0.7). Reopen or rebuild the map
+after editing the render toggle or cap. The visual layer follows the
+existing rock debug tier override and hides at flat or strategic zoom.

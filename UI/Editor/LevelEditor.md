@@ -175,3 +175,18 @@ Choose Dense Forest to thicken woodland, with an optional explicit species.
 Enable Convert to regular forest in the Forest brush controls to thin it.
 The Forest tool's sidebar offers the same species and rectangle choices.
 Right-drag erases and Undo/Redo restores both density and species.
+
+
+### Individual ground vegetation
+
+In **Scenery**, select **Grass Tuft** or **Woodland Fern** and click a cell to
+place one plant. Clicking an occupied cell with another plant replaces it.
+Right-click with a plant selected to erase the individual prop. Undo and redo
+also work on generated plants. The legacy Undergrowth brush is available
+separately.
+
+In the procedural dialog, open **Decorative Scenery** to set ground
+vegetation coverage, clustering and an automatic or explicit plant species.
+Coverage starts at zero. The preview tints planted cells and reports placed
+and requested plant counts. Each planted cell holds one decorative plant.
+Plants have no effect on movement, sight or projectiles.

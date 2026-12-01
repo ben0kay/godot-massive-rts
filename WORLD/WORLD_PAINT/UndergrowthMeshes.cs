@@ -6,8 +6,8 @@ namespace MassiveRts;
 internal static class UndergrowthMeshes
 {
     internal static readonly string[] Presets = { "Grassland", "Rocky", "Marsh" };
-    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail }
-    internal const int ShapeCount = 7;
+    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern }
+    internal const int ShapeCount = 8;
     private static Mesh[] meshes;
     private static ShaderMaterial material;
 
@@ -74,6 +74,31 @@ internal static class UndergrowthMeshes
                 break;
             case Shape.Fern:
                 for (int i = 0; i < 5; i++) Blade(0f, 0f, i * Mathf.Tau / 5f, .115f, .17f + i * .02f, .23f, .83f + i * .03f);
+                break;
+            case Shape.WoodlandFern:
+                for (int i = 0; i < 6; i++)
+                {
+                    float yaw = i * 2.39996f;
+                    var forward = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                    var side = new Vector3(-forward.Z, 0f, forward.X);
+                    float length = .36f + (i % 3) * .055f;
+                    Vector3 Along(float t) => forward * (length * t) + Vector3.Up * (.035f + .56f * t - .37f * t * t);
+                    Triangle(Vector3.Zero, Along(.78f) + side * .012f, Along(1f), .82f);
+                    Triangle(Vector3.Zero, Along(1f), Along(.78f) - side * .012f, .72f);
+                    for (int leaf = 1; leaf <= 4; leaf++)
+                    {
+                        float t = leaf * .17f;
+                        foreach (int direction in new[] { -1, 1 })
+                        {
+                            Vector3 root = Along(t);
+                            Vector3 tip = Along(t + .15f) + side * (direction * (.13f - t * .09f));
+                            Vector3 fold = root.Lerp(tip, .48f) + Vector3.Up * .022f;
+                            Triangle(root, tip, fold - forward * .035f, .67f + t * .18f);
+                            Triangle(root, fold + forward * .048f, tip, .84f + t * .13f);
+                            Triangle(tip, fold + forward * .048f, fold - forward * .035f, .77f + t * .13f);
+                        }
+                    }
+                }
                 break;
             case Shape.Scrub:
                 Facet(new Vector3(-.066f, 0f, .02f), .17f, .14f, .24f);

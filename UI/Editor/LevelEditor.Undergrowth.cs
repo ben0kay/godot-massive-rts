@@ -1,4 +1,5 @@
 // Edits the decorative cell layer using the shared world-paint stroke history.
+using System.Linq;
 using Godot;
 using PaintCells = Godot.Collections.Dictionary<Godot.Vector2I, int>;
 
@@ -7,6 +8,57 @@ namespace MassiveRts;
 public partial class LevelEditor
 {
     private PaintCells undergrowth;
+    private SceneryDefinition groundPropAsset;
+
+    private void GroundPropControls()
+    {
+        var choices = SceneryCatalog.All.Where(item => SceneryCatalog.GroundProp(item.Id) != null).ToArray();
+        groundPropAsset ??= choices[0];
+        if (mode.IsAutoBattler) Heading(context, groundPropAsset.Name, 15);
+        else
+        {
+            var picker = new OptionButton();
+            context.AddChild(picker);
+            foreach (var item in choices) picker.AddItem(item.Name);
+            picker.Select(System.Array.IndexOf(choices, groundPropAsset));
+            picker.ItemSelected += index => groundPropAsset = choices[(int)index];
+            SciFiUI.StyleButton(picker, SciFiButtonStyle.Compact);
+        }
+        Heading(context, "Click a cell to place one plant. Right-click to remove it.", 13);
+    }
+
+    private void EditGroundProp(Vector2I cell, bool erase)
+    {
+        EndPaint();
+        if (!paint.Contains(cell)) return;
+        var before = paint.Data.GroundVegetationCells;
+        if (erase && !before.ContainsKey(cell)) return;
+        if (!erase)
+        {
+            if (before.TryGetValue(cell, out string assetId) && assetId == groundPropAsset.Id) return;
+            if (!before.ContainsKey(cell) && before.Count >= SceneryLodSettings.Current.GroundVegetationBudget)
+            {
+                SetStatus("Ground vegetation has reached its map limit.");
+                return;
+            }
+            if (!paint.CanPlaceGroundProp(cell, groundPropAsset.Decoration))
+            {
+                SetStatus("Choose clear ground away from cliffs, water and solid scenery.");
+                return;
+            }
+        }
+
+        var after = new Godot.Collections.Dictionary<Vector2I, string>(before);
+        if (erase) after.Remove(cell);
+        else after[cell] = groundPropAsset.Id;
+        void Apply(Godot.Collections.Dictionary<Vector2I, string> cells)
+        {
+            paint.Data.GroundVegetationCells = cells;
+            paint.RebuildUndergrowth();
+        }
+        Apply(after);
+        Remember(() => Apply(before), () => Apply(after));
+    }
     private int undergrowthPreset, undergrowthDensity = 50, undergrowthScale = 100;
     private bool undergrowthRectangle;
 

@@ -66,6 +66,13 @@ public partial class WorldPaintData : Resource
         return (defaultForestFamily, false);
     }
 
+    private Godot.Collections.Dictionary<Vector2I, string> groundVegetationCells = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> GroundVegetationCells
+    {
+        get => groundVegetationCells;
+        set { groundVegetationCells = value ?? new(); EmitChanged(); }
+    }
+
     private float oakAutumnCoverage = .5f, oakAutumnProgression = .5f, oakColourVariation = .65f;
     [Export(PropertyHint.Range, "0,1,0.01")] public float OakAutumnCoverage
     {
