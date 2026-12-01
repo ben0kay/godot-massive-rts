@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main
 **Engine:** Godot 4 .NET / C#
-**Status:** NAV-TERRAIN1A–C and TERRAIN-SLOPE1A.1 source implemented, awaiting owner validation. All later terrain passes remain planned. This document defines execution order, not authorization to start all milestones at once.
+**Status:** NAV-TERRAIN1A–C and TERRAIN-SLOPE1A.1–A.2 source implemented, awaiting owner validation. All later terrain passes remain planned. This document defines execution order, not authorization to start all milestones at once.
 
 ## 1. Required sequence
 
@@ -14,7 +14,7 @@
 | 2 | NAV-TERRAIN1B | Bounded shared routing with accurate collision and refinement | 1A | Source Implemented / Awaiting Owner Validation |
 | 3 | NAV-TERRAIN1C | Relax river/lake authoring restrictions safely | 1B + owner review | Source Implemented / Awaiting Owner Validation |
 | 4a | TERRAIN-SLOPE1A.1 | On-demand natural slope math and triangle mask | 1C source | Source Implemented / Awaiting Owner Validation |
-| 4b | TERRAIN-SLOPE1A.2 | Generator toggle and threshold; invoke analysis after height generation | A.1 | Planned |
+| 4b | TERRAIN-SLOPE1A.2 | Generator toggle and threshold; invoke analysis after height generation | A.1 | Source Implemented / Awaiting Owner Validation |
 | 4c | TERRAIN-SLOPE1A.3 | Traversability preview and proposed blocked-area diagnostics | A.2 | Planned |
 | 4d | TERRAIN-SLOPE1B | Actual movement blockers and navigation integration | A.3 + navigation acceptance | Planned |
 | 4e | TERRAIN-SLOPE1C | Persistence, editor invalidation and placement validation | 1B | Planned |
@@ -47,8 +47,8 @@ Current baseline: Elevation 0–24 is relief amplitude, not maximum height. Belo
 
 ### Focused implementation passes
 
-- **A.1 (source implemented):** On-demand natural slope analysis from compiled heightfield triangles, with clipped native-cell Near/Far bits and point slope query. No caller or live processing yet. Not world-paint occupancy. Shared bounded navigation setting now on by owner request, independently of slope analysis.
-- **A.2:** Generator enable/angle controls and invoke the shared analyzer after final height shaping only when enabled. Do not create movement blockers or alter saves yet.
+- **A.1 (source implemented):** On-demand natural slope analysis from compiled heightfield triangles, with clipped native-cell Near/Far bits and point slope query. A.2 now invokes the analyzer only during enabled procedural generation. No live processing. Not world-paint occupancy. Shared bounded navigation setting now on by owner request, independently of slope analysis.
+- **A.2 (source implemented):** Generator enable/angle controls invoke the shared analyzer after final natural height shaping only when enabled. Candidate retains native triangle mask and threshold; disabled mask is null. No blockers or saved data. True Random rolls angle, not the enable choice.
 - **A.3:** Proposed traversability preview and counts/area diagnostics. Clearly label these as potential restrictions until B. All three A passes preserve slope gameplay.
 - **B:** Convert candidate slopes to authoritative movement-only occupancy, resolve explicit authored plateau/trench/bridge rules and integrate exact movement and bounded routing. Validate safe fallback and limits; no incomplete gameplay activation.
 - **C:** Finalize map-local persistence, editing/invalidation and placement checks. Any settings needed for safe B activation must be wired or gated in B; never leave a saved map with silently missing blockers. Each pass must be independently usable.
@@ -124,4 +124,4 @@ Follow CodePreferences.md: source/diff review, one practical build if available,
 
 Suggested owner scenarios: 256/512/1024 maps; flat terrain, high elevation, rugged hills, accessible/isolated summits, complex rivers and lakes, narrow/wide bridges, dense forest at cliffs, mixed infantry/armor and large formations. Compare identical seeds, settings and roster; record actual graph build, route queue, memory and frame-time diagnostics where measured. No promised FPS or arbitrary expanded rectangle caps. No new gameplay scope, unit balancing or navigation agent per soldier.
 
-**Terrain entry point:** Read this roadmap and NAV-TERRAIN1.md. Continue at SLOPE1A.2 when authorized. Complete slope analysis/preview before movement integration, then RUGGED1 and SLOPE2 in order as authorized. Keep battle-load and optional phases separate.
+**Terrain entry point:** Read this roadmap and NAV-TERRAIN1.md. Continue at SLOPE1A.3 when authorized. Complete slope analysis/preview before movement integration, then RUGGED1 and SLOPE2 in order as authorized. Keep battle-load and optional phases separate.

@@ -305,6 +305,26 @@ public partial class LevelEditor
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
+        var naturalCliffOptions = Section(form, "Natural cliffs", expanded: true);
+        var naturalCliffs = new CheckBox { Text = "Automatic natural cliffs", ButtonPressed = true,
+            TooltipText = "Analyze the final natural terrain for future movement restrictions. Analysis only until SLOPE1B." };
+        naturalCliffOptions.AddChild(naturalCliffs);
+        SciFiUI.StyleButton(naturalCliffs, SciFiButtonStyle.Compact, config: cosmetics);
+        const string slopeHint = "Maximum traversable slope in degrees. Steeper triangles are classified after elevation and flatness shaping. Analysis only; movement is unchanged.";
+        var slopeRow = Field(naturalCliffOptions, "Max. slope", slopeHint);
+        var maximumSlope = new HSlider { MinValue = 15, MaxValue = 75, Step = 5, Value = 40,
+            CustomMinimumSize = new Vector2(42, 24), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Scrollable = false, TooltipText = slopeHint };
+        slopeRow.AddChild(maximumSlope);
+        SciFiUI.StyleSlider(maximumSlope, config: cosmetics);
+        var slopeValue = Heading(slopeRow, "40°", 13);
+        slopeValue.CustomMinimumSize = new Vector2(44, 0);
+        slopeValue.HorizontalAlignment = HorizontalAlignment.Center;
+        slopeValue.TooltipText = slopeHint;
+        maximumSlope.ValueChanged += angle => slopeValue.Text = $"{angle:0}°";
+        var slopeNote = Heading(naturalCliffOptions, "Analysis only — no movement restrictions yet.", 12);
+        slopeNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        slopeNote.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
         var liquidOptions = Section(liquidForm, "Liquid settings", expanded: true);
         var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
             "Target additional liquid area, independent of the River Divide preset. Zero disables additional bodies.", maximum: 25);
@@ -877,6 +897,12 @@ public partial class LevelEditor
         trees.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
+        naturalCliffs.Toggled += enabled =>
+        {
+            maximumSlope.Editable = enabled;
+            Invalidate();
+        };
+        maximumSlope.ValueChanged += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
@@ -906,6 +932,7 @@ public partial class LevelEditor
                     foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
                         Roll(slider);
                 habitatEnabled.ButtonPressed = random.Next(2) == 1;
+                Roll(maximumSlope); // Keep the natural-cliff enable choice under author control.
                 if (Regional() && SelectedPool().Length == 0)
                 {
                     excludedSpecies.Clear();
@@ -975,7 +1002,8 @@ public partial class LevelEditor
                     (float)shoreWidth.Value * .06f, (float)shoreBlend.Value / 100f,
                     (float)riverFrequency.Value / 100f, (float)riverVariation.Value / 100f, (float)riverRoughness.Value / 100f,
                     (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f,
-                     new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)));
+                     new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)),
+                    AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: (float)maximumSlope.Value);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

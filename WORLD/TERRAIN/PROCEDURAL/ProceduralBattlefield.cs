@@ -30,7 +30,8 @@ internal static class ProceduralBattlefield
         WorldPaintData.WaterBankStyle BankStyle = WorldPaintData.WaterBankStyle.Industrial,
         float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
-        float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default);
+        float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
+        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -54,6 +55,9 @@ internal static class ProceduralBattlefield
         internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
         internal float SnowCoverage { get; init; } = .85f;
         internal TerrainComposition Composition { get; init; }
+        // Null means analysis disabled; an empty mask means analyzed with no steep triangles.
+        internal IReadOnlyDictionary<Vector2I, TerrainHeightField.SteepTriangles> NaturalSlopeMask { get; init; }
+        internal float MaximumSlopeDegrees { get; init; } = 40f;
     }
 
     // =========================================================
@@ -317,6 +321,12 @@ internal static class ProceduralBattlefield
         }
         float half = size * 0.5f;
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
+        // Analyze only the finalized natural samples, after the flatness mask and protected landings.
+        // Keep explicit authored cliffs separate; no paint or navigation changes in SLOPE1A.
+        float slopeThreshold = float.IsFinite(settings.MaximumSlopeDegrees)
+            ? Mathf.Clamp(settings.MaximumSlopeDegrees, 15f, 75f) : 40f;
+        var naturalSlopeMask = settings.AnalyzeNaturalCliffs
+            ? surface.BuildNaturalSlopeMask(new Rect2(-half, -half, size, size), slopeThreshold) : null;
         float habitatInfluence = Mathf.Clamp(settings.HabitatInfluence, 0f, 1f);
         bool habitatScatter = habitatInfluence > 0f &&
             (settings.Decoration?.Coverage > 0f || settings.Shrubs?.Coverage > 0f || settings.SmallStones?.Coverage > 0f || settings.FallenWood?.Coverage > 0f);
@@ -421,7 +431,8 @@ internal static class ProceduralBattlefield
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage, Composition = composition,
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,
-            ExactTerrainRectangles = waterRectangles + rockRectangles
+            ExactTerrainRectangles = waterRectangles + rockRectangles,
+            NaturalSlopeMask = naturalSlopeMask, MaximumSlopeDegrees = slopeThreshold
         };
     }
 
