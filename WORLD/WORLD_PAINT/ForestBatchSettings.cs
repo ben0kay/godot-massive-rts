@@ -15,11 +15,15 @@ public partial class ForestBatchSettings : Resource
     [Export(PropertyHint.Range, "0,3,0.1")] public float MaxTreeLeanDegrees { get; set; } = 3f;
 
     [Export] public bool EnableProceduralTreeDistribution { get; set; } = true;
+    [Export] public bool EnableScatteredTrees { get; set; } = true;
+    [Export(PropertyHint.Range, "0,768,1")] public int MaximumScatteredTrees { get; set; } = 768;
 
     private static ForestBatchSettings settings;
     private static ForestBatchSettings Config =>
         settings ??= GD.Load<ForestBatchSettings>("res://WORLD/WORLD_PAINT/ForestBatchSettings.tres") ?? new();
     internal static bool ProceduralTreeDistributionEnabled => Config.EnableProceduralTreeDistribution;
+    internal static int ScatteredTreeLimit => Config.EnableScatteredTrees
+        ? Mathf.Clamp(Config.MaximumScatteredTrees, 0, 768) : 0;
     internal static float TreeLeanDegrees => Mathf.Clamp(Config.MaxTreeLeanDegrees, 0f, 3f);
     internal static ForestBatchStrategy Current { get; set; }
 

@@ -16,6 +16,11 @@ internal sealed class ForestCover
     private float canopyEdgeMargin;
     private readonly record struct Tree(int Index, Vector2 Center, float RadiusSquared, Color CrownTint, float Ground, Vector2I Cell, int Variant);
     private readonly Dictionary<Vector2I, (int Start, int Count)> trees = new();
+    // Separate lookup: never participates in forest membership or canopy fading/sway.
+    private readonly Dictionary<Vector2I, (int Start, int Count)> scattered = new();
+    private Rect2I scatteredBounds;
+    internal const float ScatteredTrunkRadius = .25f;
+    internal bool HasScattered => scattered.Count != 0;
     private readonly List<Tree> treeInstances = new();
     private HashSet<Vector2I> dense = new();
     private readonly Dictionary<Vector2I, Vector2I> exits = new();
@@ -254,6 +259,8 @@ internal sealed class ForestCover
         dense = denseCells;
         BuildExits(gridEdge, blocked);
         trees.Clear();
+        scattered.Clear();
+        scatteredBounds = default;
         treeInstances.Clear();
         faded.Clear();
         nearby.Clear();
@@ -299,6 +306,33 @@ internal sealed class ForestCover
         }
 
         visibilityBounds = cells.Count == 0 ? default : new Rect2I(min - Vector2I.One, max - min + Vector2I.One * 3);
+        int scatterLimit = ForestBatchSettings.ScatteredTreeLimit;
+        if (scatterLimit > 0 && data != null && data.ScatteredTreeCells.Count != 0)
+        {
+            var solids = new HashSet<Vector2I>(data.RockCells);
+            solids.UnionWith(data.WaterCells);
+            solids.UnionWith(data.IndustrialWallCells);
+            solids.UnionWith(data.BlueWallCells);
+            solids.UnionWith(data.RedWallCells);
+            solids.UnionWith(data.RoadCells);
+            Vector2I scatterMin = new(int.MaxValue, int.MaxValue), scatterMax = new(int.MinValue, int.MinValue);
+            foreach (var stamp in data.ScatteredTreeCells)
+            {
+                if (scattered.Count >= scatterLimit) break;
+                var cell = stamp.Key;
+                if (cell.X < -gridEdge || cell.X >= gridEdge || cell.Y < -gridEdge || cell.Y >= gridEdge ||
+                    cells.Contains(cell) || solids.Contains(cell) || SceneryCatalog.Variant(stamp.Value) < 0) continue;
+                var center = GroundVegetation.Center(cell);
+                if (!GroundVegetation.FitsSurface(surface, center, .30f, out _)) continue;
+                uint seed = CellSeed(cell) ^ 0x639da57bu;
+                int variant = ResolveVariant(stamp.Value, false, seed, deadFraction, snowFraction);
+                scattered.Add(cell, (placements.Count, 1));
+                placements.Add((cell, center, seed, variant));
+                scatterMin = new Vector2I(System.Math.Min(scatterMin.X, cell.X), System.Math.Min(scatterMin.Y, cell.Y));
+                scatterMax = new Vector2I(System.Math.Max(scatterMax.X, cell.X), System.Math.Max(scatterMax.Y, cell.Y));
+            }
+            if (HasScattered) scatteredBounds = new Rect2I(scatterMin, scatterMax - scatterMin + Vector2I.One);
+        }
         liveTrees = placements.Count;
         strategy = ForestBatchSettings.Current;
         chunkSize = ForestBatchSettings.ChunkSize(strategy, liveTrees);
@@ -399,11 +433,32 @@ internal sealed class ForestCover
     }
 
     internal bool IntersectsForestBounds(Vector2I min, Vector2I max) =>
-        min.X < visibilityBounds.End.X && max.X >= visibilityBounds.Position.X &&
-        min.Y < visibilityBounds.End.Y && max.Y >= visibilityBounds.Position.Y;
+        OverlapsBounds(visibilityBounds, min, max) || (HasScattered && OverlapsBounds(scatteredBounds, min, max));
+
+    private static bool OverlapsBounds(Rect2I bounds, Vector2I min, Vector2I max) =>
+        bounds.Size.X > 0 && min.X < bounds.End.X && max.X >= bounds.Position.X &&
+        min.Y < bounds.End.Y && max.Y >= bounds.Position.Y;
 
     internal bool TryCrushableCell(Vector2I cell, bool regularEligible, bool denseEligible) =>
         activeCells.Contains(cell) && (dense.Contains(cell) ? denseEligible : regularEligible);
+
+    internal bool TouchesScatteredTree(Vector2I cell, Vector2 from, Vector2 to, float radius)
+    {
+        if (!scattered.TryGetValue(cell, out var cluster)) return false;
+        var point = treeInstances[cluster.Start].Center;
+        var travel = to - from;
+        float along = Mathf.Clamp((point - from).Dot(travel) / travel.LengthSquared(), 0f, 1f);
+        float reach = radius + ScatteredTrunkRadius;
+        return point.DistanceSquaredTo(from + travel * along) <= reach * reach;
+    }
+
+    internal bool ClearScatteredTree(Vector2I cell, Vector3 axis, float duration, float now, int limit,
+        List<FallingTree> falling)
+    {
+        if (!scattered.Remove(cell, out var cluster)) return false;
+        FallCluster(cell, cluster, axis, duration, now, limit, falling);
+        return true;
+    }
 
     internal ObstacleRectangle[] CompileDenseMovement(float crushTier)
     {
@@ -425,7 +480,6 @@ internal sealed class ForestCover
         if (!activeCells.Remove(cell)) return false;
         bool wasDense = dense.Remove(cell);
         trees.Remove(cell, out var cluster);
-        liveTrees -= cluster.Count;
         var key = FloorChunk(cell);
         floorChunks[key].Cells.Remove(cell);
         dirtyFloorChunks.Add(key);
@@ -437,6 +491,14 @@ internal sealed class ForestCover
             var adjacent = FloorChunk(cell + new Vector2I(dx, dz));
             if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
         }
+        FallCluster(cell, cluster, axis, duration, now, limit, falling);
+        return wasDense;
+    }
+
+    private void FallCluster(Vector2I cell, (int Start, int Count) cluster, Vector3 axis,
+        float duration, float now, int limit, List<FallingTree> falling)
+    {
+        liveTrees -= cluster.Count;
         for (int i = 0; i < cluster.Count; i++)
         {
             int index = cluster.Start + i;
@@ -464,7 +526,6 @@ internal sealed class ForestCover
             falling.Add(new FallingTree(index, trunk, crown, foot, fallAxis, duration, now + i * .055f));
             if (i == 0 && Tier == SceneryTier.Full && !IsDead(treeInstances[index].Variant)) DropLeaves(crown.Origin);
         }
-        return wasDense;
     }
 
     internal void DrawFall(in FallingTree tree, float progress)

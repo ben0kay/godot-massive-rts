@@ -1329,3 +1329,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-SLOPE1A.2: Added procedural Natural cliffs toggle and 15–75° maximum slope slider, True Random angle integration and final-height candidate slope analysis; no preview colors, blockers or save changes. Source review only; awaiting owner validation.
 
 - 2026-12-01 — AIRFRAME-VISUALS1 / AIR-LOD2B: Refreshed V-wing and Heavy Bomber armor using the existing six-channel Tank Destroyer palette; authored aggressively simplified lower tiers with a 50% maximum per successive tier and canonical bounds validation. Preserved original full geometry, anchors, effects and gameplay. Source review only; owner runtime checks pending.
+
+- 2026-12-01 — SCATTERED-TREES1: Added optional seeded woodland-fringe tree stamps, capped and saved separately from forest coverage; reuse tree batches/LOD and heavy-unit fall queue without forest floors or gameplay penalties. Source reviewed; Godot compile/visual validation pending.

@@ -297,7 +297,8 @@ public partial class WorldPaint : Node3D
         DenseForestSight = ObstacleField.CreateDenseForestSight(DenseForestBlockers, MapHalfWidth);
         if (forestView == null)
         {
-            if (cells.Count == 0) return;
+            if (cells.Count == 0 && (ForestBatchSettings.ScatteredTreeLimit == 0 ||
+                (data?.ScatteredTreeCells.Count ?? 0) == 0)) return;
             forestView = new Node3D { Name = "ForestPreview", TopLevel = true };
             AddChild(forestView, false, InternalMode.Back);
             forestView.GlobalTransform = Transform3D.Identity;

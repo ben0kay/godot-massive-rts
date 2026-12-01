@@ -120,3 +120,7 @@ shore color on their existing single exposure path.
 ### Terrain navigation diagnostics
 
 Procedural preview shows generated rock, water and dense forest cells. In a running Test Clash or level battle, press **Shift+F4** and paste the report to compare authored cells, exact rock/water rectangles before and after bridge openings, and the live movement field. See the [navigation audit](../../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a) for limits and graph measurements.
+
+## SCATTERED-TREES1
+
+Optional procedural scattered trees are separate saved `WorldPaintData.ScatteredTreeCells` stamps, sharing tree batches/LODs and heavy-unit crushing but not forest floor, gameplay membership, or canopy occupancy scans. Decorative falls share the existing crushing budget but do not request terrain, floor or navigation refreshes. See [Scenery authoring](../SCENERY/SCENERY_AUTHORING.md#scattered-trees-scattered-trees1) for settings and validation. Source implemented; awaiting owner validation.

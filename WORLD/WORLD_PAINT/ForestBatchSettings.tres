@@ -10,3 +10,5 @@ LargeChunkTreeLimit = 5000
 MediumChunkTreeLimit = 15000
 MaxTreeLeanDegrees = 3.0
 EnableProceduralTreeDistribution = true
+EnableScatteredTrees = true
+MaximumScatteredTrees = 768

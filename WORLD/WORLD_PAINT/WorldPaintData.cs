@@ -85,6 +85,14 @@ public partial class WorldPaintData : Resource
         return (defaultForestFamily, false);
     }
 
+    // Independent visual tree stamps; never included in forest coverage.
+    private Godot.Collections.Dictionary<Vector2I, string> scatteredTreeCells = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> ScatteredTreeCells
+    {
+        get => scatteredTreeCells;
+        set { scatteredTreeCells = value ?? new(); EmitChanged(); }
+    }
+
     private Godot.Collections.Dictionary<Vector2I, string> groundVegetationCells = new();
     [Export] public Godot.Collections.Dictionary<Vector2I, string> GroundVegetationCells
     {

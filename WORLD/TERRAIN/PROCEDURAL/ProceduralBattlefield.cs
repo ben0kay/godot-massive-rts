@@ -31,7 +31,7 @@ internal static class ProceduralBattlefield
         float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
-        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f);
+        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -333,6 +333,9 @@ internal static class ProceduralBattlefield
         var habitat = settings.HabitatView == HabitatPreview.None && !habitatScatter ? null :
             HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface,
                 settings.HabitatAnalysis);
+        ScatteredTreeDistribution.Populate(paint, rankedForest, forest, settings.Seed, settings.ScatteredTrees,
+            edge, cell => !forest.Contains(cell) && !rocks.Contains(cell) && OpenForScenery(cell) &&
+                GroundVegetation.FitsSurface(surface, Center(cell), .30f, out _));
         var plantPreview = new Dictionary<Vector2I, Color>();
         DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
         {
@@ -407,6 +410,15 @@ internal static class ProceduralBattlefield
                 else if (definition.PreviewColor is { } previewColor)
                     color = pool == null || !denseForest.Contains(cell) ? previewColor : previewColor.Darkened(.19f);
                 else if (snowy && !definition.Snow) color = new Color("#28543d");
+            }
+            if (paint.ScatteredTreeCells.Count != 0 && paint.ScatteredTreeCells.TryGetValue(cell, out var scatteredFamily))
+            {
+                uint treeSeed = ForestCover.CellSeed(cell) ^ 0x639da57bu;
+                int variant = ForestCover.ResolveVariant(scatteredFamily, false, treeSeed, deadFraction, snowFraction);
+                var definition = SceneryCatalog.Tree(variant);
+                if (definition.Tree?.Palette is { WoodlandTint: false } palette)
+                    color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn);
+                else color = definition.PreviewColor ?? new Color("#28543d");
             }
             if (plantPreview.Count != 0 && plantPreview.TryGetValue(cell, out var plantColor))
                 color = color.Lerp(plantColor, forest.Contains(cell) ? .16f : .42f);

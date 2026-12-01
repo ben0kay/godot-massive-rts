@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 internal sealed class ForestCrushing
 {
-    private readonly record struct ContactEvent(Vector2I Cell, Vector3 Axis, float Duration);
+    private readonly record struct ContactEvent(Vector2I Cell, Vector3 Axis, float Duration, bool Scattered);
     private readonly ForestCover forest;
     private readonly float boundary, regularTier, denseTier, refreshInterval, minFall, maxFall, speedMultiplier, lifetime;
     private readonly int clearBudget, visualLimit;
@@ -32,7 +32,7 @@ internal sealed class ForestCrushing
     {
         if (!settings.EnableForestCrushing || forest == null) return null;
         bool dense = settings.EnableDenseForestCrushing && forest.HasDense;
-        return dense || forest.HasRegular ? new ForestCrushing(forest, settings, boundary, dense) : null;
+        return dense || forest.HasRegular || forest.HasScattered ? new ForestCrushing(forest, settings, boundary, dense) : null;
     }
 
     private ForestCrushing(ForestCover forest, SimulationSettings settings, float boundary, bool dense)
@@ -49,7 +49,7 @@ internal sealed class ForestCrushing
         speedMultiplier = Bounded(settings.TreeFallSpeedMultiplier, 1f, .1f, 5f);
         lifetime = Bounded(settings.FallenTreeLifetime, 15f, 0f, 60f);
         refreshInterval = Bounded(settings.ForestRefreshInterval, .25f, .05f, 2f);
-        forest.PrepareCrushableFloor();
+        if (forest.HasRegular || denseEnabled) forest.PrepareCrushableFloor();
         if (denseEnabled) RebuildDense();
     }
 
@@ -60,9 +60,10 @@ internal sealed class ForestCrushing
     {
         bool regular = unit.SizeTier >= regularTier && forest.HasRegular;
         bool dense = denseEnabled && unit.SizeTier >= denseTier && forest.HasDense;
-        if ((!regular && !dense) || from.DistanceSquaredTo(to) <= .00000001f) return;
+        bool scattered = unit.SizeTier >= regularTier && forest.HasScattered;
+        if ((!regular && !dense && !scattered) || from.DistanceSquaredTo(to) <= .00000001f) return;
         float radius = unit.Footprint;
-        var padding = Vector2.One * radius;
+        var padding = Vector2.One * (radius + (scattered ? ForestCover.ScatteredTrunkRadius : 0f));
         Vector2 low = (from.Min(to) - padding) / WorldPaint.CellSize;
         Vector2 high = (from.Max(to) + padding) / WorldPaint.CellSize;
         var min = new Vector2I(Mathf.FloorToInt(low.X), Mathf.FloorToInt(low.Y));
@@ -74,9 +75,14 @@ internal sealed class ForestCrushing
         for (int x = min.X; x <= max.X; x++)
         {
             var cell = new Vector2I(x, z);
-            if (!forest.TryCrushableCell(cell, regular, dense) || pending.Contains(cell)) continue;
-            var area = new ObstacleRectangle(x, z, 1, 1) { GridSize = WorldPaint.CellSize };
-            if (!ObstacleField.TouchesSweep(area, from, to, radius)) continue;
+            if (pending.Contains(cell)) continue;
+            bool woodland = forest.TryCrushableCell(cell, regular, dense);
+            if (woodland)
+            {
+                var area = new ObstacleRectangle(x, z, 1, 1) { GridSize = WorldPaint.CellSize };
+                if (!ObstacleField.TouchesSweep(area, from, to, radius)) continue;
+            }
+            else if (!scattered || !forest.TouchesScatteredTree(cell, from, to, radius)) continue;
             if (duration == 0f)
             {
                 Vector2 travel = to - from;
@@ -85,7 +91,7 @@ internal sealed class ForestCrushing
                 duration = Mathf.Clamp(2.5f / Mathf.Max(distance / delta, .1f) / speedMultiplier, minFall, maxFall);
             }
             pending.Add(cell);
-            queue.Enqueue(new ContactEvent(cell, axis, duration));
+            queue.Enqueue(new ContactEvent(cell, axis, duration, !woodland));
         }
     }
 
@@ -115,9 +121,17 @@ internal sealed class ForestCrushing
         for (int i = 0; i < clearBudget && queue.TryDequeue(out var contact); i++)
         {
             pending.Remove(contact.Cell);
+            int before = falling.Count;
+            // Decorative trees share the falling budget, but never trigger
+            // forest floor, minimap, movement or line-of-sight refreshes.
+            if (contact.Scattered)
+            {
+                forest.ClearScatteredTree(contact.Cell, contact.Axis, contact.Duration, age, visualLimit, falling);
+                Falling += falling.Count - before;
+                continue;
+            }
             if (!floorDirty) refreshIn = refreshInterval;
             floorDirty = true;
-            int before = falling.Count;
             denseDirty |= forest.ClearCell(contact.Cell, contact.Axis, contact.Duration, age, visualLimit, falling);
             Falling += falling.Count - before;
             Cleared++;

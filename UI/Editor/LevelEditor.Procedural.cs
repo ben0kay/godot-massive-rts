@@ -380,6 +380,8 @@ public partial class LevelEditor
         }
         var forest = Percentage(forestOptions, "Forest coverage", " of map",
             "Target total woodland coverage, including any dense forest.");
+        var scatteredTrees = Percentage(forestOptions, "Scattered trees", "",
+            "Adds isolated trees and little groves near woodland edges. No forest floor or combat penalties; heavy units can crush them. Zero disables.");
         var denseForest = Percentage(forestOptions, "Dense forest", " of forest",
             "Convert this share of existing woodland into dense forest without increasing total forest coverage.");
         var coreShape = Percentage(forestOptions, "Core shape following", "",
@@ -906,7 +908,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -918,7 +920,7 @@ public partial class LevelEditor
             {
                 seed.Value = random.Next();
                 foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
-                    liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
+                    liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
                     autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity,
                     regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
                     meander, cliffDensity })
@@ -1003,7 +1005,8 @@ public partial class LevelEditor
                     (float)riverFrequency.Value / 100f, (float)riverVariation.Value / 100f, (float)riverRoughness.Value / 100f,
                     (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f,
                      new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)),
-                    AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: (float)maximumSlope.Value);
+                    AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: (float)maximumSlope.Value,
+                    ScatteredTrees: (float)scatteredTrees.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -1026,6 +1029,8 @@ public partial class LevelEditor
                 int visualRegular = result.VisualTrees.Sum(species => species.Regular);
                 int visualDense = result.VisualTrees.Sum(species => species.Dense);
                 message.Text += $"\nVisual trees {visualRegular + visualDense:N0} · {visualRegular:N0} regular · {visualDense:N0} dense";
+                if (settings.ScatteredTrees > 0f)
+                    message.Text += $"\nScattered trees {result.Paint.ScatteredTreeCells.Count:N0} · decorative";
                 foreach (var species in result.VisualTrees)
                     message.Text += $"\n{species.Name} woodland trees · {species.Regular:N0} regular · {species.Dense:N0} dense";
                 if (settings.HabitatInfluence > 0f)
