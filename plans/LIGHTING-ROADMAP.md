@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Planned — no implementation authorized by this document alone.
+**Status:** LIGHTING-AUDIT1 complete. Later milestones require separate authorization.
 
 ## 1. Objective and owner direction
 
@@ -38,7 +38,7 @@ One focused commit per authorized milestone, on main unless otherwise instructed
 
 # 01 — LIGHTING-AUDIT1: Audit and preserve visual baselines
 
-**Status:** Planned.  
+**Status:** Complete. See [audit report](LIGHTING-AUDIT1-REPORT.md).
 **Scope:** Investigation and documented implementation contract, no broad shader changes.  
 **Dependency:** None.
 
@@ -308,7 +308,7 @@ Document actual shared environment ownership, shader functions, material profile
 
 | Order | Milestone | Detail | Status |
 | --- | --- | --- | --- |
-| 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Planned |
+| 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Complete |
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Planned |
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Planned |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
