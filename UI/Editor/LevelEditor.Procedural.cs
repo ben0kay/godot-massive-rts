@@ -82,6 +82,12 @@ public partial class LevelEditor
         subtitle.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
         subtitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
+        // Tabs only change the visible settings page. Controls and the preview
+        // candidate remain alive for the entire setup/review session.
+        var tabRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
+        tabRow.AddThemeConstantOverride("h_separation", 5);
+        tabRow.AddThemeConstantOverride("v_separation", 4);
+        content.AddChild(tabRow);
         var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 10);
         content.AddChild(body);
@@ -95,21 +101,37 @@ public partial class LevelEditor
             FollowFocus = true
         };
         body.AddChild(scroll);
-        // At desktop widths two settings columns fit without a long vertical form.
-        // Narrower screens keep one independently scrollable column.
-        BoxContainer settingsColumns = wide ? new HBoxContainer() : new VBoxContainer();
-        settingsColumns.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        settingsColumns.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(settingsColumns);
-        VBoxContainer Column()
+        var settingsPages = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scroll.AddChild(settingsPages);
+        var tabGroup = new ButtonGroup();
+        var pages = new List<VBoxContainer>();
+        VBoxContainer Page(string name)
         {
-            var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            column.AddThemeConstantOverride("separation", 8);
-            settingsColumns.AddChild(column);
-            return column;
+            bool first = pages.Count == 0;
+            var page = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = first };
+            page.AddThemeConstantOverride("separation", 8);
+            pages.Add(page);
+            settingsPages.AddChild(page);
+            var tab = new Button
+            {
+                Text = name, ToggleMode = true, ButtonGroup = tabGroup, ButtonPressed = first,
+                CustomMinimumSize = new Vector2(wide ? 122 : 84, 34)
+            };
+            tabRow.AddChild(tab);
+            SciFiUI.StyleButton(tab, SciFiButtonStyle.Secondary, config: cosmetics);
+            tab.Pressed += () =>
+            {
+                foreach (var item in pages) item.Visible = item == page;
+                scroll.ScrollVertical = 0;
+            };
+            return page;
         }
-        var form = Column();
-        var sceneryForm = Column();
+        var form = Page("Terrain");
+        var liquidForm = Page("Liquids");
+        var forestForm = Page("Forests");
+        var rockForm = Page("Rocks");
+        var sceneryForm = Page("Scenery");
+        var habitatForm = Page("Habitat");
 
         VBoxContainer Section(VBoxContainer parent, string title, bool expanded = false)
         {
@@ -207,7 +229,7 @@ public partial class LevelEditor
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat deployment ends, fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
         var flat = CompactNumber(general, "Flat ends (%)", 20, 12, 26, tooltip: "Flat deployment area as a percentage per side.");
-        var liquidOptions = Section(sceneryForm, "Liquid settings", expanded: wide);
+        var liquidOptions = Section(liquidForm, "Liquid settings", expanded: true);
         var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
             "Target additional liquid area, independent of the River Divide preset. Zero disables additional bodies.", maximum: 25);
         var liquidSize = Percentage(liquidOptions, "Liquid body size", "",
@@ -216,7 +238,7 @@ public partial class LevelEditor
             "0% rounded ponds; 50% elongated pools; 100% long, narrow river-like bodies.");
         var shapeHint = Heading(liquidOptions, "Rounded ponds  ←  shape  →  narrow rivers", 11);
         shapeHint.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
-        var forestOptions = Section(sceneryForm, "Forest settings", expanded: wide);
+        var forestOptions = Section(forestForm, "Forest settings", expanded: true);
         var treeRow = Field(forestOptions, "Forest pattern");
         var trees = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         trees.AddItem("Scattered Groves", (int)ProceduralBattlefield.ForestPattern.Groves);
@@ -354,21 +376,21 @@ public partial class LevelEditor
         }
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
-        var rockOptions = Section(sceneryForm, "Rock settings", expanded: wide);
+        var rockOptions = Section(rockForm, "Rock settings", expanded: true);
         var rock = Percentage(rockOptions, "Outcrop density", "",
             "Controls the frequency of the original large and medium outcrops, not exact map coverage.");
         var rockNoise = Percentage(rockOptions, "Small rock noise", "",
             "Adds independent scattered single rocks and small compact bundles across eligible land.");
         var rockFringe = Percentage(rockOptions, "Outcrop fringe", "",
             "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
-        var decorativeOptions = Section(sceneryForm, "Decorative Scenery", expanded: false);
+        var habitatOptions = Section(habitatForm, "Habitat-aware placement", expanded: true);
         var habitatEnabled = new CheckBox { Text = "Habitat-aware placement", ButtonPressed = false,
             TooltipText = "Favour natural habitats for decorative props. Off preserves the original scatter." };
-        decorativeOptions.AddChild(habitatEnabled);
-        var habitatInfluence = Percentage(decorativeOptions, "Habitat influence", "",
+        habitatOptions.AddChild(habitatEnabled);
+        var habitatInfluence = Percentage(habitatOptions, "Habitat influence", "",
             "Zero preserves the original scatter. Higher values favour each asset's preferred habitat.", initial: 80);
         habitatInfluence.Editable = false;
-        var habitatWidths = Section(decorativeOptions, "Habitat distances", expanded: false);
+        var habitatWidths = Section(habitatForm, "Habitat distances", expanded: true);
         var habitatDefaults = new HabitatAnalysisSettings();
         var woodlandWidth = HabitatWidth("Woodland edge", habitatDefaults.WoodlandEdgeWidth,
             "Distance inside or outside the forest boundary, measured between paint cell centres.");
@@ -403,7 +425,7 @@ public partial class LevelEditor
         (HSlider Coverage, HSlider Clustering, OptionButton Asset, DecorativeLayer Layer, string Name)
             AddScatterControls(string name, DecorativeLayer layer)
         {
-            var fields = Section(decorativeOptions, name, expanded: layer == DecorativeLayer.GroundVegetation);
+            var fields = Section(sceneryForm, name, expanded: true);
             var coverage = Percentage(fields, "Coverage", " of eligible cells",
                 "Zero turns this layer off. Each covered cell receives one prop.");
             var clustering = Percentage(fields, "Clustering", "", "Higher values group props into patches.", initial: 55);
@@ -433,7 +455,7 @@ public partial class LevelEditor
             }
         }
         var riverOptions = new VBoxContainer();
-        form.AddChild(riverOptions);
+        liquidForm.AddChild(riverOptions);
         var riverFields = Section(riverOptions, "River settings", expanded: true);
         var riverWidth = CompactNumber(riverFields, "River width", 16, 8, 40, 4);
         var meander = CompactNumber(riverFields, "Meander (%)", 45, 0, 75, 5);
