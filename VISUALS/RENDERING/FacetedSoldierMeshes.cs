@@ -708,7 +708,7 @@ public static class FacetedSoldierMeshes
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
         const float diagonal = .70710678f;
-        bool square = type.Id == RuntimeUnitCatalog.SquareId;
+        bool square = type.Id == RuntimeUnitCatalog.SquareId || type.Id == RuntimeUnitCatalog.InterceptorId;
         float x = type.Outline.RadiusX * (square ? diagonal : 1f);
         float z = type.Outline.RadiusZ * (square ? diagonal : 1f);
         float h = type.Height;
@@ -751,6 +751,7 @@ public static class FacetedSoldierMeshes
                 Block(.56f, -.20f, -.55f, .16f, .16f, .46f, Trim(1f), swing: true);
                 break;
 
+            case RuntimeUnitCatalog.InterceptorId:
             case RuntimeUnitCatalog.SquareId:
                 // Broad square armor, compact helmet, left shield and right hammer.
                 // Keep the width distinction from Circle even without shoulder pieces.
@@ -766,6 +767,8 @@ public static class FacetedSoldierMeshes
                 if (!minimal)
                     Block(.69f, -.16f, -.39f, .18f, .17f, .76f, Steel(.95f), swing: true);
                 Block(.69f, -.14f, -.78f, .53f, .31f, .34f, Paint(.95f), swing: true);
+                if (type.Id == RuntimeUnitCatalog.InterceptorId)
+                    AppendInterceptorLauncher(surface, h, minimal ? 4 : 6, simplified: true);
                 break;
 
             case RuntimeUnitCatalog.TriangleId:
@@ -886,6 +889,50 @@ public static class FacetedSoldierMeshes
                     for (int end = -1; end <= 1; end += 2)
                         Block(px, -.35f, end * .38f, .55f, .30f, .38f, Steel(.95f), foot: true);
                 }
+                break;
+
+            case RuntimeUnitCatalog.DiamondId:
+                // Cavalry faces +X (unlike the other infantry). Retain the
+                // long diamond shell, four galloping feet and +X thrust lance.
+                if (!minimal)
+                    Piece(4, .69f, .72f, -.08f, -.10f, 0f, .26f, 0f, Steel(.95f));
+                Piece(4, .77f, .88f, minimal ? .015f : .09f, -.09f, 0f,
+                    minimal ? .45f : .30f, 0f, Paint(.94f));
+                Piece(4, .29f, .34f, .37f, -.06f, 0f, .26f, 0f, Paint(1f));
+                for (int front = -1; front <= 1; front += 2)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Block(front * .30f, -.09f, side * .37f, .22f, .26f, .22f, Steel(.95f));
+                    Block(front * .30f, -.33f, side * .37f, .23f, .34f, .23f,
+                        Steel(.95f), foot: true);
+                }
+                Block(.29f, .15f, 0f, .30f, .21f, .22f, Steel(1f));
+                Block(.46f, .15f, 0f, .40f, .11f, .10f, Paint(.97f), swing: true);
+                Piece(4, .18f, .085f, .15f, .72f, 0f, .10f, 0f, Trim(1f), swing: true);
+                break;
+
+            case RuntimeUnitCatalog.RallyCommanderId:
+                // Pentagon-based support unit: the tall rear mast and faction
+                // pennant are essential at distance, not disposable decoration.
+                Piece(5, minimal ? .78f : .73f, minimal ? .78f : .73f,
+                    -.025f, 0f, .06f, .60f, type.Outline.Rotation, Paint(.92f));
+                Piece(5, .31f, .31f, .38f, 0f, .13f, .24f, type.Outline.Rotation, Paint(1f));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (!minimal)
+                        Piece(5, .29f, .29f, .11f, side * .49f, .08f, .32f,
+                            type.Outline.Rotation + side * .30f, Paint(.97f));
+                    Block(side * .32f, -.33f, .01f, .40f, .34f, .58f, Steel(.95f), foot: true);
+                }
+                // Preserve the canonical mast/cap height and attachment to the
+                // body. A single broader painted panel replaces the two flags.
+                Block(0f, minimal ? .9825f : .93f, .43f, .10f,
+                    minimal ? 1.555f : 1.45f, .12f, Steel(1f));
+                Block(.31f, 1.42f, .43f, .65f, .31f, .09f, Paint(1f));
+                if (!minimal)
+                    Block(0f, 1.68f, .43f, .20f, .16f, .20f, Trim(1f));
+                Block(.55f, -.17f, -.19f, .29f, .31f, .48f, Steel(.96f));
                 break;
 
             default:
@@ -1386,10 +1433,9 @@ public static class FacetedSoldierMeshes
     // Strong infantry: broad squared armor, a shield and a short impact hammer.
     // The outline stores the square's corner radius, not its half-width.
     // All rest-pose detail fits inside the original square and height.
-    private static void AppendInterceptorLauncher(SurfaceTool surface, float height)
+    private static void AppendInterceptorLauncher(SurfaceTool surface, float height, int sides = 8, bool simplified = false)
     {
         var pose = InterceptorLauncher.LocalPose(height);
-        const int sides = 8;
         Vector3 Ring(int side, float radius, float z)
         {
             float angle = side * Mathf.Tau / sides;
@@ -1403,6 +1449,30 @@ public static class FacetedSoldierMeshes
                 Vector3 c = Ring(i + 1, outer, end), d = Ring(i, outer, end);
                 AddQuad(surface, a, d, c, b, (d - a).Cross(b - a).Normalized(), mask, armorMask: true);
             }
+        }
+        // Lower tiers retain the exact launch axis, muzzle height and a
+        // recessed dark mouth. Reduce radial facets and merge the barrel rings.
+        // The canonical eight-sided launcher continues through the original bands.
+        if (simplified)
+        {
+            if (sides > 4)
+            {
+                Band(0f, -.28f * height, .39f * height, .39f * height, new Color(0f, .93f, 0f));
+                Band(-.28f * height, -height, .39f * height, .31f * height, new Color(.91f, 0f, 0f));
+            }
+            else
+                Band(0f, -height, .39f * height, .31f * height, new Color(.74f, .22f, 0f));
+            Band(-height, -height, .31f * height, .19f * height, new Color(.86f, 0f, 0f));
+            // Fan the dark inner face explicitly instead of a degenerate quad.
+            Vector3 recess = pose * new Vector3(0f, 0f, -.84f * height);
+            for (int i = 0; i < sides; i++)
+            {
+                Vector3 a = Ring(i, .19f * height, -height);
+                Vector3 b = Ring(i + 1, .19f * height, -height);
+                AddTriangle(surface, a, recess, b, (recess - a).Cross(b - a).Normalized(),
+                    new Color(.45f, 0f, 0f), armorMask: true);
+            }
+            return;
         }
         Band(0f, -0.28f * height, 0.39f * height, 0.39f * height, new Color(0f, 0.93f, 0f));
         Band(-0.28f * height, -0.28f * height, 0.39f * height, 0.31f * height, new Color(0f, 0.76f, 0f));
