@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** LIGHTING-AUDIT1 complete. Later milestones require separate authorization.
+**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1 source implemented, awaiting owner visual validation. Later milestones require separate authorization.
 
 ## 1. Objective and owner direction
 
@@ -93,7 +93,8 @@ Recommend the smallest shared shader helper API, explicit material data contract
 
 # 02 — LIGHTING-CORE1: Shared lighting functions, compatibility-first
 
-**Status:** Planned.  
+**Status:** Source implemented. Awaiting owner visual validation.
+
 **Dependency:** LIGHTING-AUDIT1 report.  
 **Scope:** Shared inexpensive lighting math and compatible wrappers; do not intentionally rebalance scenery or units in this milestone.
 
@@ -309,7 +310,7 @@ Document actual shared environment ownership, shader functions, material profile
 | Order | Milestone | Detail | Status |
 | --- | --- | --- | --- |
 | 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Complete |
-| 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Planned |
+| 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Source implemented |
 | 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Planned |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
 | 5 | LIGHTING-STRUCTURES1 | Brief; structures and bridges | Planned |

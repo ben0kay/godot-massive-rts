@@ -46,11 +46,13 @@ Tier 2+ ground meshes follow the terrain triangle under their rendered position,
 
 ### Battlefield darkness
 
-Darkness ranges from 0% (existing daylight) through 25% (late afternoon), 50% (dusk), 75% (night) and 100% (deep night). **Camera → Darkness** in tactical battles and **Rendering → Lighting** in the Benchmark adjust it live. The same directional light and ambient fill use the current lighting controls as their daylight baseline. Shared shader parameters dim baked terrain, scenery and unlit surfaces, while weapon and building glow are kept separate from the ambient floors. Changes apply on control events and the scene resets shared shader values on exit.
+Darkness ranges from 0% (daylight) to 100% (deep night). **Camera → Darkness** in tactical battles and **Rendering → Lighting** in Benchmark adjust it live. Test Clash also exposes separate daylight, moonlight, fill and direction controls. Map darkness and detection are authored in level settings. Test Clash slider changes are session-local. `BattlefieldLighting` applies the directional light and shader globals and resets those globals on scene exit.
 
-Tune the endpoints in `DefaultBattlefieldNight.tres`. At 100%, the starting settings use 30% of baseline sun strength, 25% of baseline ambient fill, a cool tint and 6% of baked surface light before tinting. The night setting also darkens the viewport background and increases the unit rim, dome edge, and laser effects.
+`DefaultBattlefieldNight.tres` sets the fallback night endpoints. Full night uses 30% of baseline sun strength, 25% of baseline fill, a cool tint and 6% of baked surface light before tinting. Test Clash uses its own 30% day fill, 6% night fill and 172% moonlight defaults. The moonlight slider is relative to the fixed 350% daytime reference.
 
-At night the same light provides a cooler directional key and stronger metal and water highlights. Existing ground-shadow batches gain opacity, with longer soldier shadows. Hexagon Infantry use a capped additive headlight batch that fades in as darkness increases. Projectile spill samples painted water height and keeps its existing batch limit.
+`BattlefieldSurfaceLighting.gdshaderinc` shares diffuse, ambient and satin calculations. The lit unit shader retains its 0.50/PI diffuse gain, 0.58 ambient gain and gated exponent-18 satin highlight. Trees and the matte scenery wrapper use 0.72/PI diffuse, with the original pine diffuse tint kept on its existing branch. `MoonlightTint.gdshaderinc` remains the shared moonlight contribution. Decorative props, rocks and bridges share the matte light callback, while each material owns its ambient and emission terms.
+
+The [lighting audit](../../plans/LIGHTING-AUDIT1-REPORT.md) documents material inputs, preview behavior and the reference scene for visual validation. CORE1 preserves existing color encodings pending that comparison.
 
 ### Adaptive unit mesh LOD
 

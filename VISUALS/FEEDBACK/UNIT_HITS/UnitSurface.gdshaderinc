@@ -209,6 +209,7 @@ void vertex() {
 }
 
 #ifdef BATTLEFIELD_LIT
+#include "res://VISUALS/RENDERING/BattlefieldSurfaceLighting.gdshaderinc"
 global uniform float battlefield_ambient_fill;
 #else
 global uniform vec3 battlefield_surface_light;
@@ -255,7 +256,7 @@ void fragment() {
             ALBEDO *= 1.0 - mask * darkness * upper_facet * (0.52 + 0.16 * stage);
         }
 #ifdef BATTLEFIELD_LIT
-        EMISSION = ALBEDO * 0.58 * battlefield_ambient_fill;
+        EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, 0.58);
 
 #else
         ALBEDO *= battlefield_surface_light;

@@ -1262,3 +1262,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — SCENERY-LAYERS1C: Added batched fallen logs with full-footprint clearance, stable saved placement, mid-distance meshes and optional habitat-aware scatter.
 
 - 2026-12-01 — UNIT-LOD-INFANTRY3: Registered reduced/minimal Marksman, Pikeman and H Breacher meshes, preserving rifle recoil, pike thrust, open H chassis, twin ram motion and tagged feet. Existing adaptive retained wrecks inherit compatible geometry; no gameplay or preview changes. Source review only; owner visual and FPS validation pending.
+- 2026-12-01 — LIGHTING-CORE1: Extracted the existing unit satin and scenery diffuse/ambient shader math into shared helpers. Shader resources loaded in a headless import check. Forward+ compilation and visual parity await owner validation.
