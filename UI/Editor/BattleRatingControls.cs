@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 internal static class BattleRatingControls
 {
-    internal static void Add(Container parent, UnitDefinition unit, SpinBox rating)
+    internal static void Add(Container parent, UnitDefinition unit, SpinBox rating, bool sciFi = false)
     {
         // MenuLayout labels wrap by default. A compact field caption must keep
         // its natural width instead of collapsing to a single character column.
@@ -42,7 +42,11 @@ internal static class BattleRatingControls
             }
         }
 
-        parent.AddChild(UIButtonFactory.Create("Calculate Recommended Rating", () => Calculate(false), UIButtonStyle.Compact));
-        parent.AddChild(UIButtonFactory.Create("Apply Recommended Rating", () => Calculate(true), UIButtonStyle.Compact));
+        parent.AddChild(sciFi
+            ? UIButtonFactory.CreateSciFi("Calculate Recommended Rating", () => Calculate(false), SciFiButtonStyle.Compact)
+            : UIButtonFactory.Create("Calculate Recommended Rating", () => Calculate(false), UIButtonStyle.Compact));
+        parent.AddChild(sciFi
+            ? UIButtonFactory.CreateSciFi("Apply Recommended Rating", () => Calculate(true), SciFiButtonStyle.Primary)
+            : UIButtonFactory.Create("Apply Recommended Rating", () => Calculate(true), UIButtonStyle.Compact));
     }
 }

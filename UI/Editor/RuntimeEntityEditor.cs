@@ -69,7 +69,12 @@ public partial class RuntimeEntityEditor : Control
             return;
         }
 
-        var background = new ColorRect { Color = UIMasterConfig.Current.Background, MouseFilter = MouseFilterEnum.Ignore };
+        SciFiUI.ApplyTheme(this);
+        var background = new ColorRect
+        {
+            Color = SciFiUIConfig.Current.EnableSciFiEffects ? new Color("050e18") : UIMasterConfig.Current.Background,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
         AddChild(background);
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var margin = new MarginContainer();
@@ -81,10 +86,11 @@ public partial class RuntimeEntityEditor : Control
         margin.AddChild(body);
         var toolbar = new HBoxContainer();
         body.AddChild(toolbar);
-        toolbar.AddChild(UIButtonFactory.Create("Game Editor", ReturnToHub));
-        toolbar.AddChild(UIButtonFactory.Create("Inspect Entities", ShowEditor));
-        toolbar.AddChild(UIButtonFactory.Create("Test Battlefield", OpenTest, UIButtonStyle.Primary));
-        saveButton = UIButtonFactory.Create("Save to Project", SaveCurrent);
+        toolbar.AddThemeConstantOverride("separation", 8);
+        toolbar.AddChild(UIButtonFactory.CreateSciFi("Game Editor", ReturnToHub, SciFiButtonStyle.Compact));
+        toolbar.AddChild(UIButtonFactory.CreateSciFi("Inspect Entities", ShowEditor, SciFiButtonStyle.Compact));
+        toolbar.AddChild(UIButtonFactory.CreateSciFi("Test Battlefield", OpenTest, SciFiButtonStyle.Primary));
+        saveButton = UIButtonFactory.CreateSciFi("Save to Project", SaveCurrent, SciFiButtonStyle.Secondary);
         saveButton.Disabled = true;
         toolbar.AddChild(saveButton);
         status = MenuLayout.Label("", muted: true);
@@ -92,7 +98,12 @@ public partial class RuntimeEntityEditor : Control
 
         editScreen = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddChild(editScreen);
-        editScreen.AddChild(MenuLayout.Label("Entity Editor"));
+        var heading = MenuLayout.Label("Entity Editor");
+        heading.AutowrapMode = TextServer.AutowrapMode.Off;
+        heading.AddThemeFontSizeOverride("font_size", UIMasterConfig.Current.HeadingSize);
+        if (SciFiUIConfig.Current.EnableSciFiEffects)
+            heading.AddThemeColorOverride("font_color", SciFiUIConfig.Current.BorderColor);
+        editScreen.AddChild(heading);
         BuildUnitPicker();
         BuildSceneryPicker();
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -127,10 +138,21 @@ public partial class RuntimeEntityEditor : Control
         attackRing = new MeshInstance3D { Visible = false, Position = Vector3.Up * 0.035f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         world.AddChild(attackRing);
+        // Keep the shared inspector frame outside the scroll content so clearing
+        // fields never deletes the decoration. Scroll horizontally only as a narrow-window fallback.
+        var inspector = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill };
+        foreach (string edge in new[] { "left", "right", "top", "bottom" })
+            inspector.AddThemeConstantOverride("margin_" + edge, 10);
+        columns.AddChild(inspector);
+        SciFiUI.AttachFrame(inspector, SciFiFrameStyle.Panel, extendGlow: false);
         var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        columns.AddChild(scroll);
-        fields = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
+        inspector.AddChild(scroll);
+        fields = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(360, 0) };
+        fields.AddThemeConstantOverride("separation", 6);
         scroll.AddChild(fields);
 
         (testScreen, testViewport) = CreateViewport();
@@ -168,6 +190,7 @@ public partial class RuntimeEntityEditor : Control
             CustomMinimumSize = new Vector2(240f, 0f), SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Disabled = true
         };
         editScreen.AddChild(unitChoice);
+        SciFiUI.StyleButton(unitChoice, SciFiButtonStyle.Compact);
         unitPopup = new PopupPanel();
         unitChoice.AddChild(unitPopup);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -190,6 +213,7 @@ public partial class RuntimeEntityEditor : Control
         int index = drafts.Count;
         var option = new Button { Text = draft.Unit.DisplayName, Alignment = HorizontalAlignment.Left, ClipText = true };
         unitList.AddChild(option);
+        SciFiUI.StyleButton(option, SciFiButtonStyle.Compact);
         unitOptions.Add(option);
         option.MouseEntered += () => PreviewUnit(index);
         option.FocusEntered += () => PreviewUnit(index);
@@ -250,15 +274,15 @@ public partial class RuntimeEntityEditor : Control
             child.QueueFree();
         }
         fields.AddChild(MenuLayout.Label(current.Unit.Id, muted: true));
-        fields.AddChild(MenuLayout.Label("Battle Rating"));
+        AddUnitSection("Battle Rating");
         var rating = Number(fields, current.Unit.BattleRating, 0, UnitDefinition.MaxBattleRating, 1);
         var draft = current;
         rating.ValueChanged += value => { draft.Unit.BattleRating = (int)value; UpdateStatus(); };
-        BattleRatingControls.Add(fields, draft.Unit, rating);
-        fields.AddChild(MenuLayout.Label("Credit Price (per unit)"));
+        BattleRatingControls.Add(fields, draft.Unit, rating, sciFi: true);
+        AddUnitSection("Credit Price (per unit)");
         var price = Number(fields, draft.Unit.CreditPrice, 0, EntityCreditPricing.Maximum, 1);
         price.ValueChanged += value => { draft.Unit.CreditPrice = (int)value; UpdateStatus(); };
-        fields.AddChild(MenuLayout.Label("Unit Tags"));
+        AddUnitSection("Unit Tags");
         foreach (var group in UnitTagPresentation.Groups)
         {
             fields.AddChild(TacticalHudStyle.Label(group.Name, 13, group.Colour));
@@ -276,6 +300,7 @@ public partial class RuntimeEntityEditor : Control
                 };
             }
         }
+        AddUnitSection("Unit properties");
         foreach (var field in EditableFields)
         {
             if (field.Name == nameof(UnitDefinition.Tags)) continue;
@@ -288,7 +313,7 @@ public partial class RuntimeEntityEditor : Control
         }
         if (!current.Aircraft)
         {
-            fields.AddChild(MenuLayout.Label("Death & Wreckage"));
+            AddUnitSection("Death & Wreckage");
             foreach (var field in EditableFields)
                 if (IsWreckField(field)) AddField(current, field);
         }
@@ -299,22 +324,22 @@ public partial class RuntimeEntityEditor : Control
 
     private void AddMountFields(Draft draft)
     {
-        fields.AddChild(MenuLayout.Label("Weapon mounts"));
-        fields.AddChild(UIButtonFactory.Create("Add independent mount", () =>
+        AddUnitSection("Weapon mounts");
+        fields.AddChild(UIButtonFactory.CreateSciFi("Add independent mount", () =>
         {
             draft.Unit.RocketMounts.Add(new RocketMount { IndependentAim = true, ReplacePrimaryWeapon = true, Model = TurretModel.CompactCannon, Position = Vector3.Up * draft.Unit.Height * .5f });
             SelectUnit(drafts.IndexOf(draft));
-        }));
+        }, SciFiButtonStyle.Compact));
         for (int i = 0; i < draft.Unit.RocketMounts.Count; i++)
         {
             int index = i;
             RocketMount mount = draft.Unit.RocketMounts[i];
             if (mount == null) continue;
-            fields.AddChild(UIButtonFactory.Create($"Remove mount {i + 1}", () =>
+            fields.AddChild(UIButtonFactory.CreateSciFi($"Remove mount {i + 1}", () =>
             {
                 draft.Unit.RocketMounts.RemoveAt(index);
                 SelectUnit(drafts.IndexOf(draft));
-            }));
+            }, SciFiButtonStyle.Danger));
             foreach (var field in MountFields)
                 AddField(draft, field, mount);
         }
@@ -324,10 +349,9 @@ public partial class RuntimeEntityEditor : Control
     {
         object owner = (object)mount ?? draft.Unit;
         var label = Regex.Replace(field.Name, "(?<!^)([A-Z])", " $1");
-        var row = new HBoxContainer();
+        var row = UnitFieldRow();
         fields.AddChild(row);
-        var title = MenuLayout.Label(label);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var title = UnitFieldLabel(label);
         row.AddChild(title);
         void Apply(object value)
         {
@@ -341,13 +365,14 @@ public partial class RuntimeEntityEditor : Control
         object currentValue = field.GetValue(owner);
         if (currentValue is bool flag)
         {
-            var check = new CheckBox { ButtonPressed = flag };
+            var check = new CheckBox { ButtonPressed = flag, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             row.AddChild(check);
             check.Toggled += value => Apply(value);
         }
         else if (field.Name == nameof(UnitDefinition.DamageType))
         {
-            var picker = new OptionButton();
+            var picker = new OptionButton { CustomMinimumSize = new Vector2(160, 0), ClipText = true,
+                FitToLongestItem = false, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             bool unarmed = mount == null && draft.Unit.AllowedTargets == TargetCategory.None;
             picker.AddItem("None", 0);
             if (mount != null) picker.AddItem("Inherit", 8);
@@ -366,6 +391,7 @@ public partial class RuntimeEntityEditor : Control
                 ? 8 : new DamageRules().DamageType(currentValue as string, fallback);
             picker.Select(picker.GetItemIndex(selected));
             row.AddChild(picker);
+            SciFiUI.StyleButton(picker, SciFiButtonStyle.Compact);
             picker.ItemSelected += index =>
             {
                 int id = picker.GetItemId((int)index);
@@ -374,13 +400,15 @@ public partial class RuntimeEntityEditor : Control
         }
         else if (currentValue is string text)
         {
-            var input = new LineEdit { Text = text, CustomMinimumSize = new Vector2(160, 0) };
+            var input = new LineEdit { Text = text, CustomMinimumSize = new Vector2(160, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             row.AddChild(input);
             input.TextChanged += value => Apply(value);
         }
         else if (field.PropertyType.IsEnum)
         {
-            var picker = new OptionButton();
+            var picker = new OptionButton { CustomMinimumSize = new Vector2(160, 0), ClipText = true,
+                FitToLongestItem = false, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             foreach (var value in Enum.GetValues(field.PropertyType))
             {
                 if (value is UnitShape.Dreadnaught) continue;
@@ -389,12 +417,14 @@ public partial class RuntimeEntityEditor : Control
             }
             picker.Select(picker.GetItemIndex(Convert.ToInt32(currentValue)));
             row.AddChild(picker);
+            SciFiUI.StyleButton(picker, SciFiButtonStyle.Compact);
             picker.ItemSelected += index => Apply(Enum.ToObject(field.PropertyType, picker.GetItemId((int)index)));
         }
         else if (field.PropertyType == typeof(ProjectileDefinition))
         {
             var path = new LineEdit { Text = (currentValue as Resource)?.ResourcePath ?? "",
-                PlaceholderText = "Inherit unit projectile", CustomMinimumSize = new Vector2(240, 0) };
+                PlaceholderText = "Inherit unit projectile", CustomMinimumSize = new Vector2(160, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             row.AddChild(path);
             path.TextSubmitted += value =>
             {
@@ -407,15 +437,30 @@ public partial class RuntimeEntityEditor : Control
         }
         else if (field.Name == nameof(UnitDefinition.DamageResistancePercent))
         {
-            title.Text = "Damage resistances & vulnerabilities";
+            fields.RemoveChild(row);
+            row.QueueFree();
+            AddUnitSection("Damage resistances & vulnerabilities");
+            fields.AddChild(UIButtonFactory.CreateSciFi("Reset all resistances", () =>
+            {
+                Apply(Array.Empty<float>());
+                SelectUnit(drafts.IndexOf(draft));
+            }, SciFiButtonStyle.Compact));
             foreach (var type in Enum.GetValues<WeaponDamageType>())
             {
                 if (type == WeaponDamageType.None) continue;
-                var resistanceRow = new HBoxContainer();
+                var resistanceRow = UnitFieldRow();
                 fields.AddChild(resistanceRow);
+                // Texture size must not dictate the row height or consume label space.
                 var icon = DamageTypePresentation.Icon(type);
-                if (icon != null) resistanceRow.AddChild(new TextureRect { Texture = icon });
-                var typeLabel = MenuLayout.Label(type.ToString());
+                resistanceRow.AddChild(new TextureRect
+                {
+                    Texture = icon, CustomMinimumSize = new Vector2(24, 24),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter
+                });
+                var typeLabel = UnitFieldLabel(type.ToString(), 84);
+                typeLabel.AutowrapMode = TextServer.AutowrapMode.Off;
                 typeLabel.AddThemeColorOverride("font_color", DamageTypePresentation.Colour(type));
                 resistanceRow.AddChild(typeLabel);
                 var input = Number(resistanceRow, new DamageResistances(draft.Unit.DamageResistancePercent).Modifier((int)type), -100, 200, .1);
@@ -428,20 +473,23 @@ public partial class RuntimeEntityEditor : Control
                     updated[(int)type - 1] = (float)value;
                     Apply(updated);
                 };
-                resistanceRow.AddChild(UIButtonFactory.Create("Reset", () => input.Value = 0, UIButtonStyle.Compact));
+                var reset = UIButtonFactory.CreateSciFi("Reset", () => input.Value = 0, SciFiButtonStyle.Compact);
+                reset.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                resistanceRow.AddChild(reset);
             }
-            row.AddChild(UIButtonFactory.Create("Reset all", () =>
-            {
-                Apply(Array.Empty<float>());
-                SelectUnit(drafts.IndexOf(draft));
-            }, UIButtonStyle.Compact));
         }
         else if (currentValue is Vector3 position)
         {
+            // Give the axes their own compact rows instead of squeezing three
+            // spin boxes and a long property caption into a single line.
+            string[] axes = { "X", "Y", "Z" };
             for (int axis = 0; axis < 3; axis++)
             {
                 int component = axis;
-                var number = Number(row, position[axis], -100, 100, .001);
+                var axisRow = UnitFieldRow();
+                fields.AddChild(axisRow);
+                axisRow.AddChild(UnitFieldLabel($"    {axes[axis]}"));
+                var number = Number(axisRow, position[axis], -100, 100, .001);
                 number.ValueChanged += value =>
                 {
                     var updatedPosition = (Vector3)field.GetValue(owner);
@@ -458,10 +506,9 @@ public partial class RuntimeEntityEditor : Control
             for (int channel = 0; channel < 4; channel++)
             {
                 int component = channel;
-                var mountRow = new HBoxContainer();
+                var mountRow = UnitFieldRow();
                 fields.AddChild(mountRow);
-                var mountLabel = MenuLayout.Label($"{label} · {mounts[channel]}");
-                mountLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                var mountLabel = UnitFieldLabel($"{label} · {mounts[channel]}");
                 mountRow.AddChild(mountLabel);
                 var number = Number(mountRow, vector[channel], 0, 100, 0.1);
                 number.ValueChanged += value =>
@@ -481,10 +528,46 @@ public partial class RuntimeEntityEditor : Control
         }
     }
 
+    // =========================================================
+    // Compact inspector rows use a real caption width and centered controls.
+    // Long captions wrap at words, not individual characters.
+    private static HBoxContainer UnitFieldRow()
+    {
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", 8);
+        return row;
+    }
+
+    private static Label UnitFieldLabel(string text, float minimumWidth = 150)
+    {
+        var label = MenuLayout.Label(text);
+        label.AutowrapMode = TextServer.AutowrapMode.Word;
+        label.CustomMinimumSize = new Vector2(minimumWidth, 0);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        return label;
+    }
+
+    private void AddUnitSection(string text)
+    {
+        var section = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        section.AddThemeConstantOverride("margin_left", 8);
+        section.AddThemeConstantOverride("margin_right", 8);
+        section.AddThemeConstantOverride("margin_top", 5);
+        section.AddThemeConstantOverride("margin_bottom", 5);
+        fields.AddChild(section);
+        SciFiUI.AttachFrame(section, SciFiFrameStyle.Header, extendGlow: false);
+        var label = MenuLayout.Label(text);
+        if (SciFiUIConfig.Current.EnableSciFiEffects)
+            label.AddThemeColorOverride("font_color", SciFiUIConfig.Current.BorderColor);
+        section.AddChild(label);
+    }
+
     private static SpinBox Number(Control parent, double value, double min, double max, double step)
     {
         var number = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = value,
-            CustomMinimumSize = new Vector2(120, 0) };
+            CustomMinimumSize = new Vector2(120, 0),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter };
         parent.AddChild(number);
         return number;
     }
