@@ -205,11 +205,8 @@ public partial class LevelEditor
         {
             var definition = SelectedClimate();
             climate.TooltipText = definition.Description;
-            baseTerrain.Clear();
-            foreach (var option in definition.TerrainStyles)
-                baseTerrain.AddItem(option.Name, (int)option.Style);
             var style = definition.SupportsTerrain(preferred) ? preferred : definition.DefaultTerrain;
-            baseTerrain.Select(baseTerrain.GetItemIndex((int)style));
+            TerrainCatalog.PopulateBaseOptions(baseTerrain, definition.TerrainStyles, style);
             snowFields.Visible = definition.Snow;
         }
         var initialStyle = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();

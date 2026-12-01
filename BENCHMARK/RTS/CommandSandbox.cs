@@ -37,10 +37,11 @@ public partial class CommandSandbox : Node3D
     internal const int WaveUnitCapacity = 2048;
     [Export(PropertyHint.Range, "0,50000,1")] public float CitadelHealth { get; set; }
     [Export(PropertyHint.Range, "30,1800,1")] public float OpeningCameraSize { get; set; } = 42f;
+    // Serialized compatibility values. TerrainCatalog owns descriptive/rendering metadata.
     public enum BaseTerrainStyle { Industrial = 0, SteelSlate = 1, NaturalEarth = 2, RockySnow = 3, Snowfield = 4 }
     [Export] public BaseTerrainStyle BaseTerrain { get; set; }
     [Export(PropertyHint.Range, "0,1,0.01")] public float SnowCoverage { get; set; } = .85f;
-    internal static bool IsSnowy(BaseTerrainStyle style) => style is BaseTerrainStyle.RockySnow or BaseTerrainStyle.Snowfield;
+    internal static bool IsSnowy(BaseTerrainStyle style) => TerrainCatalog.ForStyle(style).Snowy;
     internal bool SnowyClimate => IsSnowy(BaseTerrain);
     private MultiMesh industrialWallBatch;
     private MeshInstance3D industrialWallShadows, industrialWallSpill;
@@ -366,33 +367,15 @@ public partial class CommandSandbox : Node3D
     {
         if (GetNodeOrNull<MeshInstance3D>("Ground") is not MeshInstance3D ground ||
             ground.GetActiveMaterial(0) is not ShaderMaterial shared) return;
-        const string naturalShader = "res://WORLD/TERRAIN/RENDERING/NaturalEarth.gdshader";
-        bool natural = BaseTerrain == BaseTerrainStyle.NaturalEarth || SnowyClimate;
-        bool wasNatural = shared.Shader?.ResourcePath == naturalShader;
-        // Only replace the scene-local material on a style change. Grid toggles and
-        // terrain edits reuse the same material and its cached noise textures.
+        var definition = TerrainCatalog.ForStyle(BaseTerrain);
+        // Only replace the scene-local material when its shader family changes.
+        // Grid toggles and terrain edits reuse the same material and cached noise textures.
         ShaderMaterial material;
-        if (natural != wasNatural)
-        {
-            string resource = natural ? "res://WORLD/TERRAIN/RENDERING/NaturalEarth.tres" :
-                "res://WORLD/TERRAIN/RENDERING/SteelSlate.tres";
-            material = (ShaderMaterial)GD.Load<ShaderMaterial>(resource).Duplicate();
-        }
+        if (shared.Shader?.ResourcePath != definition.ShaderPath)
+            material = (ShaderMaterial)GD.Load<ShaderMaterial>(definition.MaterialPath).Duplicate();
         else material = ground.MaterialOverride as ShaderMaterial ?? (ShaderMaterial)shared.Duplicate();
         material.ResourceLocalToScene = true;
-        if (!natural)
-        {
-            bool industrial = BaseTerrain == BaseTerrainStyle.Industrial;
-            material.SetShaderParameter("slate_color", industrial ? new Color("#3f4a60") : new Color(0.31f, 0.34f, 0.39f));
-            material.SetShaderParameter("panel_size", industrial ? new Vector2(9f, 7f) : new Vector2(3.8f, 2.9f));
-            material.SetShaderParameter("industrial_panels", industrial);
-        }
-        if (natural)
-        {
-            material.SetShaderParameter("snowy", SnowyClimate);
-            material.SetShaderParameter("snow_coverage", Mathf.Clamp(SnowCoverage, 0f, 1f));
-            material.SetShaderParameter("soft_snow", BaseTerrain == BaseTerrainStyle.Snowfield);
-        }
+        definition.ApplySurface(material, SnowCoverage);
         material.SetShaderParameter("map_half_width", MapSize * 0.5f);
         material.SetShaderParameter("editor_grid_size", showEditorGrid ? DeploymentLayout.CellSize : 0f);
         ground.MaterialOverride = material;

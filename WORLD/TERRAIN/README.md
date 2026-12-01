@@ -77,3 +77,7 @@ Species-aware placement runs after woodland assignment, and Generate, Test
 Clash and save/reopen use the same stored trunk positions. See the
 [scenery authoring guide](../SCENERY/SCENERY_AUTHORING.md#species-specific-procedural-tree-spacing)
 for defaults, compatibility and the generation toggle.
+
+## TERRAIN-CATALOG1 — Shared terrain profiles
+
+See the [Terrain authoring standard](TERRAIN_AUTHORING.md) for stable IDs, descriptions, compatibility slots, climate filtering and legacy-save requirements. The five existing styles now resolve through TerrainCatalog for editor choices and material binding. No visual changes, new profiles, layers or navigation changes are included. Source implemented; awaiting owner validation.

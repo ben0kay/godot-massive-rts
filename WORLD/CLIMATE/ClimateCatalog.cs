@@ -5,33 +5,27 @@ using Terrain = MassiveRts.CommandSandbox.BaseTerrainStyle;
 
 namespace MassiveRts;
 
-internal sealed record ClimateTerrain(Terrain Style, string Name);
-
 internal sealed record ClimateDefinition(string Id, string Name, string Description, ClimateTags Tags,
-    string DefaultForestId, IReadOnlyList<ClimateTerrain> TerrainStyles, bool Snow, bool Seasonal)
+    string DefaultForestId, Terrain DefaultTerrain, bool Snow, bool Seasonal)
 {
-    internal Terrain DefaultTerrain => TerrainStyles[0].Style;
-    internal bool SupportsTerrain(Terrain style) => TerrainStyles.Any(option => option.Style == style);
+    // Preserve each climate's default-first order and derive membership from
+    // the shared catalogue. No duplicate terrain names or compatibility lists.
+    internal IEnumerable<TerrainDefinition> TerrainStyles => TerrainCatalog.Eligible(Tags)
+        .OrderBy(item => item.LegacyStyle == DefaultTerrain ? 0 : 1);
+    internal bool SupportsTerrain(Terrain style) => TerrainStyles.Any(option => option.LegacyStyle == style);
 }
 
 internal static class ClimateCatalog
 {
-    private static readonly ClimateTerrain[] TemperateTerrain =
-    {
-        new(Terrain.NaturalEarth, "Natural Earth"), new(Terrain.Industrial, "Industrial"),
-        new(Terrain.SteelSlate, "Steel Slate")
-    };
-
     internal static IReadOnlyList<ClimateDefinition> All { get; } = new ClimateDefinition[]
     {
         new("temperate-coniferous", "Temperate / Coniferous", "Temperate woodland with pine as its default.",
-            ClimateTags.Temperate, SceneryCatalog.Pine, TemperateTerrain, Snow: false, Seasonal: false),
+            ClimateTags.Temperate, SceneryCatalog.Pine, Terrain.NaturalEarth, Snow: false, Seasonal: false),
         new("snowy-arctic", "Snowy / Arctic", "Snow-covered terrain with winter pine woodland.",
-            ClimateTags.Snowy | ClimateTags.Arctic, SceneryCatalog.Pine,
-            new ClimateTerrain[] { new(Terrain.RockySnow, "Rocky Snow"), new(Terrain.Snowfield, "Snowfield") },
+            ClimateTags.Snowy | ClimateTags.Arctic, SceneryCatalog.Pine, Terrain.RockySnow,
             Snow: true, Seasonal: false),
         new("temperate-deciduous", "Temperate / Deciduous", "Temperate woodland with seasonal oak as its default.",
-            ClimateTags.Temperate, SceneryCatalog.Oak, TemperateTerrain, Snow: false, Seasonal: true)
+            ClimateTags.Temperate, SceneryCatalog.Oak, Terrain.NaturalEarth, Snow: false, Seasonal: true)
     };
 
     // A missing or unknown ID falls back to the legacy terrain and species selection.

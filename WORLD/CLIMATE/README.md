@@ -2,9 +2,10 @@
 
 `ClimateCatalog` owns the Level Editor's generation presets. A definition
 provides a stable ID, display metadata, scenery compatibility tags, terrain
-options in display order, and snow and seasonal capabilities. Its first terrain
-option is the default. Use existing snowy terrain styles for snow presets so
-generated previews and the runtime terrain use the same appearance.
+default terrain, and snow and seasonal capabilities. Terrain options are derived
+from the [shared terrain catalogue](../TERRAIN/TERRAIN_AUTHORING.md) by compatible
+climate tags, with the climate default first. Use existing snowy terrain styles
+for snow presets so generated previews and the runtime terrain use the same appearance.
 
 | Climate | Default living tree | Terrain options |
 | --- | --- | --- |

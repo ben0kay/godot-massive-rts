@@ -115,12 +115,7 @@ public partial class LevelEditor : Node
         start.AddChild(creation);
         Heading(creation, "Base Terrain", 15);
         newLevelTerrain = new OptionButton { CustomMinimumSize = new Vector2(140, 0) };
-        newLevelTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
-        newLevelTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
-        newLevelTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
-        newLevelTerrain.AddItem("Rocky Snow", (int)CommandSandbox.BaseTerrainStyle.RockySnow);
-        newLevelTerrain.AddItem("Snowfield", (int)CommandSandbox.BaseTerrainStyle.Snowfield);
-        newLevelTerrain.Select((int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
+        TerrainCatalog.PopulateBaseOptions(newLevelTerrain, TerrainCatalog.All, CommandSandbox.BaseTerrainStyle.NaturalEarth);
         creation.AddChild(newLevelTerrain);
         var newLevel = Button(creation, "+ New Level", ChooseNewLevel);
         newLevel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

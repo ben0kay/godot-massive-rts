@@ -48,12 +48,7 @@ public partial class LevelEditor
         mapSize = Number(form, "Map width and depth", metadata.MapSize, 64, LevelDefinition.DefaultMapSize, 4);
         Heading(form, "Base Terrain", 15);
         var baseTerrain = new OptionButton();
-        baseTerrain.AddItem("Industrial", (int)CommandSandbox.BaseTerrainStyle.Industrial);
-        baseTerrain.AddItem("Steel Slate", (int)CommandSandbox.BaseTerrainStyle.SteelSlate);
-        baseTerrain.AddItem("Natural Earth", (int)CommandSandbox.BaseTerrainStyle.NaturalEarth);
-        baseTerrain.AddItem("Rocky Snow (Snowy)", (int)CommandSandbox.BaseTerrainStyle.RockySnow);
-        baseTerrain.AddItem("Snowfield (Snowy)", (int)CommandSandbox.BaseTerrainStyle.Snowfield);
-        baseTerrain.Select((int)map.BaseTerrain);
+        TerrainCatalog.PopulateBaseOptions(baseTerrain, TerrainCatalog.All, map.BaseTerrain, snowySuffix: true);
         form.AddChild(baseTerrain);
         var snowFields = new VBoxContainer();
         form.AddChild(snowFields);

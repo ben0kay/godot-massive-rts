@@ -1313,3 +1313,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — AIR-LOD1: Integrated aircraft type batches and explicit Entity Editor previews with shared unit mesh LOD policy, asset fallback/cache, strategic restoration and existing diagnostics. No aircraft lower meshes authored yet (AIR-LOD2); flight, effects and ground providers unchanged. Source review only; owner build/runtime validation pending.
 
 - 2026-12-01 — NAV-TERRAIN1C: Added configurable exact rock/water authoring capacity, finer procedural banks, actionable validation, and automatic bounded routing for expanded saved maps. Source implemented, awaiting owner validation.
+
+- 2026-12-01 — TERRAIN-CATALOG1: Centralized five existing terrain identities, descriptions, climate compatibility, future layer slots and material binding; shared editor selectors retain legacy enum/save values and existing appearance. Source reviewed; Godot build/visual validation pending. No blending or new terrain assets.
