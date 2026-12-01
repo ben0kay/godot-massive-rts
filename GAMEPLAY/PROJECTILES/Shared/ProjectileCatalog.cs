@@ -42,6 +42,8 @@ public sealed class ProjectileCatalog
     internal float VisualScale(int index) => scales[index];
     public bool TintsByFaction(int index) => factionTints[index];
 
+    private readonly List<GroundGlowVisual> groundGlowStyles = new();
+    internal GroundGlowVisual GroundGlow(int index) => groundGlowStyles[index];
     internal bool HasGroundGlow => groundGlows.Contains(true);
     internal bool UsesGroundGlow(int index) => groundGlows[index];
     // Zero means disabled. Cache the source mesh dimensions once, not on impact.
@@ -98,7 +100,9 @@ public sealed class ProjectileCatalog
             ? Mathf.Clamp(definition.VisualSizeMultiplier, 0.1f, 4f) : 1f));
         domeTracerSizes.Add(mesh.GetAabb().Size * scales[index]);
         factionTints.Add(definition.TintByFaction);
-        groundGlows.Add(definition.UseGroundGlow);
+        var glow = definition.GroundGlow?.Compile() ?? GroundGlowVisual.Legacy;
+        groundGlowStyles.Add(glow);
+        groundGlows.Add(definition.UseGroundGlow && glow.Visible);
         ricochetSizes.Add(definition.ShieldRicochetEnabled && flights[index].ExplosionRadius <= 0f
             ? domeTracerSizes[index] : Vector3.Zero);
         launchEffects.Add(definition.UseLaunchEffects);

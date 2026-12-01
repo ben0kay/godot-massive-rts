@@ -82,7 +82,7 @@ public sealed class RuntimeBuildingCatalog
                 Clamp(definition.ImpactDispersionRadius, 0f, 5f, 0f),
                 definition.ProximityMine, Clamp(definition.MineActivationDelay, 0.05f, 5f, 0.5f),
                 Clamp(definition.MineBlastRadius, 0.1f, 10f, 2.5f),
-                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f), visual, mounts) { MuzzleFlash = definition.WeaponMuzzleFlash?.Compile(), DamageSmoke = definition.DamageSmoke?.Compile() ?? SmokeVisual.Legacy, InterceptorTrail = definition.InterceptorTrail?.Compile() ?? TrailVisual.Legacy, WeaponSmoke = definition.WeaponSmoke?.Compile() ?? SmokeVisual.Legacy });
+                Clamp(definition.MineEdgeDamageFraction, 0f, 1f, 0.3f), visual, mounts) { LaunchGroundGlow = definition.LaunchGroundGlow?.Compile(), MuzzleFlash = definition.WeaponMuzzleFlash?.Compile(), DamageSmoke = definition.DamageSmoke?.Compile() ?? SmokeVisual.Legacy, InterceptorTrail = definition.InterceptorTrail?.Compile() ?? TrailVisual.Legacy, WeaponSmoke = definition.WeaponSmoke?.Compile() ?? SmokeVisual.Legacy });
         }
     }
 
@@ -110,6 +110,7 @@ public readonly record struct BuildingStats(string Id, string Name, int Width, i
     internal TrailVisual InterceptorTrail { get; init; } = TrailVisual.Legacy;
     internal SmokeVisual WeaponSmoke { get; init; } = SmokeVisual.Legacy;
     internal SmokeVisual DamageSmoke { get; init; } = SmokeVisual.Legacy;
+    internal GroundGlowVisual? LaunchGroundGlow { get; init; }
     internal MuzzleFlashVisual? MuzzleFlash { get; init; }
     internal BuildingVisualProvider Model => Visual ?? BuildingVisualProvider.Fallback(ProjectileType >= 0, ShieldEmitter.Enabled, AirDefense.Enabled);
     internal bool DirectProjectile => DirectMounts != null;

@@ -141,3 +141,18 @@ projectile needs `ShieldRicochetEnabled` and a non-explosive flight for unit
 shield tracers. Light projectile hits on structure domes use their existing
 tracer path and read the same style. These settings change presentation only.
 Existing cooldowns and batch limits still apply.
+
+## Ground glows
+
+Use a reusable `GroundGlowStyle` for an existing projectile ground streak or a
+tower launch halo. Enable `UseGroundGlow` and set `GroundGlow` on the projectile.
+The streak follows the projectile near the ground, using the existing terrain
+and water checks. Set `LaunchGroundGlow` on a projectile tower to style its
+stationary launch halo. The existing indirect-fire halo uses the legacy style
+when the field is empty. Direct-projectile towers opt in by assigning a style.
+
+Scale and intensity multiply the existing defaults. Enable `OverrideTint` to
+use the authored RGB instead of faction colour. Zero scale or intensity
+suppresses the effect. `DurationScale` applies to the tower's 0.32-second halo.
+Travelling glows follow projectile lifetime and have no separate timer. Both
+use the existing bounded batches and shared additive shader.

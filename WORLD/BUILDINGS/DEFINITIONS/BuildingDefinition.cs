@@ -12,6 +12,7 @@ public partial class BuildingDefinition : Resource
     [Export] public TrailStyle InterceptorTrail { get; set; }
     [Export] public SmokeStyle WeaponSmoke { get; set; }
     [Export] public SmokeStyle DamageSmoke { get; set; }
+    [Export] public GroundGlowStyle LaunchGroundGlow { get; set; }
     [Export] public MuzzleFlashStyle WeaponMuzzleFlash { get; set; }
     [Export] public BuildingVisualProvider VisualProvider { get; set; }
     [Export] public bool DirectProjectile { get; set; }

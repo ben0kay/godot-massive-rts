@@ -182,7 +182,7 @@ public partial class ProjectileRenderer : Node3D
             int slot = counts[type]++;
             batches[type].SetInstanceTransform(slot, new Transform3D(basis, projectiles.Position[i]));
             if (groundGlow != null && glowCount < groundGlow.InstanceCount && groundGlowCatalog.UsesGroundGlow(type) &&
-                WriteGroundGlow(glowCount, projectiles.Position[i], direction, ArmyRenderer.FactionColor(projectiles.FactionAt(i))))
+                WriteGroundGlow(glowCount, projectiles.Position[i], direction, ArmyRenderer.FactionColor(projectiles.FactionAt(i)), groundGlowCatalog.GroundGlow(type)))
                 glowCount++;
             if (tintByFaction[type])
                 batches[type].SetInstanceColor(slot, ArmyRenderer.FactionColor(projectiles.FactionAt(i)));
@@ -192,7 +192,7 @@ public partial class ProjectileRenderer : Node3D
         projectiles.Dirty = false;
     }
     // Sample the ground below the bolt and align the streak with the local flight path.
-    private bool WriteGroundGlow(int slot, Vector3 position, Vector3 direction, Color tint)
+    private bool WriteGroundGlow(int slot, Vector3 position, Vector3 direction, Color tint, GroundGlowVisual style)
     {
         float height = groundGlowTerrain?.At(position.X, position.Z) ?? 0f;
         bool overWater = groundGlowWater?.Contains(new Vector2I(
@@ -215,9 +215,10 @@ public partial class ProjectileRenderer : Node3D
             forward.Y = (ahead - behind) / 1.3f;
         }
 
+        tint = style.Colour(tint);
         tint.A = 1f - separation / 4f;
         groundGlow.SetInstanceColor(slot, tint);
-        groundGlow.SetInstanceTransform(slot, new Transform3D(Basis.LookingAt(forward, Vector3.Up),
+        groundGlow.SetInstanceTransform(slot, new Transform3D(Basis.LookingAt(forward, Vector3.Up).Scaled(Vector3.One * style.Scale),
             new Vector3(position.X, height + 0.06f, position.Z)));
         return true;
     }

@@ -228,6 +228,8 @@ internal sealed class DefenseSystem
                         tower.Stats.Damage, tower.Stats.DamageType, tower.Footprint, structure, extras: tower.Stats.Extras) == true)
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 1.0f, tower.Stats.MuzzleFlash);
+                        if (tower.Stats.LaunchGroundGlow is { } glow)
+                            renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field, glow);
                         if (tower.Stats.EjectShellCasings)
                             projectiles.EmitShellCasing(tower.Pivot + yaw * mount.CasingPort,
                                 yaw * mount.CasingDirection, tower.Stats.ShellCasingScale);
@@ -248,7 +250,7 @@ internal sealed class DefenseSystem
                     {
                         renderer.EmitFlash(muzzle, tower.Yaw, 2.6f, tower.Stats.MuzzleFlash);
                         EjectRocketCasing(in tower, projectiles, tower.NextGroundMuzzle);
-                        renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field);
+                        renderer.EmitGroundFlash(muzzle, tower.Faction, units.Grounding?.Field, tower.Stats.LaunchGroundGlow ?? GroundGlowVisual.Legacy);
                         if (useLeft) tower.LeftRecoil = 0.30f;
                         else tower.RightRecoil = 0.30f;
                         if (visual.IndependentBarrels) tower.NextGroundMuzzle ^= 1;

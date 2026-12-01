@@ -51,6 +51,7 @@ public partial class DefenseRenderer : Node3D
     private readonly Transform3D[] flashPose = new Transform3D[FlashCapacity];
     private MultiMesh groundFlashes;
     private int liveGroundFlashes;
+    private readonly float[] groundFlashDuration = new float[GroundFlashCapacity];
     private readonly float[] groundFlashTime = new float[GroundFlashCapacity];
     private readonly Transform3D[] groundFlashPose = new Transform3D[GroundFlashCapacity];
     private readonly Color[] groundFlashTint = new Color[GroundFlashCapacity];
@@ -743,9 +744,9 @@ public partial class DefenseRenderer : Node3D
 
     // Brief broad glow at the actual firing muzzle's XZ position. Reuse the
     // projectile glow shader with an independent stronger intensity, not a light.
-    internal void EmitGroundFlash(Vector3 muzzle, byte faction, TerrainHeightField terrain)
+    internal void EmitGroundFlash(Vector3 muzzle, byte faction, TerrainHeightField terrain, GroundGlowVisual style)
     {
-        if (strategic || liveGroundFlashes >= GroundFlashCapacity) return;
+        if (strategic || liveGroundFlashes >= GroundFlashCapacity || !style.Visible) return;
         if (groundFlashes == null)
         {
             var material = new ShaderMaterial
@@ -769,17 +770,17 @@ public partial class DefenseRenderer : Node3D
         Vector3 normal = new Vector3(-dx, 1f, -dz).Normalized();
         Basis basis = Basis.LookingAt(new Vector3(0f, -dz, -1f), normal);
         int slot = liveGroundFlashes++;
-        groundFlashPose[slot] = new Transform3D(basis,
+        groundFlashPose[slot] = new Transform3D(basis.Scaled(Vector3.One * style.Scale),
             new Vector3(muzzle.X, height + 0.09f, muzzle.Z));
-        groundFlashTint[slot] = Factions.Color(faction).Lerp(Colors.White, 0.12f);
-        groundFlashTime[slot] = GroundFlashSeconds;
+        groundFlashTint[slot] = style.Colour(Factions.Color(faction).Lerp(Colors.White, 0.12f));
+        groundFlashTime[slot] = groundFlashDuration[slot] = GroundFlashSeconds * style.DurationScale;
         WriteGroundFlash(slot);
         groundFlashes.VisibleInstanceCount = liveGroundFlashes;
     }
 
     private void WriteGroundFlash(int slot)
     {
-        float remaining = Mathf.Clamp(groundFlashTime[slot] / GroundFlashSeconds, 0f, 1f);
+        float remaining = Mathf.Clamp(groundFlashTime[slot] / groundFlashDuration[slot], 0f, 1f);
         float scale = 1.12f - 0.20f * remaining;
         Transform3D pose = groundFlashPose[slot];
         groundFlashes.SetInstanceTransform(slot, new Transform3D(
@@ -804,6 +805,7 @@ public partial class DefenseRenderer : Node3D
             liveGroundFlashes--;
             if (i == liveGroundFlashes) continue;
             groundFlashTime[i] = groundFlashTime[liveGroundFlashes];
+            groundFlashDuration[i] = groundFlashDuration[liveGroundFlashes];
             groundFlashPose[i] = groundFlashPose[liveGroundFlashes];
             groundFlashTint[i] = groundFlashTint[liveGroundFlashes];
             WriteGroundFlash(i);
