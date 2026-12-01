@@ -411,9 +411,9 @@ internal sealed class CommandBuildings
         var areas = new List<ObstacleRectangle>(authoredWalls.Length + paintedRocks.Length + structures.Count + deposits.Count);
         areas.AddRange(authoredWalls);
         areas.AddRange(paintedRocks);
-        foreach (var deposit in deposits) areas.Add(deposit.Area);
+        foreach (var deposit in deposits) areas.Add(deposit.Area with { Source = ObstacleSource.Deposit });
         foreach (var structure in structures)
-            if (!structure.Destroyed && structure is not CarbonExtractor) areas.Add(structure.Area);
+            if (!structure.Destroyed && structure is not CarbonExtractor) areas.Add(structure.Area with { Source = ObstacleSource.Structure });
         CoverField = areas.Count == 0 ? null : new ObstacleField(areas.ToArray(), movement.MapHalfWidth);
         var paint = root.GetNodeOrNull<WorldPaint>("WorldPaint");
         paint?.SetUndergrowthBlockers(CoverField);

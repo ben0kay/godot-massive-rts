@@ -7,6 +7,8 @@ namespace MassiveRts;
 public partial class CommandPerformanceHud : PanelContainer
 {
     private readonly Label metrics = new() { HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly Label copyNotice = new() { Visible = false };
+    private Timer copyNoticeTimer;
     private double syncMs;
     private int syncs;
 
@@ -23,7 +25,18 @@ public partial class CommandPerformanceHud : PanelContainer
         AddChild(rows);
         rows.AddChild(separation);
         rows.AddChild(metrics);
+        rows.AddChild(copyNotice);
+        copyNoticeTimer = new Timer { OneShot = true, WaitTime = 2.0 };
+        AddChild(copyNoticeTimer);
+        copyNoticeTimer.Timeout += copyNotice.Hide;
         BenchmarkPanel.AddStructureLodControls(rows);
+    }
+
+    internal void ReportCopy()
+    {
+        copyNotice.Text = "Terrain navigation report copied.";
+        copyNotice.Show();
+        copyNoticeTimer.Start();
     }
 
     internal void RecordSync(double milliseconds)

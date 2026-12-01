@@ -75,6 +75,7 @@ public partial class BenchmarkArena : Node3D
     private int autoAttackCount;
     private GuardGroup[] guards;
     private SimulationSettings forestSettings;
+    private bool boundedTerrainNavigationOptIn;
     private int[] autoAttackIds;
     private DeploymentPainter painter;
     private RuntimeBuildingCatalog buildings;
@@ -108,10 +109,26 @@ public partial class BenchmarkArena : Node3D
     private static long Stamp() => Stopwatch.GetTimestamp();
     private static double Elapsed(long start) => (Stamp() - start) * 1000.0 / Stopwatch.Frequency;
     // =========================================================
+    public override void _UnhandledKeyInput(InputEvent input)
+    {
+        if (panel == null || input is not InputEventKey
+            { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false }) return;
+
+        string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, boundedTerrainNavigationOptIn);
+        DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,
+            panel.EngineMetrics.Text, terrainReport).Trim());
+        const string copied = "Performance and terrain navigation report copied.";
+        if (campaignHud != null) campaignHud.Report(copied);
+        else panel.Status.Text = copied;
+        GD.Print(copied);
+        GetViewport().SetInputAsHandled();
+    }
+
     public override void _Ready()
     {
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         forestSettings = simulationSettings;
+        boundedTerrainNavigationOptIn = simulationSettings.EnableBoundedTerrainNavigation;
         float movementScale = simulationSettings.EffectiveMovementSpeedMultiplier;
         catalog = editorCatalog ?? (SoldierCatalog ?? GD.Load<UnitCatalog>(UnitCatalogPath)).Compile(movementScale);
         // Keep the distance cap implied by the authored projectile lifetime.
@@ -389,7 +406,7 @@ public partial class BenchmarkArena : Node3D
         {
             // Keep the preset wall on the flat plain when the plateau is active.
             int wallX = terrain == null ? -2 : -6;
-            var wall = new ObstacleField(new[] { new ObstacleRectangle(wallX, -12, 4, 24) });
+            var wall = new ObstacleField(new[] { new ObstacleRectangle(wallX, -12, 4, 24) { Source = ObstacleSource.Wall } });
             SetBattleObstacles(wall, ObstacleRenderer.Build(wall, Config.ObstacleHeight, Config.ObstacleTint));
         }
         units = CreateUnitState();
@@ -1383,7 +1400,7 @@ public partial class BenchmarkArena : Node3D
         {
             obstacleStats += $"Route build  {routeBuildMs / divisor:F3} ms/frame\n" +
                 $"Route cache hit / miss  {navigation.CacheHits:N0} / {navigation.CacheMisses:N0}\n" +
-                $"Routes built / queued  {navigation.RoutesBuilt:N0} / {navigation.QueueDepth:N0}\n" +
+                $"Routes built / failed / queued  {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0} / {navigation.QueueDepth:N0}\n" +
                 $"Longest route wait  {navigation.MaxWaitFrames} frames\n" +
                 $"Route waits / cached stalls / queue full  {navigation.RouteWaits:N0} / {navigation.CachedRouteStalls:N0} / {navigation.QueueFullWaits:N0}\n" +
                 (navigation.LastIndividualFailure.Length > 0 ? $"Last failed individual route  {navigation.LastIndividualFailure}\n" : "") +

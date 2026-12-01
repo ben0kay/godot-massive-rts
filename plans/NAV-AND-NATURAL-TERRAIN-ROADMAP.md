@@ -2,13 +2,13 @@
 
 **Repository:** ben0kay/godot-massive-rts, main
 **Engine:** Godot 4 .NET / C#
-**Status:** Planned, 2026-12-01. NAV-TERRAIN1 has not been implemented. This document defines execution order, not authorization to start all milestones at once.
+**Status:** NAV-TERRAIN1A source implemented, awaiting owner validation. All later milestones remain planned. This document defines execution order, not authorization to start all milestones at once.
 
 ## 1. Required sequence
 
 | Order | Milestone | Scope | Dependency | Status |
 | --- | --- | --- | --- | --- |
-| 1 | NAV-TERRAIN1A | Audit and separate budgets; diagnostics | None | Planned |
+| 1 | NAV-TERRAIN1A | Audit and separate budgets; diagnostics | None | Source Implemented / Awaiting Owner Validation |
 | 2 | NAV-TERRAIN1B | Bounded shared routing with accurate collision and refinement | 1A | Planned |
 | 3 | NAV-TERRAIN1C | Relax river/lake authoring restrictions safely | 1B + owner review | Planned |
 | 4 | TERRAIN-SLOPE1 | Automatic natural cliffs and movement blockers | 1C + navigation acceptance | Planned |

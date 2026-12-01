@@ -158,7 +158,7 @@ public sealed class DeploymentLayout
         var rectangles = new ObstacleRectangle[count + solids];
         if (walls != null) walls.Rectangles.CopyTo(rectangles);
         foreach (var defense in defenses)
-            if (!buildings[defense.Type].ProximityMine) rectangles[count++] = defense.Footprint(buildings);
+            if (!buildings[defense.Type].ProximityMine) rectangles[count++] = defense.Footprint(buildings) with { Source = ObstacleSource.Structure };
         CollisionField = new ObstacleField(rectangles);
     }
 

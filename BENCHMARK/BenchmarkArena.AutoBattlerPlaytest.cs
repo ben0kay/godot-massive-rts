@@ -232,7 +232,7 @@ public partial class BenchmarkArena
     private void RefreshAutoBattlerFields()
     {
         var survivingDefenses = defenseSystem?.Structures.Where(structure => structure?.Destroyed == false)
-            .Select(structure => structure.Area) ?? Enumerable.Empty<ObstacleRectangle>();
+            .Select(structure => structure.Area with { Source = ObstacleSource.Structure }) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
         var forest = units?.ForestCrushing;
         var denseSight = forest?.DenseEnabled == true ? forest.DenseSight : autoBattlerPaint?.DenseForestSight;

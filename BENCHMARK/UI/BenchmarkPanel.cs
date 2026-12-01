@@ -914,10 +914,8 @@ public partial class BenchmarkPanel : CanvasLayer
 		}
 		else if (key.PhysicalKeycode == Key.F4)
 		{
-			if (key.ShiftPressed)
-				DisplayServer.ClipboardSet(string.Join("\n\n", CpuMetrics.Text, ObstacleMetrics.Text, EngineMetrics.Text));
-			else
-				performanceToggle.ButtonPressed = !performanceToggle.ButtonPressed;
+			if (key.ShiftPressed) return; // The arena can copy reports even when this panel is disabled.
+			performanceToggle.ButtonPressed = !performanceToggle.ButtonPressed;
 			GetViewport().SetInputAsHandled();
 		}
 		if (key.PhysicalKeycode == Key.Space) PauseRequested?.Invoke();

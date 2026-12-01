@@ -18,6 +18,19 @@ public partial class CommandSandbox : Node3D
     private CommandOverlay overlay;
     private BenchmarkSummary summary;
     private CommandPerformanceHud performance;
+    private bool boundedTerrainNavigationOptIn;
+
+    public override void _UnhandledKeyInput(InputEvent input)
+    {
+        if (movement == null || input is not InputEventKey
+            { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false }) return;
+
+        string terrainReport = movement.DescribeTerrainNavigation(GetNodeOrNull<WorldPaint>("WorldPaint"), boundedTerrainNavigationOptIn);
+        DisplayServer.ClipboardSet(terrainReport);
+        performance?.ReportCopy();
+        GD.Print("Terrain navigation report copied.");
+        GetViewport().SetInputAsHandled();
+    }
     private ArmyBalanceHud armyBalance;
     internal const int NonWaveUnitCapacity = 2048;
     internal const int MaxStartingTowers = 32;
@@ -195,6 +208,7 @@ public partial class CommandSandbox : Node3D
             DeathFeedback = deathFeedback,
             Wrecks = WreckField.Create(this, catalog, terrain)
         };
+        boundedTerrainNavigationOptIn = settings.EnableBoundedTerrainNavigation;
         movement = new CommandMovement(units, halfWidth);
         var paint = GetNodeOrNull<WorldPaint>("WorldPaint");
         var (rocks, water) = paint?.Compile() ??
@@ -462,6 +476,7 @@ public partial class CommandSandbox : Node3D
             var bounds = mesh.GlobalTransform * mesh.GetAabb();
             var wall = new ObstacleRectangle(0, 0, 0, 0)
             {
+                Source = ObstacleSource.Wall,
                 WorldBounds = new Rect2(ObstacleField.Xz(bounds.Position), ObstacleField.Xz(bounds.Size))
             };
             if (!wall.IsValid) continue;
@@ -508,12 +523,12 @@ public partial class CommandSandbox : Node3D
             if (source == null) return result;
             var cells = new HashSet<Vector2I>(source);
             cells.RemoveWhere(cell => !paint.Contains(cell));
-            var rectangles = ObstacleCellCompiler.Merge(cells, WorldPaint.CellSize, WorldPaint.MaxPaintedRectangles)
+            var rectangles = ObstacleCellCompiler.Merge(cells, WorldPaint.CellSize, WorldPaint.MaxWallRectangles)
                 ?? System.Array.Empty<ObstacleRectangle>();
             foreach (var rectangle in rectangles)
             {
                 float bottom = field?.FootprintHeight(rectangle.Min, rectangle.Max, out _) ?? 0f;
-                result.Add(rectangle with { AirborneHeightRange = new Vector2(bottom, bottom + height) });
+                result.Add(rectangle with { Source = ObstacleSource.Wall, AirborneHeightRange = new Vector2(bottom, bottom + height) });
             }
             return result;
         }

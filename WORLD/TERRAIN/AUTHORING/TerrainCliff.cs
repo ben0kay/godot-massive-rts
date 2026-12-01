@@ -65,8 +65,12 @@ public partial class TerrainCliff : Node3D
                     cells.Add(new Vector2I(x, z));
             }
         }
-        rim = ObstacleCellCompiler.Merge(cells, grid, WorldPaint.MaxPaintedRectangles * 4);
-        return rim != null;
+        const int MaxRimRectangles = 512;
+        rim = ObstacleCellCompiler.Merge(cells, grid, MaxRimRectangles);
+        if (rim == null) return false;
+        for (int i = 0; i < rim.Length; i++)
+            rim[i] = rim[i] with { Source = ObstacleSource.Cliff };
+        return true;
     }
 
     internal static bool Overlaps(Vector2[] first, Vector2[] second)

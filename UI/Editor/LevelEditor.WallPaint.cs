@@ -155,7 +155,7 @@ public partial class LevelEditor
             return;
         }
         if (draft.Count > WorldPaint.MaxPaintedCells ||
-            ObstacleCellCompiler.Merge(draft, Grid, WorldPaint.MaxPaintedRectangles) == null)
+            ObstacleCellCompiler.Merge(draft, Grid, WorldPaint.MaxWallRectangles) == null)
         {
             RejectWallStroke();
             return;

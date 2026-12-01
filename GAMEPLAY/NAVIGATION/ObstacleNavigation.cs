@@ -8,6 +8,7 @@ namespace MassiveRts;
 public sealed class ObstacleNavigation
 {
     private const float CornerClearance = 0.35f;
+    private const int MaxDynamicForestRouteRectangles = 128;
     private const float ArrivalDistance = 0.004f;
     private const int RetryFrames = 30;
     private const float CorridorMargin = 0.5f;
@@ -51,6 +52,7 @@ public sealed class ObstacleNavigation
     public int QueueDepth => requests.Count;
     public int CacheHits { get; private set; }
     public int CacheMisses { get; private set; }
+    public int FailedRoutes { get; private set; }
     public int RoutesBuilt { get; private set; }
     public int MaxWaitFrames { get; private set; }
     public int RouteWaits { get; private set; }
@@ -78,8 +80,41 @@ public sealed class ObstacleNavigation
 
     public void ResetCounters()
     {
-        CacheHits = CacheMisses = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
+        CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
         RouteWaits = CachedRouteStalls = QueueFullWaits = 0;
+    }
+
+    // =========================================================
+    // Build a one-shot snapshot from the current field and existing graph buffers.
+    internal static string DescribeTerrain(ObstacleField field, ObstacleNavigation navigation, WorldPaint paint, bool boundedOptIn)
+    {
+        var report = new System.Text.StringBuilder("Terrain navigation · legacy routing");
+        report.AppendLine(boundedOptIn ? " · bounded opt-in on (reserved)" : " · bounded opt-in off");
+        if (!string.IsNullOrEmpty(paint?.NavigationPaintReport)) report.AppendLine(paint.NavigationPaintReport);
+        if (field != null)
+        {
+            var sources = Enum.GetValues<ObstacleSource>();
+            var counts = new int[sources.Length];
+            foreach (var area in field.Rectangles) counts[(int)area.Source]++;
+            report.Append($"Live movement field: {field.RectangleCount:N0} rectangles · {field.Bridges.Length:N0} bridges");
+            foreach (var source in sources)
+                if (counts[(int)source] > 0) report.Append($" · {source} {counts[(int)source]:N0}");
+            report.AppendLine();
+        }
+        else report.AppendLine("No live movement field.");
+        if (navigation == null) return report.Append("No live route graph or queue.").ToString();
+        report.AppendLine($"Route requests (current counters): cache hit / miss {navigation.CacheHits:N0} / {navigation.CacheMisses:N0} · built / failed {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0} · queued {navigation.QueueDepth:N0} · longest wait {navigation.MaxWaitFrames:N0} frames");
+        report.AppendLine("Per type: candidates after clearance / unique positions · pair checks · matrix bytes · graph build ms");
+        int built = 0;
+        for (int i = 0; i < navigation.graphs.Length; i++)
+        {
+            var graph = navigation.graphs[i];
+            if (graph == null) continue;
+            built++;
+            int count = graph.CandidateCount;
+            report.AppendLine($"{navigation.catalog[i].Id}: {count:N0} / {graph.UniqueCandidateCount():N0} · {(long)count * (count - 1) / 2:N0} · {(long)count * count * sizeof(float):N0} · {graph.BuildMs:F3}");
+        }
+        return report.Append($"Graphs built: {built} / {navigation.graphs.Length}").ToString();
     }
 
     public void AdvanceFrame() => frame++;
@@ -122,6 +157,7 @@ public sealed class ObstacleNavigation
                 cacheOrder.Enqueue(request.Key);
             }
             routes[request.Key] = new Route(points, request.Start, request.Goal, request.Stop, frame, endsAtAttackPoint);
+            if (points == null) FailedRoutes++;
             RoutesBuilt++;
             MaxWaitFrames = Math.Max(MaxWaitFrames, frame - request.Frame);
         }
@@ -334,6 +370,9 @@ public sealed class ObstacleNavigation
     private sealed class Graph
     {
         public float Radius { get; }
+        internal double BuildMs { get; }
+        internal int CandidateCount => points.Length;
+        internal int UniqueCandidateCount() => new HashSet<Vector2>(points).Count;
         private readonly Vector2[] points;
         private readonly float[,] edges;
         private readonly float[] distances;
@@ -342,23 +381,23 @@ public sealed class ObstacleNavigation
 
         public Graph(ObstacleField field, float radius)
         {
+            long buildStart = System.Diagnostics.Stopwatch.GetTimestamp();
             Radius = radius;
             // Fragmented dynamic forest may produce many small blockers. Keep the
             // exact collision field, while bounding its contribution to the all-pairs graph.
-            const int maxDynamicForestAreas = 128;
             int dynamicAreas = 0;
             if (field.HasDynamicDenseForest)
                 foreach (var rectangle in field.Rectangles)
                     if (rectangle.MaximumBlockingTierExclusive > 0f) dynamicAreas++;
-            var corners = new List<Vector2>((field.Rectangles.Length - dynamicAreas + Mathf.Min(dynamicAreas, maxDynamicForestAreas)) * 4);
+            var corners = new List<Vector2>((field.Rectangles.Length - dynamicAreas + Mathf.Min(dynamicAreas, MaxDynamicForestRouteRectangles)) * 4);
             int dynamicIndex = 0;
             foreach (ObstacleRectangle rectangle in field.Rectangles)
             {
-                if (dynamicAreas > maxDynamicForestAreas && rectangle.MaximumBlockingTierExclusive > 0f)
+                if (dynamicAreas > MaxDynamicForestRouteRectangles && rectangle.MaximumBlockingTierExclusive > 0f)
                 {
-                    int previousSample = dynamicIndex * maxDynamicForestAreas / dynamicAreas;
+                    int previousSample = dynamicIndex * MaxDynamicForestRouteRectangles / dynamicAreas;
                     dynamicIndex++;
-                    if (previousSample == dynamicIndex * maxDynamicForestAreas / dynamicAreas) continue;
+                    if (previousSample == dynamicIndex * MaxDynamicForestRouteRectangles / dynamicAreas) continue;
                 }
                 Vector2 min = rectangle.Min, max = rectangle.Max;
                 AddCorner(corners, field, min, new Vector2(-1, -1));
@@ -390,6 +429,7 @@ public sealed class ObstacleNavigation
             distances = new float[count];
             previous = new int[count];
             visited = new bool[count];
+            BuildMs = System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
 
             void AddBridgeApproaches(float width, Vector2 center, Vector2 halfSpan)
             {

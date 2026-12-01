@@ -95,7 +95,7 @@ public partial class WorldPaint
             if (entry.Value != (int)RubbleKind.Ruin || !Contains(entry.Key)) continue;
             Vector2 center = RubbleCenter(entry.Key);
             float y = Surface?.At(center.X, center.Y) ?? 0f;
-            ruins.Add(new ObstacleRectangle { WorldBounds = new Rect2(center - size * 0.5f, size),
+            ruins.Add(new ObstacleRectangle { Source = ObstacleSource.Rubble, WorldBounds = new Rect2(center - size * 0.5f, size),
                 AirborneHeightRange = new Vector2(y, y + RuinHeight) });
         }
         if (ruins.Count == 0) return cover;

@@ -213,7 +213,7 @@ internal static class LevelEditorSave
 
         if (paint?.Data is WorldPaintData wallData &&
             (wallData.IndustrialWallCells.Count > WorldPaint.MaxPaintedCells ||
-             ObstacleCellCompiler.Merge(new(wallData.IndustrialWallCells), WorldPaint.CellSize, WorldPaint.MaxPaintedRectangles) == null))
+             ObstacleCellCompiler.Merge(new(wallData.IndustrialWallCells), WorldPaint.CellSize, WorldPaint.MaxWallRectangles) == null))
             throw new InvalidOperationException("The Industrial Wall layout exceeds the map paint budget.");
 
         var roster = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Definitions
@@ -222,7 +222,7 @@ internal static class LevelEditorSave
         if (map.GetNodeOrNull<WorldPaint>("WorldPaint")?.Data is { } factionWalls)
             foreach (var cells in new[] { factionWalls.BlueWallCells, factionWalls.RedWallCells })
                 if (cells.Count > WorldPaint.MaxPaintedCells ||
-                    ObstacleCellCompiler.Merge(new(cells), WorldPaint.CellSize, WorldPaint.MaxPaintedRectangles) == null)
+                    ObstacleCellCompiler.Merge(new(cells), WorldPaint.CellSize, WorldPaint.MaxWallRectangles) == null)
                     throw new InvalidOperationException("The faction wall layout exceeds the map paint budget.");
 
         if (groups.Any(group => group.Unit == null || !roster.Contains(group.Unit.Id) || group.Count is < 1 or > 256))

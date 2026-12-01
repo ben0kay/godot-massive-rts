@@ -83,8 +83,8 @@ public partial class TerrainTrench : Node3D
         Heavy(RampBounds(false));
         Heavy(RampBounds(true));
 
-        void Wall(Vector2 a, Vector2 b) => result.Add(new ObstacleRectangle { WorldBounds = Between(a, b) });
+        void Wall(Vector2 a, Vector2 b) => result.Add(new ObstacleRectangle { Source = ObstacleSource.Trench, WorldBounds = Between(a, b) });
         void Heavy(Rect2 area) => result.Add(new ObstacleRectangle
-            { WorldBounds = area, MinimumBlockingTier = 1.01f, AllowInteriorEscape = true });
+            { Source = ObstacleSource.Trench, WorldBounds = area, MinimumBlockingTier = 1.01f, AllowInteriorEscape = true });
     }
 }

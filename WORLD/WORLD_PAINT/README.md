@@ -114,3 +114,7 @@ their existing overlay masks and depth behavior. Painted water uses the
 shared half-vector lobe with its exponent of 48 and light-facing weight.
 The 0.16–1.35 glint gain still tracks darkness. Keep the reflected sky and
 shore color on their existing single exposure path.
+
+### Terrain navigation diagnostics
+
+Procedural preview shows generated rock, water and dense forest cells. In a running Test Clash or level battle, press **Shift+F4** and paste the report to compare authored cells, exact rock/water rectangles before and after bridge openings, and the live movement field. See the [navigation audit](../../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a) for limits and graph measurements.

@@ -12,7 +12,12 @@ public partial class WorldPaint : Node3D
 {
     internal const float CellSize = DeploymentLayout.CellSize;
     internal const int MaxPaintedCells = 16384;
-    internal const int MaxPaintedRectangles = 128;
+    // Shared rock/water exact field cap, applied before and after bridge openings.
+    internal const int MaxTerrainRectangles = 128;
+    internal const int MaxWallRectangles = 128;
+    private const int MaxDenseForestRectangles = 512;
+
+    internal string NavigationPaintReport { get; private set; } = "";
 
     private WorldPaintData data;
     private WorldPaintData observedData;
@@ -38,7 +43,7 @@ public partial class WorldPaint : Node3D
     internal ObstacleField DenseForestSight { get; private set; }
     internal ObstacleRectangle[] DenseForestBlockers { get; private set; } = Array.Empty<ObstacleRectangle>();
     internal static bool ValidDenseForest(HashSet<Vector2I> cells) =>
-        cells.Count == 0 || ObstacleCellCompiler.Merge(cells, CellSize, MaxPaintedRectangles * 4) != null;
+        cells.Count == 0 || ObstacleCellCompiler.Merge(cells, CellSize, MaxDenseForestRectangles) != null;
 
     internal ForestCover Forest { get; private set; }
     internal ObstacleRectangle[] MovementWater { get; private set; } = Array.Empty<ObstacleRectangle>();
@@ -157,9 +162,9 @@ public partial class WorldPaint : Node3D
         water.RemoveWhere(cell => !Contains(cell));
         water.ExceptWith(rocks);
         if (rocks.Count + water.Count > MaxPaintedCells) return false;
-        rockAreas = ObstacleCellCompiler.Merge(rocks, CellSize, MaxPaintedRectangles);
+        rockAreas = ObstacleCellCompiler.Merge(rocks, CellSize, MaxTerrainRectangles);
         if (rockAreas == null) return false;
-        waterAreas = ObstacleCellCompiler.Merge(water, CellSize, MaxPaintedRectangles - rockAreas.Length);
+        waterAreas = ObstacleCellCompiler.Merge(water, CellSize, MaxTerrainRectangles - rockAreas.Length);
         if (waterAreas == null) return false;
         if (bridges == null || bridges.Count == 0)
         {
@@ -173,7 +178,7 @@ public partial class WorldPaint : Node3D
         if (deckCells > MaxPaintedCells) return false;
         var openWater = new HashSet<Vector2I>(water);
         OpenBridgeCells(openWater, bridges);
-        movementWater = ObstacleCellCompiler.Merge(openWater, CellSize, MaxPaintedRectangles - rockAreas.Length);
+        movementWater = ObstacleCellCompiler.Merge(openWater, CellSize, MaxTerrainRectangles - rockAreas.Length);
         return movementWater != null;
     }
 
@@ -183,6 +188,16 @@ public partial class WorldPaint : Node3D
         var water = new HashSet<Vector2I>(data?.WaterCells ?? new Cells());
         if (!TryMerge(rocks, water, out var rockAreas, out var waterAreas, out var movementWater, data?.Bridges))
             throw new InvalidOperationException("World Paint exceeds the Fortress navigation budget. Reduce its painted area or simplify fragmented banks.");
+
+        NavigationPaintReport =
+            $"Authored paint entries (rock / water / dense forest): {data?.RockCells.Count ?? 0:N0} / {data?.WaterCells.Count ?? 0:N0} / {data?.DenseForestCells.Count ?? 0:N0}\n" +
+            $"Compiled rock / water cells before bridge openings: {rocks.Count:N0} / {water.Count:N0}\n" +
+            $"Exact rock / water before bridges / water after bridges: {rockAreas.Length:N0} / {waterAreas.Length:N0} / {movementWater.Length:N0}";
+        if (!ReferenceEquals(waterAreas, movementWater))
+            for (int i = 0; i < waterAreas.Length; i++)
+                waterAreas[i] = waterAreas[i] with { Source = ObstacleSource.Water };
+        for (int i = 0; i < movementWater.Length; i++)
+            movementWater[i] = movementWater[i] with { Source = ObstacleSource.Water };
 
         for (int i = 0; i < rockAreas.Length; i++)
         {
@@ -196,7 +211,7 @@ public partial class WorldPaint : Node3D
                 low = Mathf.Min(low, height);
                 high = Mathf.Max(high, height);
             }
-            rockAreas[i] = area with { AirborneHeightRange = new Vector2(low, high + data.RockHeight * WorldPaintMeshBuilder.MaxRockHeightScale) };
+            rockAreas[i] = area with { Source = ObstacleSource.Rock, AirborneHeightRange = new Vector2(low, high + data.RockHeight * WorldPaintMeshBuilder.MaxRockHeightScale) };
         }
         RebuildViews(rocks, water);
         if (visualDirty || displayedHalfWidth != MapHalfWidth)
@@ -262,8 +277,8 @@ public partial class WorldPaint : Node3D
         cells.ExceptWith(data?.RockCells ?? new Cells());
         cells.ExceptWith(data?.WaterCells ?? new Cells());
         if (cells.Count > MaxPaintedCells) { cells.Clear(); dense.Clear(); }
-        DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxPaintedRectangles * 4)
-            ?.Select(area => area with { MinimumBlockingTier = 2f, AllowInteriorEscape = true }).ToArray()
+        DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxDenseForestRectangles)
+            ?.Select(area => area with { Source = ObstacleSource.DenseForest, MinimumBlockingTier = 2f, AllowInteriorEscape = true }).ToArray()
             ?? Array.Empty<ObstacleRectangle>();
         DenseForestSight = ObstacleField.CreateDenseForestSight(DenseForestBlockers, MapHalfWidth);
         if (forestView == null)

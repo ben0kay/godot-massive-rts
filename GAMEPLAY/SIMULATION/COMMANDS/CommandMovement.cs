@@ -45,6 +45,9 @@ internal sealed class CommandMovement
         navigation = null;
     }
 
+    internal string DescribeTerrainNavigation(WorldPaint paint, bool boundedOptIn) =>
+        ObstacleNavigation.DescribeTerrain(field, navigation, paint, boundedOptIn);
+
     internal ObstacleNavigation StructureNavigation() =>
         field == null ? null : (navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs));
 

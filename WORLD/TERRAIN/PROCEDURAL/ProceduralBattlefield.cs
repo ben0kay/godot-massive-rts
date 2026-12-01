@@ -145,7 +145,7 @@ internal static class ProceduralBattlefield
             paint.WaterCells.Clear();
             foreach (var cell in water) paint.WaterCells.Add(cell);
         }
-        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxPaintedRectangles)?.Length
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxTerrainRectangles)?.Length
             ?? throw new InvalidOperationException("Liquid bodies exceed the existing terrain obstacle budget.");
         var rocks = new HashSet<Vector2I>();
         bool OpenForScenery(Vector2I cell)
@@ -472,9 +472,9 @@ internal static class ProceduralBattlefield
         int minBank = settings.Fortress ? Mathf.FloorToInt(18f / Cell) + 1 : -edge;
         int preferredBudget = settings.LiquidCoverage > 0f || settings.Rock > 0f ||
             settings.RockNoise > 0f || settings.RockFringe > 0f
-            ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
+            ? WorldPaint.MaxTerrainRectangles / 2 : WorldPaint.MaxTerrainRectangles;
         int[] resolutions = { columns, Math.Min(columns, 48), 32, 24, 16, 12, 8, 4 };
-        foreach (int budget in new[] { preferredBudget, WorldPaint.MaxPaintedRectangles })
+        foreach (int budget in new[] { preferredBudget, WorldPaint.MaxTerrainRectangles })
         {
             foreach (int resolution in resolutions)
             {
@@ -514,7 +514,7 @@ internal static class ProceduralBattlefield
                     ObstacleCellCompiler.Merge(cells, Cell, budget) != null)
                     return (lower, upper, bands != columns || budget != preferredBudget);
             }
-            if (preferredBudget == WorldPaint.MaxPaintedRectangles) break;
+            if (preferredBudget == WorldPaint.MaxTerrainRectangles) break;
         }
         // Never silently exceed the paint/navigation budget. A straight safe river
         // is the final bounded fallback, with explicit preview feedback.
@@ -534,11 +534,11 @@ internal static class ProceduralBattlefield
         int requested = Mathf.RoundToInt(4f * edge * edge * Mathf.Clamp(settings.LiquidCoverage, 0f, .25f));
         if (requested <= 0) return default;
         int target = Math.Min(requested, Math.Max(0, WorldPaint.MaxPaintedCells - water.Count));
-        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxPaintedRectangles)?.Length
+        int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, WorldPaint.MaxTerrainRectangles)?.Length
             ?? throw new InvalidOperationException("Preset river exceeds the terrain obstacle budget.");
         // Leave some room for the requested rocks without changing the shared hard cap.
         int reserve = settings.Rock > 0f || settings.RockNoise > 0f ? 32 : 0;
-        int budget = Math.Max(0, WorldPaint.MaxPaintedRectangles - reserve - waterRectangles);
+        int budget = Math.Max(0, WorldPaint.MaxTerrainRectangles - reserve - waterRectangles);
         var random = new Random(unchecked(settings.Seed ^ 0x52D7A841));
         float shape = Mathf.Clamp(settings.LiquidElongation, 0f, 1f);
         float aspect = Mathf.Lerp(1f, 9f, shape);
@@ -626,8 +626,8 @@ internal static class ProceduralBattlefield
         float noise = Mathf.Clamp(settings.RockNoise, 0f, 1f), fringe = Mathf.Clamp(settings.RockFringe, 0f, 1f);
         int scatterTarget = Mathf.RoundToInt(noise * Mathf.Clamp(edge / 3, 18, 48));
         int rectangleBudget = settings.Preset == Layout.RiverDivide
-            ? WorldPaint.MaxPaintedRectangles / 2 : WorldPaint.MaxPaintedRectangles;
-        rectangleBudget = Math.Min(rectangleBudget, Math.Max(0, WorldPaint.MaxPaintedRectangles - waterRectangles));
+            ? WorldPaint.MaxTerrainRectangles / 2 : WorldPaint.MaxTerrainRectangles;
+        rectangleBudget = Math.Min(rectangleBudget, Math.Max(0, WorldPaint.MaxTerrainRectangles - waterRectangles));
         // Give optional detail some room without increasing the existing navigation budget.
         int detailReserve = Math.Min(rectangleBudget * 2 / 3,
             scatterTarget + Mathf.RoundToInt(target * fringe * 4f));

@@ -94,6 +94,7 @@ internal sealed partial class WreckField : Node3D
         Vector2 halfSize = new(x * cosine + z * sine, x * sine + z * cosine);
         var area = new ObstacleRectangle
         {
+            Source = ObstacleSource.Wreck,
             WorldBounds = new Rect2(ObstacleField.Xz(ground) - halfSize, halfSize * 2f),
             AllowInteriorEscape = true, WreckTier = stats.SizeTier
         };
@@ -134,6 +135,7 @@ internal sealed partial class WreckField : Node3D
         Vector2 min = building.Area.Min;
         towerWrecks.Add(new ObstacleRectangle
         {
+            Source = ObstacleSource.Wreck,
             WorldBounds = new Rect2(min, building.Area.Max - min),
             AllowInteriorEscape = true
         });
@@ -164,6 +166,7 @@ internal sealed partial class WreckField : Node3D
         if (wrecks.Count + husks.Count >= Capacity) return false;
         var area = new ObstacleRectangle
         {
+            Source = ObstacleSource.Wreck,
             WorldBounds = footprint, AllowInteriorEscape = true, WreckTier = HuskTier
         };
         Vector2 center = footprint.GetCenter();

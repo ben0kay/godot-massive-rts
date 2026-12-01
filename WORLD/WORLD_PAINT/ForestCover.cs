@@ -411,7 +411,7 @@ internal sealed class ForestCover
         for (int i = 0; i < areas.Length; i++)
             areas[i] = areas[i] with
             {
-                MinimumBlockingTier = 2f, MaximumBlockingTierExclusive = crushTier, AllowInteriorEscape = true
+                Source = ObstacleSource.DenseForest, MinimumBlockingTier = 2f, MaximumBlockingTierExclusive = crushTier, AllowInteriorEscape = true
             };
         return areas;
     }

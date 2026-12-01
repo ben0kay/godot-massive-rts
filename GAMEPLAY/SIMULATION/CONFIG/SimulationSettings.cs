@@ -26,6 +26,10 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "0,60,0.5")] public float FallenTreeLifetime { get; set; } = 15f;
     [Export(PropertyHint.Range, "0.05,2,0.05")] public float ForestRefreshInterval { get; set; } = .25f;
 
+    [ExportGroup("Terrain Navigation")]
+    // Reserved opt-in. NAV-TERRAIN1A reports the setting but uses the legacy router.
+    [Export] public bool EnableBoundedTerrainNavigation { get; set; }
+
     public float EffectiveMovementSpeedMultiplier =>
         float.IsFinite(MovementSpeedMultiplier) && MovementSpeedMultiplier > 0f
             ? Mathf.Clamp(MovementSpeedMultiplier, 0.1f, 4f) : DefaultMovementSpeedMultiplier;

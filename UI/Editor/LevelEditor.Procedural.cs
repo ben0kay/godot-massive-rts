@@ -949,6 +949,7 @@ public partial class LevelEditor
                     message.Text += counts.Unavailable ? $"\n{name} · No eligible assets for this climate"
                         : $"\n{name} · {counts.Placed:N0}/{counts.Requested:N0} props ({counts.Eligible:N0} eligible cells)";
                 }
+                message.Text += $"\nGenerated cells · rock {result.Paint.RockCells.Count:N0} · water {result.Paint.WaterCells.Count:N0} · dense forest {denseCount:N0}";
                 var liquids = result.Liquids;
                 message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";
                 if (liquids.TargetCells > 0)

@@ -1296,3 +1296,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — DEPLOY-FACING1: Shared Blue tactical deployment preview and starting simulation facing towards the opposing half of the deployment line, with centre fallback for freeform zones. Preserved authored enemy headings, opening orders and benchmark defaults; source reviewed, Godot validation pending.
 
 - 2026-12-01 — RIVER-SHAPE1 / LAKE-SHAPE1: Added seeded river frequency, width and independent bank variation with adaptive budgeted profiles, plus irregular and branched extra lake outlines. Preserved legacy zero controls, paint limits, actual river landing flattening and both bank styles; source reviewed, Godot validation pending.
+
+- 2026-12-01 — NAV-TERRAIN1A: Separated legacy paint, exact rectangle and route budget ownership, added runtime blocker provenance and Shift+F4 diagnostics, and reserved a default-off bounded navigation setting. Source implemented, awaiting owner validation.

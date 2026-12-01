@@ -6,6 +6,8 @@ using Godot;
 
 namespace MassiveRts;
 
+internal enum ObstacleSource : byte { Other, Rock, Water, DenseForest, Wall, Cliff, Trench, Wreck, Rubble, Structure, Deposit }
+
 public readonly record struct ObstacleRectangle(
     [property: JsonRequired] int X, [property: JsonRequired] int Z,
     [property: JsonRequired] int Width, [property: JsonRequired] int Depth)
@@ -14,6 +16,7 @@ public readonly record struct ObstacleRectangle(
     [JsonIgnore] private int HalfWidth => DeploymentLayout.CellHalfWidth(GridSize);
     // Authored scene meshes can supply exact world bounds. Painted saves use cells.
     [JsonIgnore] public Vector2? AirborneHeightRange { get; init; }
+    [JsonIgnore] internal ObstacleSource Source { get; init; }
     [JsonIgnore] internal float MinimumBlockingTier { get; init; }
     [JsonIgnore] internal float MaximumBlockingTierExclusive { get; init; }
     [JsonIgnore] internal float WreckTier { get; init; }
@@ -83,6 +86,8 @@ public sealed class ObstacleLayout
         layout = null;
         var rectangles = ObstacleCellCompiler.Merge(cells, gridSize, MaxRectangles);
         if (rectangles == null) return false;
+        for (int i = 0; i < rectangles.Length; i++)
+            rectangles[i] = rectangles[i] with { Source = ObstacleSource.Wall };
         layout = new ObstacleLayout(cells, rectangles, gridSize);
         return true;
     }
