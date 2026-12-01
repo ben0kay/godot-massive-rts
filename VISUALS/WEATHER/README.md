@@ -10,7 +10,7 @@ Debug changes are local to the active battle or map review. Back and Finalize re
 
 In Benchmark, open Rendering → Clouds. In a tactical Test, open DEBUG → Clouds. Cloud shadows default to off. Coverage, intensity, scale, edge softness, wind angle, drift speed, shape variation and seed are adjustable live. A wind angle of 0° moves toward world +X and 90° toward +Z.
 
-The camera pass samples a shared seamless texture in reconstructed world XZ coordinates, with an optional second sample for gradual shape variation. The seed changes the sampling origin. Shadows darken opaque surfaces, including units and terrain, and fade as the battlefield approaches full night. The pass composites before typical transparent effects while cloud shadows, rain, wetness or overcast dimming are active. Transparent surfaces that do not write depth and opaque emissive materials can differ from true light attenuation. There are no per-unit queries or gameplay effects.
+The camera pass samples a shared seamless texture in reconstructed world XZ coordinates, with an optional second sample for gradual shape variation. The seed changes the sampling origin. Shadows darken opaque surfaces, including units and terrain, and fade as the battlefield approaches full night. Forest floor, marsh and road overlays draw before the weather pass in every preset. Water, ground vegetation and rocks use opaque surfaces and already draw before it. The pass composites before typical transparent effects while cloud shadows, rain, wetness or overcast dimming are active. Transparent surfaces that do not write depth and opaque emissive materials can differ from true light attenuation. There are no per-unit queries or gameplay effects.
 
 ## Rain and presets
 

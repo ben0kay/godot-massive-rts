@@ -1285,3 +1285,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — EDITOR-VISUAL-PARITY1: Shared Test Clash lighting defaults with the Level Editor and procedural review, added review-only camera and environment controls, and reused FPS and viewport triangle telemetry. Awaiting owner validation in Godot.
 
 - 2026-12-01 — MAPGEN-UI2: Reorganized procedural setup into Terrain, Liquids, Forests, Rocks, Scenery and Habitat tabs, retaining existing controls, preview and review settings. No generation changes; source reviewed, owner Godot layout validation pending.
+- 2026-12-01 — Sorted forest floor, marsh and road overlays before tactical weather so mist and rain can composite over them.

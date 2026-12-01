@@ -157,7 +157,7 @@ internal sealed class BattlefieldWeather
         material.SetShaderParameter("haze_density", Fog.Haze);
         material.SetShaderParameter("river_mist", Fog.RiverMist);
         material.SetShaderParameter("clouds_enabled", CloudsActive);
-        // Composite shadows before the usual transparent shields, beams and glows.
+        // Composite after forest floor, marsh and roads, before transparent combat effects in rain or clouds.
         material.RenderPriority = CloudsActive || RainActive || Rain.Wetness > 0f || overcast > 0f ? -10 : 1;
         material.SetShaderParameter("rain_profile", new Vector4(RainActive ? Rain.Intensity : 0f,
             Rain.Length, Rain.Opacity, Rain.WindInfluence));

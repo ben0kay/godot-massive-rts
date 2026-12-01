@@ -312,7 +312,7 @@ public partial class WorldPaint : Node3D
             marshView = AddView("MarshPreview");
             marshView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             var material = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
-            material.RenderPriority = 0;
+            material.RenderPriority += 1;
             material.SetShaderParameter("marsh", true);
             marshView.MaterialOverride = material;
         }
@@ -341,7 +341,7 @@ public partial class WorldPaint : Node3D
             roadView = AddView("RoadPreview");
             roadView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             var material = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
-            material.RenderPriority = 1;
+            material.RenderPriority += 2;
             material.SetShaderParameter("road", true);
             roadView.MaterialOverride = material;
         }

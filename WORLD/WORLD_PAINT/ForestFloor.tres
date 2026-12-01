@@ -16,6 +16,6 @@ generate_mipmaps = true
 noise = SubResource("SoilDetail")
 
 [resource]
-render_priority = -1
+render_priority = -13
 shader = ExtResource("1")
 shader_parameter/ground_detail = SubResource("DetailTile")
