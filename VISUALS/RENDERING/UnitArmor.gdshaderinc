@@ -1,6 +1,6 @@
 // UV.x = 0 legacy, 1 steel, 2 paint, 3 emissive trim; UV.y = baked face brightness.
 // VISUALPASS1: fractional offsets .125 (charcoal/secondary paint) and .25 (exposed steel)
-// preserve integer animation tags. Only explicitly authored Tank Destroyer faces use them.
+// preserve integer animation tags. Authored Tank Destroyer and enhanced deployable airframes use them.
 // Negative kinds mark the Circle sword arm; +4 marks boots. Both retain the base armor kind.
 #include "res://VISUALS/RENDERING/ShieldReactor.gdshaderinc"
 

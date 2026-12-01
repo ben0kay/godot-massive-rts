@@ -68,7 +68,7 @@ internal static class UnitLodMeshes
         if (!entries.TryGetValue(definition.Id, out var assets))
         {
             Mesh reduced = ValidateAircraftTier(build(definition, material, false), canonical, canonical);
-            Mesh minimal = ValidateAircraftTier(build(definition, material, true), canonical, reduced ?? canonical);
+            Mesh minimal = reduced == null ? null : ValidateAircraftTier(build(definition, material, true), canonical, reduced);
             assets = new Assets(reduced, minimal, reference);
             entries.Add(definition.Id, assets);
         }
@@ -85,7 +85,7 @@ internal static class UnitLodMeshes
         if (!bounds.Position.IsEqualApprox(fullBounds.Position) || !bounds.Size.IsEqualApprox(fullBounds.Size))
             return null;
         int count = AircraftTriangleCount(candidate);
-        return count > 0 && count < AircraftTriangleCount(previous) ? candidate : null;
+        return count > 0 && count <= AircraftTriangleCount(previous) / 2 ? candidate : null;
     }
 
     private static int AircraftTriangleCount(Mesh mesh)

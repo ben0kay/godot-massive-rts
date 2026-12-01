@@ -1327,3 +1327,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-01 — FOREST-FLOOR1: Added boundary-only organic rounding and feathering to batched forest floors using preclassified side/diagonal masks and existing shader noise. Interior cells, road/marsh visuals and forest gameplay unchanged; crushing refreshes diagonal-neighbor chunks. Source reviewed; Godot shader/visual validation pending.
 - 2026-12-01 — TERRAIN-SLOPE1A.2: Added procedural Natural cliffs toggle and 15–75° maximum slope slider, True Random angle integration and final-height candidate slope analysis; no preview colors, blockers or save changes. Source review only; awaiting owner validation.
+
+- 2026-12-01 — AIRFRAME-VISUALS1 / AIR-LOD2B: Refreshed V-wing and Heavy Bomber armor using the existing six-channel Tank Destroyer palette; authored aggressively simplified lower tiers with a 50% maximum per successive tier and canonical bounds validation. Preserved original full geometry, anchors, effects and gameplay. Source review only; owner runtime checks pending.
