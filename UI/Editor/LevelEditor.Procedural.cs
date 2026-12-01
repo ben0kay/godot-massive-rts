@@ -8,6 +8,8 @@ namespace MassiveRts;
 
 public partial class LevelEditor
 {
+    private BattlefieldWeather reviewWeather;
+
     // =========================================================
     private void ChooseNewLevel()
     {
@@ -779,7 +781,14 @@ public partial class LevelEditor
             if (camera != null) camera.ProcessMode = ProcessModeEnum.Disabled;
             AddChild(review);
             editorNight ??= BattlefieldLighting.LoadNightConfig();
-            BattlefieldLighting.Apply(null, editorNight, 0f);
+            var reviewLighting = new BattlefieldLightSettings(editorView: true)
+            {
+                Darkness = Mathf.Clamp(review.LevelSettings.DarknessPercent / 100f, 0f, 1f)
+            };
+            var reviewSun = BattlefieldLighting.AddSun(review);
+            void ApplyReviewLighting() => reviewLighting.Apply(reviewSun, editorNight);
+            review.TreeExiting += BattlefieldLighting.Reset;
+            ApplyReviewLighting();
             review.UpdateGroundBounds();
             review.ReadAuthoredWalls(updateVisuals: true);
             reviewPaint.Compile();
@@ -794,18 +803,41 @@ public partial class LevelEditor
             reviewCamera.SetOpeningView(Vector3.Zero, result.Size * 0.95f, 45);
             reviewCamera.MakeCurrent();
 
-            var bar = Panel(interfaceRoot, Control.LayoutPreset.TopWide, 12, 12, -12, 66);
+            var weather = new BattlefieldWeather(reviewCamera, () => review.MapSize * .5f,
+                (x, z) => terrain.Field?.At(x, z) ?? 0f);
+            weather.SetWater(reviewPaint.MovementWater);
+            reviewWeather = weather;
+
+            // The review owns its UI and camera so removing it also removes the weather pass and controls.
+            var reviewLayer = new CanvasLayer { Layer = 31 };
+            review.AddChild(reviewLayer);
+            var reviewUi = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            reviewLayer.AddChild(reviewUi);
+            reviewUi.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var bar = Panel(reviewUi, Control.LayoutPreset.TopWide, 12, 12, -12, 66);
             var actions = new HBoxContainer();
             bar.AddChild(actions);
             var title = Heading(actions, "Review generated map", 22);
             title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             actions.AddChild(UIButtonFactory.CreateSciFi("Back", Back, SciFiButtonStyle.Secondary));
             actions.AddChild(UIButtonFactory.CreateSciFi("Finalize", Finalize, SciFiButtonStyle.Primary));
+            actions.AddChild(new ViewportTelemetry(standalone: true));
+
+            var cameraPanel = Panel(reviewUi, Control.LayoutPreset.TopLeft, 12, 76, 270, 180);
+            var cameraColumn = new VBoxContainer();
+            cameraPanel.AddChild(cameraColumn);
+            _ = new BattlefieldCameraControls(cameraColumn, reviewCamera);
+            cameraColumn.AddChild(TacticalHudStyle.Label("WASD / arrows to pan · wheel to zoom", 12, TacticalHudStyle.Silver));
+            BattlefieldVisualDebug.AddTo(reviewUi, 76f, weather, reviewSun, reviewSun.Basis, reviewLighting,
+                percent =>
+                {
+                    reviewLighting.Darkness = percent / 100f;
+                    ApplyReviewLighting();
+                }, ApplyReviewLighting, out _);
 
             void CloseReview()
             {
-                bar.Hide();
-                bar.QueueFree();
+                reviewWeather = null;
                 RemoveChild(review);
                 review.QueueFree();
                 if (camera != null && previousCameraMode.HasValue)
@@ -814,7 +846,6 @@ public partial class LevelEditor
                     camera.MakeCurrent();
                     PreviewEditorDarkness(metadata.DarknessPercent);
                 }
-                else BattlefieldLighting.Reset();
                 home.Show();
             }
 

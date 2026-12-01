@@ -478,7 +478,7 @@ public partial class LevelEditor
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (map == null || !map.Visible || runningTest != null) return;
+        if (reviewWeather != null || map == null || !map.Visible || runningTest != null) return;
         if (input is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Z } key)
         {
             ApplyHistory(!key.ShiftPressed);
@@ -605,6 +605,12 @@ public partial class LevelEditor
 
     public override void _Process(double delta)
     {
+        if (reviewWeather != null)
+        {
+            reviewWeather.Advance((float)delta);
+            reviewWeather.Lightning.Advance((float)delta, paused: false);
+            return;
+        }
         UpdateElevation(delta);
         if (minePaintActive && !Input.IsMouseButtonPressed(MouseButton.Left)) { minePaintActive = false; lastMinePaintCell = null; }
         if (sceneryRectangleStart.HasValue && !Input.IsMouseButtonPressed(sceneryRectangleButton)) CancelSceneryRectangle();

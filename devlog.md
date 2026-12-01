@@ -1282,3 +1282,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — LIGHTING-STRUCTURES1: Reused shared diffuse, ambient and satin calculations for tower and wall armor, preserving the existing coefficients, emission and LOD paths.
 - 2026-12-01 — LIGHTING-TERRAIN1: Slate follows the existing world-space light direction. Water and slate share the highlight lobe while preserving their finishes. Kept baked overlays and hybrid cliff compatibility.
 - 2026-12-01 — Fixed the rock material compile error by keeping its ShaderMaterial type at the Natural Stone finish binding.
+- 2026-12-01 — EDITOR-VISUAL-PARITY1: Shared Test Clash lighting defaults with the Level Editor and procedural review, added review-only camera and environment controls, and reused FPS and viewport triangle telemetry. Awaiting owner validation in Godot.

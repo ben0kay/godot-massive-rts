@@ -9,10 +9,8 @@ public partial class BenchmarkArena
 {
     private DirectionalLight3D benchmarkSun, playtestSun;
     private BattlefieldNightConfig nightConfig;
-    private float darkness, sunStrength = BattlefieldLighting.DefaultSunPercent / 100f,
-        ambientFill = BattlefieldLighting.DefaultFillPercent / 100f;
-    private const float DebugDayFill = .30f;
-    private float debugMoonStrength = 1.72f, debugNightFill = .06f;
+    private BattlefieldLightSettings lightingSettings;
+    private float darkness => lightingSettings?.Darkness ?? 0f;
     private HSlider debugTimeOfDay;
     private bool darknessAffectsDetection;
     private int AuthoredDarkness => Mathf.Clamp(autoBattlerPlaytestMap?.LevelSettings?.DarknessPercent ?? 0, 0, 100);
@@ -20,8 +18,7 @@ public partial class BenchmarkArena
     private void ConfigureDarkness()
     {
         nightConfig = BattlefieldLighting.LoadNightConfig();
-        if (IsEditorClashTest) ambientFill = DebugDayFill;
-        darkness = AuthoredDarkness / 100f;
+        lightingSettings = new BattlefieldLightSettings(IsEditorClashTest) { Darkness = AuthoredDarkness / 100f };
         darknessAffectsDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false;
         panel.DarknessChanged += SetDarkness;
         panel.DarknessDetectionChanged += enabled =>
@@ -37,7 +34,7 @@ public partial class BenchmarkArena
     {
         float next = Mathf.Clamp(percent / 100f, 0f, 1f);
         if (darkness == next) return;
-        darkness = next;
+        lightingSettings.Darkness = next;
         ApplyBattlefieldLight();
         ApplyDarknessDetection();
         panel.SetDarkness(percent);
@@ -46,64 +43,15 @@ public partial class BenchmarkArena
     }
 
     private void ApplyBattlefieldLight() =>
-        BattlefieldLighting.Apply(playtestSun ?? benchmarkSun, nightConfig, darkness, sunStrength, ambientFill,
-            nightStrength: IsEditorClashTest ? debugMoonStrength * (BattlefieldLighting.DefaultSunPercent / 100f) : null,
-            nightFill: IsEditorClashTest ? debugNightFill : null);
+        lightingSettings.Apply(playtestSun ?? benchmarkSun, nightConfig);
 
     private void AddClashLightingDebug(DirectionalLight3D sun, Basis defaultBasis)
     {
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
-        var box = new PanelContainer();
-        layer.AddChild(box);
-        box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        box.OffsetLeft = -372;
-        box.MouseForcePassScrollEvents = false;
-        box.OffsetRight = -12;
-        box.OffsetTop = 48;
-        box.OffsetBottom = 80;
-        box.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("#172432ed"), new Color("#40586b"), 6));
-
-        var column = new VBoxContainer();
-        box.AddChild(column);
-        var scroll = new ScrollContainer
-        {
-            Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            MouseForcePassScrollEvents = false
-        };
-        var sliders = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        var header = UIButtonFactory.Create("▸ DEBUG", () => scroll.Visible = !scroll.Visible, UIButtonStyle.Compact);
-        UIButtonFactory.ApplyDeploymentCompact(header);
-        column.AddChild(header);
-        column.AddChild(scroll);
-        scroll.AddChild(sliders);
-
-        void ResizeDebugPanel()
-        {
-            header.Text = scroll.Visible ? "▾ DEBUG" : "▸ DEBUG";
-            float available = GetViewport().GetVisibleRect().Size.Y - box.OffsetTop
-                - header.GetCombinedMinimumSize().Y - 28f;
-            scroll.CustomMinimumSize = new Vector2(0f,
-                Mathf.Clamp(sliders.GetCombinedMinimumSize().Y, 0f, Mathf.Max(0f, available)));
-            box.ResetSize();
-        }
-
-        var viewport = GetViewport();
-        viewport.SizeChanged += ResizeDebugPanel;
-        box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
-        sliders.MinimumSizeChanged += ResizeDebugPanel;
-        scroll.VisibilityChanged += ResizeDebugPanel;
-        var startingLighting = new System.Collections.Generic.List<(HSlider Slider, double Value)>();
-        BattlefieldWeatherControls.AddPresets(sliders, weather, () =>
-        {
-            foreach (var (slider, value) in startingLighting) slider.Value = value;
-        });
+        debugTimeOfDay = BattlefieldVisualDebug.AddTo(layer, 48f, weather, sun, defaultBasis, lightingSettings,
+            SetDarkness, ApplyBattlefieldLight, out var sliders);
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
-        var lighting = BenchmarkPanel.Section(sliders, "Lighting & Time of Day", true, out _);
-        BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(sliders, "Clouds", false, out _), weather);
-        BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
-        BattlefieldWeatherControls.AddRain(BenchmarkPanel.Section(sliders, "Rain & Weather", false, out _), weather);
-        BattlefieldWeatherControls.AddLightning(BenchmarkPanel.Section(sliders, "Lightning & Storms", false, out _), weather);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);
@@ -136,66 +84,6 @@ public partial class BenchmarkArena
         rendering.AddChild(damageNumbers);
         damageNumbers.Toggled += enabled => panel.ProjectileDamageNumbers.ButtonPressed = enabled;
         panel.ProjectileDamageNumbers.Toggled += enabled => damageNumbers.SetPressedNoSignal(enabled);
-
-        HSlider Slider(string label, float value, float maximum, string suffix, string tooltip, System.Action<float> update)
-        {
-            var row = new HBoxContainer();
-            lighting.AddChild(row);
-            var text = new Label { Text = label, CustomMinimumSize = new Vector2(74, 0), TooltipText = tooltip };
-            text.AddThemeFontSizeOverride("font_size", 12);
-            row.AddChild(text);
-            var range = new HSlider
-            {
-                MaxValue = maximum, Step = 1, Value = value, Scrollable = false,
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                FocusMode = Control.FocusModeEnum.None, TooltipText = tooltip
-            };
-            row.AddChild(range);
-            var readout = new Label
-            {
-                Text = Readout(value), CustomMinimumSize = new Vector2(36, 0),
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
-            readout.AddThemeFontSizeOverride("font_size", 12);
-            row.AddChild(readout);
-            range.ValueChanged += next =>
-            {
-                readout.Text = Readout(next);
-                update((float)next);
-            };
-            startingLighting.Add((range, value));
-            return range;
-
-            string Readout(double amount) => $"{amount:0}{suffix}";
-        }
-
-        debugTimeOfDay = Slider("Time of Day", darkness * 100f, 100f, "%",
-            "0% daylight · 100% night. Blends light color, strength and ambient fill.", SetDarkness);
-        Slider("Day fill", ambientFill * 100f, 200f, "%", "Ambient fill at full daylight.", value =>
-        {
-            ambientFill = value / 100f;
-            ApplyBattlefieldLight();
-        });
-        Slider("Night fill", debugNightFill * 100f, 200f, "%", "Effective ambient fill at full night.", value =>
-        {
-            debugNightFill = value / 100f;
-            ApplyBattlefieldLight();
-        });
-        Slider("Daylight", sunStrength * 100f, 400f, "%", "Directional light strength at full daylight.", value =>
-        {
-            sunStrength = value / 100f;
-            ApplyBattlefieldLight();
-        });
-        Slider("Moonlight", debugMoonStrength * 100f, 200f, "%", "Moonlight strength relative to the default daylight strength.", value =>
-        {
-            debugMoonStrength = value / 100f;
-            ApplyBattlefieldLight();
-        });
-        Slider("Direction", 0f, 360f, "°", "Rotate the sun and moon direction around the battlefield.", value =>
-        {
-            sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value));
-            BattlefieldLighting.SetLightDirection(sun);
-        });
     }
 
     private void ApplyDarknessDetection() =>

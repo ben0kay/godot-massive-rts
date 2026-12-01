@@ -1,10 +1,10 @@
 # Battlefield weather
 
-`BattlefieldWeather` owns the optional depth-aware atmosphere pass and independent transient lightning subsystem per arena. Benchmark and Level Editor tactical Test controls bind to the same live instance in each arena. The tactical DEBUG header and each section can be collapsed. Expand Fog & Atmosphere to tune mist, drift and haze or disable the river contribution.
+`BattlefieldWeather` owns the optional depth-aware atmosphere pass and independent transient lightning subsystem per arena. Benchmark, Test Clash and generated map review bind the same shared controls to a weather instance for each view. The tactical DEBUG header and each section can be collapsed. Expand Fog & Atmosphere to tune mist, drift and haze or disable the river contribution.
 
 The shader reconstructs world positions from camera depth. River mist uses a filtered mask generated from the compiled water footprint when needed. The pass stays hidden when all weather effects are off. Drift pauses with the battle.
 
-Debug changes are local to the running battle. Existing authored levels have no new weather settings.
+Debug changes are local to the active battle or map review. Back and Finalize release the review camera and its weather effects. Existing authored levels have no new weather settings.
 
 ## Cloud shadows
 
@@ -14,7 +14,7 @@ The camera pass samples a shared seamless texture in reconstructed world XZ coor
 
 ## Rain and presets
 
-The tactical DEBUG panel and Benchmark Rendering section offer Clear, Partly Cloudy, Overcast, Misty, Light Rain and Heavy Rain. Manual weather edits select Custom. Reset Environment clears the temporary weather. In tactical Test it also restores the starting lighting sliders, including authored time of day.
+The tactical DEBUG panel and Benchmark Rendering section offer Clear, Partly Cloudy, Overcast, Misty, Light Rain and Heavy Rain. Manual weather edits select Custom. Reset Environment clears the temporary weather. In Test Clash and generated map review it also restores the starting lighting sliders, including authored time of day.
 
 Rain uses two screen-space streak layers in the existing pass. Intensity controls density, wind influence uses the Clouds wind direction projected into the camera view, and motion pauses with the battle. Ground wetness shades upward-facing opaque surfaces, including hills and roofs, and adds a subtle world-space sheen. Overcast presets dim the opaque battlefield and increase haze. The pass uses depth and does not model material reflections, precipitation impacts or overhead cloud meshes. Weather presets do not edit map files or battle rules.
 

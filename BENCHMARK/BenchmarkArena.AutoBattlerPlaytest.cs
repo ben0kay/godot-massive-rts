@@ -115,8 +115,8 @@ public partial class BenchmarkArena
             AddClashLightingDebug(playtestSun, defaultBasis);
         panel.PlaytestLightingChanged += (strength, fill, direction) =>
         {
-            sunStrength = strength;
-            ambientFill = fill;
+            lightingSettings.DayStrength = strength;
+            lightingSettings.DayFill = fill;
             playtestSun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(direction));
             ApplyBattlefieldLight();
         };

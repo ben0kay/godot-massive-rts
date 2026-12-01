@@ -50,10 +50,11 @@ internal sealed partial class TacticalBattleHud : Control
         selectionDock = null;
         selectionCommandBar = null;
     }
-    private Label fpsCounter, triangleCounter;
+    private ViewportTelemetry telemetry;
     private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
-    private HSlider cameraYaw, cameraTilt, darknessSlider;
+    private BattlefieldCameraControls cameraControls;
+    private HSlider darknessSlider;
     private Label darknessValue;
     internal event Action<float> DarknessChanged;
 
@@ -62,8 +63,6 @@ internal sealed partial class TacticalBattleHud : Control
         darknessSlider.SetValueNoSignal(percent);
         darknessValue.Text = $"{percent:0}%";
     }
-    private Label cameraYawValue, cameraTiltValue;
-    private Button cameraView;
     private int previousSecond = -1, page;
     private float previousObjective = -1f;
     private bool protect, cinematic;
@@ -99,15 +98,7 @@ internal sealed partial class TacticalBattleHud : Control
         controls = Dock();
         var controlRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         controls.AddChild(controlRow);
-        fpsCounter = TacticalHudStyle.Label($"{Engine.GetFramesPerSecond()} FPS", 12, TacticalHudStyle.Silver, HorizontalAlignment.Right);
-        fpsCounter.CustomMinimumSize = new Vector2(58, 0);
-        var telemetry = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        telemetry.AddThemeConstantOverride("separation", 0);
-        telemetry.AddChild(fpsCounter);
-        triangleCounter = TacticalHudStyle.Label("Tris: —", 12, TacticalHudStyle.Silver, HorizontalAlignment.Right);
-        triangleCounter.CustomMinimumSize = new Vector2(132, 0);
-        triangleCounter.ClipText = true;
-        telemetry.AddChild(triangleCounter);
+        telemetry = new ViewportTelemetry();
         controlRow.AddChild(telemetry);
         pauseButton = TacticalHudStyle.Button("Ⅱ", "Pause or resume", pause);
         speedButton = TacticalHudStyle.Button("1×", "Cycle simulation speed", speed);
@@ -161,76 +152,14 @@ internal sealed partial class TacticalBattleHud : Control
     private void BuildCameraControls()
     {
         var panel = TacticalHudStyle.Panel(mapDock, TacticalHudStyle.Silver);
-        var heading = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddChild(heading);
-        var title = TacticalHudStyle.Label("CAMERA", 11, TacticalHudStyle.Silver);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        heading.AddChild(title);
-        cameraView = TacticalHudStyle.Button("TOP", "Switch between top-down and angled isometric view", () =>
-        {
-            battleCamera.TopDown = !battleCamera.TopDown;
-            RefreshCameraControls();
-        });
-        heading.AddChild(cameraView);
-
-        (cameraYaw, cameraYawValue) = AddCameraSlider(panel, "Yaw", 0, 360, 1,
-            "Rotate the camera around the battlefield · Shift + arrows/WASD pans 3× faster.");
-        (cameraTilt, cameraTiltValue) = AddCameraSlider(panel, "Tilt", 15, 85, .1,
-            "Adjust the isometric viewing angle · Shift + arrows/WASD pans 3× faster.");
-        cameraYaw.ValueChanged += degrees =>
-        {
-            battleCamera.SetYawDegrees((float)degrees);
-            cameraYawValue.Text = $"{degrees:0}°";
-        };
-        cameraTilt.ValueChanged += degrees =>
-        {
-            battleCamera.SetTiltDegrees((float)degrees);
-            cameraTiltValue.Text = $"{degrees:0.#}°";
-        };
-        (darknessSlider, darknessValue) = AddCameraSlider(panel, "Darkness", 0, 100, 1,
+        cameraControls = new BattlefieldCameraControls(panel, battleCamera);
+        (darknessSlider, darknessValue) = BattlefieldCameraControls.AddSlider(panel, "Darkness", 0, 100, 1,
             "Adjust battlefield lighting for this attempt");
         darknessSlider.ValueChanged += percent =>
         {
             darknessValue.Text = $"{percent:0}%";
             DarknessChanged?.Invoke((float)percent);
         };
-        RefreshCameraControls();
-    }
-
-    private static (HSlider Slider, Label Value) AddCameraSlider(Container parent, string name,
-        double minimum, double maximum, double step, string tooltip)
-    {
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 5);
-        parent.AddChild(row);
-        var label = TacticalHudStyle.Label(name, 12, TacticalHudStyle.Silver);
-        label.CustomMinimumSize = new Vector2(27, 0);
-        row.AddChild(label);
-        var slider = new HSlider
-        {
-            MinValue = minimum, MaxValue = maximum, Step = step,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(78, 0),
-            FocusMode = FocusModeEnum.None, Scrollable = false,
-            TooltipText = tooltip
-        };
-        row.AddChild(slider);
-        var value = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text, HorizontalAlignment.Right);
-        value.CustomMinimumSize = new Vector2(40, 0);
-        row.AddChild(value);
-        return (slider, value);
-    }
-
-    // =========================================================
-    // Sync from the authored opening camera when the battle begins, and on mode changes.
-    private void RefreshCameraControls()
-    {
-        cameraYaw.SetValueNoSignal(battleCamera.YawDegrees);
-        cameraYawValue.Text = $"{battleCamera.YawDegrees:0}°";
-        cameraTilt.SetValueNoSignal(battleCamera.TiltDegrees);
-        cameraTilt.Editable = !battleCamera.TopDown;
-        cameraTiltValue.Text = battleCamera.TopDown ? "90°" : $"{battleCamera.TiltDegrees:0.#}°";
-        cameraView.Text = battleCamera.TopDown ? "ISO" : "TOP";
-        cameraView.TooltipText = battleCamera.TopDown ? "Switch to isometric view" : "Switch to top-down view";
     }
 
     private VBoxContainer Dock()
@@ -286,7 +215,7 @@ internal sealed partial class TacticalBattleHud : Control
         air = aircraft;
         objective = citadel;
         protect = defend;
-        RefreshCameraControls();
+        cameraControls.Refresh();
         factions.Clear();
         foreach (byte faction in Factions.DisplayOrder)
             if (expected[faction] || Factions.ShowWhenEmpty(faction) || source.FactionAlive[faction] > 0 || (air?.Alive(faction) ?? 0) > 0)
@@ -450,10 +379,7 @@ internal sealed partial class TacticalBattleHud : Control
     internal void Refresh()
     {
         if (units == null || cinematic) return;
-        TacticalHudStyle.Set(fpsCounter, $"{Engine.GetFramesPerSecond()} FPS");
-        // The visible pass reports rendered primitives, without traversing scene meshes.
-        var primitives = GetViewport().GetRenderInfo(Viewport.RenderInfoType.Visible, Viewport.RenderInfo.PrimitivesInFrame);
-        TacticalHudStyle.Set(triangleCounter, $"Tris: {primitives:N0}");
+        telemetry.Refresh();
         strengthStrip.Refresh(units, air);
         foreach (byte faction in factions)
         {

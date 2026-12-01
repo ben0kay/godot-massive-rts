@@ -38,12 +38,13 @@ public partial class LevelEditor : Node
     private LevelDefinition metadata;
     private DirectionalLight3D editorSun;
     private BattlefieldNightConfig editorNight;
+    private readonly BattlefieldLightSettings editorLighting = new(editorView: true);
+    private ViewportTelemetry editorTelemetry;
 
     private void PreviewEditorDarkness(float percent)
     {
-        float darkness = Mathf.Clamp(percent / 100f, 0f, 1f);
-        editorSun.Visible = darkness > 0f;
-        BattlefieldLighting.Apply(editorSun, editorNight, darkness);
+        editorLighting.Darkness = Mathf.Clamp(percent / 100f, 0f, 1f);
+        editorLighting.Apply(editorSun, editorNight);
     }
     private string activeId;
     private bool dirty, previewing;
@@ -156,6 +157,12 @@ public partial class LevelEditor : Node
         testButton = Button(buttons, "Test Fortress", StartTest);
         Button(buttons, "Return from Test", StopTest);
         strength = Heading(toolbar, "", 16);
+        editorTelemetry = new ViewportTelemetry(standalone: true) { Visible = false };
+        interfaceRoot.AddChild(editorTelemetry);
+        editorTelemetry.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        editorTelemetry.OffsetLeft = -144;
+        editorTelemetry.OffsetRight = -12;
+        editorTelemetry.OffsetTop = 132;
         status = Heading(toolbar, "", 15);
 
         var sidebar = Panel(interfaceRoot, Control.LayoutPreset.LeftWide, 12, 134, 310, -12);
@@ -223,6 +230,7 @@ public partial class LevelEditor : Node
         toolbar.GetParent<Control>().Hide();
         toolSidebar.Hide();
         placementPalette.Hide();
+        editorTelemetry.Hide();
         if (map != null) map.Hide();
         try
         {
@@ -383,6 +391,7 @@ public partial class LevelEditor : Node
         toolSidebar.Visible = !previewing && runningTest == null;
         placementPalette.Visible = toolSidebar.Visible && mode.IsAutoBattler;
         toolSidebar.OffsetBottom = placementPalette.Visible ? -placementPalette.BarHeight - 24 : -12;
+        editorTelemetry.Visible = runningTest == null;
         map.Visible = runningTest == null;
         if (redOrderOverlay != null) redOrderOverlay.Visible = toolSidebar.Visible;
         RefreshHistoryButtons();

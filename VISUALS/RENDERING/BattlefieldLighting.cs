@@ -107,3 +107,18 @@ internal static class BattlefieldLighting
         return materials;
     }
 }
+
+// The editor and its visual previews use the same endpoints as Test Clash.
+internal sealed class BattlefieldLightSettings(bool editorView)
+{
+    internal float Darkness;
+    internal float DayStrength = BattlefieldLighting.DefaultSunPercent / 100f;
+    internal float DayFill = editorView ? .30f : BattlefieldLighting.DefaultFillPercent / 100f;
+    internal float NightFill = .06f;
+    internal float MoonScale = 1.72f;
+
+    internal void Apply(DirectionalLight3D sun, BattlefieldNightConfig night) =>
+        BattlefieldLighting.Apply(sun, night, Darkness, DayStrength, DayFill,
+            nightStrength: editorView ? MoonScale * (BattlefieldLighting.DefaultSunPercent / 100f) : null,
+            nightFill: editorView ? NightFill : null);
+}
