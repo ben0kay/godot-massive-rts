@@ -21,7 +21,8 @@ internal static class ProceduralBattlefield
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
         string ForestFamily = null, float AutumnCoverage = .5f, float AutumnProgression = .5f, float AutumnVariation = .65f,
         string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null,
-        DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null);
+        DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null,
+        HabitatPreview HabitatView = HabitatPreview.None);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -260,6 +261,8 @@ internal static class ProceduralBattlefield
         }
         float half = size * 0.5f;
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
+        var habitat = settings.HabitatView == HabitatPreview.None ? null : HabitatAnalyzer.Analyze(edge, Cell,
+            forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface);
         var plantPreview = new Dictionary<Vector2I, Color>();
         DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
         {
@@ -318,6 +321,8 @@ internal static class ProceduralBattlefield
             }
             if (plantPreview.Count != 0 && plantPreview.TryGetValue(cell, out var plantColor))
                 color = color.Lerp(plantColor, forest.Contains(cell) ? .16f : .42f);
+            if (habitat != null && habitat.TryGet(cell, out var habitatCell) && !Protected(point))
+                color = habitat.PreviewColor(habitatCell, settings.HabitatView);
             if (rocks.Contains(cell)) color = new Color("#626b75");
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");

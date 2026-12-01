@@ -423,6 +423,15 @@ public partial class LevelEditor
         previewFrame.SizeFlagsStretchRatio = wide ? 1.05f : 1f;
         var previewTitle = Heading(previewPanel, "TACTICAL MAP  /  PREVIEW", 15);
         previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
+        var habitatView = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            TooltipText = "Diagnostic only: scenery placement is unchanged. Select Preview to refresh." };
+        habitatView.AddItem("Normal map", (int)HabitatPreview.None);
+        habitatView.AddItem("Habitat overview", (int)HabitatPreview.Overview);
+        habitatView.AddItem("Terrain slope", (int)HabitatPreview.Slope);
+        habitatView.AddItem("Terrain elevation", (int)HabitatPreview.Elevation);
+        habitatView.Select(0);
+        previewPanel.AddChild(habitatView);
+        SciFiUI.StyleButton(habitatView, SciFiButtonStyle.Compact, config: cosmetics);
         var mapFrame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         previewPanel.AddChild(mapFrame);
         StyleProceduralPanel(mapFrame, new Color("050f19"), ProceduralAccent.Darkened(.40f), 8, 6, SciFiFrameStyle.Preview);
@@ -469,6 +478,30 @@ public partial class LevelEditor
                 row.AddChild(new ColorRect { Color = entry.Color, CustomMinimumSize = new Vector2(12, 12),
                     SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
                 Heading(row, $"{entry.Name} · {entry.Cells:N0} forest cells", 12);
+            }
+        }
+
+        var habitatLegend = new VBoxContainer();
+        previewStats.AddChild(habitatLegend);
+        void RefreshHabitatLegend(HabitatPreview mode)
+        {
+            foreach (Node child in habitatLegend.GetChildren())
+            {
+                habitatLegend.RemoveChild(child);
+                child.QueueFree();
+            }
+            foreach (var entry in HabitatMap.Legend(mode))
+            {
+                var row = new HBoxContainer();
+                habitatLegend.AddChild(row);
+                row.AddChild(new ColorRect { Color = entry.Color, CustomMinimumSize = new Vector2(12, 12),
+                    SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                Heading(row, entry.Name, 12);
+            }
+            if (mode != HabitatPreview.None)
+            {
+                var note = Heading(habitatLegend, "Diagnostic only. Habitats overlap; water, cliffs, rocks and protected areas keep map colours.", 12);
+                note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
         }
 
@@ -548,6 +581,7 @@ public partial class LevelEditor
             layer.Coverage.ValueChanged += _ => Invalidate();
             layer.Clustering.ValueChanged += _ => Invalidate();
         }
+        habitatView.ItemSelected += _ => Invalidate();
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
@@ -566,6 +600,7 @@ public partial class LevelEditor
         {
             candidate = null;
             generateButton.Disabled = true;
+            RefreshHabitatLegend(HabitatPreview.None);
             RefreshWoodlandLegend(Array.Empty<WoodlandRegions.SpeciesCount>());
             message.Text = Regional() && SelectedPool().Length == 0
                 ? "Select at least one eligible species for Regional woodlands."
@@ -594,12 +629,14 @@ public partial class LevelEditor
                     foliage.Variation, SelectedClimate().Id, regions,
                     ScatterSettings(vegetation.Coverage, vegetation.Clustering, vegetation.Asset),
                     ScatterSettings(shrubs.Coverage, shrubs.Clustering, shrubs.Asset),
-                    ScatterSettings(stones.Coverage, stones.Clustering, stones.Asset));
+                    ScatterSettings(stones.Coverage, stones.Clustering, stones.Asset),
+                    (HabitatPreview)habitatView.GetSelectedId());
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
                 candidate = result;
                 RefreshWoodlandLegend(result.WoodlandSpecies);
+                RefreshHabitatLegend(settings.HabitatView);
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
                 int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
@@ -647,6 +684,7 @@ public partial class LevelEditor
             catch (Exception error)
             {
                 image.Texture = null;
+                RefreshHabitatLegend(HabitatPreview.None);
                 RefreshWoodlandLegend(Array.Empty<WoodlandRegions.SpeciesCount>());
                 message.Text = error.Message;
             }

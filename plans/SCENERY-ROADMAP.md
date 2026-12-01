@@ -474,7 +474,14 @@ Milestones 5–7 require separate owner authorization and detailed plans when im
 
 ## 05 — SCENERY-HABITAT1: Environment-aware placement
 
-**Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers.
+**Status:** HABITAT1A source implemented — awaiting owner validation. HABITAT1B/C and fallen wood integration remain future work.
+
+**Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers; A–C may proceed for existing layers without LAYERS1C.
+
+- HABITAT1A: overlapping generation-only habitat analysis, catalogue metadata and diagnostic preview (implemented; see [habitat guide](../WORLD/HABITAT/README.md)). Normal preview bypasses analysis; current scatter unchanged.
+- HABITAT1B: integrate habitat eligibility/weights into existing decorative scatter with opt-in controls and unchanged disabled output.
+- HABITAT1C: refine procedural controls, preview and authoring documentation for active habitat placement.
+- HABITAT1D: adopt the shared metadata in fallen wood after LAYERS1C, without a new analyzer.
 
 Introduce reusable habitat eligibility/weighting rules for riverbanks, water edges, elevation bands, slopes, woodland interiors, woodland edges, open plains, rocky ground and suitable ground layers. Climate remains a broad eligibility filter; habitat rules refine local distribution.
 
@@ -514,6 +521,6 @@ These are suggestions, not a required asset list or authorization to create them
 | Handoff | Birch | Regular ChatGPT, after 1–2; not part of Codex scope |
 | 3 | SCENERY-REGIONS1 | Detailed — coherent regional forest composition |
 | 4 | SCENERY-LAYERS1 | Detailed — additional decorative scenery layers |
-| 5 | SCENERY-HABITAT1 | Brief — environment-aware local placement |
+| 5 | SCENERY-HABITAT1 | A source implemented; B–D future — environment-aware local placement |
 | 6 | SCENERY-AUTHORING1 | Brief — complete and maintain the scenery authoring standard |
 | 7 | CONTENT-EXPANSION | Brief — gradual authoring of additional assets and supported climates |

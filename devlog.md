@@ -1244,3 +1244,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-LAYERS1A: Added individual Grass Tuft and Woodland Fern props, climate-filtered procedural scatter, and shared chunked rendering with vegetation limits and distant hiding.
 
 - 2026-11-30 — SCENERY-LAYERS1B: Added individual Low Scrub Bush and Small Stone Cluster props, independently saved and generated decorative layers, and shared chunked rendering with simplified shrub meshes.
+
+- 2026-11-30 — SCENERY-HABITAT1A: Added generation-only overlapping habitat analysis, catalogue preference metadata and diagnostic habitat/slope/elevation previews. Normal generation and decorative placement remain unchanged; owner build and preview validation pending.

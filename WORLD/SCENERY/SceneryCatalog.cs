@@ -15,7 +15,7 @@ internal enum TreeRole { Living, Dead, SnowAppearance }
 internal enum SceneryGameplay { Decorative, AffectsBattlefield }
 internal enum DecorativeLayer { GroundVegetation, Shrubs, SmallStones }
 internal sealed record DecorativeAppearance(DecorativeLayer Layer, float Radius, Color Tint,
-    float MinScale = .85f, float MaxScale = 1.15f);
+    float MinScale = .85f, float MaxScale = 1.15f, HabitatPreferences Habitat = null);
 
 internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory Category,
     SceneryPlacement Placement, string Description, string Brush = null, int LegacyTreeVariant = -1,
@@ -62,21 +62,25 @@ internal static class SceneryCatalog
         new("ground-grass-tuft", "Grass Tuft", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
             "Short olive grass with an open silhouette.", "Grass Tuft", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#788348"),
-            Decoration: new(DecorativeLayer.GroundVegetation, .42f, new Color("#788348"))),
+            Decoration: new(DecorativeLayer.GroundVegetation, .42f, new Color("#788348"),
+                Habitat: new(OpenGround: 1f, WoodlandEdge: .8f, WoodlandInterior: .25f, WaterEdge: .4f, RockyGround: .3f))),
         new("ground-woodland-fern", "Woodland Fern", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
             "An open rosette of broad, faceted fronds.", "Woodland Fern", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.WoodlandFern),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#7d9c56"),
-            Decoration: new(DecorativeLayer.GroundVegetation, .58f, new Color("#7d9c56"))),
+            Decoration: new(DecorativeLayer.GroundVegetation, .58f, new Color("#7d9c56"),
+                Habitat: new(OpenGround: .15f, WoodlandEdge: .8f, WoodlandInterior: 1f, WaterEdge: .65f, RockyGround: .1f))),
         new("decorative-scrub", "Low Scrub Bush", SceneryCategory.Shrubs, SceneryPlacement.DecorativeCell,
             "A low, irregular cluster of faceted foliage.", "Low Scrub Bush",
             MeshProvider: lod => UndergrowthMeshes.Get(lod == 0 ? UndergrowthMeshes.Shape.LowShrub : UndergrowthMeshes.Shape.LowShrubSimplified),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#71804f"),
-            Decoration: new(DecorativeLayer.Shrubs, .88f, new Color("#71804f"))),
+            Decoration: new(DecorativeLayer.Shrubs, .88f, new Color("#71804f"),
+                Habitat: new(OpenGround: .4f, WoodlandEdge: 1f, WoodlandInterior: .5f, WaterEdge: .35f, RockyGround: .45f))),
         new("decorative-stones", "Small Stone Cluster", SceneryCategory.SmallStones, SceneryPlacement.DecorativeCell,
             "A few loose, faceted stones.", "Small Stone Cluster",
             MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Stone),
             PreviewColor: new Color("#858077"),
-            Decoration: new(DecorativeLayer.SmallStones, .40f, new Color("#858077"))),
+            Decoration: new(DecorativeLayer.SmallStones, .40f, new Color("#858077"),
+                Habitat: new(OpenGround: .4f, WoodlandEdge: .3f, WoodlandInterior: .2f, WaterEdge: .55f, RockyGround: 1f))),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
         SceneryPlacement.UndergrowthCell, "Decorative undergrowth preset.", MeshProvider: _ => UndergrowthMeshes.Get(index == 1 ? UndergrowthMeshes.Shape.Stone : index == 2 ? UndergrowthMeshes.Shape.Reeds : UndergrowthMeshes.Shape.Grass),

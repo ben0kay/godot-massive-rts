@@ -136,3 +136,7 @@ still apply. The caps in `SceneryLodSettings` default to 768 shrubs and 1,024
 small stones, with a maximum of 2,048 each. Separate render toggles default on.
 Procedural coverage defaults to zero and uses a separate seed stream per
 layer. The combined ceiling is the sum of the per-layer caps.
+
+## Habitat preferences (HABITAT1A)
+
+DecorativeAppearance accepts optional HabitatPreferences. Register relative weights for open ground, woodland edge/interior, water edge, rocky ground and marshland, with optional RequiredAny and Excluded tags reserved for HABITAT1B. These are authoring metadata only; they do not affect current scatter, manual painting, rendering or gameplay. Null preferences are neutral. Use the [habitat guide](../HABITAT/README.md) for diagnostic preview and analysis semantics. Do not claim habitat placement support until its integration milestone is implemented.
