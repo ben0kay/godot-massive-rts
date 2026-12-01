@@ -16,9 +16,21 @@ internal sealed class ProjectileLaunchEffects
         {
             Shader = GD.Load<Shader>("res://GAMEPLAY/PROJECTILES/Shared/ProjectileLaunchEffects.gdshader")
         };
-        trails = CreateBatch(parent, new QuadMesh { SubdivideWidth = 11, Material = material }, capacity, useColors: true);
+        trails = CreateTrailBatch(parent, material, capacity);
         flashes = CreateFlashBatch(parent, material, capacity);
         glows = CreateBatch(parent, new QuadMesh { Material = material }, capacity);
+    }
+
+    internal static MultiMesh CreateTrailBatch(Node parent, ShaderMaterial material, int capacity) =>
+        CreateBatch(parent, new QuadMesh { SubdivideWidth = 11, Material = material }, capacity, useColors: true);
+
+    internal static void WriteTrail(MultiMesh batch, int slot, Vector3 origin, Color curve,
+        Color faction, float width, TrailVisual style)
+    {
+        batch.SetInstanceTransform(slot, new Transform3D(
+            Basis.FromScale(new Vector3(style.Intensity, 1f, 1f)), origin));
+        batch.SetInstanceColor(slot, new Color(style.Tint ?? faction, width * style.Width));
+        batch.SetInstanceCustomData(slot, curve);
     }
 
     internal static MultiMesh CreateFlashBatch(Node parent, ShaderMaterial material, int capacity) =>
@@ -61,11 +73,11 @@ internal sealed class ProjectileLaunchEffects
             glows.SetInstanceTransform(glowCount, new Transform3D(Basis.Identity, glowPosition));
             glows.SetInstanceCustomData(glowCount++, new Color(hasSmoke ? scale * 0.72f : scale, 0f, 0f, -2f));
             float age = projectiles.AgeAt(i);
-            if (age > 0f)
+            var trail = catalog.Trail(type);
+            if (age > 0f && trail.Width > 0f && trail.Intensity > 0f)
             {
-                trails.SetInstanceTransform(trailCount, new Transform3D(Basis.Identity, projectiles.Position[i]));
-                trails.SetInstanceColor(trailCount, new Color(Factions.Color(projectiles.FactionAt(i)), effectScale));
-                trails.SetInstanceCustomData(trailCount++, projectiles.TrailCurveAt(i, TrailSeconds * effectScale));
+                WriteTrail(trails, trailCount++, origin, projectiles.TrailCurveAt(i, TrailSeconds * effectScale * trail.Length),
+                    Factions.Color(projectiles.FactionAt(i)), effectScale, trail);
             }
             var flash = catalog.MuzzleFlash(type);
             if (age < flash.Duration && flash.Scale > 0f && flash.Intensity > 0f)

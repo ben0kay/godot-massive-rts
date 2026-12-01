@@ -229,7 +229,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
             float size = BuildingRadius(building);
             buildingSmoke ??= new MuzzleSmoke(this, MuzzleSmoke.DefaultWind);
             Vector3 vent = point + Vector3.Up * Mathf.Clamp(size * 0.45f, 0.65f, 2.5f);
-            buildingSmoke.Emit(vent, Mathf.Clamp(size * 0.35f, 0.65f, 1.8f), dark: true);
+            buildingSmoke.Emit(vent, Mathf.Clamp(size * 0.35f, 0.65f, 1.8f), dark: true, style: building.DamageSmoke);
             // Occasional short electrical glints reuse the melee contact pool.
             if ((slot + Mathf.FloorToInt(point.X + point.Z)) % 3 == 0)
             {
@@ -266,7 +266,7 @@ public partial class ShockwaveRenderer : MultiMeshInstance3D
         {
             float angle = i * Mathf.Tau / 3f;
             Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius * 0.25f;
-            buildingSmoke.Emit(burst + offset, Mathf.Clamp(radius * 0.5f, 1f, 3f), dark: true);
+            buildingSmoke.Emit(burst + offset, Mathf.Clamp(radius * 0.5f, 1f, 3f), dark: true, style: building.DamageSmoke);
         }
     }
 

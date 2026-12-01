@@ -12,6 +12,11 @@ public enum AttackStyle { Melee, Ranged }
 [GlobalClass]
 public partial class UnitDefinition : Resource
 {
+    [Export] public SmokeStyle WeaponSmoke { get; set; }
+    [Export] public TrailStyle AircraftTrail { get; set; }
+    [Export] public SmokeStyle AircraftExhaustSmoke { get; set; }
+    [Export] public SmokeStyle AircraftCrashSmoke { get; set; }
+    [Export] public TrailStyle InterceptorTrail { get; set; }
     [ExportGroup("Identity")]
     [Export] public string Id { get; set; } = "";
     [Export] public string DisplayName { get; set; } = "";

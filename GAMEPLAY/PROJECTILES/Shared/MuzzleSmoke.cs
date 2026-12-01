@@ -10,7 +10,7 @@ internal sealed class MuzzleSmoke
     private readonly int capacity;
     private const float Delay = 0.065f;
     private const float Lifetime = 2.4f;
-    private readonly record struct Puff(Vector3 Origin, float Born, float Seed, float Scale, bool Dark);
+    private readonly record struct Puff(Vector3 Origin, float Born, float Seed, float Scale, bool Dark, SmokeVisual Style);
     private readonly Puff[] puffs;
     internal bool Active => count > 0;
     private readonly MultiMesh batch;
@@ -32,7 +32,7 @@ internal sealed class MuzzleSmoke
         batch = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true, Mesh = new QuadMesh { Material = material },
+            UseCustomData = true, UseColors = true, Mesh = new QuadMesh { Material = material },
             InstanceCount = capacity, VisibleInstanceCount = 0
         };
         parent.AddChild(new MultiMeshInstance3D
@@ -48,11 +48,12 @@ internal sealed class MuzzleSmoke
         wind = new Vector3(value.X, 0f, value.Y);
     }
 
-    internal void Emit(Vector3 muzzle, float scale = 1f, bool dark = false)
+    internal void Emit(Vector3 muzzle, float scale = 1f, bool dark = false, SmokeVisual? style = null)
     {
-        if (count == capacity) return;
+        var visual = style ?? SmokeVisual.Legacy;
+        if (count == capacity || !visual.Visible) return;
         float seed = (unchecked(++sequence * 2654435761u) >> 16) / 65535f;
-        puffs[count++] = new Puff(muzzle, clock + (rising ? 0f : Delay), seed, scale, dark);
+        puffs[count++] = new Puff(muzzle, clock + (rising ? 0f : Delay), seed, scale, dark, visual);
     }
 
     internal void Clear()
@@ -66,11 +67,11 @@ internal sealed class MuzzleSmoke
     {
         if (count == 0) return;
         clock += delta;
-        float lifetime = rising ? 4f : Lifetime;
         int visible = 0;
         for (int i = count - 1; i >= 0; i--)
         {
             var puff = puffs[i];
+            float lifetime = (rising ? 4f : Lifetime) * puff.Style.Lifetime;
             float age = clock - puff.Born;
             if (age >= lifetime)
             {
@@ -80,10 +81,11 @@ internal sealed class MuzzleSmoke
             if (age < 0f) continue;
 
             float progress = age / lifetime;
-            Vector3 center = puff.Origin + wind * (age * (0.52f + puff.Seed * 0.35f))
-                + Vector3.Up * (age * (rising ? 1.15f : 0.38f));
+            Vector3 center = puff.Origin + wind * (age * (0.52f + puff.Seed * 0.35f) * puff.Style.Spread)
+                + Vector3.Up * (age * (rising ? 1.15f : 0.38f) * puff.Style.Rise);
             batch.SetInstanceTransform(visible, new Transform3D(Basis.Identity, center));
-            batch.SetInstanceCustomData(visible++, new Color(progress, puff.Seed, puff.Scale, puff.Dark ? 1f : 0f));
+            batch.SetInstanceColor(visible, puff.Style.Modulation);
+            batch.SetInstanceCustomData(visible++, new Color(progress, puff.Seed, puff.Scale * puff.Style.Size, puff.Dark ? 1f : 0f));
         }
         batch.VisibleInstanceCount = visible;
         if (count == 0) clock = 0f;

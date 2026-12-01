@@ -9,6 +9,9 @@ public partial class BuildingDefinition : Resource
 {
     [Export] public string Id { get; set; } = "";
     [Export] public string DisplayName { get; set; } = "";
+    [Export] public TrailStyle InterceptorTrail { get; set; }
+    [Export] public SmokeStyle WeaponSmoke { get; set; }
+    [Export] public SmokeStyle DamageSmoke { get; set; }
     [Export] public MuzzleFlashStyle WeaponMuzzleFlash { get; set; }
     [Export] public BuildingVisualProvider VisualProvider { get; set; }
     [Export] public bool DirectProjectile { get; set; }

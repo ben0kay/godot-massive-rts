@@ -88,7 +88,7 @@ internal sealed class RoofWeaponState
                 {
                     state.Reload = roof.Weapon.Interval / Mathf.Max(.01f, fireRate);
                     units.RevealFromTrench(id);
-                    projectiles.EmitMuzzleSmoke(muzzle, .22f);
+                    projectiles.EmitMuzzleSmoke(muzzle, .22f, units.Catalog.WeaponSmoke(units.Type[id]));
                 }
             }
         }

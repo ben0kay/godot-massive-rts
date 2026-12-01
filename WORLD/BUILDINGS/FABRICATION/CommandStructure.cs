@@ -37,6 +37,7 @@ internal class CommandStructure : StructureHealth
         BuildingDefinition definition, DamageRules rules, System.Func<CommandStructure, byte, bool> release = null, Node3D readyView = null, float groundHeight = 0f)
         : base(area, faction, health, new DamageResistances(definition.DamageResistancePercent))
     {
+        DamageSmoke = definition.DamageSmoke?.Compile() ?? SmokeVisual.Legacy;
         Vector2 center = (area.Min + area.Max) * 0.5f;
         Center = new Vector3(center.X, groundHeight, center.Y);
         DisplayName = definition.DisplayName;

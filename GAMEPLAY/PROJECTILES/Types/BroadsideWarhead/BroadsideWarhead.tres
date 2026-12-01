@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
 [ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
@@ -7,6 +7,18 @@
 
 [ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/MuzzleFlashStyle.cs" id="4"]
 [ext_resource type="Script" path="res://VISUALS/FEEDBACK/SHOCKWAVES/ExplosionBurstStyle.cs" id="5"]
+
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/TrailStyle.cs" id="6"]
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/SmokeStyle.cs" id="7"]
+
+[sub_resource type="Resource" id="Trail_broadside"]
+script = ExtResource("6")
+
+[sub_resource type="Resource" id="FlightSmoke_broadside"]
+script = ExtResource("7")
+
+[sub_resource type="Resource" id="LaunchSmoke_broadside"]
+script = ExtResource("7")
 
 [sub_resource type="Resource" id="MuzzleFlashStyle_broadside"]
 script = ExtResource("4")
@@ -30,6 +42,9 @@ ArcHeight = 12.0
 ArcHeightPerDistance = 0.32
 ExplodesOnImpact = true
 ExplosionRadius = 2.5
+LaunchTrail = SubResource("Trail_broadside")
+FlightSmokeStyle = SubResource("FlightSmoke_broadside")
+LaunchSmokeStyle = SubResource("LaunchSmoke_broadside")
 LaunchMuzzleFlash = SubResource("MuzzleFlashStyle_broadside")
 ImpactBurst = SubResource("ExplosionBurstStyle_broadside")
 ImpactShockwave = SubResource("ShockwaveStyle_broadside")

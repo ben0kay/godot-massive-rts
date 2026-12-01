@@ -7,7 +7,7 @@ internal sealed class AircraftExhaust
 {
     private const int SmokeCapacity=1024;
     private const float SampleInterval = 0.06f, Lifetime = 0.28f;
-    private readonly record struct Puff(Vector3 Origin,float Born,float Seed);
+    private readonly record struct Puff(Vector3 Origin,float Born,float Seed,SmokeVisual Style);
     private readonly MultiMesh flames, smoke;
     private readonly Puff[] puffs;
     private readonly bool enhancedBomber, bomberFlames, vWingFlames;
@@ -38,16 +38,16 @@ internal sealed class AircraftExhaust
             {
                 Shader=GD.Load<Shader>("res://GAMEPLAY/COMBAT/AIR/BomberExhaustSmoke.gdshader")
             };
-            smoke=Batch(parent,new QuadMesh { Material=material },SmokeCapacity);
+            smoke=Batch(parent,new QuadMesh { Material=material },SmokeCapacity, useColors: true);
         }
     }
 
-    private static MultiMesh Batch(Node3D parent,Mesh mesh,int capacity)
+    private static MultiMesh Batch(Node3D parent,Mesh mesh,int capacity,bool useColors = false)
     {
         var batch=new MultiMesh
         {
             TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData=true,Mesh=mesh,InstanceCount=capacity,VisibleInstanceCount=0
+            UseCustomData=true,UseColors=useColors,Mesh=mesh,InstanceCount=capacity,VisibleInstanceCount=0
         };
         parent.AddChild(new MultiMeshInstance3D
         {
@@ -73,13 +73,13 @@ internal sealed class AircraftExhaust
         for (int i=0;i<fighters.Length;i++)
         {
             ref readonly var fighter=ref fighters[i];
-            if (fighter.Health<=0f || !SupportsBomber(fighter.Unit)) continue;
+            if (fighter.Health<=0f || !SupportsBomber(fighter.Unit) || !fighter.ExhaustSmoke.Visible) continue;
             Basis basis=AirSquadronVisuals.Pose(in fighter);
             for (int side=-1;side<=1;side+=2)
             {
                 float seed=(unchecked(++sequence*2654435761u)>>16)/65535f;
                 Vector3 origin=fighter.Position+basis*(BomberPort(side)+new Vector3(0,0,-0.72f));
-                puffs[head]=new Puff(origin,clock,seed);
+                puffs[head]=new Puff(origin,clock,seed,fighter.ExhaustSmoke);
                 head=(head+1)%SmokeCapacity;
                 count=Mathf.Min(count+1,SmokeCapacity);
             }
@@ -126,18 +126,22 @@ internal sealed class AircraftExhaust
         while (count>0)
         {
             int oldest=(head-count+SmokeCapacity)%SmokeCapacity;
-            if (clock-puffs[oldest].Born<Lifetime) break;
+            if (clock-puffs[oldest].Born<Lifetime*puffs[oldest].Style.Lifetime) break;
             count--;
         }
+        int visible = 0;
         for (int slot=0;slot<count;slot++)
         {
             var puff=puffs[(head-count+slot+SmokeCapacity)%SmokeCapacity];
             float age=Mathf.Max(0f,clock-puff.Born);
-            Vector3 drift=new((puff.Seed-0.5f)*age*0.18f,age*0.14f,0);
-            smoke.SetInstanceTransform(slot,new Transform3D(Basis.Identity,puff.Origin+drift));
-            smoke.SetInstanceCustomData(slot,new Color(Mathf.Clamp(age/Lifetime,0f,1f),puff.Seed,0f,0f));
+            float lifetime = Lifetime * puff.Style.Lifetime;
+            if (age >= lifetime) continue;
+            Vector3 drift=new((puff.Seed-0.5f)*age*0.18f*puff.Style.Spread,age*0.14f*puff.Style.Rise,0);
+            smoke.SetInstanceTransform(visible,new Transform3D(Basis.Identity,puff.Origin+drift));
+            smoke.SetInstanceColor(visible,puff.Style.Modulation);
+            smoke.SetInstanceCustomData(visible++,new Color(age/lifetime,puff.Seed,puff.Style.Size,0f));
         }
-        smoke.VisibleInstanceCount=count;
+        smoke.VisibleInstanceCount=visible;
     }
 
     private void WriteFlame(int slot, Vector3 position, Basis basis, Vector3 port, Vector3 size, Color tint, float phase)

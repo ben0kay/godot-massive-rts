@@ -186,9 +186,12 @@ public sealed class RuntimeUnitCatalog
     public ProjectileCatalog Projectiles { get; }
     private readonly MountedRocket[][] primaryRockets = new MountedRocket[OrderedIds.Length][];
     private readonly MountedRocket[][] independentRockets = new MountedRocket[OrderedIds.Length][];
+    private readonly SmokeVisual[] weaponSmoke = new SmokeVisual[OrderedIds.Length];
+    internal SmokeVisual WeaponSmoke(int type) => weaponSmoke[type];
     private readonly WeaponHitExtras[] weaponExtras = new WeaponHitExtras[OrderedIds.Length];
     internal WeaponHitExtras WeaponExtras(int type) => weaponExtras[type];
     internal WeaponHitExtras DreadnaughtGunExtras { get; private set; }
+    internal TrailVisual InterceptorTrail { get; private set; } = TrailVisual.Legacy;
     internal WeaponHitExtras InterceptorExtras { get; private set; }
     private readonly UnitDefinition[] definitionsByType = new UnitDefinition[OrderedIds.Length];
     internal MountedRocket[] PrimaryRockets(int type) => primaryRockets[type];
@@ -350,10 +353,15 @@ public sealed class RuntimeUnitCatalog
                 DreadnaughtGuns = (Projectiles.Register(d.Projectile), d.TurretMinimumRanges, d.TurretMaximumRanges,
                     ClampStat(d.TurretShotInterval, 0.05f, 5f, 0.15f), ClampStat(d.TurretDamage, 0f, 200f, 3f));
             definitionsByType[i] = d;
+            weaponSmoke[i] = d.WeaponSmoke?.Compile() ?? SmokeVisual.Legacy;
             tags[i] = d.Tags;
             weaponExtras[i] = d.DamageExtras?.Compile() ?? default;
             if (i == Dreadnaught) DreadnaughtGunExtras = d.TurretDamageExtras?.Compile() ?? default;
-            if (i == Interceptor) InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
+            if (i == Interceptor)
+            {
+                InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
+                InterceptorTrail = d.InterceptorTrail?.Compile() ?? TrailVisual.Legacy;
+            }
             var primary = new List<MountedRocket>();
             var independent = new List<MountedRocket>();
             foreach (var mount in d.RocketMounts ?? new())

@@ -85,3 +85,32 @@ corresponding visual. Style fields do not change collision or damage. Broadside
 shows the projectile configuration using legacy-equivalent values. Entity
 Editor → Effects previews the projectile muzzle flash and the impact burst
 through the production paths. The directional tower flash has separate geometry.
+
+## Trails and smoke
+
+Existing emitters use legacy-equivalent compiled styles when their optional
+resources are empty. Broadside Warhead contains embedded examples. Compatible
+units and buildings pick up the shared paths without duplicate resources.
+
+| Authoring field | Visual path |
+| --- | --- |
+| Projectile `LaunchTrail` | Launch ribbon. Use `UseLaunchEffects` as before. Style controls width, intensity, length and optional tint. |
+| Projectile `FlightSmokeStyle` | Distance-spaced flight wake. Keep `UseFlightSmoke` and `UseLaunchEffects` enabled. |
+| Projectile `LaunchSmokeStyle` | Smoke at the successful projectile launch point. |
+| Unit `WeaponSmoke` | Extra firing smoke already emitted by tanks and roof weapons. |
+| Unit `AircraftTrail`, `AircraftExhaustSmoke`, `AircraftCrashSmoke` | Wingtip lines, existing bomber exhaust and crash puffs. |
+| Unit or building `InterceptorTrail` | Guided missile ribbon lines on the existing AA launch paths. |
+| Building `WeaponSmoke` | Existing AA launch puffs. |
+| Building `DamageSmoke` | Critical-damage and destruction puffs on the existing structure feedback path. |
+
+Smoke tint modulates the legacy palette. Opacity, size, lifetime, spread and
+rise are multipliers. EmissionRate applies to distance-spaced projectile wakes
+and aircraft crash smoke. Other smoke emitters retain their existing cadence,
+including the sampled damaged-building budget. Use zero opacity or size to
+suppress smoke. Wingtip and guided missile trails use line meshes with a fixed
+line width. Their style controls tint, intensity and length.
+
+The Effects preview uses the production Broadside ribbon and flight smoke and
+includes a dark building-smoke preview. The existing pools, shader animation,
+terrain and hit checks remain in the same paths. Wreck/fire smoke that shares
+the puff renderer inherits its legacy style.

@@ -244,13 +244,15 @@ internal sealed partial class AirSquadronVisuals : Node3D
                 Line(fire, fire - fighter.Forward * (length * 0.45f), new Color(1f, 0.87f, 0.38f), 1f, 0f);
                 continue;
             }
-            for (int age = 0; age < trailCounts[id]; age++)
+            float trailLength = TrailSamples * fighter.Trail.Length;
+            Color trailTint = fighter.Trail.Tint ?? Colors.White;
+            for (int age = 0; age < trailCounts[id] && age < trailLength && fighter.Trail.Intensity > 0f; age++)
             {
                 int sample = id * TrailSamples + (trailHeads[id] - 1 - age + TrailSamples) % TrailSamples;
-                float opacity = 0.5f * (1f - age / (float)TrailSamples);
-                float tailOpacity = opacity - 0.5f / TrailSamples;
-                Line(left, trailLeft[sample], Colors.White, opacity, tailOpacity);
-                Line(right, trailRight[sample], Colors.White, opacity, tailOpacity);
+                float opacity = 0.5f * (1f - age / trailLength) * fighter.Trail.Intensity;
+                float tailOpacity = Mathf.Max(0f, opacity - 0.5f * fighter.Trail.Intensity / trailLength);
+                Line(left, trailLeft[sample], trailTint, opacity, tailOpacity);
+                Line(right, trailRight[sample], trailTint, opacity, tailOpacity);
                 left = trailLeft[sample];
                 right = trailRight[sample];
             }

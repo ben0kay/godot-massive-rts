@@ -44,6 +44,9 @@ public partial class ProjectileDefinition : Resource
     [Export(PropertyHint.Range, "0,1,0.0125")] public float ExplosionEdgeFraction { get; set; } = 0.3125f;
 
     [ExportGroup("Impact visuals")]
+    [Export] public TrailStyle LaunchTrail { get; set; }
+    [Export] public SmokeStyle FlightSmokeStyle { get; set; }
+    [Export] public SmokeStyle LaunchSmokeStyle { get; set; }
     [Export] public MuzzleFlashStyle LaunchMuzzleFlash { get; set; }
     [Export] public ExplosionBurstStyle ImpactBurst { get; set; }
     [Export] public ShockwaveStyle ImpactShockwave { get; set; }

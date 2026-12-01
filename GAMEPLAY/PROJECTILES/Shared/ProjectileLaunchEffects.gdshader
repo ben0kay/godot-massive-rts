@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 
 varying flat float effect;
+varying flat float trail_intensity;
 varying flat float flash_age;
 varying flat float flash_intensity;
 varying flat vec3 faction_color;
@@ -10,6 +11,7 @@ varying flat vec3 faction_color;
 void vertex() {
     vec3 anchor = MODELVIEW_MATRIX[3].xyz;
     effect = INSTANCE_CUSTOM.w;
+    trail_intensity = length(MODEL_MATRIX[0].xyz);
     flash_age = INSTANCE_CUSTOM.x;
     flash_intensity = INSTANCE_CUSTOM.z;
     faction_color = COLOR.rgb;
@@ -23,10 +25,10 @@ void vertex() {
         float t = UV.x;
         vec3 quadratic = vec3(0.0, -INSTANCE_CUSTOM.w, 0.0);
         vec3 offset = t * (INSTANCE_CUSTOM.xyz + quadratic * t);
-        vec2 tangent = (mat3(MODELVIEW_MATRIX) * (INSTANCE_CUSTOM.xyz + 2.0 * quadratic * t)).xy;
+        vec2 tangent = (mat3(VIEW_MATRIX) * (INSTANCE_CUSTOM.xyz + 2.0 * quadratic * t)).xy;
         vec2 across = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.0001);
         float width = mix(0.26, 0.065, t) * COLOR.a;
-        VERTEX = anchor + mat3(MODELVIEW_MATRIX) * offset + vec3(across * width * (UV.y - 0.5), 0.0);
+        VERTEX = anchor + mat3(VIEW_MATRIX) * offset + vec3(across * width * (UV.y - 0.5), 0.0);
     }
 }
 
@@ -50,6 +52,6 @@ void fragment() {
         vec3 team_glow = mix(faction_color, vec3(1.0), 0.16);
         float head = (1.0 - smoothstep(0.0, 0.22, UV.x)) * center * center;
         ALBEDO = mix(team_glow, vec3(1.0, 0.64, 0.30), head * 0.65);
-        ALPHA = center * fade * wisp * 0.92;
+        ALPHA = center * fade * wisp * 0.92 * trail_intensity;
     }
 }

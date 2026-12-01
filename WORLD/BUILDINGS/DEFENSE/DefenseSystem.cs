@@ -108,7 +108,7 @@ internal sealed class DefenseSystem
             var placement = placements[i];
             var area = placement.Footprint(catalog);
             var stats = catalog[placement.Type];
-            structures[i] = new StructureHealth(area, placement.Faction, stats.Health, stats.Resistances, inert: stats.ProximityMine) { IsTower = !stats.ProximityMine };
+            structures[i] = new StructureHealth(area, placement.Faction, stats.Health, stats.Resistances, inert: stats.ProximityMine) { IsTower = !stats.ProximityMine, DamageSmoke = stats.DamageSmoke };
             if (stats.ProximityMine) { removed[i] = true; activeMines++; }
             float ground = terrain?.FootprintHeight(area.Min, area.Max, out _) ?? 0f;
             towers[i] = CreateTower(structures[i], stats, height, ground);
@@ -338,7 +338,7 @@ internal sealed class DefenseSystem
                 tower.AirCooldown = 0.2f;
                 continue;
             }
-            effects?.EmitMuzzleSmoke(muzzle, visual.AirSmokeScale);
+            effects?.EmitMuzzleSmoke(muzzle, visual.AirSmokeScale, tower.Stats.WeaponSmoke);
             tower.AirSocket = (tower.AirSocket + 1) % visual.AirSocketCount;
             tower.AirAmmo--;
             renderer.SetAirAmmo(i, tower.AirAmmo, tower.AirSocket);

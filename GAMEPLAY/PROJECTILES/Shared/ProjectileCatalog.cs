@@ -21,6 +21,11 @@ public sealed class ProjectileCatalog
 
     private readonly List<bool> launchEffects = new();
     private readonly List<float> launchEffectScales = new();
+    private readonly List<TrailVisual> trails = new();
+    private readonly List<SmokeVisual> flightSmokeStyles = new(), launchSmokeStyles = new();
+    internal TrailVisual Trail(int type) => trails[type];
+    internal SmokeVisual FlightSmoke(int type) => flightSmokeStyles[type];
+    internal SmokeVisual LaunchSmoke(int type) => launchSmokeStyles[type];
     private readonly List<bool> flightSmoke = new();
     private readonly List<MuzzleFlashVisual> muzzleFlashes = new();
     internal MuzzleFlashVisual MuzzleFlash(int index) => muzzleFlashes[index];
@@ -98,7 +103,11 @@ public sealed class ProjectileCatalog
             ? domeTracerSizes[index] : Vector3.Zero);
         launchEffects.Add(definition.UseLaunchEffects);
         launchEffectScales.Add(VisualValue(definition.LaunchEffectScale, 1f, .1f, 1f));
-        flightSmoke.Add(definition.UseLaunchEffects && definition.UseFlightSmoke);
+        trails.Add(definition.LaunchTrail?.Compile() ?? TrailVisual.Legacy);
+        var smoke = definition.FlightSmokeStyle?.Compile() ?? SmokeVisual.Legacy;
+        flightSmokeStyles.Add(smoke);
+        launchSmokeStyles.Add(definition.LaunchSmokeStyle?.Compile() ?? SmokeVisual.Legacy);
+        flightSmoke.Add(definition.UseLaunchEffects && definition.UseFlightSmoke && smoke.Visible);
         muzzleFlashes.Add(definition.LaunchMuzzleFlash?.Compile() ?? MuzzleFlashVisual.Legacy);
         impactVisuals.Add(new ProjectileImpactVisuals(
             definition.CreatesImpactFire ? VisualValue(definition.ImpactFireDuration, 5f, .25f, 30f) : 0f,

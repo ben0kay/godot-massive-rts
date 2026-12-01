@@ -32,8 +32,8 @@ public sealed class ProjectileSystem
     internal event System.Action<Vector3, Vector3, float> ShellCasingRequested;
     internal void EmitShellCasing(Vector3 port, Vector3 outward, float scale) =>
         ShellCasingRequested?.Invoke(port, outward, scale);
-    internal event System.Action<Vector3, float> MuzzleSmokeRequested;
-    internal void EmitMuzzleSmoke(Vector3 muzzle, float scale) => MuzzleSmokeRequested?.Invoke(muzzle, scale);
+    internal event System.Action<Vector3, float, SmokeVisual?> MuzzleSmokeRequested;
+    internal void EmitMuzzleSmoke(Vector3 muzzle, float scale, SmokeVisual? style = null) => MuzzleSmokeRequested?.Invoke(muzzle, scale, style);
     internal event System.Action<Vector3, Vector3, byte, float> PrismBeamFired;
     internal void EmitPrismBeam(Vector3 from, Vector3 to, byte faction, float seconds) =>
         PrismBeamFired?.Invoke(from, to, faction, seconds);
@@ -214,8 +214,8 @@ public sealed class ProjectileSystem
                 Vector3 smokeBase = units.Position[shooter] -
                     new Vector3(heading.X, 0f, heading.Y) * (type.Outline.RadiusZ * .38f);
                 Vector3 trackOffset = lateral * (type.Outline.RadiusX * .55f);
-                EmitMuzzleSmoke(units.OnTerrain(smokeBase + trackOffset) + Vector3.Up * .18f, .85f);
-                EmitMuzzleSmoke(units.OnTerrain(smokeBase - trackOffset) + Vector3.Up * .18f, .85f);
+                EmitMuzzleSmoke(units.OnTerrain(smokeBase + trackOffset) + Vector3.Up * .18f, .85f, units.Catalog.WeaponSmoke(units.Type[shooter]));
+                EmitMuzzleSmoke(units.OnTerrain(smokeBase - trackOffset) + Vector3.Up * .18f, .85f, units.Catalog.WeaponSmoke(units.Type[shooter]));
             }
         }
         if (launched && !againstStructure)
@@ -602,7 +602,7 @@ public sealed class ProjectileSystem
         float length = segment.Length();
         if (length < .0001f) return;
         smokeDistance ??= new float[Position.Length];
-        float spacing = Mathf.Max(.48f, catalog.FlightSmokeDiameter(type) * 1.1f);
+        float spacing = Mathf.Max(.48f, catalog.FlightSmokeDiameter(type) * 1.1f) / catalog.FlightSmoke(type).EmissionRate;
         float carry = smokeDistance[index];
         float distance = spacing - carry;
         for (int n = 0; distance <= length && n < 8; n++, distance += spacing)

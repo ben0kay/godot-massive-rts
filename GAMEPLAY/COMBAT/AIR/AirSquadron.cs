@@ -17,6 +17,8 @@ public partial class AirSquadron : Node3D
     {
         internal byte Faction;
         internal UnitDefinition Unit;
+        internal TrailVisual Trail;
+        internal SmokeVisual ExhaustSmoke, CrashSmoke;
         internal UnitTags Tags;
         internal float Speed, TurnRate, FireRangeSquared, ShotInterval, Damage;
         internal DamageResistances Resistances;
@@ -110,6 +112,9 @@ public partial class AirSquadron : Node3D
                 heading = Mathf.Atan2(-x, -z);
             fighters[id] = new Fighter
             {
+                Trail = unit.AircraftTrail?.Compile() ?? TrailVisual.Legacy,
+                ExhaustSmoke = unit.AircraftExhaustSmoke?.Compile() ?? SmokeVisual.Legacy,
+                CrashSmoke = unit.AircraftCrashSmoke?.Compile() ?? SmokeVisual.Legacy,
                 Unit = unit, Tags = unit.Tags, Faction = faction, BombType = bombType, BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
                 Speed = Mathf.Max(2f, unit.Speed), TurnRate = Mathf.DegToRad(Mathf.Max(1f, unit.TurnDegreesPerSecond)),
                 FireRangeSquared = unit.Reach * unit.Reach, ShotInterval = Mathf.Max(0.001f, unit.Interval),
@@ -280,7 +285,7 @@ public partial class AirSquadron : Node3D
                         damageType: (int)WeaponDamageType.Kinetic);
                 impacts?.Emit(impact, radius, impact + Vector3.Up * 0.25f, fighter.Faction, structureChips: true);
                 impacts?.EmitScorch(impact, radius, terrain);
-                crashSmoke.Emit(impact);
+                crashSmoke.Emit(impact, style: fighter.CrashSmoke);
                 crashAftermath = 2.6f;
                 fighter.Crashing = false;
                 crashingCount--;
@@ -293,8 +298,8 @@ public partial class AirSquadron : Node3D
                 fighter.Bank + fighter.CrashSpin * delta;
             fighter.CrashSmokeDelay -= delta;
             if (fighter.CrashSmokeDelay > 0f) continue;
-            crashSmoke.Emit(next - fighter.Forward);
-            fighter.CrashSmokeDelay = 0.075f;
+            crashSmoke.Emit(next - fighter.Forward, style: fighter.CrashSmoke);
+            fighter.CrashSmokeDelay = 0.075f / fighter.CrashSmoke.EmissionRate;
         }
     }
 
@@ -424,7 +429,7 @@ public partial class AirSquadron : Node3D
         if (target < 0) return false;
         interceptors ??= new InterceptorLauncher(this);
         return interceptors.TryLaunch(muzzle, Vector3.Up, target, source.Faction,
-            stats.Damage, stats.DamageType, stats.AirDefense.VisualScale, source, stats.Extras);
+            stats.Damage, stats.DamageType, stats.AirDefense.VisualScale, source, stats.Extras, stats.InterceptorTrail);
     }
 
     internal bool IsAlive(int target) => (uint)target < (uint)fighters.Length && fighters[target].Health > 0f;

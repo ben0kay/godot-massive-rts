@@ -24,6 +24,7 @@ internal sealed class InterceptorLauncher
         internal int DamageType;
         internal StructureHealth Source;
         internal WeaponHitExtras Extras;
+        internal TrailVisual Trail;
         internal bool Bursting;
         internal float DeflectTime;
     }
@@ -40,12 +41,12 @@ internal sealed class InterceptorLauncher
     internal bool HasCapacity => count < Capacity;
 
     internal bool TryLaunch(Vector3 muzzle, Vector3 direction, int target, byte faction,
-        float damage, int type, float scale = 1f, StructureHealth source = null, WeaponHitExtras extras = default)
+        float damage, int type, float scale = 1f, StructureHealth source = null, WeaponHitExtras extras = default, TrailVisual? trail = null)
     {
         if (!HasCapacity || target < 0) return false;
         missiles[count++] = new Missile { Position = muzzle, Direction = direction, Target = target,
             Faction = faction, Damage = damage, DamageType = type, Scale = scale, Source = source, Extras = extras,
-            TrailNear = muzzle, TrailFar = muzzle };
+            TrailNear = muzzle, TrailFar = muzzle, Trail = trail ?? TrailVisual.Legacy };
         return true;
     }
 
@@ -182,7 +183,7 @@ internal sealed class InterceptorLauncher
                 basis * (pose * new Vector3(0f, 0f, -height));
             var extras = ground.Catalog.InterceptorExtras;
             TryLaunch(muzzle, -(basis * pose.Basis.Z), target, faction, 26f * boost, damageType,
-                extras: extras with { Secondary = extras.Secondary * boost });
+                extras: extras with { Secondary = extras.Secondary * boost }, trail: ground.Catalog.InterceptorTrail);
         }
     }
 
@@ -232,8 +233,15 @@ internal sealed class InterceptorLauncher
             bodies.SetInstanceTransform(slot++, new Transform3D(pose, missile.Position));
             Vector3 tail = missile.Position - missile.Direction * (0.43f * missile.Scale);
             Line(tail, tail - missile.Direction * (0.62f * missile.Scale), Colors.White, 0.95f, 0.2f);
-            Line(tail, missile.TrailNear, tint, 0.92f, 0.36f);
-            Line(missile.TrailNear.Lerp(missile.TrailFar, 0.28f), missile.TrailFar, tint, 0.38f, 0f);
+            var trail = missile.Trail;
+            if (trail.Intensity > 0f)
+            {
+                Color trailTint = trail.Tint ?? tint;
+                Vector3 near = tail.Lerp(missile.TrailNear, trail.Length);
+                Vector3 far = tail.Lerp(missile.TrailFar, trail.Length);
+                Line(tail, near, trailTint, 0.92f * trail.Intensity, 0.36f * trail.Intensity);
+                Line(near.Lerp(far, 0.28f), far, trailTint, 0.38f * trail.Intensity, 0f);
+            }
         }
         if (count > 0) streaks.SurfaceEnd();
         bodies.VisibleInstanceCount = slot;

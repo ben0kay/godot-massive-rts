@@ -103,13 +103,17 @@ public partial class ProjectileRenderer : Node3D
 
     private void OnShotLaunched(Vector3 muzzle, int projectileType)
     {
-        if (smokeCatalog.UsesLaunchEffects(projectileType)) EmitMuzzleSmoke(muzzle, 1f);
+        if (!smokeCatalog.UsesLaunchEffects(projectileType)) return;
+        var style = smokeCatalog.LaunchSmoke(projectileType);
+        if (!style.Visible) return;
+        smoke ??= new MuzzleSmoke(this, smokeWind);
+        smoke.Emit(muzzle, style: style);
     }
 
-    private void EmitMuzzleSmoke(Vector3 muzzle, float scale)
+    private void EmitMuzzleSmoke(Vector3 muzzle, float scale, SmokeVisual? style)
     {
         smoke ??= new MuzzleSmoke(this, smokeWind);
-        smoke.Emit(muzzle, scale);
+        smoke.Emit(muzzle, scale, style: style);
     }
 
     private void OnPrismBeam(Vector3 from, Vector3 to, byte faction, float seconds)
