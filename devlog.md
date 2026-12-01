@@ -1258,3 +1258,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — SCENERY-HABITAT1C: Added adjustable/resettable habitat distances, individual habitat diagnostic previews and read-only suitability/constraint details in Entity Editor. Existing defaults and disabled placement preserved; owner build and visual validation pending.
 
 - 2026-12-01 — Added reusable style controls for travelling projectile ground glows and tower launch halos, preserving legacy defaults.
+
+- 2026-12-01 — SCENERY-LAYERS1C: Added batched fallen logs with full-footprint clearance, stable saved placement, mid-distance meshes and optional habitat-aware scatter.

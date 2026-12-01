@@ -148,3 +148,18 @@ layer. The combined ceiling is the sum of the per-layer caps.
 DecorativeAppearance accepts optional HabitatPreferences for opt-in procedural scatter. Register relative weights (0–1) for open ground, woodland edge/interior, water edge, rocky ground and marshland. RequiredAny requires at least one matching tag; Excluded rejects any matching tag while habitat influence is positive. Null preferences are neutral. The generator averages overlapping specialised habitats, falls back to open ground, then blends from neutral by the user-controlled influence. Preferences affect seeded asset selection and placement priority, not a guaranteed spawn percentage. At full influence a resolved soft weight of zero rejects that asset. Climate and existing physical clearance remain independent requirements. Habitat placement does not affect manual painting, rendering, saved placements or gameplay. See the [habitat guide](../HABITAT/README.md) for controls, diagnostics and acceptance checks.
 
 Entity Editor > Scenery shows registered suitability weights and hard tag constraints for individual decorative assets as read-only metadata. Procedural habitat distance sliders tune the shared analysis rather than changing asset definitions. Diagnostic views isolate individual overlapping tags; see the habitat guide for defaults and units.
+
+### Fallen wood
+
+Register elongated props in the FallenWood layer. Fallen Log uses a faceted
+trunk with branch stubs and a simplified mid-distance mesh. Its stable cell
+pose sets the heading and scale. Set HalfLength and Radius to cover the mesh
+in local space. The rotated footprint's enclosing rectangle is used for
+clearance, and the shared terrain checks reject steep ground and cliff
+intersections. Keep the scaled footprint within the shared 1.7-unit margin.
+
+FallenWoodCells stores stable IDs separately from the other decorative layers.
+The default cap is 384 logs, with a maximum of 1,024. EnableFallenWood defaults
+on and affects rendering. The generator defaults to zero coverage, and its
+optional habitat weighting favours woodland interiors and edges. Logs are
+decorative props independent of live tree destruction.

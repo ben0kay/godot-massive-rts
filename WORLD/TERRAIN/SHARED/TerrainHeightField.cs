@@ -43,6 +43,14 @@ public sealed class TerrainHeightField
         return (index >= 0 ? plateaus[index].Height : BaseHeight(point.X, point.Y), index);
     }
 
+    internal bool IntersectsPlateau(Rect2 bounds)
+    {
+        foreach (var plateau in plateaus)
+            if (plateau.Bounds.Intersects(bounds, includeBorders: true) &&
+                GroundVegetation.IntersectsOutline(bounds, plateau.Outline)) return true;
+        return false;
+    }
+
     internal bool TryPlateauRay(Vector3 origin, Vector3 direction, out Vector3 hit)
     {
         hit = default;

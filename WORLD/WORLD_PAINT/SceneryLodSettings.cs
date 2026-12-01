@@ -18,10 +18,14 @@ public partial class SceneryLodSettings : Resource
     [Export(PropertyHint.Range, "0,2048,1")] public int ShrubInstanceLimit { get; set; } = 768;
     [Export(PropertyHint.Range, "0,2048,1")] public int SmallStoneInstanceLimit { get; set; } = 1024;
 
+    [Export] public bool EnableFallenWood { get; set; } = true;
+    [Export(PropertyHint.Range, "0,1024,1")] public int FallenWoodInstanceLimit { get; set; } = 384;
+
     internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
     {
         DecorativeLayer.Shrubs => EnableShrubs,
         DecorativeLayer.SmallStones => EnableSmallStones,
+        DecorativeLayer.FallenWood => EnableFallenWood,
         _ => EnableGroundVegetation
     };
 
@@ -29,6 +33,7 @@ public partial class SceneryLodSettings : Resource
     {
         DecorativeLayer.Shrubs => Mathf.Clamp(ShrubInstanceLimit, 0, 2048),
         DecorativeLayer.SmallStones => Mathf.Clamp(SmallStoneInstanceLimit, 0, 2048),
+        DecorativeLayer.FallenWood => Mathf.Clamp(FallenWoodInstanceLimit, 0, 1024),
         _ => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 4096)
     };
 

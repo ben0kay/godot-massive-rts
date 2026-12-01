@@ -13,7 +13,7 @@ internal static class DecorativeScatter
 
     internal static Counts Populate(WorldPaintData paint, ClimateDefinition climate, Settings settings, int seed,
         DecorativeLayer layer, int edge, TerrainHeightField field, Func<Vector2I, bool> openCell, Func<Vector2, bool> protectedPoint,
-        HabitatMap habitat = null, float habitatInfluence = 0f)
+        Func<Rect2, bool> protectedFootprint, HabitatMap habitat = null, float habitatInfluence = 0f)
     {
         if (settings == null || settings.Coverage <= 0f) return default;
         var assets = ClimateCatalog.Eligible(climate, SceneryCatalog.CategoryFor(layer))
@@ -29,6 +29,7 @@ internal static class DecorativeScatter
         bool useHabitat = habitat != null && habitatInfluence > 0f;
         // Reuse one scratch array across the entire grid; no allocation per cell.
         var weights = useHabitat ? new float[assets.Length] : null;
+        bool elongated = layer == DecorativeLayer.FallenWood;
         int eligible = 0;
         for (int z = -edge; z < edge; z++)
         for (int x = -edge; x < edge; x++)
@@ -44,7 +45,7 @@ internal static class DecorativeScatter
             {
                 // Preserve the original single sampled asset and clearance path exactly.
                 asset = assets[(int)(GroundVegetation.Sample(hash, 0) * assets.Length)];
-                if (!Fits(asset.Decoration.Radius)) continue;
+                if (!Fits(asset.Decoration)) continue;
             }
             else
             {
@@ -55,7 +56,7 @@ internal static class DecorativeScatter
                     var decoration = assets[i].Decoration;
                     float weight = decoration.Habitat?.Weight(sample.Tags, habitatInfluence) ?? 1f;
                     // Only legal, suitable assets enter the weighted selection.
-                    weights[i] = weight > 0f && Fits(decoration.Radius) ? weight : 0f;
+                    weights[i] = weight > 0f && Fits(decoration) ? weight : 0f;
                     total += weights[i];
                 }
                 if (total <= 0f) continue;
@@ -84,10 +85,20 @@ internal static class DecorativeScatter
             if (habitatWeight != 1f)
                 rank = Mathf.Pow(Mathf.Clamp(rank, 0f, 1f), 1f / habitatWeight);
             candidates.Enqueue((cell, asset.Id), (rank, -eligible));
-            if (candidates.Count > budget) candidates.Dequeue();
+            if (candidates.Count > (elongated ? budget * 4 : budget)) candidates.Dequeue();
 
-            bool Fits(float radius)
+            bool Fits(DecorativeAppearance decoration)
             {
+                if (decoration.HalfLength > 0f)
+                {
+                    var bounds = GroundVegetation.Footprint(cell, decoration);
+                    var first = GroundVegetation.FootprintCell(bounds.Position);
+                    var last = GroundVegetation.FootprintCell(bounds.End);
+                    return first.X >= -edge && first.Y >= -edge && last.X < edge && last.Y < edge &&
+                        CellsOpen(first, last) && !protectedFootprint(bounds) &&
+                        GroundVegetation.FitsLongSurface(field, center, bounds, out _);
+                }
+                float radius = decoration.Radius;
                 for (int dz = -1; dz <= 1; dz += 2)
                 for (int dx = -1; dx <= 1; dx += 2)
                     if (protectedPoint(center + new Vector2(dx, dz) * radius)) return false;
@@ -95,9 +106,33 @@ internal static class DecorativeScatter
             }
         }
         int desired = Mathf.RoundToInt(eligible * Mathf.Clamp(settings.Coverage, 0f, 1f));
-        while (candidates.Count > desired) candidates.Dequeue();
         var stamps = paint.DecorativeCells(layer);
-        while (candidates.TryDequeue(out var stamp, out _)) stamps.Add(stamp.Cell, stamp.Id);
+        if (elongated)
+        {
+            var ranked = new Stack<(Vector2I Cell, string Id)>();
+            while (candidates.TryDequeue(out var candidate, out _)) ranked.Push(candidate);
+            int target = Math.Min(desired, budget);
+            while (stamps.Count < target && ranked.TryPop(out var candidate))
+            {
+                var asset = SceneryCatalog.DecorativeProp(candidate.Id);
+                var bounds = GroundVegetation.Footprint(candidate.Cell, asset.Decoration);
+                if (!GroundVegetation.OverlapsLongProp(candidate.Cell, bounds, stamps))
+                    stamps.Add(candidate.Cell, candidate.Id);
+            }
+        }
+        else
+        {
+            while (candidates.Count > desired) candidates.Dequeue();
+            while (candidates.TryDequeue(out var stamp, out _)) stamps.Add(stamp.Cell, stamp.Id);
+        }
         return new Counts(eligible, desired, stamps.Count, false);
+
+        bool CellsOpen(Vector2I first, Vector2I last)
+        {
+            for (int z = first.Y; z <= last.Y; z++)
+            for (int x = first.X; x <= last.X; x++)
+                if (!openCell(new Vector2I(x, z))) return false;
+            return true;
+        }
     }
 }

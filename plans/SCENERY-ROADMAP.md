@@ -350,7 +350,7 @@ D. Update scenery/climate/editor docs and authoring standard with pool, composit
 
 # 04 — SCENERY-LAYERS1: Additional procedural scenery layers
 
-**Status:** LAYERS1A and LAYERS1B source implemented — awaiting owner validation. LAYERS1C remains planned.
+**Status:** LAYERS1A, LAYERS1B and LAYERS1C source implemented — awaiting owner validation.
 **Dependencies:** SCENERY-STANDARD1 and CLIMATE1. Complete SCENERY-REGIONS1 first per roadmap; reuse its resolved forest masks but do not require regional mode for decorative generation.  
 **Scope:** Shared decorative authoring, placement, persistence and rendering foundation; small production examples only. Bulk asset creation belongs to regular ChatGPT/content expansion.
 
@@ -474,7 +474,7 @@ Milestones 5–7 require separate owner authorization and detailed plans when im
 
 ## 05 — SCENERY-HABITAT1: Environment-aware placement
 
-**Status:** HABITAT1A/B/C source implemented — awaiting owner validation. Fallen wood integration remains future work.
+**Status:** HABITAT1A/B/C source implemented — awaiting owner validation. Fallen wood uses the same opt-in habitat weighting.
 
 **Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers; A–C may proceed for existing layers without LAYERS1C.
 

@@ -86,12 +86,20 @@ public partial class WorldPaintData : Resource
         set { smallStoneCells = value ?? new(); EmitChanged(); }
     }
 
-    internal int DecorativeCount => GroundVegetationCells.Count + ShrubCells.Count + SmallStoneCells.Count;
+    private Godot.Collections.Dictionary<Vector2I, string> fallenWoodCells = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> FallenWoodCells
+    {
+        get => fallenWoodCells;
+        set { fallenWoodCells = value ?? new(); EmitChanged(); }
+    }
+
+    internal int DecorativeCount => GroundVegetationCells.Count + ShrubCells.Count + SmallStoneCells.Count + FallenWoodCells.Count;
 
     internal Godot.Collections.Dictionary<Vector2I, string> DecorativeCells(DecorativeLayer layer) => layer switch
     {
         DecorativeLayer.Shrubs => ShrubCells,
         DecorativeLayer.SmallStones => SmallStoneCells,
+        DecorativeLayer.FallenWood => FallenWoodCells,
         _ => GroundVegetationCells
     };
 
@@ -100,6 +108,7 @@ public partial class WorldPaintData : Resource
         switch (layer)
         {
             case DecorativeLayer.Shrubs: ShrubCells = cells; break;
+            case DecorativeLayer.FallenWood: FallenWoodCells = cells; break;
             case DecorativeLayer.SmallStones: SmallStoneCells = cells; break;
             default: GroundVegetationCells = cells; break;
         }

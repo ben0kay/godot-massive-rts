@@ -23,7 +23,8 @@ internal static class ProceduralBattlefield
         string ClimateId = null, WoodlandRegions.Settings Regions = null, DecorativeScatter.Settings Decoration = null,
         DecorativeScatter.Settings Shrubs = null, DecorativeScatter.Settings SmallStones = null,
         HabitatPreview HabitatView = HabitatPreview.None, float HabitatInfluence = 0f,
-        HabitatAnalysisSettings HabitatAnalysis = null);
+        HabitatAnalysisSettings HabitatAnalysis = null,
+        DecorativeScatter.Settings FallenWood = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget, int Fringe, int FringeTarget);
@@ -34,6 +35,7 @@ internal static class ProceduralBattlefield
         internal DecorativeScatter.Counts GroundVegetation { get; init; }
         internal DecorativeScatter.Counts Shrubs { get; init; }
         internal DecorativeScatter.Counts SmallStones { get; init; }
+        internal DecorativeScatter.Counts FallenWood { get; init; }
         internal RockCounts Rocks { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal float FlatBaseShare { get; init; }
@@ -264,7 +266,7 @@ internal static class ProceduralBattlefield
         var surface = new TerrainHeightField(new Vector2(-half, -half), new Vector2(half, half), Sample);
         float habitatInfluence = Mathf.Clamp(settings.HabitatInfluence, 0f, 1f);
         bool habitatScatter = habitatInfluence > 0f &&
-            (settings.Decoration?.Coverage > 0f || settings.Shrubs?.Coverage > 0f || settings.SmallStones?.Coverage > 0f);
+            (settings.Decoration?.Coverage > 0f || settings.Shrubs?.Coverage > 0f || settings.SmallStones?.Coverage > 0f || settings.FallenWood?.Coverage > 0f);
         var habitat = settings.HabitatView == HabitatPreview.None && !habitatScatter ? null :
             HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface,
                 settings.HabitatAnalysis);
@@ -274,7 +276,16 @@ internal static class ProceduralBattlefield
             if (options == null) return default;
             var counts = DecorativeScatter.Populate(paint, climate, options, settings.Seed, layer, edge, surface,
                 cell => !water.Contains(cell) && !rocks.Contains(cell), point => Protected(point) || OnCliff(point),
-                habitat, habitatScatter ? habitatInfluence : 0f);
+                bounds =>
+                {
+                    if (Protected(bounds.Position) || Protected(bounds.End) ||
+                        (settings.Fortress && bounds.Intersects(new Rect2(-32f, -38f, 64f, 56f), includeBorders: true)))
+                        return true;
+                    foreach (var cliff in cliffs)
+                        if (cliff.Bounds.Intersects(bounds, includeBorders: true) &&
+                            GroundVegetation.IntersectsOutline(bounds, cliff.Outline)) return true;
+                    return false;
+                }, habitat, habitatScatter ? habitatInfluence : 0f);
             foreach (var stamp in paint.DecorativeCells(layer))
             {
                 var asset = SceneryCatalog.DecorativeProp(stamp.Value);
@@ -286,6 +297,7 @@ internal static class ProceduralBattlefield
         var vegetation = Scatter(DecorativeLayer.GroundVegetation, settings.Decoration);
         var shrubs = Scatter(DecorativeLayer.Shrubs, settings.Shrubs);
         var stones = Scatter(DecorativeLayer.SmallStones, settings.SmallStones);
+        var fallenWood = Scatter(DecorativeLayer.FallenWood, settings.FallenWood);
         // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
@@ -335,7 +347,7 @@ internal static class ProceduralBattlefield
             preview.SetPixel(x, z, color);
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
-            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, Rocks = rockCounts, Liquids = liquidCounts,
+            WoodlandSpecies = woodlandSpecies, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage
         };
     }

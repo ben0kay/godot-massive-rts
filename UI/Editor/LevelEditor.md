@@ -195,3 +195,8 @@ Plants have no effect on movement, sight or projectiles.
 cards. Right-click with a card selected to erase from that card's layer.
 Each layer has its own procedural coverage, clustering and asset picker
 under **Decorative Scenery**, and starts at zero coverage.
+
+Choose **Fallen Log** in Scenery to place one log on clear, nearly level
+ground. Right-click the placed cell with the log selected to erase it.
+**Decorative Scenery → Fallen wood** offers optional procedural coverage and
+clustering, with the same placement checks and a preview count.

@@ -63,7 +63,7 @@ internal static class ClimateCatalog
                     (item.LegacyTreeVariant >= 0 || item.MeshProvider != null),
                 SceneryCategory.Rocks => item.Placement == SceneryPlacement.RockCell && item.MeshProvider != null,
                 SceneryCategory.Undergrowth => item.Placement == SceneryPlacement.UndergrowthCell && item.UndergrowthPreset >= 0,
-                SceneryCategory.GroundVegetation or SceneryCategory.Shrubs or SceneryCategory.SmallStones =>
+                SceneryCategory.GroundVegetation or SceneryCategory.Shrubs or SceneryCategory.SmallStones or SceneryCategory.FallenWood =>
                     SceneryCatalog.DecorativeProp(item.Id) != null,
                 _ => false
             }));

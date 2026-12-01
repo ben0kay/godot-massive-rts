@@ -396,7 +396,8 @@ public partial class LevelEditor
         var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
         var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
         var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
-        var scatterControls = new[] { vegetation, shrubs, stones };
+        var fallenWood = AddScatterControls("Fallen wood", DecorativeLayer.FallenWood);
+        var scatterControls = new[] { vegetation, shrubs, stones, fallenWood };
         (HSlider Coverage, HSlider Clustering, OptionButton Asset, DecorativeLayer Layer, string Name)
             AddScatterControls(string name, DecorativeLayer layer)
         {
@@ -687,7 +688,8 @@ public partial class LevelEditor
                     (HabitatPreview)habitatView.GetSelectedId(),
                     habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f,
                     new HabitatAnalysisSettings((float)woodlandWidth.Value, (float)waterWidth.Value,
-                        (float)rockWidth.Value));
+                        (float)rockWidth.Value),
+                    ScatterSettings(fallenWood.Coverage, fallenWood.Clustering, fallenWood.Asset));
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -714,6 +716,7 @@ public partial class LevelEditor
                 AppendScatter(vegetation.Name, settings.Decoration, result.GroundVegetation);
                 AppendScatter(shrubs.Name, settings.Shrubs, result.Shrubs);
                 AppendScatter(stones.Name, settings.SmallStones, result.SmallStones);
+                AppendScatter(fallenWood.Name, settings.FallenWood, result.FallenWood);
                 void AppendScatter(string name, DecorativeScatter.Settings options, DecorativeScatter.Counts counts)
                 {
                     if (options == null) return;

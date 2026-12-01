@@ -6,16 +6,16 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, Shrubs, SmallStones, RuinsAndRubble, Other }
+internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, Shrubs, SmallStones, FallenWood, RuinsAndRubble, Other }
 internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell, DecorativeCell }
 
 [Flags]
 internal enum ClimateTags { Unrestricted = 0, Temperate = 1, Boreal = 2, Snowy = 4, Arctic = 8, Tropical = 16, Arid = 32, Exotic = 64 }
 internal enum TreeRole { Living, Dead, SnowAppearance }
 internal enum SceneryGameplay { Decorative, AffectsBattlefield }
-internal enum DecorativeLayer { GroundVegetation, Shrubs, SmallStones }
+internal enum DecorativeLayer { GroundVegetation, Shrubs, SmallStones, FallenWood }
 internal sealed record DecorativeAppearance(DecorativeLayer Layer, float Radius, Color Tint,
-    float MinScale = .85f, float MaxScale = 1.15f, HabitatPreferences Habitat = null);
+    float MinScale = .85f, float MaxScale = 1.15f, HabitatPreferences Habitat = null, float HalfLength = 0f);
 
 internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory Category,
     SceneryPlacement Placement, string Description, string Brush = null, int LegacyTreeVariant = -1,
@@ -29,7 +29,7 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
     {
         SceneryPlacement.ForestCell => 4,
         SceneryPlacement.RockCell => 3,
-        SceneryPlacement.DecorativeCell when Decoration?.Layer == DecorativeLayer.Shrubs => 2,
+        SceneryPlacement.DecorativeCell when Decoration?.Layer is DecorativeLayer.Shrubs or DecorativeLayer.FallenWood => 2,
         _ => 1
     };
     internal bool Snow => Role == TreeRole.SnowAppearance;
@@ -81,6 +81,11 @@ internal static class SceneryCatalog
             PreviewColor: new Color("#858077"),
             Decoration: new(DecorativeLayer.SmallStones, .40f, new Color("#858077"),
                 Habitat: new(OpenGround: .4f, WoodlandEdge: .3f, WoodlandInterior: .2f, WaterEdge: .55f, RockyGround: 1f))),
+        new("decorative-fallen-log", "Fallen Log", SceneryCategory.FallenWood, SceneryPlacement.DecorativeCell,
+            "A weathered trunk with broken branch stubs.", "Fallen Log",
+            MeshProvider: FallenLogMesh.Get, Climates: ClimateTags.Temperate | ClimateTags.Boreal,
+            PreviewColor: new Color("#817258"),
+            Decoration: new(DecorativeLayer.FallenWood, .51f, new Color("#a38b67"), Habitat: new(OpenGround: .25f, WoodlandEdge: .85f, WoodlandInterior: 1f), HalfLength: 1.34f)),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
         SceneryPlacement.UndergrowthCell, "Decorative undergrowth preset.", MeshProvider: _ => UndergrowthMeshes.Get(index == 1 ? UndergrowthMeshes.Shape.Stone : index == 2 ? UndergrowthMeshes.Shape.Reeds : UndergrowthMeshes.Shape.Grass),
@@ -97,6 +102,7 @@ internal static class SceneryCatalog
     {
         DecorativeLayer.Shrubs => SceneryCategory.Shrubs,
         DecorativeLayer.SmallStones => SceneryCategory.SmallStones,
+        DecorativeLayer.FallenWood => SceneryCategory.FallenWood,
         _ => SceneryCategory.GroundVegetation
     };
 

@@ -41,10 +41,10 @@ public partial class WorldPaint
 
     private void ApplyPropTier(PropBatch batch)
     {
-        bool shrub = batch.Asset.Decoration.Layer == DecorativeLayer.Shrubs;
-        var tier = shrub ? shrubTier : groundVegetationTier;
+        bool large = batch.Asset.LodCount > 1;
+        var tier = large ? shrubTier : groundVegetationTier;
         batch.View.Visible = !strategicProps && tier != SceneryTier.Flat;
-        if (shrub && batch.View.Visible)
+        if (large && batch.View.Visible)
             batch.View.Multimesh.Mesh = batch.Asset.MeshProvider(tier == SceneryTier.Full ? 0 : 1);
     }
     private readonly Dictionary<Vector2I, PlantChunk> plantChunks = new();
@@ -178,14 +178,37 @@ public partial class WorldPaint
     {
         if (!Contains(cell)) return false;
         var (blocked, solids) = PlantBlockers();
-        return !blocked.Contains(cell) && FitsGroundProp(cell, asset, solids, Surface, out _);
+        if (blocked.Contains(cell)) return false;
+        if (asset.HalfLength > 0f)
+        {
+            var bounds = GroundVegetation.Footprint(cell, asset);
+            if (GroundVegetation.OverlapsLongProp(cell, bounds, data.DecorativeCells(asset.Layer))) return false;
+            var first = GroundVegetation.FootprintCell(bounds.Position);
+            var last = GroundVegetation.FootprintCell(bounds.End);
+            for (int z = first.Y; z <= last.Y; z++)
+            for (int x = first.X; x <= last.X; x++)
+            {
+                var covered = new Vector2I(x, z);
+                if (!Contains(covered) || blocked.Contains(covered)) return false;
+            }
+        }
+        return FitsGroundProp(cell, asset, solids, Surface, out _);
     }
 
-    private static bool FitsGroundProp(Vector2I cell, DecorativeAppearance asset, List<Rect2> blockers,
+    private bool FitsGroundProp(Vector2I cell, DecorativeAppearance asset, List<Rect2> blockers,
         TerrainHeightField field, out float height)
     {
         var center = GroundVegetation.Center(cell);
         height = 0f;
+        if (asset.HalfLength > 0f)
+        {
+            var bounds = GroundVegetation.Footprint(cell, asset);
+            if (!Contains(GroundVegetation.FootprintCell(bounds.Position)) ||
+                !Contains(GroundVegetation.FootprintCell(bounds.End))) return false;
+            foreach (var blocker in blockers)
+                if (blocker.Intersects(bounds, includeBorders: true)) return false;
+            return GroundVegetation.FitsLongSurface(field, center, bounds, out height);
+        }
         foreach (var blocker in blockers)
             if (blocker.Grow(asset.Radius).HasPoint(center)) return false;
         return GroundVegetation.FitsSurface(field, center, asset.Radius, out height);
