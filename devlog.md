@@ -1289,3 +1289,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-01 — FOREST-CORE1: Added shape-following dense woodland cores, seeded boundary irregularity and largest/proportional/every-woodland allocation in the Forests tab. Legacy compact mode and obstacle budget retained; source reviewed, Godot validation pending.
 - 2026-12-01 — SCENERY-SPACING1: Added persisted species-aware tree placement for new procedural woods, enabled oak spacing, and made forest cells authoritative through clearing and rendering. Awaiting owner validation in Godot.
+- 2026-12-01 — Removed procedural Flat ends and associated elevation, forest, rock, liquid, decorative scenery and cliff deployment-band exclusions. Preserved flatness coverage, fortress/river protections and map bounds; source reviewed, Godot validation pending.

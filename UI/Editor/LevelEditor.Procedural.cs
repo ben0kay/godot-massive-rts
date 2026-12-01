@@ -227,8 +227,7 @@ public partial class LevelEditor
             "Width and depth share the same value; maps are square.");
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
-            "Reserves broad flat areas before generating hills. Includes mandatory flat deployment ends, fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
-        var flat = CompactNumber(general, "Flat ends (%)", 20, 12, 26, tooltip: "Flat deployment area as a percentage per side.");
+            "Reserves broad flat areas before generating hills. Includes mandatory flat fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
         var liquidOptions = Section(liquidForm, "Liquid settings", expanded: true);
         var liquidCoverage = Percentage(liquidOptions, "Liquid coverage", " of map",
             "Target additional liquid area, independent of the River Divide preset. Zero disables additional bodies.", maximum: 25);
@@ -683,7 +682,7 @@ public partial class LevelEditor
         baseTerrain.ItemSelected += _ => Invalidate();
         trees.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
-        foreach (var field in new[] { seed, size, relief, flat, riverWidth, meander })
+        foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
         foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, forest, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
@@ -720,7 +719,7 @@ public partial class LevelEditor
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
-                    (float)meander.Value / 100f, (float)flat.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
+                    (float)meander.Value / 100f, !adapter.IsAutoBattler, (int)cliffDensity.Value,
                     (float)denseForest.Value / 100f, (float)rockNoise.Value / 100f, (float)rockFringe.Value / 100f,
                     (float)liquidCoverage.Value / 100f, (float)liquidSize.Value / 100f, (float)liquidShape.Value / 100f,
                     (float)flatCoverage.Value / 100f, (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (float)snow.Value / 100f, (float)deadTrees.Value / 100f, (float)snowTrees.Value / 100f,

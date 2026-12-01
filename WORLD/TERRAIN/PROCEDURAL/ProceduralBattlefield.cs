@@ -16,7 +16,7 @@ internal static class ProceduralBattlefield
     private const float Cell = WorldPaint.CellSize;
 
     internal sealed record Settings(int Seed, int Size, Layout Preset, float Relief, float Forest, ForestPattern Trees, float Rock,
-        int RiverWidth, float Meander, float FlatBand, bool Fortress, int CliffDensity, float DenseForest = 0f,
+        int RiverWidth, float Meander, bool Fortress, int CliffDensity, float DenseForest = 0f,
         float RockNoise = 0f, float RockFringe = 0f, float LiquidCoverage = 0f,
         float LiquidSize = .4f, float LiquidElongation = 0f, float FlatCoverage = 0f,
         CommandSandbox.BaseTerrainStyle BaseTerrain = CommandSandbox.BaseTerrainStyle.NaturalEarth, float SnowCoverage = .85f, float DeadTrees = 0f, float SnowTrees = -1f,
@@ -103,9 +103,7 @@ internal static class ProceduralBattlefield
 
         bool Protected(Vector2 point)
         {
-            float end = size * (0.5f - settings.FlatBand);
-            return Mathf.Abs(point.Y) >= end ||
-                (settings.Fortress && Mathf.Abs(point.X) <= 32f && point.Y >= -38f && point.Y <= 18f);
+            return settings.Fortress && Mathf.Abs(point.X) <= 32f && point.Y >= -38f && point.Y <= 18f;
         }
 
         var cliffs = BuildCliffs(settings);
@@ -119,7 +117,7 @@ internal static class ProceduralBattlefield
         Vector2 Center(Vector2I cell) => ((Vector2)cell + Vector2.One * 0.5f) * Cell;
         var water = new HashSet<Vector2I>(paint.WaterCells);
         // Water has priority over all scenery. Preserve the preset river and keep additional
-        // bodies outside deployment bands, cliffs and the fortress build area.
+        // bodies outside cliffs and the fortress build area.
         int riverCells = water.Count;
         var liquidCounts = BuildLiquidBodies(settings, edge, water,
             cell => !Protected(Center(cell)) && !OnCliff(Center(cell)));
@@ -146,8 +144,7 @@ internal static class ProceduralBattlefield
         var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
 
-        var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell) &&
-            Mathf.Abs(Center(cell).Y) < size * (0.5f - settings.FlatBand * 0.5f));
+        var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell));
         var denseForest = SelectDenseForest(rankedForest, settings);
         var forest = new HashSet<Vector2I>(rankedForest);
         foreach (var cell in rankedForest)
@@ -167,13 +164,12 @@ internal static class ProceduralBattlefield
         float detailScale = Mathf.Min(1f, settings.Relief / 9f);
         float sampleThreshold = 0.035f * Mathf.Clamp(relief / 9f, 0.01f, 1f);
 
-        // Broad slopes taper to zero at deployment ends, around the fortress and along the river valley.
+        // Broad slopes extend to the map edges, tapering around the fortress and along the river valley.
         var hills = new FastNoiseLite { Seed = settings.Seed, Frequency = 3.1f };
         var foothills = new FastNoiseLite { Seed = unchecked(settings.Seed + 1), Frequency = 7f };
         float ProtectedEnvelope(Vector2 point)
         {
-            float end = size * (0.5f - settings.FlatBand) - TerrainHeightField.Spacing * 1.5f;
-            float envelope = Mathf.SmoothStep(0f, size * 0.12f, end - Mathf.Abs(point.Y));
+            float envelope = 1f;
             if (settings.Fortress)
             {
                 float distance = Mathf.Max(Mathf.Abs(point.X) - 36f,
@@ -201,7 +197,7 @@ internal static class ProceduralBattlefield
         {
             flatMask = new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x5B168C27), Frequency = 5f };
             // A bounded survey of evenly spaced cell centres estimates area, including
-            // already-flat deployment, fortress and river landing reservations.
+            // already-flat fortress and river landing reservations.
             const int survey = 96;
             int mandatory = 0;
             var scores = new List<float>(survey * survey);
@@ -368,7 +364,6 @@ internal static class ProceduralBattlefield
         int target = Math.Clamp(settings.CliffDensity, 0, TerrainCliff.MaxCliffs);
         var random = new Random(unchecked(settings.Seed ^ 0x3CE47015));
         float half = settings.Size * 0.5f;
-        float usableDepth = settings.Size * (0.5f - settings.FlatBand);
         float radiusScale = Mathf.Clamp(settings.Size / 256f, 0.85f, 2.1f) *
             Mathf.Lerp(1f, 0.65f, target / (float)TerrainCliff.MaxCliffs);
         for (int attempt = 0; attempt < target * 32 && cliffs.Count < target; attempt++)
@@ -377,7 +372,7 @@ internal static class ProceduralBattlefield
             float margin = radius * 1.4f + WorldPaint.CellSize;
             var center = new Vector2(
                 Mathf.Lerp(-half + margin, half - margin, (float)random.NextDouble()),
-                Mathf.Lerp(-usableDepth + margin, usableDepth - margin, (float)random.NextDouble()));
+                Mathf.Lerp(-half + margin, half - margin, (float)random.NextDouble()));
             var bounds = new Rect2(center - Vector2.One * margin, Vector2.One * (2f * margin));
             if (cliffs.Exists(cliff => cliff.Bounds.Intersects(bounds))) continue;
             if (settings.Fortress && bounds.Intersects(new Rect2(-32f, -38f, 64f, 56f))) continue;
