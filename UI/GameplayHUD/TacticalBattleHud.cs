@@ -50,7 +50,7 @@ internal sealed partial class TacticalBattleHud : Control
         selectionDock = null;
         selectionCommandBar = null;
     }
-    private Label fpsCounter;
+    private Label fpsCounter, triangleCounter;
     private StrengthStrip strengthStrip;
     private IsometricCamera battleCamera;
     private HSlider cameraYaw, cameraTilt, darknessSlider;
@@ -101,7 +101,14 @@ internal sealed partial class TacticalBattleHud : Control
         controls.AddChild(controlRow);
         fpsCounter = TacticalHudStyle.Label($"{Engine.GetFramesPerSecond()} FPS", 12, TacticalHudStyle.Silver, HorizontalAlignment.Right);
         fpsCounter.CustomMinimumSize = new Vector2(58, 0);
-        controlRow.AddChild(fpsCounter);
+        var telemetry = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        telemetry.AddThemeConstantOverride("separation", 0);
+        telemetry.AddChild(fpsCounter);
+        triangleCounter = TacticalHudStyle.Label("Tris: —", 12, TacticalHudStyle.Silver, HorizontalAlignment.Right);
+        triangleCounter.CustomMinimumSize = new Vector2(132, 0);
+        triangleCounter.ClipText = true;
+        telemetry.AddChild(triangleCounter);
+        controlRow.AddChild(telemetry);
         pauseButton = TacticalHudStyle.Button("Ⅱ", "Pause or resume", pause);
         speedButton = TacticalHudStyle.Button("1×", "Cycle simulation speed", speed);
         controlRow.AddChild(pauseButton);
@@ -444,6 +451,9 @@ internal sealed partial class TacticalBattleHud : Control
     {
         if (units == null || cinematic) return;
         TacticalHudStyle.Set(fpsCounter, $"{Engine.GetFramesPerSecond()} FPS");
+        // The visible pass reports rendered primitives, without traversing scene meshes.
+        var primitives = GetViewport().GetRenderInfo(Viewport.RenderInfoType.Visible, Viewport.RenderInfo.PrimitivesInFrame);
+        TacticalHudStyle.Set(triangleCounter, $"Tris: {primitives:N0}");
         strengthStrip.Refresh(units, air);
         foreach (byte faction in factions)
         {

@@ -1274,3 +1274,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — Added a roamable procedural map review with Back to the existing generator settings and Finalize to enter normal editing.
 
 - 2026-12-01 — UNIT-LOD-SPECIALISTS1: Registered Prism Lance, Obliterator and Mobile Generator reduced/minimal meshes; retained rail/dagger and walking tags, fixed beam muzzle and animated reactor UVs with fewer radial facets. Worker intentionally unchanged pending redesign. Existing gameplay, shaders, canonical meshes and stationary reactor defaults unchanged. Source review only; owner build/visual/FPS checks pending.
+
+- 2026-12-01 — HUD triangle counter: Added the viewport visible-pass primitive count beneath FPS in the tactical battle HUD, using the existing refresh cycle. Source reviewed; Godot owner validation pending.
