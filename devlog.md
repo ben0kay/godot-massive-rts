@@ -1233,3 +1233,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-11-30 — BIRCH1. Authored silver birch with four crown tiers, tiered white-bark trunk meshes, seeded proportions and a green-to-gold seasonal palette; registered Temperate/Boreal eligibility through the shared scenery catalog. No shared renderer or editor changes; awaiting owner Godot validation.
 - 2026-11-30 — ENTITY-UI2: halved shared menu typography defaults (22→11, 34→17); reorganized runtime unit inspector into General, Combat, Visuals and Advanced tabs, consolidated pickers, compacted rating controls, added draft-stat summary and supported faction/mesh LOD previews. Owner build and visual validation pending.
+
+- 2026-11-30 — SCENERY-PREVIEW: Explicitly initialize Entity Editor scenery instance tint to opaque white and sway data to zero, matching battlefield batches and preventing uninitialized trunk opacity. Source implemented; awaiting owner preview validation.

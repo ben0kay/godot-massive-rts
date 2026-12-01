@@ -264,9 +264,16 @@ public partial class RuntimeEntityEditor
         }
     }
 
-    private static MultiMesh MakeInstance(Mesh mesh) => new()
+    // Match the runtime forest batch's initial opaque tint and inactive sway.
+    private static MultiMesh MakeInstance(Mesh mesh)
     {
-        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-        UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = 1
-    };
+        var instance = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = 1
+        };
+        instance.SetInstanceColor(0, Colors.White);
+        instance.SetInstanceCustomData(0, new Color(0, 0, 0, 0));
+        return instance;
+    }
 }
