@@ -21,7 +21,7 @@ pine with the same seeded dead and snow variation.
 
 ## Autumn and validation
 
-Autumn coverage selects living oak instances eligible for autumn colours.
+Autumn coverage selects living trees with seasonal palettes eligible for autumn colours.
 Progression selects the palette centre. Variation widens the palette without
 affecting coverage. A stable per-tree seed drives each choice. The procedural
 swatch strip and map preview sample the same palette logic as the battlefield.
@@ -32,6 +32,20 @@ baked tonal variation by face, cluster and canopy height. Their shared mesh
 keeps the seasonal instance tint and opacity contract. Lower LOD meshes retain
 their existing geometry. Living non-snowy pines retain their existing mesh and
 add a seeded ±4% brightness variation to the existing cool/warm tint.
+
+## Birch
+
+Birch (`birch`) is a living Temperate/Boreal forest species using the shared
+authoring contract. `BirchTreeMesh` supplies narrow faceted foliage, tapered
+white bark with baked dark markings, and separate crown/trunk LOD meshes.
+Full and simplified crowns include branch geometry, distant crowns use a
+single elongated hull and a plain simplified trunk, and overhead uses a
+flattened crown with no trunk. Its own green-to-gold seasonal palette is used
+by runtime and preview sampling. The existing two Temperate climate presets
+offer Birch as an explicit species; seasonal controls are available in the
+Deciduous preset. No snow appearance is registered. Manual painting and dense
+forest use the ordinary woodland gameplay contract; no regional mixing is
+introduced.
 
 For a cross-feature check, generate a deciduous map with both regular and dense
 forest, inspect all three visible tiers, paint pine and dead trees into the

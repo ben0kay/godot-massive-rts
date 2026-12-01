@@ -1230,3 +1230,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — SCENERY-STANDARD1: Registered shared tree proportions, trunk and crown providers, seasonal palettes, climate tags and canonical editor previews. Source implemented pending owner visual validation.
 
 - 2026-11-30 — CLIMATE1: Centralized procedural climate and terrain presets, added eligible living tree selection, and shared resolved appearance settings between preview and generation. Source implemented pending owner visual validation.
+
+- 2026-11-30 — BIRCH1. Authored silver birch with four crown tiers, tiered white-bark trunk meshes, seeded proportions and a green-to-gold seasonal palette; registered Temperate/Boreal eligibility through the shared scenery catalog. No shared renderer or editor changes; awaiting owner Godot validation.

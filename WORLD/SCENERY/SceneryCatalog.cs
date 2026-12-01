@@ -35,7 +35,7 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
 
 internal static class SceneryCatalog
 {
-    internal const string Pine = "pine", Oak = "oak", Dead = "dead-tree";
+    internal const string Pine = "pine", Oak = "oak", Birch = "birch", Dead = "dead-tree";
     internal const int LegacyTreeCount = 7;
 
     internal static IReadOnlyList<SceneryDefinition> All { get; } = new SceneryDefinition[]
@@ -49,6 +49,11 @@ internal static class SceneryCatalog
         new("snowy-dead-tree-alt", "Snowy Dead Tree II", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Alternate bare branches with snow.", LegacyTreeVariant: 6, Role: TreeRole.SnowAppearance, UnsnowedId: "dead-tree-alt", Climates: ClimateTags.Snowy | ClimateTags.Arctic, PreviewColor: new Color("#a5a69c")),
         new(Oak, "Oak", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Rounded deciduous canopy with seeded autumn foliage.",
             "Oak Forest", MeshProvider: OakTreeMesh.Build, Tree: new(CrownRadius: 1.09f, Palette: FoliagePalette.Oak), Climates: ClimateTags.Temperate),
+        new(Birch, "Birch", SceneryCategory.Trees, SceneryPlacement.ForestCell, "Slender silver bark and airy, golden-season foliage.",
+            "Birch Forest", MeshProvider: BirchTreeMesh.Build, Tree: new(WidthScale: 1.02f, HeightScale: 1.63f,
+                BaseHeight: 1.15f, HeightVariation: .52f, CrownRadius: .78f, CrownOffset: .23f,
+                CrownHeightScale: .79f, TrunkWidthScale: .74f, TrunkProvider: BirchTreeMesh.BuildTrunk,
+                BoundsRadius: 5.5f, Palette: BirchTreeMesh.Palette), Climates: ClimateTags.Temperate | ClimateTags.Boreal),
         new("rock-outcrop", "Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell, "Faceted boulders and smaller stones.", "Rocks", MeshProvider: RockPreview),
     }.Concat(UndergrowthMeshes.Presets.Select((name, index) => new SceneryDefinition(
         "undergrowth-" + name.ToLowerInvariant(), name, SceneryCategory.Undergrowth,
