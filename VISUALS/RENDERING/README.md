@@ -50,9 +50,17 @@ Darkness ranges from 0% (daylight) to 100% (deep night). **Camera → Darkness**
 
 `DefaultBattlefieldNight.tres` sets the fallback night endpoints. Full night uses 30% of baseline sun strength, 25% of baseline fill, a cool tint and 6% of baked surface light before tinting. Test Clash uses its own 30% day fill, 6% night fill and 172% moonlight defaults. The moonlight slider is relative to the fixed 350% daytime reference.
 
-`BattlefieldSurfaceLighting.gdshaderinc` shares diffuse, ambient and satin calculations. The lit unit shader retains its 0.50/PI diffuse gain, 0.58 ambient gain and gated exponent-18 satin highlight. Trees and the matte scenery wrapper use 0.72/PI diffuse, with the original pine diffuse tint kept on its existing branch. `MoonlightTint.gdshaderinc` remains the shared moonlight contribution. Decorative props, rocks and bridges share the matte light callback, while each material owns its ambient and emission terms.
+`BattlefieldSurfaceLighting.gdshaderinc` shares diffuse, ambient and satin calculations. The lit unit shader retains its 0.50/PI diffuse gain, 0.58 ambient gain and gated exponent-18 satin highlight. Trees and the matte scenery wrapper use 0.72/PI diffuse, with the original pine diffuse tint kept on its existing branch. `MoonlightTint.gdshaderinc` remains the shared moonlight contribution. Decorative props and rocks support natural finishes. Bridges retain the original matte callback and their distinct rail emission.
 
 The [lighting audit](../../plans/LIGHTING-AUDIT1-REPORT.md) documents material inputs, preview behavior and the reference scene for visual validation. CORE1 preserves existing color encodings pending that comparison.
+
+### Surface finishes
+
+The existing lit unit shader selects Satin Metal at compile time. Its diffuse gain is 0.50, ambient gain is 0.58, and satin strength is 0.36 (diffuse and satin gains are divided by PI). The highlight exponent is 18, with a 40% blend toward (0.78, 0.88, 1.0) and a 0.01 light-facing gate. It uses the original moonlight function. The baked unit, aircraft, wreck and reserve-entry paths retain their own material selection.
+
+For natural surfaces, pass a `SurfaceFinish` to `ForestCover.TreeMaterial` or `BattlefieldLighting.CreateDecorativeSurface`. The rock material can use `SurfaceFinishBinding.ApplyNaturalSurface` directly. Bind once at construction and cache the shared material or mesh. The finishes share 0.72 diffuse gain, 0.58 ambient gain and zero specular. Their provisional albedo-scaled moonlight gains are 0.12 for Matte Foliage, 0.10 for Wood/Bark and 0.08 for Natural Stone. `Legacy` is the default and retains the original additive moonlight. All existing natural material bindings remain Legacy in MATERIALS1. Pine also retains its existing diffuse RGB gain.
+
+Keep palette pigments, baked shading and data lanes in their existing paths. The `source_color` hint handles the shader uniform or texture boundary. Mesh and MultiMesh colors enter through `COLOR` and may already be multiplied by the time the shader consumes them. Preserve their current packing while the renderer swatch comparison is pending. Keep alpha, UV masks and instance custom data out of pigment conversion. Ambient fill and reflected moonlight are separate from authored emission.
 
 ### Adaptive unit mesh LOD
 

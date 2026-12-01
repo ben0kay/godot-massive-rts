@@ -48,8 +48,10 @@ left **Tool settings** panel, alongside the existing brush settings.
 - Reuse `ForestCover.TreeMaterial` or a compatible shared material. Instance RGB
   carries foliage tint, alpha carries visibility, and crown custom data carries
   sway. Keep materials on mesh surfaces and reuse them across compatible tiers.
-  Wood can use its own surface material. The existing shader's oak setting
-  selects neutral lighting, which other species can also use.
+  Wood can use its own surface material. The shared finish API accepts
+  `SurfaceFinish.MatteFoliage` for crowns and `SurfaceFinish.WoodBark` for
+  wood. Existing providers retain their legacy binding pending SCENERY1.
+  The existing oak shader flag controls the legacy diffuse tint.
 - Configure `FoliagePalette` with base and secondary colours and brightness
   limits. Optional named seasonal stops run in increasing order from 0 to 1.
   Runtime, previews and swatches use the shared seeded sampler. A species with
@@ -110,6 +112,11 @@ materials per leaf or per instance; no real shadows, sway, transparency or snow
 appearance are added by this provider. Set the radius for the whole
 scaled silhouette and keep it at or below 0.95 world units. The mesh origin
 sits on the ground. Use tint and the scale range for seeded visual variation.
+
+Use the [shared finish API](../../VISUALS/RENDERING/README.md#surface-finishes)
+when authoring compatible new decorative materials. Select Matte Foliage for
+plants, Natural Stone for stones and Wood/Bark for logs and twigs. Keep
+palette RGB, vertex grades and instance opacity in their existing channels.
 
 One prop occupies the centre of a two-unit paint cell. The saved
 `GroundVegetationCells` dictionary stores the chosen asset ID. Position,

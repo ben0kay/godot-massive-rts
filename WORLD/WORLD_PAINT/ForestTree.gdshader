@@ -23,8 +23,7 @@ void vertex() {
     }
 }
 
-#include "res://VISUALS/RENDERING/BattlefieldSurfaceLighting.gdshaderinc"
-#include "res://VISUALS/RENDERING/MoonlightTint.gdshaderinc"
+#include "res://VISUALS/RENDERING/NaturalSurfaceLighting.gdshaderinc"
 
 global uniform float battlefield_ambient_fill;
 
@@ -40,13 +39,13 @@ void fragment() {
         ALBEDO = mix(pine, snow, cap);
     }
     if (bare_snow) ALBEDO = mix(ALBEDO, vec3(0.83, 0.90, 0.95), smoothstep(0.42, 0.75, UV.x));
-    EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, 0.58);
+    EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, MATTE_AMBIENT_GAIN);
     ALPHA = opacity;
 }
 
 void light() {
     float facing = max(dot(NORMAL, LIGHT), 0.0);
     vec3 sun_color = foliage && !snowy && !oak ? ALBEDO * vec3(1.15, 1.85, 1.02) : ALBEDO;
-    DIFFUSE_LIGHT += battlefield_diffuse(sun_color, LIGHT_COLOR, facing, ATTENUATION, 0.72);
-    DIFFUSE_LIGHT += moonlight_tint(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
+    DIFFUSE_LIGHT += battlefield_diffuse(sun_color, LIGHT_COLOR, facing, ATTENUATION, MATTE_DIFFUSE_GAIN);
+    DIFFUSE_LIGHT += natural_surface_moonlight(ALBEDO, LIGHT_COLOR, facing, ATTENUATION);
 }

@@ -76,8 +76,12 @@ internal static class BattlefieldLighting
     internal static ShaderMaterial CreateVertexSurface() =>
         new() { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/BattlefieldVertexSurface.gdshader") };
 
-    internal static ShaderMaterial CreateDecorativeSurface() =>
-        new() { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/BattlefieldDecorativeSurface.gdshader") };
+    internal static ShaderMaterial CreateDecorativeSurface(SurfaceFinish finish = SurfaceFinish.Legacy)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://VISUALS/RENDERING/BattlefieldDecorativeSurface.gdshader") };
+        SurfaceFinishBinding.ApplyNaturalSurface(material, finish);
+        return material;
+    }
 
     internal static Material[] CreateUnitMaterials(RuntimeUnitCatalog catalog, UnitVisualConfig unitVisuals)
     {

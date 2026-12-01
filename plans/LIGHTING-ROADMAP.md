@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1 source implemented, awaiting owner visual validation. Later milestones require separate authorization.
+**Status:** LIGHTING-AUDIT1 complete. LIGHTING-CORE1 and LIGHTING-MATERIALS1 source implemented, awaiting owner visual validation. Later milestones require separate authorization.
 
 ## 1. Objective and owner direction
 
@@ -140,7 +140,8 @@ Keep existing shader globals and settings ownership. No duplicate environment st
 
 # 03 — LIGHTING-MATERIALS1: Shared material authoring profiles
 
-**Status:** Planned.  
+**Status:** Source implemented. Awaiting owner visual validation.
+
 **Dependency:** LIGHTING-AUDIT1 and LIGHTING-CORE1 source implemented, with unit and pine baselines reviewed.  
 **Scope:** Establish the reusable finish contract and prove compatibility with the existing satin-metal unit response. Do not intentionally change the appearance of any existing asset in this milestone.
 
@@ -311,7 +312,7 @@ Document actual shared environment ownership, shader functions, material profile
 | --- | --- | --- | --- |
 | 1 | LIGHTING-AUDIT1 | Full plan; audit report and baselines | Complete |
 | 2 | LIGHTING-CORE1 | Full plan; equivalence-first extraction | Source implemented |
-| 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Planned |
+| 3 | LIGHTING-MATERIALS1 | Full plan; reusable finishes and compatibility | Source implemented |
 | 4 | LIGHTING-SCENERY1 | Full plan; correct natural surfaces and preview parity | Planned |
 | 5 | LIGHTING-STRUCTURES1 | Brief; structures and bridges | Planned |
 | 6 | LIGHTING-TERRAIN1 | Brief; terrain and water | Planned |

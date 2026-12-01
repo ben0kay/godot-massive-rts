@@ -256,7 +256,7 @@ void fragment() {
             ALBEDO *= 1.0 - mask * darkness * upper_facet * (0.52 + 0.16 * stage);
         }
 #ifdef BATTLEFIELD_LIT
-        EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, 0.58);
+        EMISSION = battlefield_ambient(ALBEDO, battlefield_ambient_fill, SATIN_AMBIENT_GAIN);
 
 #else
         ALBEDO *= battlefield_surface_light;

@@ -199,13 +199,15 @@ internal sealed class ForestCover
         parent.AddChild(groundCover);
     }
 
-    internal static ShaderMaterial TreeMaterial(Color tint, bool foliage = false, bool oak = false, bool wood = false)
+    internal static ShaderMaterial TreeMaterial(Color tint, bool foliage = false, bool oak = false, bool wood = false,
+        SurfaceFinish finish = SurfaceFinish.Legacy)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/ForestTree.gdshader") };
         material.SetShaderParameter("tree_color", tint);
         material.SetShaderParameter("foliage", foliage);
         material.SetShaderParameter("oak", oak);
         material.SetShaderParameter("wood", wood);
+        SurfaceFinishBinding.ApplyNaturalSurface(material, finish);
         return material;
     }
 
