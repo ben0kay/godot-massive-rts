@@ -15,14 +15,30 @@ internal static class OakTreeMesh
         (new(-.30f, .39f, .13f), new(.54f, .56f, .54f))
     };
 
+    // LOD0 uses a broad, asymmetric crown with deliberately separated foliage lobes.
+    // Keep the existing simplified branch anchors and lower-tier meshes unchanged.
+    private static readonly (Vector3 Position, Vector3 Scale)[] FullClusters =
+    {
+        (new(-.46f, .09f, -.13f), new(.59f, .48f, .54f)),
+        (new(.44f, .13f, .15f), new(.61f, .51f, .54f)),
+        (new(.03f, .49f, -.12f), new(.65f, .55f, .61f)),
+        (new(-.14f, .02f, .46f), new(.57f, .43f, .55f)),
+        (new(.22f, .16f, -.43f), new(.56f, .48f, .57f)),
+        (new(-.37f, .37f, .18f), new(.50f, .46f, .46f))
+    };
+
+    // =========================================================
     internal static Mesh Build(int lod)
     {
         using var foliage = new SurfaceTool();
         foliage.Begin(Mesh.PrimitiveType.Triangles);
         foliage.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true));
-        var cluster = new SphereMesh { RadialSegments = lod == 0 ? 8 : 6, Rings = lod == 0 ? 3 : 2, Height = 2f, Radius = 1f };
+        var cluster = new SphereMesh { RadialSegments = 6, Rings = 2, Height = 2f, Radius = 1f };
         if (lod == 0)
-            foreach (var (position, scale) in Clusters) AddCluster(position, scale);
+        {
+            for (int i = 0; i < FullClusters.Length; i++)
+                AddFacetedCluster(foliage, FullClusters[i].Position, FullClusters[i].Scale, i);
+        }
         else if (lod == 1)
         {
             AddCluster(new(-.34f, .15f, -.13f), new(.76f, .66f, .83f));
@@ -41,7 +57,7 @@ internal static class OakTreeMesh
         for (int i = 0; i < branches; i++)
         {
             var start = new Vector3(0, -.69f, 0);
-            var end = Clusters[i].Position;
+            var end = (lod == 0 ? FullClusters[i] : Clusters[i]).Position;
             var direction = end - start;
             var basis = new Basis(new Quaternion(Vector3.Up, direction.Normalized())) *
                 Basis.FromScale(new Vector3(1, direction.Length(), 1));
@@ -51,6 +67,74 @@ internal static class OakTreeMesh
 
         void AddCluster(Vector3 position, Vector3 scale) =>
             foliage.AppendFrom(cluster, 0, new Transform3D(Basis.FromScale(scale), position));
+    }
+
+    // =========================================================
+    // A compact closed irregular hull: three staggered rings and two caps.
+    // Each triangle gets a flat outward normal and a muted, opaque vertex tint.
+    // Instance RGB still carries the seasonal palette; instance alpha is reserved for fading.
+    private static void AddFacetedCluster(SurfaceTool surface, Vector3 center, Vector3 scale, int clusterIndex)
+    {
+        const int sides = 7;
+        var rings = new Vector3[3, sides];
+        float phase = clusterIndex * 1.19f;
+        float[] heights = { -.60f, .04f, .53f };
+        float[] radii = { .70f, .96f, .73f };
+        for (int ring = 0; ring < 3; ring++)
+        {
+            for (int side = 0; side < sides; side++)
+            {
+                float angle = side * Mathf.Tau / sides + phase + ring * .24f;
+                float irregular = 1f + .07f * Mathf.Sin(side * 2.31f + ring * 1.73f + phase);
+                float radius = radii[ring] * irregular;
+                float y = heights[ring] + .075f * Mathf.Sin(side * 1.91f + phase + ring);
+                var p = new Vector3(Mathf.Cos(angle) * radius, y, Mathf.Sin(angle) * radius);
+                rings[ring, side] = center + p * scale;
+            }
+        }
+
+        var bottom = center + new Vector3(-.08f, -.91f, .09f) * scale;
+        var top = center + new Vector3(.12f * Mathf.Sin(phase), .94f, .10f * Mathf.Cos(phase)) * scale;
+        int faceIndex = 0;
+        for (int side = 0; side < sides; side++)
+        {
+            int next = (side + 1) % sides;
+            Face(bottom, rings[0, side], rings[0, next]);
+            for (int ring = 0; ring < 2; ring++)
+            {
+                Face(rings[ring, side], rings[ring + 1, side], rings[ring, next]);
+                Face(rings[ring, next], rings[ring + 1, side], rings[ring + 1, next]);
+            }
+            Face(top, rings[2, next], rings[2, side]);
+        }
+
+        void Face(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var midpoint = (a + b + c) / 3f;
+            // Godot uses clockwise front faces.
+            var normal = (c - a).Cross(b - a).Normalized();
+            if (normal.Dot(midpoint - center) < 0f)
+            {
+                (b, c) = (c, b);
+                normal = -normal;
+            }
+            float height = Mathf.Clamp((midpoint.Y + .55f) / 1.60f, 0f, 1f);
+            float clusterShade = .035f * Mathf.Sin(phase + 1.1f);
+            float faceShade = .045f * Mathf.Sin(faceIndex++ * 2.39f + phase);
+            float shade = Mathf.Clamp(.80f + height * .19f + clusterShade + faceShade, .73f, 1f);
+            var tint = new Color(shade, shade, shade, 1f);
+            Vertex(a);
+            Vertex(b);
+            Vertex(c);
+
+            void Vertex(Vector3 p)
+            {
+                surface.SetNormal(normal);
+                surface.SetColor(tint);
+                surface.SetUV(Vector2.Zero);
+                surface.AddVertex(p);
+            }
+        }
     }
 }
 

@@ -330,6 +330,14 @@ internal sealed class ForestCover
             float radius = CrownRadius * width;
             float ground = Ground(center);
             int variant = Variant(cell, seed);
+            if (variant == 0)
+            {
+                // A very small independent brightness shift for living, non-snowy pines.
+                uint colourSeed = unchecked(shape * 0x27D4EB2Du + 0x165667B1u);
+                colourSeed ^= colourSeed >> 15;
+                float brightness = Mathf.Lerp(.96f, 1.04f, (colourSeed & 0xffffu) / 65535f);
+                crownTint = new Color(crownTint.R * brightness, crownTint.G * brightness, crownTint.B * brightness, 1f);
+            }
             if (variant >= SceneryCatalog.LegacyTreeCount)
             {
                 var definition = SceneryCatalog.CustomTree(variant);

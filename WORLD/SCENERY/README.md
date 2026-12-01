@@ -39,6 +39,12 @@ affecting coverage. A stable per-tree seed drives each choice. The procedural
 swatch strip and map preview sample the same palette logic as the battlefield.
 Dense cells show their first tree in the lightweight map preview.
 
+Full-detail oak crowns use six irregular flat-shaded foliage hulls with
+baked tonal variation by face, cluster and canopy height. Their shared mesh
+keeps the seasonal instance tint and opacity contract. Lower LOD meshes retain
+their existing geometry. Living non-snowy pines retain their existing mesh and
+add a seeded ±4% brightness variation to the existing cool/warm tint.
+
 For a cross-feature check, generate a deciduous map with both regular and dense
 forest, inspect all three visible tiers, paint pine and dead trees into the
 woodland, then check undo, redo and save/reopen. Compare a coniferous and snowy

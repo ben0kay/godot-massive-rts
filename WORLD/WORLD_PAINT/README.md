@@ -99,5 +99,8 @@ explicit cell overrides. Forest density remains in the existing regular and
 dense cell arrays. Procedural dead-tree selection applies only to unmarked
 cells. Oak crown colours use `OakAutumnCoverage`, `OakAutumnProgression` and
 `OakColourVariation` as normalized values. Crown and branch materials are
-shared across foliage colours. See the [scenery catalog](../SCENERY/README.md)
+shared across foliage colours. Full-detail oak foliage has irregular faceted
+clusters with baked tonal variation multiplied by the existing seasonal tint;
+other oak tiers retain their original geometry. Ordinary living pines add a
+small deterministic ±4% brightness shift without changing their crown mesh. See the [scenery catalog](../SCENERY/README.md)
 for registration and render integration.

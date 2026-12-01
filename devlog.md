@@ -1221,3 +1221,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-11-30 — STRUCTURE-LOD-REFINE1 follow-up: removed a coplanar distant minigun muzzle face and tied its endpoint to the canonical barrel length. Visual validation pending.
 
 - 2026-11-30 — Added reusable projectile contact styles for impact sparks and shield ricochets. Styles compile into the existing bounded renderers and retain legacy defaults.
+
+- 2026-11-30 — SCENERY-TREES2. Refined full-detail oak crowns with irregular flat-shaded foliage hulls and baked tonal variation, and added a subtle seeded brightness shift for ordinary pines. Existing lower oak LODs, seasonal palette, batching and forest gameplay retained; awaiting owner visual validation.
