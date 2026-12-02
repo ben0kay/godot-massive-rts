@@ -18,7 +18,7 @@ public sealed partial class ObstacleNavigation
 
     private sealed class RouteRefinement
     {
-        private const int PopsPerUpdate = 512;
+        internal const int PopsPerUpdate = 512;
         private const int MaxPops = 4096;
         private const int SmoothingLookahead = 8;
         private readonly record struct Visit(float Cost, Vector2 Previous);
@@ -43,10 +43,10 @@ public sealed partial class ObstacleNavigation
         }
 
         // True means the search finished. A missing path is an inconclusive result.
-        internal bool Step(out Vector2[] path)
+        internal bool Step(int popAllowance, out Vector2[] path)
         {
             path = null;
-            int limit = Math.Min(popped + PopsPerUpdate, MaxPops);
+            int limit = Math.Min(popped + popAllowance, MaxPops);
             while (popped < limit && open.TryDequeue(out var node, out _))
             {
                 popped++;

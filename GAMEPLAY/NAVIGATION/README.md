@@ -68,3 +68,19 @@ recent route timing, router refreshes and the visible selected-unit details.
 Queue ages are router updates. The rolling counters cover the current HUD
 interval. A bounded search that finds no route is inconclusive. An exact
 point goal that fails footprint clearance is blocked for that request.
+
+## NAV-RESPONSIVENESS1B — Independent route scheduling
+
+Bounded terrain routing admits requests against one shared cap. Ordinary
+graph searches and deferred refinement each keep FIFO order. One active
+refinement retains its workspace and the original request age. When both
+queues have work, a default tactical update allows up to four ordinary
+searches and 256 refinement pops. Single-lane limits are eight searches or
+512 pops. Cold graph construction takes a dedicated update, with at most
+one graph built. The 4,096-pop limit per request and 120-update retry
+backoff still apply. The existing update cadence and exact clearance rules
+still apply in tactical and Fortress battles.
+
+For a before/after capture, set **Enable Independent Route Scheduling** off
+in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and
+restart the battle. It defaults on. This changes queue scheduling only.

@@ -1,6 +1,6 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
-**Status:** 1A source implemented. Owner baseline and gameplay validation pending.
+**Status:** 1A and 1B source implemented. Owner baseline and gameplay validation pending.
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Source reviewed:** `34cbd6e495d004986ba3f415ddffc8221d61278c` (2026-12-02). Reinspect current main before coding.  
 **Engine:** Godot 4 .NET / C#
@@ -78,7 +78,7 @@ Natural slope movement now has a global enabled setting and a map-level opt-in. 
 | Pass | Scope | Status |
 | --- | --- | --- |
 | NAV-RESPONSIVENESS1A | Diagnose queue and selected-unit wait age | Source implemented |
-| NAV-RESPONSIVENESS1B | Independent ordinary/refinement scheduling | Planned |
+| NAV-RESPONSIVENESS1B | Independent ordinary/refinement scheduling | Source implemented |
 | NAV-RESPONSIVENESS1C | Safe bounded progress while awaiting a route | Planned |
 | NAV-RESPONSIVENESS1D | Improve reuse, request lifetime and fairness | Planned |
 | NAV-REGIONS1 / NAV-TERRAIN1D | Conditional shared regional/bridge routing if required | Conditional; separate authorization |
@@ -98,6 +98,8 @@ Refactor existing scheduler, not collision or route solver. Maintain ordinary FI
 Preserve completion semantics (cache eviction order, pending removal, failure vs inconclusive, attack-point metadata, individual clearance-exit recovery), structure probes, field refresh/reset and queue counters. Preserve exact footprint and corridor validation. Retain old router cadence initially if changing it would expand the pass; evaluate a fixed-simulation-tick work budget separately with consistent pause/battle-speed semantics across callers. No wall-clock-dependent correctness decisions or claims of deterministic replay until verified.
 
 Acceptance: a difficult refinement no longer prevents an already admitted ordinary request from completing within its own fair scheduling budget. Total pending count includes active and deferred work, cap cannot be exceeded, and neither queue starves. Compare current route CPU and frame spikes before increasing any budget. Report remaining search failure rate separately from latency.
+
+Implementation: bounded routing uses independent FIFO queues and one refinement workspace. Mixed updates use half of each lane’s standalone allowance, or alternate lanes at one configured ordinary slot. Cold graph builds occupy their own update. For an A/B baseline, turn off **Enable Independent Route Scheduling** in `DefaultSimulationSettings.tres` and restart the battle. Use identical seed, unit mix, camera, map opt-in and battle speed. Check the accessible bridge, narrow bridge and disconnected bank cases, with slope limits enabled and disabled. Compare pending/active ages, solved versus inconclusive counts and route timing before tuning budgets. Source review completed. Godot .NET build and the owner’s river-battle timing comparison remain pending.
 
 ### 1C — Useful safe movement during pending work
 

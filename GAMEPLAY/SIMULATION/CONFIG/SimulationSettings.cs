@@ -32,6 +32,9 @@ public partial class SimulationSettings : Resource
 
     [Export] public bool EnableNaturalSlopeMovement { get; set; }
 
+    // Sampled at battle initialization. Off uses the original bounded route queue.
+    [Export] public bool EnableIndependentRouteScheduling { get; set; } = true;
+
     internal const int LegacyTerrainRectangleLimit = 128;
     internal const int MaxExactTerrainRectangles = 256;
 

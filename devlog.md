@@ -1389,3 +1389,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Made recessed lake colour respond to sampled bed depth and exposed basin fallback in the Water tool. Source reviewed; owner visual validation pending.
 
 - 2026-12-02 — NAV-RESPONSIVENESS1A: Added selected-unit route age and stage diagnostics and queue, graph, refinement and refresh telemetry to debug captures. Owner river-battle baseline pending.
+
+- 2026-12-02 — NAV-RESPONSIVENESS1B: Split bounded route graph and refinement scheduling under one admission cap and shared update allowance. Added a shared comparison toggle. River-battle and performance validation pending.
