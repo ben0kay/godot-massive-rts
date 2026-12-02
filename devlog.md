@@ -1369,3 +1369,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Procedural elevation: Added opt-in World-scale terrain using a fixed 1024-unit reference for hill widths while retaining local layout and flatness rules. Source reviewed, awaiting editor validation.
 
 - 2026-12-02 — Scenery budgets: Exposed larger evaluation limits for forest cells, scattered trees and four decorative layers. Preserved current defaults, kept dense obstacle limits independent and added the effective forest coverage readout.
+- 2026-12-02 — Narrowed the sandy band in recessed lake mode and rejected candidate basins that would leave broad dry lobes or disconnected pools inside the painted footprint. Source reviewed; Godot validation pending.

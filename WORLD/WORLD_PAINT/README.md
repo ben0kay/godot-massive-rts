@@ -149,3 +149,5 @@ The existing resource defaults remain in place. Raise individual limits in the I
 | `SceneryLodSettings.tres` | Fallen Wood Instance Limit | 384 | 4,096 |
 
 The Forests tab shows the maximum coverage allowed by the configured cell budget and selected map size. Eligible land and clearing rules can reduce the realized coverage. A 1024 map at 38% coverage needs approximately 99,615 cells. The forest authoring limit does not discard saved coverage when lowered. Scattered tree and decorative instance limits still control both placement and visibility. Dense forest retains its independent exact obstacle limit. The maxima are available for evaluation, with no measured performance target at those counts.
+
+With **Recess natural lakes** active, the sandy band is capped at one world unit. A candidate with disconnected submerged centers or an exposed lobe beyond the first bank ring keeps terrain-following water across its full painted footprint.

@@ -18,8 +18,10 @@ internal static class PaintedWaterMesh
         if (cells.Count == 0) return null;
 
         bool natural = data.BankStyle == WorldPaintData.WaterBankStyle.NaturalSandy;
+        // Use a narrow bank for the opt-in lake mode, including channel fallback.
+        float bankWidth = data.UsesNaturalLakeBasins ? Mathf.Min(data.NaturalShoreWidth, 1f) : data.NaturalShoreWidth;
         var shoreline = SampleShoreline(natural ? fullWater : cells,
-            natural ? Mathf.Max(DepthFadeDistance, data.NaturalShoreWidth + Step) : DepthFadeDistance);
+            natural ? Mathf.Max(DepthFadeDistance, bankWidth + Step) : DepthFadeDistance);
         var material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
         material.SetShaderParameter("water_color", data.WaterColor);
         material.SetShaderParameter("deep_water_color", data.DeepWaterColor);
@@ -62,8 +64,8 @@ internal static class PaintedWaterMesh
         var mesh = surface.Commit();
         if (natural)
         {
-            if (data.NaturalShoreWidth > 0f)
-                AddNaturalBank(mesh, shoreline, terrain, data, fullWater, shoreLand);
+            if (bankWidth > 0f)
+                AddNaturalBank(mesh, shoreline, terrain, data, fullWater, shoreLand, bankWidth);
             return mesh;
         }
         surface.Clear();
@@ -169,9 +171,8 @@ internal static class PaintedWaterMesh
     // The original footprint (before bridge openings) prevents false sand bars.
     private static void AddNaturalBank(ArrayMesh mesh, Dictionary<Vector2I, float> distances,
         TerrainHeightField terrain, WorldPaintData data, HashSet<Vector2I> water,
-        System.Func<Vector2I, bool> shoreLand)
+        System.Func<Vector2I, bool> shoreLand, float width)
     {
-        float width = data.NaturalShoreWidth;
         var material = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/NaturalShore.gdshader"),

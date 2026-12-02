@@ -84,15 +84,70 @@ internal sealed class NaturalLakeBasins
         if (interior.Count == 0 || high - low > MaximumRelief) return false;
 
         float level = low - Freeboard;
+        var candidateBed = new Dictionary<Vector2I, float>(interior.Count);
         foreach (var sample in interior)
         {
             bool bank = false;
             foreach (var direction in Neighbors)
                 if (!interior.Contains(sample + direction)) { bank = true; break; }
-            BedSamples.Add(sample, level - depth * (bank ? 0.35f : 1f));
+            candidateBed.Add(sample, level - depth * (bank ? 0.35f : 1f));
         }
+        if (!HasContinuousWater(body, candidateBed, baseHeight, level)) return false;
+
+        foreach (var sample in candidateBed) BedSamples.Add(sample.Key, sample.Value);
         foreach (var cell in body) Levels.Add(cell, level);
         return true;
+    }
+
+    // Permit one ring of exposed bank cells. A dry lobe or a break between
+    // pools makes the whole painted body use terrain-following water.
+    private static bool HasContinuousWater(HashSet<Vector2I> body,
+        Dictionary<Vector2I, float> bed, Func<Vector2, float> baseHeight, float level)
+    {
+        var wet = new HashSet<Vector2I>();
+        Vector2I first = default;
+        foreach (var cell in body)
+        {
+            Vector2 point = ((Vector2)cell + Vector2.One * 0.5f) * PaintSize / Spacing;
+            var origin = new Vector2I(Mathf.FloorToInt(point.X), Mathf.FloorToInt(point.Y));
+            float u = point.X - origin.X, v = point.Y - origin.Y;
+            float east = Height(origin + Vector2I.Right), south = Height(origin + Vector2I.Down);
+            float height;
+            if (u + v <= 1f)
+            {
+                float near = Height(origin);
+                height = near + (east - near) * u + (south - near) * v;
+            }
+            else
+            {
+                float far = Height(origin + Vector2I.One);
+                height = far + (south - far) * (1f - u) + (east - far) * (1f - v);
+            }
+            if (height >= level) continue;
+            wet.Add(cell);
+            first = cell;
+        }
+        if (wet.Count == 0) return false;
+
+        var fringe = new HashSet<Vector2I>();
+        var pending = new Queue<Vector2I>();
+        wet.Remove(first);
+        pending.Enqueue(first);
+        while (pending.TryDequeue(out var cell))
+        {
+            foreach (var direction in Neighbors)
+            {
+                var next = cell + direction;
+                if (wet.Remove(next)) pending.Enqueue(next);
+            }
+            for (int z = -1; z <= 1; z++)
+            for (int x = -1; x <= 1; x++)
+                fringe.Add(cell + new Vector2I(x, z));
+        }
+        return wet.Count == 0 && body.IsSubsetOf(fringe);
+
+        float Height(Vector2I sample) =>
+            bed.TryGetValue(sample, out float height) ? height : baseHeight((Vector2)sample * Spacing);
     }
 
     private static bool ContainsNeighborhood(HashSet<Vector2I> body, Vector2 point)
