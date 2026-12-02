@@ -537,6 +537,13 @@ internal sealed class FortressWaves
         var field = buildings.MovementField?.ForUnit(type);
         bool trouble = !clear && (inRange || (engagement.IsDecisionTick(id) && field is { RectangleCount: > 0 } &&
             field.BlocksCorridor(ObstacleField.Xz(from), endpoint, type.Footprint)));
+        if (field != null && engagement.AlternativesEnabled)
+        {
+            var alternativeIntent = engagement.StraightApproach(units, id, target, type, field, sight,
+                standOff, combat.ObstacleHeight, clear, trouble, out var alternativeGoal);
+            movement.SetEngagementGoal(id, alternativeIntent == EngagementIntent.FiringPoint ? alternativeGoal : fallback);
+            return;
+        }
         bool predictCurrent = clear && units.EngagementCurrentShotPrediction;
         if (field == null || (!trouble && !predictCurrent && !engagement.HasFiringPoint(id)))
         {
@@ -561,8 +568,7 @@ internal sealed class FortressWaves
                 // Keep Fortress's existing bearings under one shared admission.
                 for (int sample = 0; sample < 8; sample++)
                 {
-                    int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
-                    Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * standOff;
+                    Vector2 candidate = defender + EngagementPlanner.Bearing(direction, sample) * standOff;
                     var result = engagement.ValidateFiringPoint(units, id, target, type, field, sight, candidate,
                         combat.ObstacleHeight, out goal);
                     if (result == FiringPointResult.Deferred)
@@ -590,8 +596,7 @@ internal sealed class FortressWaves
         float approachRange = Mathf.Max(range, type.MinimumFireRange + .05f);
         for (int sample = 0; sample < 8; sample++)
         {
-            int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
-            Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * approachRange;
+            Vector2 candidate = defender + EngagementPlanner.Bearing(direction, sample) * approachRange;
             if (!ClearApproach(candidate, type.Footprint, movementField)) continue;
             goal = Ground(candidate);
             return true;

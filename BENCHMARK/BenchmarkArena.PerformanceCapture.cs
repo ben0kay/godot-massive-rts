@@ -15,6 +15,7 @@ public partial class BenchmarkArena
         internal readonly int[] FrameTimes = new int[4096];
         internal readonly double[] FrameSums = new double[4096];
         internal CaptureCosts Baseline, Total;
+        internal EngagementPlanner.AlternativeCounters AlternativesStart;
         internal readonly long Started = Stamp();
         internal long PreviousFrame;
         internal long Frames, Steps, SkippedAtStart;
@@ -77,7 +78,8 @@ public partial class BenchmarkArena
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
-            EngagementStart = units.Engagement?.CaptureCounters() ?? default
+            EngagementStart = units.Engagement?.CaptureCounters() ?? default,
+            AlternativesStart = units.Engagement?.CaptureAlternatives() ?? default
         };
         recording.PreviousFrame = recording.Started;
         if (units.Engagement != null) units.Engagement.Recording = true;
@@ -166,6 +168,8 @@ public partial class BenchmarkArena
             $"Route queue final {navigation?.QueueDepth ?? 0}/{navigation?.QueueCapacity ?? 0} · peak {capture.QueuePeak:N0} · " +
             $"oldest request peak {capture.OldestPeak:N0} router updates\n" +
             $"Engagement · {engagementSettings.DescribeEngagement()}";
+        if (units.Engagement is { AlternativesEnabled: true } planner)
+            report += "\n" + EngagementPlanner.DescribeAlternatives(planner.CaptureAlternatives(), capture.AlternativesStart);
         DisplayServer.ClipboardSet(report);
         const string copied = "Performance recording copied.";
         if (campaignHud != null) campaignHud.Report(copied);

@@ -73,6 +73,8 @@ public partial class BenchmarkArena
             value => forestSettings.EnableEngagementCurrentShotPrediction = value);
         AddToggle(advanced, "Predict indirect projectile arcs", () => forestSettings.EnableEngagementIndirectArcPrediction,
             value => forestSettings.EnableEngagementIndirectArcPrediction = value);
+        AddToggle(advanced, "Alternative firing positions (1C)", () => forestSettings.EnableAlternativeFiringPositions,
+            value => forestSettings.EnableAlternativeFiringPositions = value);
         foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Planning {hz} Hz", hz);
         frequency.ItemSelected += index =>
         {
@@ -97,6 +99,7 @@ public partial class BenchmarkArena
                 forestSettings.EnableEngagementFastPaths = optimized;
                 forestSettings.EnableEngagementCurrentShotPrediction = false;
                 forestSettings.EnableEngagementIndirectArcPrediction = false;
+                forestSettings.EnableAlternativeFiringPositions = false;
                 forestSettings.EngagementDecisionFrequency = 2;
                 Refresh();
             };

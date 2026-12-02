@@ -14,7 +14,7 @@ public partial class BenchmarkArena
     private TacticalSelectionDock liveSelectionDock;
     private Label liveStatus, liveCount;
     private Control unitDebugBox;
-    private Label unitDebugText;
+    private Label unitDebugText, firingDestinationMarker;
     private bool showUnitDebug;
     private CheckButton unitDebugToggle;
     private int unitDebugId = -1;
@@ -137,6 +137,8 @@ public partial class BenchmarkArena
         CancelRightGesture();
         navigation?.ObserveUnit(-1);
         ClearUnitClearance();
+        firingDestinationMarker?.QueueFree();
+        firingDestinationMarker = null;
         unitDebugBox?.QueueFree();
         unitDebugBox = null;
         unitDebugText = null;
@@ -193,6 +195,7 @@ public partial class BenchmarkArena
         UpdateUnitClearance(id);
         if (id < 0)
         {
+            firingDestinationMarker?.Hide();
             unitDebugBox?.Hide();
             unitDebugId = -1;
             return;
@@ -202,6 +205,7 @@ public partial class BenchmarkArena
         Rect2 viewport = GetViewport().GetVisibleRect();
         if (camera.IsPositionBehind(units.Position[id]) || !viewport.HasPoint(screen))
         {
+            firingDestinationMarker?.Hide();
             unitDebugBox?.Hide();
             unitDebugId = -1;
             return;
@@ -234,7 +238,7 @@ public partial class BenchmarkArena
             unitDebugText.Text = $"DEBUG · #{id} {catalog[units.Type[id]].Name}\n{targetText}\n" +
                 $"Order · {units.LiveOrders?.Kind(id)?.ToString() ?? "Auto"}\n{queue}{route}\n" +
                 $"Footprint radius {type.Footprint:F2} · authored max slope {type.MaximumSlopeDegrees:F0}°\n" +
-                $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample{navigation?.DescribeObservedEngagement()}";
+                $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample{navigation?.DescribeObservedEngagement()}{units.Engagement?.DescribeUnit(id, target)}";
             unitDebugLastPosition = position;
             unitDebugId = id;
             unitDebugSampleClock = 0;
@@ -249,6 +253,33 @@ public partial class BenchmarkArena
             Mathf.Max(viewport.Position.Y + 8, viewport.End.Y - unitDebugBox.Size.Y - 8));
         unitDebugBox.Position = offset;
         unitDebugBox.Show();
+        UpdateFiringDestinationMarker(id, viewport);
+    }
+
+    private void UpdateFiringDestinationMarker(int id, Rect2 viewport)
+    {
+        if (units.Engagement == null ||
+            !units.Engagement.TryGetFiringDestination(id, units.Target[id], out var point) ||
+            camera.IsPositionBehind(point))
+        {
+            firingDestinationMarker?.Hide();
+            return;
+        }
+
+        Vector2 screen = camera.UnprojectPosition(point);
+        if (!viewport.HasPoint(screen))
+        {
+            firingDestinationMarker?.Hide();
+            return;
+        }
+        if (firingDestinationMarker == null)
+        {
+            firingDestinationMarker = TacticalHudStyle.Label("◆", 14, new Color(1f, .77f, .25f));
+            firingDestinationMarker.MouseFilter = Control.MouseFilterEnum.Ignore;
+            tacticalHud.AddChild(firingDestinationMarker);
+        }
+        firingDestinationMarker.Position = screen - firingDestinationMarker.Size * .5f;
+        firingDestinationMarker.Show();
     }
 
     private void CancelLivePreview()

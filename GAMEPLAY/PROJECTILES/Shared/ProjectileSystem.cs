@@ -128,12 +128,12 @@ public sealed class ProjectileSystem
     // Predict a stationary shot from a terrain-grounded position. Launch still
     // validates the real pose, trajectory and combat state when the shot fires.
     internal static bool CanFireFrom(UnitState units, int shooter, int target, in UnitStats type,
-        Vector3 from, ObstacleField sight, float obstacleHeight)
+        Vector3 from, ObstacleField sight, float obstacleHeight, bool eligibilityChecked = false)
     {
         Vector3 to = units.Position[target];
         Vector3 offset = to - from;
         units.Engagement?.CountVisibility();
-        if (!CanPlanShotAt(units, shooter, target, type, from, offset)) return false;
+        if (!eligibilityChecked && !CanPlanShotAt(units, shooter, target, type, from, offset)) return false;
         bool fast = units.EngagementFastPaths;
         bool current = fast && from == units.Position[shooter];
         if (type.PrismBeam.Enabled)
@@ -187,9 +187,11 @@ public sealed class ProjectileSystem
         if (indirect)
         {
             var cover = sight?.WithoutDenseForest;
-            return units.EngagementIndirectArcPrediction
-                ? ClearIndirectApproach(units, flight, muzzle, aim, cover, obstacleHeight)
-                : ClearIndirectChord(units, flight, muzzle, aim, cover, obstacleHeight);
+            if (!units.EngagementIndirectArcPrediction)
+                return ClearIndirectChord(units, flight, muzzle, aim, cover, obstacleHeight);
+            if (units.Engagement?.AlternativesEnabled == true && flight.ArcHeight >= 0f && flight.ArcHeightPerDistance >= 0f &&
+                ClearIndirectChord(units, flight, muzzle, aim, cover, obstacleHeight)) return true;
+            return ClearIndirectApproach(units, flight, muzzle, aim, cover, obstacleHeight);
         }
 
         Vector3 coverAim = to + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
@@ -227,7 +229,7 @@ public sealed class ProjectileSystem
     private static bool OpenShotGeometry(UnitState units, ObstacleField sight) =>
         (sight?.RectangleCount ?? 0) == 0 && units.Trenches == null && units.Grounding?.Field?.HasElevation != true;
 
-    private static bool CanPlanShotAt(UnitState units, int shooter, int target, in UnitStats type, Vector3 from, Vector3 offset)
+    internal static bool CanPlanShotAt(UnitState units, int shooter, int target, in UnitStats type, Vector3 from, Vector3 offset)
     {
         float reach = units.RangedReach(shooter, from, type);
         return units.IsCombatant(target) && !units.IsAirborne(target) &&

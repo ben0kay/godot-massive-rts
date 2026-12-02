@@ -181,7 +181,7 @@ public static class MovementSystem
                     out detouring, out routeCorner, out var routeStatus, firingPoint);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
-                if (firingPoint && routeStatus.Outcome == RouteOutcome.ExactGoalBlocked) units.Engagement?.Invalidate(i);
+                if (firingPoint) units.Engagement?.ObserveFiringRoute(units, i, target, ObstacleField.Xz(destination), routeStatus.Outcome);
                 if (detouring)
                 {
                     if (steerMelee) melee.ResetSidestep(i);

@@ -1425,3 +1425,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1B.5 / PERF-CAPTURE1: Decoupled planning cadence from army capacity, bounded predictive work, added Legacy and Optimized 2 Hz debug presets and added Shift+F6 tactical interval capture. Awaiting owner gameplay and performance validation.
 
 - 2026-12-02 — Fixed the engagement debug menu definite-assignment error by creating the frequency picker before registering callbacks.
+
+- 2026-12-02 — NAV-ENGAGEMENT1C: Added opt-in incremental firing-position alternatives on existing engagement budgets and point routing, with retained intentions and capture diagnostics. Awaiting owner gameplay and performance validation.

@@ -194,7 +194,11 @@ internal sealed class CommandMovement
             if (movementField?.BlocksCorridor(start, waypoint, stats.Footprint) == true)
             {
                 navigation ??= CreateNavigation();
-                waypoint = navigation.Steer(id, type, start, waypoint, 0, out _, out _);
+                Vector2 destination = waypoint;
+                bool firingPoint = units.Engagement?.IsAcceptedFiringGoal(id, destination) == true;
+                waypoint = navigation.Steer(id, type, start, destination, 0, out _, out _, out var routeStatus, firingPoint);
+                if (firingPoint)
+                    units.Engagement.ObserveFiringRoute(units, id, units.Target[id], destination, routeStatus.Outcome);
             }
             float speed = units.TravelSpeed(id, stats) * (hasExit[id] ? FabricatorExitSpeedMultiplier : 1f);
             if (units.Grounding != null) speed *= units.SlopeSpeedFactor(id, stats, (waypoint - start).Normalized());

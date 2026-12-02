@@ -259,3 +259,37 @@ and seed fixed for the comparison.
 Compare a melee-heavy open field, a mixed ranged-infantry battle and a
 dedicated armored battle on the same seeds in both presets. Use the mountain
 and river maps to verify standoff, firing-point retention and collision.
+
+
+## NAV-ENGAGEMENT1C
+
+Select **Optimized 2 Hz**, then enable **Alternative firing positions (1C)**
+under **Debug → Simulation & Combat → Autonomous Engagement → Advanced**.
+Restart the battle. Both existing presets leave 1C off. The master and
+weapon-aware approaches are prerequisites. When 1C is effective, decisions
+are scheduled and staggered and movement intentions are retained.
+
+A blocked ranged approach tries the straight-in point first, then up to
+eight bearings at three standoff distances. An admission considers up to
+three alternative slots and stops at the first valid point. Validation
+checks bounds, footprint, guard limits and weapon eligibility. The existing
+router checks reachability separately. A failed point route resumes the
+sequence, skips up to two recently rejected endpoints, and keeps the same
+enemy. Queue waits and budget deferral preserve eligible intentions.
+Target changes, material motion, relevant field replacement and explicit
+orders invalidate affected state. The existing 128 admission, candidate
+and reserved terrain-query budgets remain. For enabled indirect-arc
+prediction, the planner reserves up to nine queries for a chord and the
+eight arc segments. A clear chord accepts the nonnegative nominal arc
+early. With arc prediction off, the conservative chord may reject a usable
+indirect shot. Real artillery keeps its own trajectory and collision.
+
+Shift+F4 with engagement diagnostics and Shift+F6 include investigation
+counts, rejection reasons, budget deferrals and failed point routes. The
+selected-unit debug box shows the investigation or known firing destination
+and marks the accepted point on screen.
+
+Owner comparison: test a tank and Light Artillery against plateau infantry,
+an alternate-angle setup, and open field. Then use seed 12345 with the same
+2,102 starting units, camera and battle speed for two 30-second Shift+F6
+recordings. Compare Optimized 2 Hz with 1C off and on.
