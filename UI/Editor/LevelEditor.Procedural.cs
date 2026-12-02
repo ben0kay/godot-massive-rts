@@ -376,11 +376,11 @@ public partial class LevelEditor
         for (int i = 0; i < forestPatternTips.Length; i++)
             trees.GetPopup().SetItemTooltip(i, forestPatternTips[i]);
         treeRow.AddChild(trees);
-        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0)
+        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0, double step = 1)
         {
             string hint = suffix.Length == 0 ? tooltip : $"Percentage{suffix}. {tooltip}";
             var row = Field(parent, title, hint);
-            var slider = new HSlider { MinValue = 0, MaxValue = maximum, Step = 1, Value = initial,
+            var slider = new HSlider { MinValue = 0, MaxValue = maximum, Step = step, Value = initial,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = hint };
             slider.CustomMinimumSize = new Vector2(42, 24);
             row.AddChild(slider);
@@ -390,7 +390,7 @@ public partial class LevelEditor
             row.AddChild(valueBox);
             var valueText = Heading(valueBox, $"{initial}%", 13);
             valueText.HorizontalAlignment = HorizontalAlignment.Center;
-            slider.ValueChanged += value => valueText.Text = $"{(int)value}%";
+            slider.ValueChanged += value => valueText.Text = step < 1 ? $"{value:0.0}%" : $"{(int)value}%";
             return slider;
         }
         var forest = Percentage(forestOptions, "Forest coverage", " of map",
@@ -530,12 +530,32 @@ public partial class LevelEditor
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
         var rockOptions = Section(rockForm, "Rock settings", expanded: true);
+        var rockPattern = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        rockPattern.AddItem("Natural Pockets", (int)RockPocketDistribution.Pattern.NaturalPockets);
+        rockPattern.AddItem("Clustered Pockets", (int)RockPocketDistribution.Pattern.ClusteredPockets);
+        rockPattern.AddItem("Mixed Pockets", (int)RockPocketDistribution.Pattern.MixedPockets);
+        rockPattern.AddItem("Rocky Trails", (int)RockPocketDistribution.Pattern.RockyTrails);
+        rockPattern.AddItem("Peripheral Pockets", (int)RockPocketDistribution.Pattern.PeripheralPockets);
+        Field(rockOptions, "Rock distribution").AddChild(rockPattern);
         var rock = Percentage(rockOptions, "Outcrop density", "",
-            "Controls the frequency of the original large and medium outcrops, not exact map coverage.");
-        var rockNoise = Percentage(rockOptions, "Small rock noise", "",
-            "Adds independent scattered single rocks and small compact bundles across eligible land.");
+            "Number of connected obstacle pockets, not percentage of land.", initial: 20);
+        var rockSize = Percentage(rockOptions, "Pocket size", "",
+            "Typical formation footprint; capped even on large maps.", initial: 30);
+        var rockVariation = Percentage(rockOptions, "Size variation", "",
+            "Mix smaller and larger pockets.", initial: 50);
+        var rockSeparation = Percentage(rockOptions, "Pocket separation", "",
+            "Minimum open space between main rock pockets.", initial: 65);
+        var rockRidge = Percentage(rockOptions, "Ridge tendency", "",
+            "Stretch pockets into narrow ridges without joining formations.", initial: 20);
+        var rockIrregularity = Percentage(rockOptions, "Irregularity", "",
+            "Coherent variation of pocket outlines.", initial: 40);
         var rockFringe = Percentage(rockOptions, "Outcrop fringe", "",
-            "Adds separate small bundles near large outcrops and single rocks further out, leaving gaps.");
+            "Detached satellite groups and smaller outer rocks, with open gaps.");
+        var fringeSpread = Percentage(rockOptions, "Fringe spread", "",
+            "How far detached rocks extend from actual outcrop edges.", initial: 50);
+        var rockNoise = Percentage(rockOptions, "Isolated rocks", "",
+            "Rare independent groups of one to three obstacle cells; capped density, not literal coverage.",
+            maximum: 5, step: .1);
         var habitatOptions = Section(habitatForm, "Habitat-aware placement", expanded: true);
         var habitatEnabled = new CheckBox { Text = "Habitat-aware placement", ButtonPressed = false,
             TooltipText = "Favour natural habitats for decorative props. Off preserves the original scatter." };
@@ -912,6 +932,7 @@ public partial class LevelEditor
                 slider.ValueChanged += _ => Invalidate();
         }
         trees.ItemSelected += _ => Invalidate();
+        rockPattern.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
         naturalCliffs.Toggled += enabled =>
@@ -923,7 +944,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -936,7 +957,7 @@ public partial class LevelEditor
                 seed.Value = random.Next();
                 foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
                     liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
-                    autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, diversity,
+                    autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity,
                     regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
                     meander, cliffDensity })
                     Roll(control);
@@ -1021,7 +1042,10 @@ public partial class LevelEditor
                     (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f,
                      new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)),
                     AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: (float)maximumSlope.Value,
-                    ScatteredTrees: (float)scatteredTrees.Value / 100f);
+                    ScatteredTrees: (float)scatteredTrees.Value / 100f,
+                    RockPockets: new RockPocketDistribution.Options((RockPocketDistribution.Pattern)rockPattern.GetSelectedId(),
+                        (float)rockSize.Value / 100f, (float)rockVariation.Value / 100f, (float)rockSeparation.Value / 100f,
+                        (float)rockRidge.Value / 100f, (float)rockIrregularity.Value / 100f, (float)fringeSpread.Value / 100f));
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -1074,7 +1098,7 @@ public partial class LevelEditor
                         AppendTerrainLimits("Liquid coverage", liquids.CellLimited, liquids.RectangleLimited);
                 }
                 var rockCounts = result.Rocks;
-                message.Text += $"\nOutcrops {rockCounts.Cores}/{rockCounts.CoreTarget} · Small {rockCounts.Scatter}/{rockCounts.ScatterTarget} · Fringe {rockCounts.Fringe}/{rockCounts.FringeTarget}";
+                message.Text += $"\nOutcrops {rockCounts.Cores}/{rockCounts.CoreTarget} · Isolated {rockCounts.Scatter}/{rockCounts.ScatterTarget} · Fringe {rockCounts.Fringe}/{rockCounts.FringeTarget}";
                 if (rockCounts.Cores < rockCounts.CoreTarget || rockCounts.Scatter < rockCounts.ScatterTarget || rockCounts.Fringe < rockCounts.FringeTarget)
                     AppendTerrainLimits("Rock detail", rockCounts.CellLimited, rockCounts.RectangleLimited);
 

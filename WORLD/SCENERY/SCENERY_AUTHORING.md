@@ -222,3 +222,7 @@ The procedural Forests tab has a Scattered trees density slider (default 0). A s
 ## Forest layout presets (FOREST-PRESETS1)
 
 The procedural Forests tab retains the original Scattered Groves and Large Forest patterns and adds Mixed Woodland, Twin Woodlands, Forest Belt and Peripheral Woodland. The new patterns rank eligible cells using a seeded, smoothly warped normalized map field; the existing whole-map coverage target and obstacle filtering still determine which cells are selected. Mixed uses a dominant region and five smaller satellite peaks, Twin uses two separated peaks, Belt follows a sinuous crossing, and Peripheral favours the map boundary with varying depth. High coverage or terrain restrictions can join/split regions; these are distribution preferences, not guaranteed component counts. All woodland membership, dense-core selection, regional species, visual spacing and decorative scattered trees use the unchanged downstream providers. Legacy patterns preserve their score and RNG sequence. No per-frame work or saved-resource changes. Source implemented; owner visual acceptance pending.
+
+## Rock pocket generation (ROCK-PRESETS1 / ROCK-SHAPES1)
+
+See [terrain README](../TERRAIN/README.md#rock-presets1--rock-shapes1--rock-pockets) for the procedural distribution, shape, isolated and fringe controls. All generated pockets and their detached rocks are authoritative rock paint cells, using existing obstacle and rock render providers. Decorative small stones remain independent and non-blocking. No scenery mesh or material changes.

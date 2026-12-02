@@ -32,7 +32,7 @@ internal static class ProceduralBattlefield
         float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
-        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f);
+        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -669,6 +669,9 @@ internal static class ProceduralBattlefield
     private static RockCounts BuildRockOutcrops(Settings settings, int edge, int waterCount, int waterRectangles, int rectangleLimit,
         Func<Vector2I, bool> canPlace, HashSet<Vector2I> rocks)
     {
+        if (settings.RockPockets != null)
+            return RockPocketDistribution.Build(settings, edge, waterCount, waterRectangles, rectangleLimit, canPlace, rocks);
+        // Legacy settings callers retain their original seeded algorithm.
         bool mountain = settings.Preset == Layout.MountainPass;
         var random = new Random(unchecked(settings.Seed ^ 0x2D3A318B));
         int target = Mathf.RoundToInt(settings.Rock * (mountain ? 24 : 18));
