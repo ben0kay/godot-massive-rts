@@ -262,6 +262,24 @@ public partial class WorldPaintData : Resource
         set { rockColor = value; EmitChanged(); }
     }
 
+    private bool recessedNaturalLakes;
+    private float lakeBasinDepth = 1.5f;
+
+    [ExportGroup("Natural lake basins")]
+    [Export] public bool RecessedNaturalLakes
+    {
+        get => recessedNaturalLakes;
+        set { recessedNaturalLakes = value; EmitChanged(); }
+    }
+
+    [Export(PropertyHint.Range, "0.5,4,0.1,suffix:u")] public float LakeBasinDepth
+    {
+        get => lakeBasinDepth;
+        set { lakeBasinDepth = float.IsFinite(value) ? Mathf.Clamp(value, 0.5f, 4f) : 1.5f; EmitChanged(); }
+    }
+
+    internal bool UsesNaturalLakeBasins => RecessedNaturalLakes && BankStyle == WaterBankStyle.NaturalSandy;
+
     [ExportGroup("Water appearance")]
     [Export] public WaterBankStyle BankStyle
     {

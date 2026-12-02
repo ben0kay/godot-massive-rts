@@ -1347,3 +1347,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — MARSH-VISUAL1: Dedicated marsh material with stationary irregular puddles, damp soil/moss, subtle shared-light wet glints and organic boundaries; preserved paint, mechanics, mesh budget and weather order. Source reviewed; shader import/owner visual validation pending.
 
 - 2026-12-01 — TERRAIN-SLOPE1B.2: Revised the roadmap to make climb limits unit-owned and wired dormant shared slope profiles into movement and bounded navigation. Source implemented, awaiting owner validation and C activation.
+- 2026-12-01 — LIQUID-BASIN1A: Added backward-compatible opt-in natural lake settings and documented deterministic body derivation and legacy fallback. Source implemented; owner validation pending.

@@ -20,7 +20,7 @@ This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-T
 | 1 | TERRAIN-CATALOG2A | Shared functional/specialized terrain registry, compatibility adapters | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Source implemented / Awaiting owner validation |
-| 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Planned |
+| 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Source implemented / Awaiting owner validation |
 | 5 | LIQUID-BASIN1B | Actual terrain recess, horizontal lake surface, authoring/preview integration | Codex recommended | Planned |
 | 6 | LIQUID-SURFACE1 | Depth-aware lake material and restrained reflections | Codex or focused shader pass | Planned |
 | 7 | LIQUID-CATALOG1 | Reusable liquid definitions and existing water migration | Depends on basin implementation | Planned |
@@ -86,6 +86,8 @@ Acceptance: owner visual comparison on grass/earth, day/night, fog, near/far zoo
 ### A — Contract and opt-in settings
 
 Design explicit per-body surface elevation, basin depth, bank slope/transition and stable identity or deterministic connected-component mapping. Choose a minimal backwards-compatible saved representation after inspecting WorldPaintData and terrain authoring/undo. Legacy maps and industrial banks retain current terrain-following rendering by default; natural 3D basin is opt-in until owner accepts. Do not infer gameplay or liquid levels from shader colours. Define how paint/erase, merging/splitting bodies, map resize, elevation edits and saved overrides invalidate derived basin geometry. Document limits and fallback/rejection for impossible bodies. No actual basin deformation or movement change in A.
+
+The saved settings are `WorldPaintData.RecessedNaturalLakes` (off by default) and `LakeBasinDepth` (1.5 world units, range 0.5–4). Only Natural Sandy water uses them. Existing water cells remain authoritative. A body is a four-neighbour connected component of valid water paint after rock and map-bound filtering. Its level, bank transition and geometry are derived at rebuild time from the final authored height samples, so merges, splits, undo, resize and elevation edits need no persistent body IDs or mesh data. Narrow, overlapping or unsuitable bodies retain the current surface path. The depth setting targets the interior of an eligible body.
 
 ### B — Geometry and integration
 
