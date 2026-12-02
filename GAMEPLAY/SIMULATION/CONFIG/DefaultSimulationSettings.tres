@@ -10,5 +10,5 @@ EnableDenseForestCrushing = false
 MinimumDenseForestCrushTier = 7.0
 MinimumForestCrushTier = 4.0
 EnableBoundedTerrainNavigation = true
-EnableNaturalSlopeMovement = false
+EnableNaturalSlopeMovement = true
 ExactTerrainRectangleLimit = 192
