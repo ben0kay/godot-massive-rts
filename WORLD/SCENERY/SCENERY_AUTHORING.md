@@ -246,3 +246,7 @@ After the owner's day/night comparison, retain the PALETTE1 seasonal pigments bu
 ### BROADLEAF-PALETTE3 — Restore seasonal colour richness
 
 Owner preferred the darker crown materials from PALETTE2 but requested the original green and autumn RGB palette values. Restore those values for oak and birch while retaining PALETTE1's reduced maximum brightness factors (1.06 and 1.02), PALETTE2's neutral crown materials and softer birch bark/branches. Pine, shared lighting, sampling, geometry and gameplay remain unchanged. Rebuild/reopen for visual review. This supersedes PALETTE1's muted pigments only.
+
+### BROADLEAF-PALETTE4 — Deep, rich leaf pigments
+
+Replace only the six oak and six birch foliage pigments with deeper earthy greens and autumn colours. Retain neutral crowns (oak `#b0b0b0`, birch `#a8a8a8`), birch bark `#b5b1a4` and branches `#aaa597`, brightness ranges 0.89–1.06 and 0.94–1.02, seasonal interpolation, seeded variation and LOD. Pine, lighting, geometry, batching and gameplay are unchanged. Reopen/rebuild for owner day/night visual acceptance; any colour-space investigation is separate.

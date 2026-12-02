@@ -5,14 +5,14 @@ namespace MassiveRts;
 
 internal static class BirchTreeMesh
 {
-    // Original seasonal pigments; neutral crown material controls overall brightness.
-    internal static readonly FoliagePalette Palette = new(new("#83a64b"), new("#a1b95c"), .94f, 1.02f,
+    // Deep, earthy seasonal pigments; neutral crown material controls overall brightness.
+    internal static readonly FoliagePalette Palette = new(new("#668a32"), new("#819b3d"), .94f, 1.02f,
         new FoliageStop[]
         {
-            new(0f, "Lime yellow", new("#b6c65b")),
-            new(.36f, "Golden yellow", new("#d6bc49")),
-            new(.72f, "Honey gold", new("#cda13a")),
-            new(1f, "Ochre", new("#b78b39"))
+            new(0f, "Lime yellow", new("#a2b141")),
+            new(.36f, "Golden yellow", new("#ba932b")),
+            new(.72f, "Honey gold", new("#b88c28")),
+            new(1f, "Ochre", new("#a37a27"))
         });
 
     private static readonly (Vector3 Center, Vector3 Size)[] Full =
