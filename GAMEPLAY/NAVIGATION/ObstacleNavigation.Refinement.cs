@@ -16,6 +16,37 @@ public sealed partial class ObstacleNavigation
     private static bool Fits(ObstacleField field, Vector2 point, float radius) =>
         InsideBoundary(field, point, radius) && !field.IntersectsCircle(point, radius);
 
+    // One workspace per router. A new request gets a new generation, even
+    // when its field, footprint and lattice happen to match the previous one.
+    private sealed class NodeClearanceMemo
+    {
+        internal const int Capacity = 1024;
+        internal const int EstimatedBytes = Capacity * (2 * sizeof(float) + sizeof(int));
+        private struct Slot { public Vector2 Point; public int Stamp; }
+        private readonly Slot[] slots = new Slot[Capacity];
+        private int generation;
+
+        internal void BeginRequest()
+        {
+            if (generation == int.MaxValue)
+            {
+                Array.Clear(slots);
+                generation = 0;
+            }
+            generation++;
+        }
+
+        internal bool FitsNode(ObstacleField field, Vector2 point, float radius, out bool reused)
+        {
+            ref var slot = ref slots[point.GetHashCode() & (Capacity - 1)];
+            reused = (slot.Stamp == generation || slot.Stamp == -generation) && slot.Point.Equals(point);
+            if (reused) return slot.Stamp > 0;
+            bool fits = Fits(field, point, radius);
+            slot = new Slot { Point = point, Stamp = fits ? generation : -generation };
+            return fits;
+        }
+    }
+
     private sealed class RouteRefinement
     {
         internal const int PopsPerUpdate = 512;
@@ -35,6 +66,7 @@ public sealed partial class ObstacleNavigation
         private float bestPartialScore;
         private int sequence, popped;
         internal int Popped => popped;
+        private readonly NodeClearanceMemo nodeMemo;
         private RefinementCapture capture;
         internal RefinementCapture.Totals Profile { get; private set; }
         private long captureRequest;
@@ -65,11 +97,29 @@ public sealed partial class ObstacleNavigation
             return CanApproach(field, point, request.Goal, graph.Radius, request.Stop, checkBoundary: true);
         }
 
-        private bool CheckNode(Vector2 point)
+        private bool CheckNode(Vector2 point, bool visited = false)
         {
             if (Profile != null) Profile.Nodes++;
             if (sampleRepeats) Sample(RefinementCapture.Check.Node, point);
-            return Fits(field, point, graph.Radius);
+            if (nodeMemo == null)
+            {
+                if (Profile != null) Profile.NodeEvaluations++;
+                return Fits(field, point, graph.Radius);
+            }
+            if (visited)
+            {
+                if (Profile != null) Profile.VisitedNodeHits++;
+                return true;
+            }
+
+            bool fits = nodeMemo.FitsNode(field, point, graph.Radius, out bool reused);
+            if (Profile != null)
+            {
+                if (!reused) { Profile.NodeEvaluations++; Profile.NodeMemoMisses++; }
+                else if (fits) Profile.PositiveNodeHits++;
+                else Profile.NegativeNodeHits++;
+            }
+            return fits;
         }
 
         private bool CheckEdge(Vector2 from, Vector2 to)
@@ -80,8 +130,10 @@ public sealed partial class ObstacleNavigation
         }
 
         internal RouteRefinement(ObstacleField field, Request request, Graph graph, bool retainPartial,
-            RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot)
+            RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot, NodeClearanceMemo nodeMemo)
         {
+            this.nodeMemo = nodeMemo;
+            nodeMemo?.BeginRequest();
             this.field = field;
             this.request = request;
             this.graph = graph;
@@ -186,8 +238,8 @@ public sealed partial class ObstacleNavigation
         {
             if (from == to) return;
             float cost = previousCost + from.DistanceTo(to);
-            if ((visits.TryGetValue(to, out var existing) && cost >= existing.Cost) ||
-                !CheckNode(to) || CheckEdge(from, to)) return;
+            bool visited = visits.TryGetValue(to, out var existing);
+            if ((visited && cost >= existing.Cost) || !CheckNode(to, visited) || CheckEdge(from, to)) return;
             visits[to] = new Visit(cost, from);
             open.Enqueue((to, cost), (cost + Estimate(to), sequence++));
         }

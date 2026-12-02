@@ -96,6 +96,7 @@ public partial class BenchmarkArena
                 forestSettings.EnableIndependentRouteScheduling, forestSettings.EnableSharedRouteReuse, engagementDiagnostics)
             {
                 PartialEngagement = units.Engagement is { PartialApproachesEnabled: true } planner ? planner : null,
+                ReuseRefinementNodeClearance = forestSettings.EnableRefinementNodeClearanceReuse,
                 ReuseCorridors = panel.ReuseCorridors,
                 ReuseWaypoints = panel.ReuseWaypoints
             };

@@ -133,11 +133,15 @@ public sealed partial class ObstacleNavigation
     private double graphBuildMs;
     internal bool CaptureRouting { get; set; }
     private RefinementCapture refinementCapture;
+    private NodeClearanceMemo nodeClearanceMemo;
+    internal bool ReuseRefinementNodeClearance { private get; init; }
     private int refinementCaptureRouter;
 
     internal void SetRefinementCapture(RefinementCapture capture)
     {
         refinementCapture = capture;
+        if (capture != null && ReuseRefinementNodeClearance)
+            capture.SetNodeMemoSize(NodeClearanceMemo.Capacity, NodeClearanceMemo.EstimatedBytes);
         refinementCaptureRouter = capture?.NextRouter() ?? 0;
         if (refinement == null) return;
         var request = activeRefinement.Request;
@@ -537,7 +541,8 @@ public sealed partial class ObstacleNavigation
         long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
         refinement = new RouteRefinement(fields[type], work.Request, graphs[type],
             PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f,
-            refinementCapture, stats, refinementCaptureRouter, stats == null ? 0 : RefinementFieldSlot(work.Request));
+            refinementCapture, stats, refinementCaptureRouter, stats == null ? 0 : RefinementFieldSlot(work.Request),
+            ReuseRefinementNodeClearance ? (nodeClearanceMemo ??= new NodeClearanceMemo()) : null);
         if (started != 0)
         {
             long elapsed = Stopwatch.GetTimestamp() - started;

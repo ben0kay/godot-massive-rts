@@ -1437,3 +1437,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — PERF-CAPTURE2: Extended Shift+F6 with existing benchmark profilers, reset-safe interval aggregation, live router and obstacle refresh timings, and sampled engine statistics. Awaiting owner runtime validation.
 
 - 2026-12-02 — NAV-PERF-REFINEMENT1A: Added recording-only refinement attribution and bounded exact-repeat observations without changing search or cache behavior. Awaiting owner captures.
+
+- 2026-12-02 — NAV-PERF-REFINEMENT1B: Added opt-in exact node clearance reuse within a single refinement and actual hit/evaluation counters. Awaiting owner A/B.

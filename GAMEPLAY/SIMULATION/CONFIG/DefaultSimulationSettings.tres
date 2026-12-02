@@ -13,6 +13,7 @@ EnableBoundedTerrainNavigation = true
 EnableNaturalSlopeMovement = true
 EnableIndependentRouteScheduling = false
 EnableSharedRouteReuse = true
+EnableRefinementNodeClearanceReuse = false
 ExactTerrainRectangleLimit = 192
 EnableAutonomousEngagement = false
 EnableWeaponAwareApproaches = false

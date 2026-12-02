@@ -11,7 +11,7 @@ internal sealed class CommandMovement
     public const int SquadSize = 20;
     public const int DefaultColumns = 5;
     private readonly UnitState units;
-    private readonly bool boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics;
+    private readonly bool boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics, reuseRefinementNodeClearance;
     private readonly int[] active;
     private readonly bool[] ordered, hasExit, pursuing, attackMove, engaged;
     private readonly Vector3[] exits, engagementGoals;
@@ -25,13 +25,14 @@ internal sealed class CommandMovement
     private bool deferObstacleGraphs;
 
     public CommandMovement(UnitState units, float mapHalfWidth, bool boundedTerrainNavigation,
-        bool independentRouteScheduling, bool reuseSharedRoutes, bool engagementDiagnostics = false)
+        bool independentRouteScheduling, bool reuseSharedRoutes, bool engagementDiagnostics = false, bool reuseRefinementNodeClearance = false)
     {
         this.units = units;
         this.boundedTerrainNavigation = boundedTerrainNavigation;
         this.independentRouteScheduling = independentRouteScheduling;
         this.reuseSharedRoutes = reuseSharedRoutes;
         this.engagementDiagnostics = engagementDiagnostics;
+        this.reuseRefinementNodeClearance = reuseRefinementNodeClearance;
         MapHalfWidth = mapHalfWidth;
         int capacity = units.Position.Length;
         active = new int[capacity];
@@ -67,6 +68,7 @@ internal sealed class CommandMovement
         new(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs,
             boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics)
         {
+            ReuseRefinementNodeClearance = reuseRefinementNodeClearance,
             PartialEngagement = units.Engagement is { PartialApproachesEnabled: true } planner ? planner : null
         };
 

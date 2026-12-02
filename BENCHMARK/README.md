@@ -301,3 +301,20 @@ exact coordinates and query kind. Directed edges preserve their ordering,
 and goal checks also match stop distance. Same- and cross-refinement counts
 are observed lower bounds, with no extrapolation. Recording never uses the
 observations to answer collision or navigation queries.
+
+
+### NAV-PERF-REFINEMENT1B
+
+For matched Shift+F6 captures, toggle **Enable Refinement Node Clearance
+Reuse** under **Terrain Navigation** in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and restart
+the battle. The default is off. The option also applies to Fortress routing.
+
+A visited node already proves exact footprint clearance, so an improving
+link can reuse that fact. Other exact node results use one lazy 1,024-slot
+memo per router, with an estimated 12 KiB slot payload. Each refinement
+starts a new generation, so previous requests cannot supply answers.
+Hits and misses are actual counters per attribution group. Positive hits
+include visited nodes. With reuse off, attempts equal actual evaluations
+and memo capacity is zero. The 1A sampled repeat counts remain separate.
+Each swept neighbor edge still receives its existing corridor check.
