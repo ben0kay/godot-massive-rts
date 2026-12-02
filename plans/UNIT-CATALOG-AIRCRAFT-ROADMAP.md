@@ -43,7 +43,7 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 | 03 | UNIT-CATALOG3 — migrate catalogue consumers and placement dispatch | 02 | Source complete (UNIT-CATALOG3 implementation commit) |
 | 04 | AIR-LOD1 — shared adaptive visual integration | 02–03 | Source complete (AIR-LOD1 implementation commit); owner validation pending |
 | 05 | AIR-LOD2 — production V-wing / Heavy Bomber mesh tiers | 04 | Source complete (AIR-LOD2 implementation commit); owner validation pending |
-| 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Planned |
+| 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Source complete (UNIT-PALETTE1 implementation commit); owner validation pending |
 | 07 | AIR-LOD3 — optional cosmetic quality pass | 05 | Planned; after core milestones |
 | 08 | AIR-DEPLOYMENT1 — permissions and lifecycle audit | 03, 06 | Decision gate; no automatic unlock |
 
@@ -131,6 +131,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 ## 06 — UNIT-PALETTE1: Unified All / grouped unit painting UI
 
 **Objective:** Make the shared bottom placement bar usable as the roster expands. Aircraft should be ordinary unit cards, not an appended special-case list. Categorization is a browsing aid, not gameplay permission.
+
+**Implementation status:** UNIT-PALETTE1: shared UnitPaletteFilter in UnitPlacementBar provides All, Infantry, Cavalry, Vehicles, Tanks, Siege / Artillery, Aircraft, Support and Other (only nonempty groups shown). Current ground IDs have a single explicit presentation group, air domain groups automatically, new ground entries fall back to tank/support/vehicle/infantry tags or Other. The Level Editor, Benchmark placement bar and player deployment/Test Clash HUD keep their existing card layouts and selection dispatch, including existing eligibility, aircraft paint restrictions, faction colors, counts, brush/reserve and undo paths. Filters only hide/show existing cards and reflow the two-row grids, never invoke a selection or recreate thumbnails. If a selected card is outside the filter, its existing brush remains active. Empty filters revert to All when eligibility changes. Existing tabs remain intact. Source review only; owner build, viewport layout, mouse input and mixed deployment checks pending. No search field or persisted category preference added. Default All.
 
 **Suggested UX (owner direction; exact labels/layout are implementation choices)**
 - Units page: a compact filter strip with **All**, **Infantry**, **Cavalry**, **Vehicles**, **Tanks**, **Artillery / Siege**, **Aircraft**, **Support** (combine categories when empty or crowded). All shows every catalogue unit available in the current context; optionally show unavailable entries disabled with clear reason when useful. Grouped browsing can be a category filter or collapsible groups, whichever best fits the existing bar. Keep a predictable default All view and an obvious way back to it.

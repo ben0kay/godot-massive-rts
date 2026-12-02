@@ -1351,3 +1351,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — LIQUID-BASIN1B: Compiled opt-in natural lake beds and level water meshes from existing paint, with legacy fallback and Water tool controls. Source implemented; owner validation pending.
 
 - 2026-12-01 — TERRAIN-SLOPE1C: Persisted map opt-in, added unit slope previews and shared terrain-revision placement checks. Global movement remains default-off pending owner validation.
+
+- 2026-12-01 — UNIT-PALETTE1: Added shared presentation-only category filtering to Level Editor, Benchmark placement and deployment/Test Clash HUD; reuses existing cards, thumbnails, selection dispatch and mode restrictions. Existing brush and reserve controls unchanged; aircraft use the shared compact thumbnail tile when eligible. Source review only; owner build/UI and placement acceptance pending.

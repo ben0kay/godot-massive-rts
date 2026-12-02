@@ -24,7 +24,7 @@ public partial class LevelEditor
     private bool zoneRectangle;
     private readonly List<UnitPlacementBar.UnitSilhouette> groundFactionIcons = new();
     private Button offenseCitadel;
-    private readonly List<Button> aircraftCards = new();
+    private UnitPaletteFilter unitFilter;
     private VBoxContainer editorBrushControls;
     private HBoxContainer editorBrushSizes;
     private readonly ButtonGroup paletteTools = new();
@@ -33,7 +33,7 @@ public partial class LevelEditor
     {
         placementPalette = new UnitPlacementBar { Visible = false };
         interfaceRoot.AddChild(placementPalette);
-        var body = placementPalette.BuildShell(154);
+        var body = placementPalette.BuildShell(194);
         var header = new HBoxContainer();
         body.AddChild(header);
         string[] tabs = { "Units", "Defenses", "Terrain", "Scenery", "Setup", "Simulation" };
@@ -129,9 +129,12 @@ public partial class LevelEditor
         var choices = unitRoster.All;
         int unitCardCount = choices.Count;
         int towers = defenseDefinitions.Length;
-        palettePages = new[]
-        {
-            placementPalette.BuildCards(picker, unitCardCount, (unitCardCount + 1) / 2,
+        var unitPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        picker.AddChild(unitPage);
+        GridContainer unitGrid = null;
+        unitFilter = new UnitPaletteFilter(unitPage, count =>
+            unitGrid.Columns = Math.Max(1, (count + 1) / 2));
+        placementPalette.BuildCards(unitPage, unitCardCount, (unitCardCount + 1) / 2,
                 i => choices[i].Definition.DisplayName,
                 i => UnitPlacementBar.Stats(choices[i].Definition.Health, choices[i].Definition.Damage),
                 (icon, i) =>
@@ -141,10 +144,12 @@ public partial class LevelEditor
                     icon.SetCatalogueUnit(choice);
                     icon.SetColor(enemy);
                 }, i => UnitPlacementSelection.Dispatch(choices[i], SelectGroundBrush, SelectAircraftBrush),
-                paletteTools, selectFirst: false, configureCard: (card, i) =>
-                {
-                    if (choices[i].Domain == UnitDomain.Air) aircraftCards.Add(card);
-                }, tierFor: i => choices[i].Definition.SizeTier),
+                paletteTools, selectFirst: false, configureCard: (card, i) => unitFilter.Add(choices[i], card),
+                tierFor: i => choices[i].Definition.SizeTier, configureGrid: grid => unitGrid = grid);
+        unitFilter.Refresh(choice => choice.Domain != UnitDomain.Air || AutoBattlerRules.SupportsAircraft(mode.CampaignId));
+        palettePages = new[]
+        {
+            unitPage,
             BuildDefenses(),
             BuildTerrain(),
             BuildScenery(),
@@ -403,7 +408,7 @@ public partial class LevelEditor
     private void SetPlacementPaletteMode()
     {
         bool legacy = !mode.IsAutoBattler;
-        foreach (var card in aircraftCards) card.Visible = AutoBattlerRules.SupportsAircraft(mode.CampaignId);
+        unitFilter.Refresh(choice => choice.Domain != UnitDomain.Air || AutoBattlerRules.SupportsAircraft(mode.CampaignId));
         offenseCitadel.Visible = CampaignCatalog.IsOffense(mode.CampaignId) || CampaignCatalog.IsDefense(mode.CampaignId);
 
         if (!offenseCitadel.Visible && paletteDefenseIndex == defenseDefinitions.Length) paletteDefenseIndex = 0;

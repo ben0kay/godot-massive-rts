@@ -6,6 +6,131 @@ using Godot;
 
 namespace MassiveRts;
 
+// Presentation only: never use a palette group as a movement/combat permission.
+internal sealed class UnitPaletteFilter
+{
+    private enum Category { All, Infantry, Cavalry, Vehicles, Tanks, Siege, Aircraft, Support, Other }
+    private static readonly (Category Key, string Label)[] Categories =
+    {
+        (Category.All, "All"), (Category.Infantry, "Infantry"), (Category.Cavalry, "Cavalry"),
+        (Category.Vehicles, "Vehicles"), (Category.Tanks, "Tanks"), (Category.Siege, "Siege / Artillery"),
+        (Category.Aircraft, "Aircraft"), (Category.Support, "Support"), (Category.Other, "Other")
+    };
+    private static readonly Dictionary<string, Category> Roles = new(StringComparer.Ordinal)
+    {
+        [RuntimeUnitCatalog.CircleId] = Category.Infantry,
+        [RuntimeUnitCatalog.SquareId] = Category.Infantry,
+        [RuntimeUnitCatalog.TriangleId] = Category.Infantry,
+        [RuntimeUnitCatalog.PentagonId] = Category.Infantry,
+        [RuntimeUnitCatalog.LongTriangleId] = Category.Infantry,
+        [RuntimeUnitCatalog.PikemanId] = Category.Infantry,
+        [RuntimeUnitCatalog.ObliteratorId] = Category.Infantry,
+        [RuntimeUnitCatalog.InterceptorId] = Category.Infantry,
+        [RuntimeUnitCatalog.DiamondId] = Category.Cavalry,
+        [RuntimeUnitCatalog.TankId] = Category.Tanks,
+        [RuntimeUnitCatalog.LightTankId] = Category.Tanks,
+        [RuntimeUnitCatalog.TankDestroyerId] = Category.Tanks,
+        [RuntimeUnitCatalog.DreadnaughtId] = Category.Tanks,
+        [RuntimeUnitCatalog.HexagonId] = Category.Siege,
+        [RuntimeUnitCatalog.BreacherId] = Category.Siege,
+        [RuntimeUnitCatalog.ChevronId] = Category.Siege,
+        [RuntimeUnitCatalog.SiegeRamId] = Category.Siege,
+        [RuntimeUnitCatalog.TwinRocketLauncherId] = Category.Siege,
+        [RuntimeUnitCatalog.PrismLanceId] = Category.Vehicles,
+        [RuntimeUnitCatalog.WorkerId] = Category.Support,
+        [RuntimeUnitCatalog.RallyCommanderId] = Category.Support,
+        [RuntimeUnitCatalog.MobileGeneratorId] = Category.Support
+    };
+
+    private static Category GroupFor(AuthoredUnit unit)
+    {
+        if (unit.Domain == UnitDomain.Air) return Category.Aircraft;
+        if (Roles.TryGetValue(unit.Id, out var role)) return role;
+        UnitTags tags = unit.Definition.Tags;
+        if ((tags & UnitTags.Tank) != 0) return Category.Tanks;
+        if ((tags & UnitTags.Support) != 0) return Category.Support;
+        if ((tags & UnitTags.Vehicle) != 0) return Category.Vehicles;
+        if ((tags & UnitTags.Infantry) != 0) return Category.Infantry;
+        return Category.Other;
+    }
+
+    private readonly List<(AuthoredUnit Unit, Category Group, Button Card)> cards = new();
+    private readonly Dictionary<Category, Button> filters = new();
+    private readonly Action<int> layout;
+    private Category current = Category.All;
+    private Func<AuthoredUnit, bool> eligible = _ => true;
+
+    internal UnitPaletteFilter(VBoxContainer parent, Action<int> layout)
+    {
+        this.layout = layout;
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 36),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseForcePassScrollEvents = false
+        };
+        parent.AddChild(scroll);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(row);
+        var group = new ButtonGroup();
+        foreach (var (key, label) in Categories)
+        {
+            var category = key;
+            var button = UIButtonFactory.Create(label, () =>
+            {
+                current = category;
+                Refresh();
+            }, UIButtonStyle.Compact);
+            UIButtonFactory.ApplyDeploymentCompact(button);
+            button.CustomMinimumSize = new Vector2(0, 24);
+            button.AddThemeFontSizeOverride("font_size", 12);
+            button.ToggleMode = true;
+            button.ButtonGroup = group;
+            button.SetPressedNoSignal(category == Category.All);
+            button.TooltipText = $"Browse {label} units (does not change active brush)";
+            row.AddChild(button);
+            filters.Add(category, button);
+        }
+    }
+
+    internal void Add(AuthoredUnit unit, Button card) => cards.Add((unit, GroupFor(unit), card));
+
+    // Apply existing mode eligibility first, then the visual category.
+    // No selection callbacks, re-created cards, or changes to ButtonGroup.
+    internal void Refresh(Func<AuthoredUnit, bool> allowed = null)
+    {
+        if (allowed != null) eligible = allowed;
+        var counts = new Dictionary<Category, int>();
+        int total = 0;
+        foreach (var item in cards)
+        {
+            if (!eligible(item.Unit)) continue;
+            total++;
+            counts[item.Group] = counts.GetValueOrDefault(item.Group) + 1;
+        }
+        if (current != Category.All && !counts.ContainsKey(current)) current = Category.All;
+        foreach (var (key, button) in filters)
+        {
+            int count = key == Category.All ? total : counts.GetValueOrDefault(key);
+            button.Visible = key == Category.All || count > 0;
+            button.SetPressedNoSignal(key == current);
+            button.TooltipText = $"{count} eligible unit types · filter only; active brush unchanged";
+        }
+        int visible = 0;
+        foreach (var item in cards)
+        {
+            bool show = eligible(item.Unit) && (current == Category.All || item.Group == current);
+            item.Card.Visible = show;
+            if (show) visible++;
+        }
+        layout(visible);
+    }
+}
+
 internal partial class UnitPlacementBar : PanelContainer
 {
     internal int BarHeight { get; private set; }
@@ -25,7 +150,7 @@ internal partial class UnitPlacementBar : PanelContainer
 
     internal void Build(RuntimeUnitCatalog catalog, RuntimeBuildingCatalog buildings, bool compact, Control brushControls, bool includeAircraft = false)
     {
-        var shell = BuildShell(compact ? 148 : 154, compact);
+        var shell = BuildShell(compact ? 188 : 194, compact);
         var columns = new HBoxContainer();
         columns.AddThemeConstantOverride("separation", 12);
         shell.AddChild(columns);
@@ -67,13 +192,22 @@ internal partial class UnitPlacementBar : PanelContainer
         }
         body.AddChild(header);
         var choices = catalog.Ground.Concat(includeAircraft ? catalog.Air : Array.Empty<RuntimeUnitEntry>()).ToArray();
-        unitCards = BuildCards(body, choices.Length, (choices.Length + 1) / 2,
+        var unitPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(unitPage);
+        GridContainer unitGrid = null;
+        var filter = new UnitPaletteFilter(unitPage, count =>
+            unitGrid.Columns = Math.Max(1, (count + 1) / 2));
+        unitCards = unitPage;
+        BuildCards(unitPage, choices.Length, (choices.Length + 1) / 2,
             i => choices[i].Name,
             i => choices[i].Domain == UnitDomain.Ground ? Stats(choices[i].Health, choices[i].Damage)
                 : Stats(choices[i].Definition.Health, choices[i].Definition.Damage),
             (icon, i) => icon.SetCatalogueUnit(choices[i].Identity),
             i => UnitSelected?.Invoke(choices[i].Identity),
-            tierFor: i => choices[i].Domain == UnitDomain.Ground ? choices[i].SizeTier : choices[i].Definition.SizeTier);
+            configureCard: (card, i) => filter.Add(choices[i].Identity, card),
+            tierFor: i => choices[i].Domain == UnitDomain.Ground ? choices[i].SizeTier : choices[i].Definition.SizeTier,
+            configureGrid: grid => unitGrid = grid);
+        filter.Refresh();
         int defenseCount = buildings?.Count ?? 0;
         defenseCards = BuildCards(body, defenseCount, defenseCount, i => buildings[i].Name,
             i => Stats(buildings[i].Health, (buildings[i].AttacksSoldiers || buildings[i].AirDefense.Enabled) ? buildings[i].Damage : 0f),
@@ -156,15 +290,18 @@ internal partial class UnitPlacementBar : PanelContainer
 
     internal Control BuildCards(VBoxContainer body, int count, int columns, Func<int, string> nameFor,
         Func<int, string> statsFor, Action<UnitSilhouette, int> setIcon, Action<int> select,
-        ButtonGroup group = null, bool selectFirst = true, Action<Button, int> configureCard = null, Func<int, float> tierFor = null)
+        ButtonGroup group = null, bool selectFirst = true, Action<Button, int> configureCard = null,
+        Func<int, float> tierFor = null, Action<GridContainer> configureGrid = null)
     {
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true,
+            MouseForcePassScrollEvents = false };
         body.AddChild(scroll);
         var cards = new GridContainer { Columns = Math.Max(1, columns), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         cards.AddThemeConstantOverride("h_separation", 5);
         cards.AddThemeConstantOverride("v_separation", 4);
         scroll.AddChild(cards);
+        configureGrid?.Invoke(cards);
 
         group ??= new ButtonGroup();
         var normal = UIButtonFactory.Box(new Color("#122d4a"), new Color("#326582"), 3);

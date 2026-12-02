@@ -222,14 +222,22 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
 
         const int tileWidth = 82, tileHeight = 44, tileGap = 4;
-        int columns = (tileCount + 1) / 2;
-        int rows = (tileCount + columns - 1) / columns;
+        int visibleCount = tileCount;
+        int columns = Math.Max(1, (tileCount + 1) / 2);
+        GridContainer grid = null;
+        var filter = new UnitPaletteFilter(unitPage, count =>
+        {
+            visibleCount = count;
+            columns = Math.Max(1, (count + 1) / 2);
+            grid.Columns = columns;
+            SizeRoster();
+        });
         var list = new ScrollContainer { FollowFocus = true,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseForcePassScrollEvents = false };
         unitPage.AddChild(list);
-        var grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", tileGap);
         grid.AddThemeConstantOverride("v_separation", tileGap);
         list.AddChild(grid);
@@ -241,6 +249,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             float actionSpace = footer.Vertical ? 0f : Mathf.Max(310f, actions.GetCombinedMinimumSize().X) + 12f;
             float available = Mathf.Max(0f, width - 32f - 24f - actionSpace - 4f);
             float desired = Mathf.Max(600f, required);
+            int rows = Math.Max(1, (visibleCount + columns - 1) / columns);
             float height = rows * tileHeight + (rows - 1) * tileGap;
             // Keep two rows and allow scrolling only if their minimum width cannot fit.
             list.CustomMinimumSize = new Vector2(Mathf.Min(desired, available),
@@ -254,8 +263,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         foreach (var choice in choices)
         {
             bool isGround = choice.Domain == UnitDomain.Ground;
-            string titleText = isGround ? "" : choice.Name.Replace(" ", "\n");
-            var button = UIButtonFactory.Create(titleText, () => select(choice.Identity), UIButtonStyle.Compact);
+            var button = UIButtonFactory.Create("", () => select(choice.Identity), UIButtonStyle.Compact);
             button.AccessibilityName = button.TooltipText = isGround ? choice.Name : $"Paint {choice.Name}";
             button.ToggleMode = true;
             button.ButtonGroup = group;
@@ -266,7 +274,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             button.AddThemeStyleboxOverride("hover_pressed", selected);
             if (isGround && roster.Count == 0) button.SetPressedNoSignal(true);
             grid.AddChild(button);
-            if (!isGround) continue;
+            filter.Add(choice.Identity, button);
 
             var tile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore,
                 Alignment = BoxContainer.AlignmentMode.Center };
@@ -277,10 +285,11 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             icon.SetCatalogueUnit(choice.Identity);
             icon.CustomMinimumSize = new Vector2(34, 30);
             tile.AddChild(icon);
-            var count = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
+            var count = TacticalHudStyle.Label(isGround ? "" : "AIR", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
-            roster.Add(choice.GroundIndex, (button, count));
+            if (isGround) roster.Add(choice.GroundIndex, (button, count));
         }
+        filter.Refresh();
 
         var reserveType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         foreach (var choice in choices)
