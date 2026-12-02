@@ -81,6 +81,4 @@ one graph built. The 4,096-pop limit per request and 120-update retry
 backoff still apply. The existing update cadence and exact clearance rules
 still apply in tactical and Fortress battles.
 
-For a before/after capture, set **Enable Independent Route Scheduling** off
-in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and
-restart the battle. It defaults on. This changes queue scheduling only.
+Independent scheduling defaults off after the owner observed fewer units moving in a river battle. Mixed updates can extend a full refinement from eight to sixteen router updates. For an A/B capture, enable **Enable Independent Route Scheduling** in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and restart the battle.

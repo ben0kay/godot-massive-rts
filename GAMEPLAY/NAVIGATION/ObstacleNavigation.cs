@@ -167,7 +167,7 @@ public sealed partial class ObstacleNavigation
 
     public ObstacleNavigation(ObstacleField field, RuntimeUnitCatalog catalog, int soldiers,
         float sectorSize, int capacity, int budget, bool deferGraphs = false, bool boundedTerrain = false,
-        bool independentRouteScheduling = true)
+        bool independentRouteScheduling = false)
     {
         this.catalog = catalog;
         this.boundedTerrain = boundedTerrain || field.HasNaturalSlopes;
