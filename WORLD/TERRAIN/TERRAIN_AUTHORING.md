@@ -45,3 +45,7 @@ The shared NaturalEarth material defaults to `surface_noise_enabled = false` for
 ### Subtle grass grain (TERRAIN-SURFACE2)
 
 Grass Terrain, Dry Grass and Rich Grass author a separate low-contrast GrassGrain strength in NaturalTerrainPalette (.12, .13 and .10). The existing mipmapped soil texture is sampled once at a finer world-space scale (.14) for this pigment-only finish. Layer weights blend grain strength with the palette; non-grass profiles default to zero. This does not re-enable the old broad mottling, fine/gravel detail or change layer regions. The strength is a multiplier, not an opacity percentage; at .12 the theoretical brightness range is ±6%. Mip filtering softens the grain in distant views. No new texture, mesh or simulation work. Legacy detailed finish and winter paths remain separate. Owner visual tuning pending.
+
+## Planned functional terrain and liquids
+
+See [Functional Terrain, Marsh and Liquids roadmap](../../plans/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md) for the planned catalogue extension, independent appearance/mechanics profiles, marsh redesign and opt-in recessed natural lake geometry. These are planned milestones, not currently available terrain features. Existing base and composition contracts remain authoritative until the relevant implementation is approved.
