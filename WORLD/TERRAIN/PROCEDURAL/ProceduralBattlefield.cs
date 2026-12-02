@@ -33,7 +33,7 @@ internal static class ProceduralBattlefield
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
-        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f);
+        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -61,10 +61,16 @@ internal static class ProceduralBattlefield
         internal TerrainComposition Composition { get; init; }
         // Null means analysis disabled; an empty mask means analyzed with no steep triangles.
         internal IReadOnlyDictionary<Vector2I, TerrainHeightField.SteepTriangles> NaturalSlopeMask { get; init; }
+        internal double ProposedSteepArea { get; init; }
         internal float MaximumSlopeDegrees { get; init; } = 40f;
     }
 
     // =========================================================
+    internal static readonly Color GentlePreviewColor = new("#568c58"), SteepPreviewColor = new("#dbbd54"),
+        ProposedCliffColor = new("#ce5350"), WaterPreviewColor = new("#287692"),
+        RockPreviewColor = new("#626b75"), AuthoredCliffPreviewColor = new("#a68f71"),
+        SlopeUnavailableColor = new("#45515c");
+
     internal static Candidate Generate(Settings settings)
     {
         int size = settings.Size;
@@ -333,6 +339,13 @@ internal static class ProceduralBattlefield
             ? Mathf.Clamp(settings.MaximumSlopeDegrees, 15f, 75f) : 40f;
         var naturalSlopeMask = settings.AnalyzeNaturalCliffs
             ? surface.BuildNaturalSlopeMask(new Rect2(-half, -half, size, size), slopeThreshold) : null;
+        double proposedSteepArea = 0;
+        if (settings.PreviewTraversability && naturalSlopeMask != null)
+        {
+            var bounds = new Rect2(-half, -half, size, size);
+            foreach (var (cell, triangles) in naturalSlopeMask)
+                proposedSteepArea += TerrainHeightField.SteepAreaInCell(cell, triangles, bounds);
+        }
         float habitatInfluence = Mathf.Clamp(settings.HabitatInfluence, 0f, 1f);
         bool habitatScatter = habitatInfluence > 0f &&
             (settings.Decoration?.Coverage > 0f || settings.Shrubs?.Coverage > 0f || settings.SmallStones?.Coverage > 0f || settings.FallenWood?.Coverage > 0f);
@@ -377,7 +390,7 @@ internal static class ProceduralBattlefield
         float deadFraction = Mathf.Clamp(paint.DeadTreeFraction, 0f, 1f);
         float snowFraction = paint.SnowTreeFraction < 0f ? (snowy ? 1f : 0f) : Mathf.Clamp(paint.SnowTreeFraction, 0f, 1f);
         var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
-        var shorePreview = settings.HabitatView == HabitatPreview.None &&
+        var shorePreview = !settings.PreviewTraversability && settings.HabitatView == HabitatPreview.None &&
             paint.BankStyle == WorldPaintData.WaterBankStyle.NaturalSandy && paint.NaturalShoreWidth > 0f
             ? PaintedWaterMesh.SampleShoreline(water, paint.NaturalShoreWidth + 1f) : null;
         for (int z = 0; z < pixels; z++)
@@ -385,6 +398,11 @@ internal static class ProceduralBattlefield
         {
             Vector2 point = new Vector2((x + 0.5f) / pixels - 0.5f, (z + 0.5f) / pixels - 0.5f) * size;
             var cell = new Vector2I(Mathf.FloorToInt(point.X / Cell), Mathf.FloorToInt(point.Y / Cell));
+            if (settings.PreviewTraversability)
+            {
+                preview.SetPixel(x, z, TraversabilityColor(point, cell));
+                continue;
+            }
             float height = surface.At(point.X, point.Y);
             var groundColor = terrainDefinition.Palette?.Preview ?? new Color(0.31f, 0.39f, 0.32f);
             if (layerMask != null)
@@ -444,6 +462,23 @@ internal static class ProceduralBattlefield
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
         }
+        Color TraversabilityColor(Vector2 point, Vector2I paintCell)
+        {
+            if (water.Contains(paintCell)) return WaterPreviewColor;
+            if (OnCliff(point)) return AuthoredCliffPreviewColor;
+            if (rocks.Contains(paintCell)) return RockPreviewColor;
+            if (naturalSlopeMask == null) return SlopeUnavailableColor;
+            float spacing = TerrainHeightField.Spacing;
+            Vector2I cell = (Vector2I)(point / spacing).Floor();
+            Vector2 local = point - (Vector2)cell * spacing;
+            var triangle = local.X + local.Y <= spacing
+                ? TerrainHeightField.SteepTriangles.Near : TerrainHeightField.SteepTriangles.Far;
+            if (naturalSlopeMask.TryGetValue(cell, out var flags) && (flags & triangle) != 0)
+                return ProposedCliffColor;
+            return surface.SlopeDegreesAt(new Vector3(point.X, 0, point.Y)) >= slopeThreshold * .75f
+                ? SteepPreviewColor : GentlePreviewColor;
+        }
+
         return new Candidate(size, heights, paint, preview, cliffs) {
             WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
             WoodlandClearings = clearings.Count, WoodlandClearedCells = clearings.Cells.Count,
@@ -451,7 +486,7 @@ internal static class ProceduralBattlefield
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,
             ExactTerrainRectangles = waterRectangles + rockRectangles,
-            NaturalSlopeMask = naturalSlopeMask, MaximumSlopeDegrees = slopeThreshold
+            NaturalSlopeMask = naturalSlopeMask, ProposedSteepArea = proposedSteepArea, MaximumSlopeDegrees = slopeThreshold
         };
     }
 

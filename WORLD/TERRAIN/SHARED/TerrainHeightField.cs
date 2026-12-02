@@ -268,6 +268,31 @@ public sealed class TerrainHeightField
         return result;
     }
 
+    // Horizontal area of selected triangles within a rectangle clipped to one native cell.
+    internal static double SteepAreaInCell(Vector2I cell, SteepTriangles triangles, Rect2 bounds)
+    {
+        Vector2 origin = (Vector2)cell * Spacing;
+        Vector2 min = (bounds.Position - origin).Clamp(Vector2.Zero, Vector2.One * Spacing);
+        Vector2 max = (bounds.End - origin).Clamp(Vector2.Zero, Vector2.One * Spacing);
+        if (min.X >= max.X || min.Y >= max.Y) return 0;
+        double total = (double)(max.X - min.X) * (max.Y - min.Y);
+        if (triangles == (SteepTriangles.Near | SteepTriangles.Far)) return total;
+        if (triangles == SteepTriangles.None) return 0;
+        if (min.X + min.Y >= Spacing)
+            return triangles == SteepTriangles.Far ? total : 0;
+        if (max.X + max.Y <= Spacing)
+            return triangles == SteepTriangles.Near ? total : 0;
+
+        // Inclusion-exclusion of triangles under the descending cell diagonal.
+        double near = HalfSquare(Spacing - (double)min.X - min.Y)
+            - HalfSquare(Spacing - (double)max.X - min.Y)
+            - HalfSquare(Spacing - (double)min.X - max.Y)
+            + HalfSquare(Spacing - (double)max.X - max.Y);
+        return Math.Clamp(triangles == SteepTriangles.Near ? near : total - near, 0, total);
+
+        static double HalfSquare(double side) => side > 0 ? side * side * .5 : 0;
+    }
+
     public float At(float x, float z)
     {
         if (plateaus.Length != 0 && TryPlateau(new Vector2(x, z), out float plateauHeight)) return plateauHeight;

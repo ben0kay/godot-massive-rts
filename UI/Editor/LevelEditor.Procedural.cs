@@ -668,10 +668,12 @@ public partial class LevelEditor
         previewTitle.AddThemeColorOverride("font_color", ProceduralAccent);
         var habitatView = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             TooltipText = "Diagnostic view only. Changing the view does not change placement. Select Preview to refresh." };
+        const int TraversabilityViewId = 100;
         habitatView.AddItem("Normal map", (int)HabitatPreview.None);
         habitatView.AddItem("Habitat overview", (int)HabitatPreview.Overview);
         habitatView.AddItem("Terrain slope", (int)HabitatPreview.Slope);
         habitatView.AddItem("Terrain elevation", (int)HabitatPreview.Elevation);
+        habitatView.AddItem("Natural cliffs / traversability", TraversabilityViewId);
         habitatView.AddSeparator("Individual habitats");
         habitatView.AddItem("Woodland interior", (int)HabitatPreview.WoodlandInterior);
         habitatView.AddItem("Woodland edge", (int)HabitatPreview.WoodlandEdge);
@@ -817,20 +819,40 @@ public partial class LevelEditor
 
         var habitatLegend = new VBoxContainer();
         previewStats.AddChild(habitatLegend);
-        void RefreshHabitatLegend(HabitatPreview mode)
+        void RefreshHabitatLegend(HabitatPreview mode, bool traversability = false, bool analyzed = false)
         {
             foreach (Node child in habitatLegend.GetChildren())
             {
                 habitatLegend.RemoveChild(child);
                 child.QueueFree();
             }
+            if (traversability)
+            {
+                if (analyzed)
+                {
+                    AddLegend("Gentle natural terrain", ProceduralBattlefield.GentlePreviewColor);
+                    AddLegend("Steep but within limit", ProceduralBattlefield.SteepPreviewColor);
+                    AddLegend("Proposed slope restriction", ProceduralBattlefield.ProposedCliffColor);
+                }
+                else AddLegend("Natural cliff analysis disabled", ProceduralBattlefield.SlopeUnavailableColor);
+                AddLegend("Water", ProceduralBattlefield.WaterPreviewColor);
+                AddLegend("Rock", ProceduralBattlefield.RockPreviewColor);
+                AddLegend("Authored cliff", ProceduralBattlefield.AuthoredCliffPreviewColor);
+                var note = Heading(habitatLegend,
+                    "Preview samples pixel centres. Colours show slope potential only. Movement, reachability and unit clearance are outside this preview.", 12);
+                note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                return;
+            }
             foreach (var entry in HabitatMap.Legend(mode))
+                AddLegend(entry.Name, entry.Color);
+
+            void AddLegend(string name, Color color)
             {
                 var row = new HBoxContainer();
                 habitatLegend.AddChild(row);
-                row.AddChild(new ColorRect { Color = entry.Color, CustomMinimumSize = new Vector2(12, 12),
+                row.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(12, 12),
                     SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-                Heading(row, entry.Name, 12);
+                Heading(row, name, 12);
             }
             if (mode != HabitatPreview.None)
             {
@@ -1035,7 +1057,7 @@ public partial class LevelEditor
                     ScatterSettings(vegetation.Coverage, vegetation.Clustering, vegetation.Asset),
                     ScatterSettings(shrubs.Coverage, shrubs.Clustering, shrubs.Asset),
                     ScatterSettings(stones.Coverage, stones.Clustering, stones.Asset),
-                    (HabitatPreview)habitatView.GetSelectedId(),
+                    habitatView.GetSelectedId() == TraversabilityViewId ? HabitatPreview.None : (HabitatPreview)habitatView.GetSelectedId(),
                     habitatEnabled.ButtonPressed ? (float)habitatInfluence.Value / 100f : 0f,
                     new HabitatAnalysisSettings((float)woodlandWidth.Value, (float)waterWidth.Value,
                         (float)rockWidth.Value),
@@ -1054,14 +1076,15 @@ public partial class LevelEditor
                         (float)rockRidge.Value / 100f, (float)rockIrregularity.Value / 100f, (float)fringeSpread.Value / 100f),
                     ClearingFrequency: (float)clearingFrequency.Value / 100f,
                     ClearingSize: (float)clearingSize.Value / 100f,
-                    ClearingIrregularity: (float)clearingIrregularity.Value / 100f);
+                    ClearingIrregularity: (float)clearingIrregularity.Value / 100f,
+                    PreviewTraversability: habitatView.GetSelectedId() == TraversabilityViewId);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
                 UpdateMapTransform();
                 candidate = result;
                 RefreshWoodlandLegend(result.WoodlandSpecies);
-                RefreshHabitatLegend(settings.HabitatView);
+                RefreshHabitatLegend(settings.HabitatView, settings.PreviewTraversability, result.NaturalSlopeMask != null);
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
                 int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
@@ -1098,6 +1121,9 @@ public partial class LevelEditor
                     message.Text += counts.Unavailable ? $"\n{name} · No eligible assets for this climate"
                         : $"\n{name} · {counts.Placed:N0}/{counts.Requested:N0} props ({counts.Eligible:N0} eligible cells)";
                 }
+                if (settings.PreviewTraversability && result.NaturalSlopeMask is { } slopeMask)
+                    message.Text += $"\nAbove {result.MaximumSlopeDegrees:0}° · {slopeMask.Count:N0} native cells · " +
+                        $"{result.ProposedSteepArea:N1} square units ({result.ProposedSteepArea / (result.Size * (double)result.Size):P2} of map)";
                 message.Text += $"\nGenerated cells · rock {result.Paint.RockCells.Count:N0} · water {result.Paint.WaterCells.Count:N0} · dense forest {denseCount:N0}";
                 message.Text += $"\nExact terrain rectangles before bridges · {result.ExactTerrainRectangles:N0} / {result.ExactTerrainRectangleLimit:N0}";
                 var liquids = result.Liquids;

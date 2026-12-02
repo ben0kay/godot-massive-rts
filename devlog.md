@@ -1337,3 +1337,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — ROCK-PRESETS1 / ROCK-SHAPES1: Added five connected pocket distributions, bounded size/separation/ridge/irregularity controls, sparse 0–5% isolated obstacles and distance-tapered detached fringe from actual rock edges. Preserved exact terrain budgets and legacy direct settings; source reviewed, Godot validation pending.
 
 - 2026-12-01 — WOODLAND-CLEARINGS1: Added optional connected woodland interior clearings, frequency/size/irregularity controls, minimum 150-cell eligibility, two-cell collar and remaining-component connectivity checks; carve before dense/species/scatter, report preview counts. Source reviewed; Godot validation pending.
+
+- 2026-12-01 — TERRAIN-SLOPE1A.3: Added the proposed traversability preview, native steep cell counts and clipped horizontal area diagnostics. Source implemented, awaiting owner validation.
