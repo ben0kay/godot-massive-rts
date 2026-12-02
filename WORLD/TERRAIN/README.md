@@ -137,3 +137,9 @@ Ground movement uses the incline in the direction of travel on the current terra
 ### TERRAIN-RUGGED1 — Terrain ruggedness
 
 The procedural **Terrain ruggedness** slider blends the existing foothill detail toward sharper, seeded ridges. New generator dialogs start at 30%, and True Random varies the slider. At 0%, the same seed and settings reproduce the original height formula. Elevation still sets relief strength. Flatness and river/fortress protections still fade the full height result, and elevation zero or 100% flatness keeps the base flat. Final height samples drive the slope preview and movement compiler. Existing saved maps keep their authored height samples.
+
+### TERRAIN-SLOPE2A — Exposed slope material
+
+The shared `WORLD/TERRAIN/RENDERING/NaturalEarth.tres` material exposes **Slope Material Enabled**, the gravel and rock start angles, the full rock angle, strength and exposed rock colour in Shader Parameters. Defaults are on, 18° for initial gravel, 34° for initial rock, 58° for full rock blend and 85% strength. Changes apply on map or material reload. The angles use world-space face inclination independently of unit traversal.
+
+The opaque Natural Earth shader blends the already-composed terrain palettes into gravel and exposed rock, with one mipmapped detail sample on affected surfaces. It layers snow over the finish and retains existing baked face shading, shared battlefield exposure and weather compositing. Mask composition, terrain geometry, foliage and movement are unaffected. Turning the material setting off restores the existing finish.

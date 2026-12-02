@@ -19,6 +19,13 @@ uniform float detail_strength : hint_range(0.0, 0.5) = 0.22;
 uniform float gravel_scale : hint_range(0.02, 0.6) = 0.12;
 uniform float gravel_amount : hint_range(0.0, 1.0) = 0.32;
 uniform float slope_strength : hint_range(0.0, 3.0) = 1.8;
+// Visual angles only. Uniforms are shared by Natural Earth and its catalogue variants.
+uniform bool slope_material_enabled = false;
+uniform float slope_gravel_start_degrees : hint_range(0.0, 88.0, 1.0) = 18.0;
+uniform float slope_rock_start_degrees : hint_range(1.0, 89.0, 1.0) = 34.0;
+uniform float slope_rock_full_degrees : hint_range(2.0, 90.0, 1.0) = 58.0;
+uniform float slope_material_strength : hint_range(0.0, 1.0) = 0.85;
+uniform vec4 slope_exposed_rock_color : source_color = vec4(0.31, 0.32, 0.34, 1.0);
 uniform bool snowy = false;
 uniform bool soft_snow = false;
 uniform float snow_coverage : hint_range(0.0, 1.0) = 0.85;
@@ -124,6 +131,35 @@ void fragment() {
         ground *= 1.0 + (grain - 0.5) * grass_grain;
     }
 
+    // Reuse the existing world-space geometric face normal for both the finish
+    // and baked face shading. Degenerate fragments retain flat-ground shading.
+    vec3 normal_cross = cross(dFdx(ground_world), dFdy(ground_world));
+    float face_length_squared = dot(normal_cross, normal_cross);
+    vec3 face = face_length_squared > 0.0 ? normalize(normal_cross) : vec3(0.0, 1.0, 0.0);
+    face *= face.y < 0.0 ? -1.0 : 1.0;
+    float exposed_weight = 0.0;
+    vec3 exposed = ground;
+    if (slope_material_enabled && slope_material_strength > 0.0) {
+        float gravel_start = clamp(slope_gravel_start_degrees, 0.0, 88.0);
+        float rock_start = clamp(slope_rock_start_degrees, gravel_start + 1.0, 89.0);
+        float rock_full = clamp(slope_rock_full_degrees, rock_start + 1.0, 90.0);
+        // Cosines let the transition compare directly against the normal's up component.
+        float steepness = 1.0 - face.y;
+        float gravel_weight = smoothstep(1.0 - cos(radians(gravel_start)), 1.0 - cos(radians(rock_start)), steepness);
+        float rock_weight = smoothstep(1.0 - cos(radians(rock_start)), 1.0 - cos(radians(rock_full)), steepness);
+        vec2 stone_uv = rotated * 0.10 + ground_world.y * vec2(0.038, 0.072);
+        vec2 stone_dx = dFdx(stone_uv);
+        vec2 stone_dy = dFdy(stone_uv);
+        if (gravel_weight > 0.0) {
+            float grain = textureGrad(soil_noise, stone_uv, stone_dx, stone_dy).r;
+            vec3 scree = mix(shale, gravel, 0.58);
+            vec3 rock = mix(slope_exposed_rock_color.rgb, shale, 0.15);
+            exposed = mix(scree, rock, rock_weight) * mix(0.88, 1.12, grain);
+            exposed_weight = gravel_weight * slope_material_strength;
+            ground = mix(ground, exposed, exposed_weight);
+        }
+    }
+
     // WINTER1: preserve the broad coverage mask; use clean pigments by default.
     if (snowy) {
         float snow_field = broad * 0.72 + medium * 0.28;
@@ -131,20 +167,14 @@ void fragment() {
         float cover = snow_coverage <= 0.0 ? 0.0 : (snow_coverage >= 1.0 ? 1.0 : smoothstep(cutoff - 0.035, cutoff + 0.035, snow_field));
         float snow_tone = surface_noise_enabled ? medium : 0.5;
         vec3 substrate = soft_snow ? mix(vec3(0.39, 0.43, 0.47), vec3(0.53, 0.57, 0.61), snow_tone) : ground * vec3(0.80, 0.89, 1.03);
+        if (soft_snow) substrate = mix(substrate, exposed * vec3(0.80, 0.89, 1.03), exposed_weight);
         vec3 snow = mix(vec3(0.69, 0.76, 0.82), vec3(0.91, 0.94, 0.96), smoothstep(0.17, 0.83, snow_tone));
         snow *= 1.0 + (fine - 0.5) * 0.09 * fine_fade;
         ground = mix(substrate, snow, cover);
     }
 
-    // Terrain meshes lack a shared authored normal stream; recover their face normal
-    // just as Steel Slate does, to keep hills and plateau shoulders readable.
     vec3 key = normalize(vec3(-0.48, 0.70, 0.53));
-    vec3 face = cross(dFdx(ground_world), dFdy(ground_world));
-    if (dot(face, face) > 0.0) {
-        face = normalize(face);
-        face *= face.y < 0.0 ? -1.0 : 1.0;
-        ground *= 1.0 + clamp((dot(face, key) - key.y) * slope_strength, -0.36, 0.23);
-    }
+    ground *= 1.0 + clamp((dot(face, key) - key.y) * slope_strength, -0.36, 0.23);
     ground *= 1.0 + 0.13 * clamp(ground_world.y / 16.0, -1.0, 1.0);
 
     if (editor_grid_size > 0.0) {
