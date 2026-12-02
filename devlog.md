@@ -1405,3 +1405,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Only Target filters now return to default targeting when the last eligible enemy is gone. Shared living tag counts preserve multi-tag and exclusion rules without scanning armies.
 
 - 2026-12-02 — Reduced navigation steering work by reusing exact route-end checks, using already computed sector keys and avoiding debug strings on unobserved cache hits. FPS impact awaits a user-side comparison.
+
+- 2026-12-02 — NAV-ENGAGEMENT1A/1B: Added structured steering outcomes and opt-in engagement traces. Ranged standoff points now have an opt-in weapon check separate from movement clearance and use existing point routing. Source implemented, awaiting owner gameplay validation.

@@ -14,3 +14,6 @@ EnableNaturalSlopeMovement = true
 EnableIndependentRouteScheduling = false
 EnableSharedRouteReuse = true
 ExactTerrainRectangleLimit = 192
+EnableAutonomousEngagement = false
+EnableWeaponAwareApproaches = false
+EnableEngagementDiagnostics = false

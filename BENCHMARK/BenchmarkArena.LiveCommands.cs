@@ -234,7 +234,7 @@ public partial class BenchmarkArena
             unitDebugText.Text = $"DEBUG · #{id} {catalog[units.Type[id]].Name}\n{targetText}\n" +
                 $"Order · {units.LiveOrders?.Kind(id)?.ToString() ?? "Auto"}\n{queue}{route}\n" +
                 $"Footprint radius {type.Footprint:F2} · authored max slope {type.MaximumSlopeDegrees:F0}°\n" +
-                $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample";
+                $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample{navigation?.DescribeObservedEngagement()}";
             unitDebugLastPosition = position;
             unitDebugId = id;
             unitDebugSampleClock = 0;

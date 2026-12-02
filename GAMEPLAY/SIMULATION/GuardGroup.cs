@@ -73,7 +73,8 @@ public sealed class GuardGroup
         post.DistanceSquaredTo(ObstacleField.Xz(units.Position[target])) <= rangeSquared;
 
     public void Move(UnitState units, float dt, float separationGap, ObstacleField obstacles,
-        ObstacleNavigation navigation, byte[] movementFlags, bool deferWreckCrush = false, ObstacleField sight = null)
+        ObstacleNavigation navigation, byte[] movementFlags, bool deferWreckCrush = false, ObstacleField sight = null,
+        bool weaponAwareApproaches = false, float obstacleHeight = 0f)
     {
         var turnSteps = units.TurnSteps(dt);
         for (int id = Start; id < End; id++)
@@ -111,6 +112,7 @@ public sealed class GuardGroup
             if (hardGuard && type.Ranged) engaging = false;
             Vector2 destination = engaging && !leaveForest ? ObstacleField.Xz(units.Position[target]) : anchor;
             float stop = 0f;
+            bool firingPoint = false;
             if (engaging && !leaveForest)
             {
                 float reach = type.Ranged ? units.RangedReach(id, type) :
@@ -129,13 +131,21 @@ public sealed class GuardGroup
                     if (away == Vector2.Zero) away = Vector2.Right;
                     destination = from + away.Normalized() * minimum;
                 }
+                else if (weaponAwareApproaches && type.Ranged && movementField != null)
+                {
+                    if (inRange && ProjectileSystem.CanFireFrom(units, id, target, type, position, sight, obstacleHeight))
+                        continue;
+                    firingPoint = MovementSystem.TryFiringPoint(units, id, target, type,
+                        movementField, sight, Mathf.Max(0f, reach - .02f), obstacleHeight, out var point);
+                    if (firingPoint) destination = ObstacleField.Xz(point);
+                }
                 else if (inRange && clear)
                     continue;
                 else if (clear) stop = Mathf.Max(0f, reach - 0.02f);
             }
             if (navigation != null)
             {
-                Vector2 waypoint = navigation.Steer(id, units.Type[id], from, destination, stop, out bool detouring, out _);
+                Vector2 waypoint = navigation.Steer(id, units.Type[id], from, destination, stop, out bool detouring, out _, out _, firingPoint);
                 if (detouring) { destination = waypoint; stop = 0f; }
             }
             Vector2 offset = destination - from;

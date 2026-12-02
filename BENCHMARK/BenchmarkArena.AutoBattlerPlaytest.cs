@@ -92,7 +92,7 @@ public partial class BenchmarkArena
         navigation = offenseBattleEnded || obstacles == null ? null :
             new ObstacleNavigation(obstacles, catalog, units.Position.Length, Config.RouteSectorSize,
                 Mathf.Clamp(Config.RouteCacheCapacity, 64, 8192), Mathf.Clamp(Config.RoutesPerFrame, 1, 64), deferGraphs, UseBoundedTerrainNavigation,
-                forestSettings.EnableIndependentRouteScheduling, forestSettings.EnableSharedRouteReuse)
+                forestSettings.EnableIndependentRouteScheduling, forestSettings.EnableSharedRouteReuse, engagementDiagnostics)
             {
                 ReuseCorridors = panel.ReuseCorridors,
                 ReuseWaypoints = panel.ReuseWaypoints

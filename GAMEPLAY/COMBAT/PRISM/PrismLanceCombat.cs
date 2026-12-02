@@ -31,7 +31,7 @@ internal static class PrismLanceCombat
         if (distance <= 0.001f || distance < type.MinimumFireRange - threshold || distance > reach + threshold)
             return units.SetPrismCharge(id, 0f);
 
-        AimSegment(units, id, target, type, out Vector3 muzzle, out Vector3 toTarget, out float muzzleOffset);
+        AimSegment(units, units.Position[id], target, type, out Vector3 muzzle, out Vector3 toTarget, out float muzzleOffset);
         if (Clip(units, cover, muzzle, toTarget) < 0.9999f)
             return units.SetPrismCharge(id, 0f);
 
@@ -58,15 +58,18 @@ internal static class PrismLanceCombat
     }
 
     internal static bool HasClearAim(UnitState units, int id, int target, in UnitStats type, ObstacleField cover)
+        => HasClearAimFrom(units, units.Position[id], target, type, cover);
+
+    internal static bool HasClearAimFrom(UnitState units, Vector3 from, int target, in UnitStats type, ObstacleField cover)
     {
-        AimSegment(units, id, target, type, out Vector3 muzzle, out Vector3 segment, out _);
+        AimSegment(units, from, target, type, out Vector3 muzzle, out Vector3 segment, out _);
         return Clip(units, cover, muzzle, segment) >= 0.9999f;
     }
 
-    private static void AimSegment(UnitState units, int id, int target, in UnitStats type,
+    private static void AimSegment(UnitState units, Vector3 from, int target, in UnitStats type,
         out Vector3 muzzle, out Vector3 segment, out float muzzleOffset)
     {
-        Vector3 from = units.Position[id], to = units.Position[target];
+        Vector3 to = units.Position[target];
         Vector2 offset = ObstacleField.Xz(to - from);
         float length = offset.Length();
         muzzleOffset = Mathf.Min(type.Outline.RadiusZ * 0.92f, length * 0.5f);

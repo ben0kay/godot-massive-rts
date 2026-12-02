@@ -75,7 +75,7 @@ public partial class BenchmarkArena : Node3D
     private int autoAttackCount;
     private GuardGroup[] guards;
     private SimulationSettings forestSettings;
-    private bool boundedTerrainNavigationOptIn;
+    private bool boundedTerrainNavigationOptIn, weaponAwareApproaches, engagementDiagnostics;
     private int[] autoAttackIds;
     private DeploymentPainter painter;
     private RuntimeBuildingCatalog buildings;
@@ -145,6 +145,8 @@ public partial class BenchmarkArena : Node3D
         TreeExiting += ClearUnitClearance;
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         forestSettings = simulationSettings;
+        weaponAwareApproaches = simulationSettings.EnableAutonomousEngagement && simulationSettings.EnableWeaponAwareApproaches;
+        engagementDiagnostics = simulationSettings.EnableEngagementDiagnostics;
         boundedTerrainNavigationOptIn = simulationSettings.EnableBoundedTerrainNavigation;
         float movementScale = simulationSettings.EffectiveMovementSpeedMultiplier;
         catalog = editorCatalog ?? (SoldierCatalog ?? GD.Load<UnitCatalog>(UnitCatalogPath)).Compile(movementScale);
@@ -1293,10 +1295,11 @@ public partial class BenchmarkArena : Node3D
             meleeSteering = new MeleeSteering(units.Position.Length, holdMelee, sidestepMelee);
         MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
             Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
-            BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard);
+            BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
         if (guards != null)
             foreach (GuardGroup group in guards)
-                group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard, sight: BattleSight);
+                group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard, sight: BattleSight,
+                    weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
         units.Morale?.Move(units, navigation, obstacles, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary, dt);
         float tramplePadding = activeTrample?.MoveCharges(units, grid, dt, obstacles, shockwaves, stopOnSurvivors: strongEnemies) ?? 0f;
         double movementElapsed = Elapsed(start);

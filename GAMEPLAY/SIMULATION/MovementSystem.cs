@@ -11,7 +11,8 @@ public static class MovementSystem
     internal static void Step(UnitState units, BenchmarkMode mode, float dt, float separationGap,
         ref MovementProfile profile, int samplePhase, byte[] voluntaryMovement, float meleeRampSeconds, float rangedRampSeconds, TrampleSystem trample = null,
         ObstacleField obstacles = null, ObstacleNavigation navigation = null, SpatialGrid grid = null, MeleeSteering melee = null, int end = -1, int[] activeIds = null, StructureCombat structureCombat = null,
-        ObstacleField separateSight = null, bool useSeparateSight = false, bool deferWreckCrush = false)
+        ObstacleField separateSight = null, bool useSeparateSight = false, bool deferWreckCrush = false,
+        bool weaponAwareApproaches = false, float obstacleHeight = 0f)
     {
         var catalog = units.Catalog;
         var sight = useSeparateSight ? separateSight : obstacles;
@@ -85,7 +86,7 @@ public static class MovementSystem
             float stop = exitingForest || hasStructure || passingWaypoint ? 0f : followRoute ? Mathf.Max(0.2f, type.Footprint * 0.7f) : 0.2f;
             if (liveRoute && finalWaypoint && followRoute)
                 stop = units.LiveOrders.ArrivalStop(i, stop);
-            bool hasClearShot = false;
+            bool hasClearShot = false, firingPoint = false;
             if (hasTarget)
             {
                 ref readonly UnitStats defender = ref catalog[units.Type[target]];
@@ -114,6 +115,14 @@ public static class MovementSystem
                     ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
                     !ProjectileSystem.HasTerrainSight(units, i, target, type);
                 hasClearShot = !inside && inRange && !blockedInRange && !terrainBlocked;
+                bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null;
+                if (useWeaponApproach && hasClearShot)
+                    hasClearShot = ProjectileSystem.CanFireFrom(units, i, target, type, units.Position[i], sight, obstacleHeight);
+                stop = !hasTarget || inside || terrainBlocked ? 0f :
+                    rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
+                if (navigation?.IsObservingEngagement(i) == true && hasTarget)
+                    navigation.ObserveEngagement(i, Mathf.Sqrt(distanceSquared), reach, stop,
+                        inRange, blockedInRange, terrainBlocked, inside, useWeaponApproach && inRange && !hasClearShot);
                 bool holding = false;
                 if (steerMelee)
                 {
@@ -133,8 +142,23 @@ public static class MovementSystem
                     continue;
                 }
                 if (rangedCombat && units.MoveSpeed[i] == 0f && hasClearShot) continue;
-                // A small inward margin maintains contact through separation corrections.
-                stop = !hasTarget || inside || terrainBlocked ? 0f : rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
+                if (useWeaponApproach)
+                {
+                    float standOff = reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f);
+                    if (TryFiringPoint(units, i, target, type, movementField, sight, standOff, obstacleHeight, out var point))
+                    {
+                        destination = point;
+                        offset = point - units.Position[i];
+                        firingPoint = true;
+                    }
+                    else if (hasClearShot)
+                    {
+                        units.MoveSpeed[i] = 0f;
+                        continue;
+                    }
+                    // Keep exact pursuit as the fallback until alternative-position search is enabled.
+                    stop = 0f;
+                }
             }
             if (liveRoute && followRoute && finalWaypoint && ObstacleField.Xz(offset).LengthSquared() <= stop * stop)
             {
@@ -152,7 +176,8 @@ public static class MovementSystem
                     continue;
                 }
                 Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
-                    ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner);
+                    ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f,
+                    out detouring, out routeCorner, out _, firingPoint);
                 if (detouring)
                 {
                     if (steerMelee) melee.ResetSidestep(i);
@@ -270,5 +295,32 @@ public static class MovementSystem
             units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;
         }
+    }
+
+    // Validate the one straight-in standoff point. Point routing separately
+    // verifies the swept corridor or a detour using the unit's movement profile.
+    internal static bool TryFiringPoint(UnitState units, int id, int target, in UnitStats type,
+        ObstacleField movement, ObstacleField sight, float standOff, float obstacleHeight, out Vector3 point)
+    {
+        Vector3 from = units.Position[id], enemy = units.Position[target];
+        Vector2 toward = ObstacleField.Xz(enemy - from);
+        float distance = toward.Length();
+        float heightDelta = enemy.Y - from.Y;
+        float horizontalStop = Mathf.Max(type.MinimumFireRange + .005f,
+            Mathf.Sqrt(Mathf.Max(0f, standOff * standOff - heightDelta * heightDelta)));
+        if (distance <= horizontalStop || distance <= .00001f)
+        {
+            point = default;
+            return false;
+        }
+
+        Vector2 endpoint = ObstacleField.Xz(enemy) - toward * (horizontalStop / distance);
+        float edge = movement.Boundary - type.Footprint;
+        point = default;
+        if (Mathf.Abs(endpoint.X) > edge || Mathf.Abs(endpoint.Y) > edge ||
+            movement.IntersectsCircle(endpoint, type.Footprint)) return false;
+
+        point = units.OnTerrain(new Vector3(endpoint.X, from.Y, endpoint.Y));
+        return ProjectileSystem.CanFireFrom(units, id, target, type, point, sight, obstacleHeight);
     }
 }

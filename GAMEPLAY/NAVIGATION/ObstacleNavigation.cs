@@ -5,6 +5,14 @@ using Godot;
 
 namespace MassiveRts;
 
+internal enum RouteOutcome : byte
+{
+    Direct, Following, ClearanceExit, Pending, QueueFull,
+    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed
+}
+
+internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false);
+
 public sealed partial class ObstacleNavigation
 {
     private const int MaxRouteCandidates = 256;
@@ -28,13 +36,13 @@ public sealed partial class ObstacleNavigation
         public float Stop;
         public bool Valid, Clear, HasMargin;
     }
-    private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier);
+    private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier, bool FiringPoint = false);
     private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid);
     private readonly record struct GraphResult(Vector2[] Points, bool GoalBlocked,
         bool HasReachableCorner, bool EndsAtAttackPoint, int ValidAttackPoints);
     private readonly record struct RefinementWork(Request Request, GraphResult Initial);
     private readonly record struct PendingRequest(int Frame, int LastDemand, bool Deferred);
-    private readonly record struct SharedSource(Vector2I Sector, byte Type);
+    private readonly record struct SharedSource(Vector2I Sector, byte Type, bool FiringPoint);
     private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame,
         bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates)
     {
@@ -50,7 +58,7 @@ public sealed partial class ObstacleNavigation
         public int Next;
         public Vector2I GoalSector;
         public Vector2 VerifiedStart;
-        public bool WaypointVerified, WaypointHasMargin;
+        public bool WaypointVerified, WaypointHasMargin, FiringPoint;
         public Vector2? ClearanceExit;
     }
 
@@ -83,6 +91,36 @@ public sealed partial class ObstacleNavigation
     private string observedDecision;
     private Vector2 observedStart, observedGoal;
     private int cacheRejectedDetail;
+    private readonly long[] engagementOutcomes;
+    private int engagementFrame = -1;
+    private float engagementDistance, engagementReach, engagementStop;
+    private bool engagementInRange, engagementCoverBlocked, engagementTerrainBlocked, engagementForest, engagementWeaponBlocked;
+    internal bool EngagementDiagnostics => engagementOutcomes != null;
+
+    internal bool IsObservingEngagement(int id) => EngagementDiagnostics && observedUnit == id;
+
+    internal void ObserveEngagement(int id, float distance, float reach, float stop,
+        bool inRange, bool coverBlocked, bool terrainBlocked, bool insideForest, bool weaponBlocked)
+    {
+        if (!EngagementDiagnostics || observedUnit != id) return;
+        engagementFrame = frame;
+        engagementDistance = distance;
+        engagementReach = reach;
+        engagementStop = stop;
+        engagementInRange = inRange;
+        engagementCoverBlocked = coverBlocked;
+        engagementTerrainBlocked = terrainBlocked;
+        engagementForest = insideForest;
+        engagementWeaponBlocked = weaponBlocked;
+    }
+
+    internal string DescribeObservedEngagement()
+    {
+        if (!EngagementDiagnostics || engagementFrame < 0 || frame - engagementFrame > 2) return "";
+        string state = engagementForest ? "Inside dense forest" : engagementCoverBlocked ? "Cover blocks shot" :
+            engagementTerrainBlocked ? "Terrain blocks shot" : engagementWeaponBlocked ? "Weapon check failed" : engagementInRange ? "Clear in range" : "Out of range";
+        return $"\nEngagement · {state} · distance {engagementDistance:F2} / reach {engagementReach:F2} · legacy stop {engagementStop:F2}";
+    }
     private int lastWaitUpdates;
     private int queueAdmissions, queueDuplicates, refinementPops;
     private int graphBuilds;
@@ -108,13 +146,16 @@ public sealed partial class ObstacleNavigation
         string lastGraph = graph == null ? "—" :
             $"{catalog[lastGraphType].Id} · {graph.BuildMs:F3} ms · {graph.CandidateCount} candidates · PortalOnly {graph.PortalOnly}";
         int deferred = deferredRefinements?.Count ?? 0;
+        string engagement = !EngagementDiagnostics ? "" : "\nSteering outcomes · " +
+            string.Join(" · ", Array.ConvertAll(Enum.GetValues<RouteOutcome>(),
+                outcome => $"{outcome} {engagementOutcomes[(int)outcome]:N0}"));
         return $"Queue {QueueDepth:N0}/{capacity:N0} · ordinary {QueueDepth - active - deferred:N0} · deferred {deferred:N0} · active {active} · oldest {OldestPendingUpdates:N0} updates\n" +
             $"Admissions / duplicates / overflow {queueAdmissions:N0} / {queueDuplicates:N0} / {QueueFullWaits:N0}\n" +
             $"Shared route hits / expired requests {sharedRouteHits:N0} / {expiredRequests:N0}\n" +
             $"Repeated route-end checks reused {finishReuses:N0}\n" +
             $"Completed wait last / max {lastWaitUpdates:N0} / {MaxWaitFrames:N0} updates\n" +
             $"Live graphs {graphBuilds:N0} · {graphBuildMs:F3} ms total · last {lastGraph}\n" +
-            $"Refinement starts / solved / inconclusive {RefinementsStarted:N0} / {RefinementsResolved:N0} / {RefinementsLimited:N0} · pops {refinementPops:N0}";
+            $"Refinement starts / solved / inconclusive {RefinementsStarted:N0} / {RefinementsResolved:N0} / {RefinementsLimited:N0} · pops {refinementPops:N0}{engagement}";
     }
 
     internal string DescribeObservedRoute()
@@ -144,7 +185,7 @@ public sealed partial class ObstacleNavigation
     {
         if (observedUnit == id) return;
         observedUnit = id;
-        observedFrame = -1;
+        observedFrame = engagementFrame = -1;
         observedRequest = null;
         observedDecision = null;
     }
@@ -185,9 +226,10 @@ public sealed partial class ObstacleNavigation
 
     public ObstacleNavigation(ObstacleField field, RuntimeUnitCatalog catalog, int soldiers,
         float sectorSize, int capacity, int budget, bool deferGraphs = false, bool boundedTerrain = false,
-        bool independentRouteScheduling = false, bool reuseSharedRoutes = true)
+        bool independentRouteScheduling = false, bool reuseSharedRoutes = true, bool engagementDiagnostics = false)
     {
         this.catalog = catalog;
+        if (engagementDiagnostics) engagementOutcomes = new long[Enum.GetValues<RouteOutcome>().Length];
         ReuseSharedRoutes = reuseSharedRoutes;
         if (ReuseSharedRoutes)
         {
@@ -228,6 +270,7 @@ public sealed partial class ObstacleNavigation
         sharedRouteHits = expiredRequests = finishReuses = 0;
         queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
         graphBuildMs = 0;
+        if (engagementOutcomes != null) Array.Clear(engagementOutcomes);
         lastGraphType = -1;
     }
 
@@ -482,7 +525,11 @@ public sealed partial class ObstacleNavigation
 
     // Hold for a verified route when the direct corridor is blocked.
     public Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner)
+        out bool detouring, out bool routeCorner) =>
+        Steer(id, type, start, goal, stop, out detouring, out routeCorner, out _);
+
+    internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -490,13 +537,14 @@ public sealed partial class ObstacleNavigation
         bool observe = observedUnit == id;
         if (observe) cacheRejectedDetail = -1;
         routeCorner = false;
+        var result = new RouteSteeringStatus(RouteOutcome.Following);
         if (follower.ClearanceExit is Vector2 exit)
         {
             if (field.HasClearanceContact(start, radius) && field.CanExitClearance(start, exit, radius))
             {
                 detouring = routeCorner = true;
                 Record("Leaving obstacle clearance");
-                return exit;
+                return Finish(exit, new(RouteOutcome.ClearanceExit), out status);
             }
             follower = default;
         }
@@ -505,13 +553,13 @@ public sealed partial class ObstacleNavigation
             follower = default;
             detouring = false;
             Record("Direct route clear");
-            return goal;
+            return Finish(goal, new(RouteOutcome.Direct), out status);
         }
 
         detouring = true;
         Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
-        if (follower.Route != null && (follower.Route.EndsAtAttackPoint
+        if (follower.Route != null && follower.FiringPoint == firingPoint && (firingPoint || follower.Route.EndsAtAttackPoint
             ? CanFinish(field, follower.Route, goal, radius, stop)
             : follower.GoalSector == goalSector || CanFinish(field, follower.Route, goal, radius, stop)))
         {
@@ -528,7 +576,7 @@ public sealed partial class ObstacleNavigation
             {
                 WaypointReuses++;
                 routeCorner = true;
-                return points[follower.Next];
+                return Finish(points[follower.Next], result, out status);
             }
             int last = Math.Min(points.Length - 1, follower.Next + 3);
             for (int next = last; next >= follower.Next; next--)
@@ -536,7 +584,7 @@ public sealed partial class ObstacleNavigation
                 if (field.BlocksCorridor(start, points[next], radius)) continue;
                 RememberWaypoint(field, ref follower, next, start, points[next], radius);
                 routeCorner = true;
-                return points[next];
+                return Finish(points[next], result, out status);
             }
             // Separation may leave a soldier with only the previous corner reachable.
             if (follower.Next > 0 && follower.Next < points.Length &&
@@ -544,7 +592,7 @@ public sealed partial class ObstacleNavigation
             {
                 RememberWaypoint(field, ref follower, follower.Next - 1, start, points[follower.Next - 1], radius);
                 routeCorner = true;
-                return points[follower.Next];
+                return Finish(points[follower.Next], result, out status);
             }
         }
         follower = default;
@@ -556,26 +604,26 @@ public sealed partial class ObstacleNavigation
             lastSharedProbe[id] != frame)
         {
             lastSharedProbe[id] = frame;
-            if (TrySharedRoute(sourceSector, type, field, start, goal, radius, stop,
+            if (TrySharedRoute(sourceSector, type, field, start, goal, radius, stop, firingPoint,
                 out var shared, out int entry) ||
-                TrySharedRoute(AdjacentSource(start, sourceSector), type, field, start, goal, radius, stop,
+                TrySharedRoute(AdjacentSource(start, sourceSector), type, field, start, goal, radius, stop, firingPoint,
                     out shared, out entry))
             {
                 CacheHits++;
                 sharedRouteHits++;
                 Record("Following shared route");
-                follower = new Follower { Route = shared, Next = entry, GoalSector = goalSector };
+                follower = new Follower { Route = shared, Next = entry, GoalSector = goalSector, FiringPoint = firingPoint };
                 RememberWaypoint(field, ref follower, entry, start, shared.Points[entry], radius);
                 routeCorner = true;
-                return shared.Points[entry];
+                return Finish(shared.Points[entry], result, out status);
             }
         }
 
         for (int detail = 0; detail < 3; detail++)
         {
             bool individual = detail == 2;
-            var key = detail == 0 ? new RouteKey(sourceSector, goalSector, type, detail, -1) :
-                new RouteKey(Sector(start, .5f), Sector(goal, .5f), type, detail, individual ? id : -1);
+            var key = detail == 0 ? new RouteKey(sourceSector, goalSector, type, detail, -1, firingPoint) :
+                new RouteKey(Sector(start, .5f), Sector(goal, .5f), type, detail, individual ? id : -1, firingPoint);
             if (routes.TryGetValue(key, out Route route))
             {
                 Vector2[] points = route.Points;
@@ -589,10 +637,10 @@ public sealed partial class ObstacleNavigation
                     {
                         CacheHits++;
                         if (observe) Record($"Following {DetailName(detail)} cached route");
-                        follower = new Follower { Route = route, Next = next, GoalSector = goalSector };
+                        follower = new Follower { Route = route, Next = next, GoalSector = goalSector, FiringPoint = firingPoint };
                         RememberWaypoint(field, ref follower, next, start, points[next], radius);
                         routeCorner = true;
-                        return points[next];
+                        return Finish(points[next], result, out status);
                     }
                 }
                 if (observe) cacheRejectedDetail = detail;
@@ -606,12 +654,17 @@ public sealed partial class ObstacleNavigation
                     {
                         if (frame - route.Frame >= RefinementRetryFrames)
                             RequestRoute(key, fineGrid: true);
-                        else Record("Refinement inconclusive · retry cooldown", key);
+                        else
+                        {
+                            result = new(RouteOutcome.Inconclusive, InRetryCooldown: true);
+                            Record("Refinement inconclusive · retry cooldown", key);
+                        }
                         break;
                     }
                     continue;
                 }
-                if (frame - route.Frame < (route.Inconclusive ? RefinementRetryFrames : RetryFrames) ||
+                bool retryCooldown = frame - route.Frame < (route.Inconclusive ? RefinementRetryFrames : RetryFrames);
+                if (retryCooldown ||
                     (!route.Inconclusive && points == null && start.DistanceSquaredTo(route.Start) < 0.0064f && goal.DistanceSquaredTo(route.Goal) < 0.0064f &&
                     Mathf.Abs(stop - route.Stop) < 0.08f))
                 {
@@ -620,7 +673,10 @@ public sealed partial class ObstacleNavigation
                     Record(route.Inconclusive ? "Refinement inconclusive · retry cooldown" :
                         route.GoalBlocked ? "Exact goal blocked for footprint" :
                         points == null ? "Cached route search failed" : "Cached route unusable · retry cooldown", key);
-                    return start;
+                    RouteOutcome outcome = route.Inconclusive ? RouteOutcome.Inconclusive :
+                        route.GoalBlocked ? RouteOutcome.ExactGoalBlocked :
+                        points == null ? RouteOutcome.SearchFailed : RouteOutcome.Cooldown;
+                    return Finish(start, new(outcome, retryCooldown), out status);
                 }
 
                 // Keep the existing key and its representative endpoints stable while pending.
@@ -632,13 +688,13 @@ public sealed partial class ObstacleNavigation
         }
         CacheMisses++;
         RouteWaits++;
-        return start;
+        return Finish(start, result, out status);
 
         void RequestRoute(RouteKey key, bool fineGrid = false)
         {
-            QueueRoute(key, start, goal, stop, fineGrid);
-            if (observe)
-                Record(pending.ContainsKey(key) ? "Waiting for route" : "Route queue full", key);
+            bool admitted = QueueRoute(key, start, goal, stop, fineGrid);
+            result = new(admitted ? RouteOutcome.Pending : RouteOutcome.QueueFull);
+            Record(admitted ? "Waiting for route" : "Route queue full", key);
         }
 
         void Record(string decision, RouteKey? key = null)
@@ -650,6 +706,13 @@ public sealed partial class ObstacleNavigation
             observedDecision = decision;
             observedRequest = key;
         }
+    }
+
+    private Vector2 Finish(Vector2 waypoint, RouteSteeringStatus result, out RouteSteeringStatus status)
+    {
+        status = result;
+        if (engagementOutcomes != null) engagementOutcomes[(int)result.Outcome]++;
+        return waypoint;
     }
 
     // Towers can try another face after an inconclusive search. A pending answer
@@ -678,7 +741,7 @@ public sealed partial class ObstacleNavigation
     }
 
     private SharedSource SourceFor(RouteKey key) => new(key.Detail == 0 ? key.From :
-        Sector(new Vector2(key.From.X + .5f, key.From.Y + .5f) * .5f, sectorSize), key.Type);
+        Sector(new Vector2(key.From.X + .5f, key.From.Y + .5f) * .5f, sectorSize), key.Type, key.FiringPoint);
 
     private void ForgetSharedRoute(RouteKey key)
     {
@@ -697,11 +760,11 @@ public sealed partial class ObstacleNavigation
     }
 
     private bool TrySharedRoute(Vector2I source, byte type, ObstacleField field,
-        Vector2 start, Vector2 goal, float radius, float stop, out Route route, out int entry)
+        Vector2 start, Vector2 goal, float radius, float stop, bool firingPoint, out Route route, out int entry)
     {
         entry = -1;
         route = null;
-        if (!sharedRoutes.TryGetValue(new SharedSource(source, type), out var key) ||
+        if (!sharedRoutes.TryGetValue(new SharedSource(source, type, firingPoint), out var key) ||
             !routes.TryGetValue(key, out route) || !InsideBoundary(field, start, radius) ||
             !CanFinish(field, route, goal, radius, stop))
             return false;
@@ -804,23 +867,24 @@ public sealed partial class ObstacleNavigation
             !field.BlocksCorridor(from, end, radius) && !field.BlocksCorridor(end, goal, 0f);
     }
 
-    private void QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
+    private bool QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
     {
         if (pending.TryGetValue(key, out var existing))
         {
             if (ReuseSharedRoutes && existing.LastDemand != frame)
                 pending[key] = existing with { LastDemand = frame };
             queueDuplicates++;
-            return;
+            return true;
         }
         if (pending.Count >= capacity)
         {
             QueueFullWaits++;
-            return;
+            return false;
         }
         pending.Add(key, new PendingRequest(frame, frame, Deferred: false));
         queueAdmissions++;
         requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
+        return true;
     }
 
     private static Vector2I Sector(Vector2 point, float size) =>

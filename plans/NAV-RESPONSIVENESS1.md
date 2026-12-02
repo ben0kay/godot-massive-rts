@@ -156,8 +156,8 @@ Read AGENTS.md and plans/NAV-RESPONSIVENESS1.md in full. Verify current main. Do
 
 | Order | Milestone | Scope | Status |
 | --- | --- | --- | --- |
-| 1 | NAV-TARGET1A / NAV-ENGAGEMENT1A | Diagnose and expose route/target outcomes to acquisition; no change to combat policy yet (see section 9) | Planned |
-| 2 | NAV-TARGET1B / NAV-ENGAGEMENT1B–1E | Weapon-aware approaches and bounded alternate target recovery (see section 9); 1F–1H are follow-ups | Planned |
+| 1 | NAV-TARGET1A / NAV-ENGAGEMENT1A | Diagnose and expose route/target outcomes to acquisition; no change to combat policy yet (see section 9) | Source Implemented · Awaiting Owner Validation |
+| 2 | NAV-TARGET1B / NAV-ENGAGEMENT1B–1E | Weapon-aware approaches and bounded alternate target recovery (see section 9); 1F–1H are follow-ups | 1B Source Implemented · 1C–1E Planned |
 | 3 | NAV-PERF1A | Per-type field references, no-op displacement and exact flat-ground fast paths | Planned |
 | 4 | NAV-PERF1B | Exact query acceleration and terrain LOS reuse | Planned, profile first |
 | 5 | NAV-PERF2A | Separate static and dynamic obstacle indexing (live part of NAV-CACHE1) | Planned |
@@ -262,8 +262,8 @@ Starting experimental tuning (not measured or final): 8 bearings x up to 3 disti
 
 | Pass | Deliverable | Status |
 | --- | --- | --- |
-| NAV-ENGAGEMENT1A | Reproduction diagnostics and structured route outcomes (NAV-TARGET1A) | Planned |
-| NAV-ENGAGEMENT1B | Separate movement restrictions from weapon validity | Planned |
+| NAV-ENGAGEMENT1A | Reproduction diagnostics and structured route outcomes (NAV-TARGET1A) | Source Implemented · Awaiting Owner Validation |
+| NAV-ENGAGEMENT1B | Separate movement restrictions from weapon validity | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1C | Bounded alternative firing-position selection | Planned |
 | NAV-ENGAGEMENT1D | Optional closest-reachable partial approach | Planned |
 | NAV-ENGAGEMENT1E | Autonomous recovery and regional temporary exclusions (completes NAV-TARGET1B) | Planned |

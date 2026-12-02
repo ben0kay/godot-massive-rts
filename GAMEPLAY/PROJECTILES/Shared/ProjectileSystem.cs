@@ -122,6 +122,91 @@ public sealed class ProjectileSystem
         return !TerrainBlocksShot(terrain, muzzle, UnitAim(units, shooter, target, projectile) - muzzle);
     }
 
+    // Predict a stationary shot from a terrain-grounded position. Launch still
+    // validates the real pose, trajectory and combat state when the shot fires.
+    internal static bool CanFireFrom(UnitState units, int shooter, int target, in UnitStats type,
+        Vector3 from, ObstacleField sight, float obstacleHeight)
+    {
+        Vector3 to = units.Position[target];
+        Vector3 offset = to - from;
+        float flatDistanceSquared = ObstacleField.Xz(offset).LengthSquared();
+        float reach = units.RangedReach(shooter, from, type);
+        if (flatDistanceSquared < type.MinimumFireRange * type.MinimumFireRange ||
+            offset.LengthSquared() > reach * reach || !units.CanDetectGroundTarget(from, target) ||
+            units.InDenseForest(from)) return false;
+        if (type.PrismBeam.Enabled)
+            return sight?.BlocksSight(from, to) != true && PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);
+
+        byte unitType = units.Type[shooter];
+        int projectile = PrimaryProjectile(units, shooter, type);
+        var flight = units.Catalog.Projectiles.Flight(projectile);
+        bool indirect = flight.ObstacleFire == ObstacleFireMode.IndirectFire;
+        if (!indirect && sight?.BlocksSight(from, to) == true) return false;
+
+        Vector3 aim = UnitAim(units, shooter, target, projectile);
+        Vector3 muzzle = from + Vector3.Up * (type.Height * .5f);
+        Vector2 heading = ObstacleField.Xz(offset).Normalized();
+        if (heading == Vector2.Zero) heading = units.Facing[shooter];
+        Basis hull = MountedRocket.HullBasis(heading, type.Shape);
+        var primary = units.Catalog.IndependentPrimary(unitType);
+        bool turretMounted = primary.HasValue;
+        if (primary is PrimaryTurret turret)
+        {
+            muzzle += hull * turret.Weapon.Pose.Origin;
+            float yaw = TurretAiming.Yaw(ObstacleField.Xz(to - muzzle));
+            muzzle += TurretAiming.Rotation(yaw) * turret.Muzzle;
+        }
+        else
+        {
+            var mounts = units.Catalog.PrimaryRockets(unitType);
+            if (mounts.Length > 0)
+                muzzle += hull * (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
+            else if (type.Outline.IsChevron)
+            {
+                Vector3 tip = type.Outline.ArtilleryBarrelTip(type.Height);
+                muzzle += new Vector3(-heading.X * tip.Z, tip.Y, -heading.Y * tip.Z);
+            }
+        }
+
+        if (indirect)
+            return ClearIndirectApproach(units, flight, muzzle, aim, sight?.WithoutDenseForest, obstacleHeight);
+
+        Vector3 coverAim = to + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
+        if (turretMounted && sight?.BlocksSight(muzzle, coverAim) == true) return false;
+        Vector3 coverStart = turretMounted ? muzzle : from + Vector3.Up * (type.Height * .5f);
+        if (units.Trenches?.BlocksFire(coverStart, coverAim) == true) return false;
+        return units.Grounding?.Field is not { HasElevation: true } terrain ||
+            !TerrainBlocksShot(terrain, muzzle, aim - muzzle);
+    }
+
+    // Sample the nominal projectile arc with a fixed number of swept segments.
+    // Runtime still handles dispersion, unit hits, barricades and interception.
+    private static bool ClearIndirectApproach(UnitState units, in ProjectileFlight flight,
+        Vector3 muzzle, Vector3 aim, ObstacleField cover, float obstacleHeight)
+    {
+        const int arcSegments = 8;
+        Vector3 path = aim - muzzle;
+        var terrain = units.Grounding?.Field;
+        float arc = Mathf.Min(flight.ArcHeight, ObstacleField.Xz(path).Length() * flight.ArcHeightPerDistance);
+        bool explosive = flight.ExplosionRadius > 0f;
+        if (!explosive && flight.BlocksOnObstacles && cover?.BlocksSight(muzzle, aim) == true) return false;
+        if (terrain == null && (!explosive || !flight.BlocksOnObstacles || cover == null)) return true;
+
+        Vector3 previous = muzzle;
+        for (int i = 1; i <= arcSegments; i++)
+        {
+            float t = i / (float)arcSegments;
+            Vector3 next = muzzle + path * t + Vector3.Up * (4f * arc * t * (1f - t));
+            Vector3 segment = next - previous;
+            if (explosive && flight.BlocksOnObstacles &&
+                cover?.AirborneHit(previous, segment, obstacleHeight) < .9999f) return false;
+            if (terrain != null && (explosive || units.Trenches?.MayCross(previous, next) == true) &&
+                TerrainBlocksShot(terrain, previous, segment)) return false;
+            previous = next;
+        }
+        return true;
+    }
+
     private static bool TerrainBlocksShot(TerrainHeightField terrain, Vector3 muzzle, Vector3 path) =>
         terrain.SurfaceHit(muzzle, path, 1f) < 0.9999f;
 

@@ -27,6 +27,7 @@ internal sealed class FortressWaves
     private readonly byte[][] waves;
     private readonly float intermission;
     private readonly BenchmarkConfig combat = new();
+    private readonly bool weaponAwareApproaches;
     private readonly SpatialGrid grid;
     private readonly StructureCombat structures;
     private readonly ShockwaveRenderer impactRings;
@@ -55,12 +56,14 @@ internal sealed class FortressWaves
 
     public FortressWaves(UnitState units, CommandBuildings buildings, CommandMovement movement, WaveSpawnEdge edge,
         Godot.Collections.Array<WaveDefinition> definitions, float intermission, WaveSpawnPattern pattern,
-        float width, int enemiesPerRow, float secondsBetweenRows, float unitsPerSecond, ShockwaveRenderer impactRings)
+        float width, int enemiesPerRow, float secondsBetweenRows, float unitsPerSecond, ShockwaveRenderer impactRings,
+        bool weaponAwareApproaches = false)
     {
         this.units = units;
         this.buildings = buildings;
         this.movement = movement;
         this.impactRings = impactRings;
+        this.weaponAwareApproaches = weaponAwareApproaches;
         structures = new StructureCombat(units, buildings.Structures, buildings.MapHalfWidth);
         SpawnEdge = edge;
         spawnPattern = pattern;
@@ -455,20 +458,40 @@ internal sealed class FortressWaves
             float distance = offset.Length();
             if (distance <= (type.PrismBeam.Enabled ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
             {
-                bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
-                    ProjectileSystem.HasTerrainSight(units, id, target, type));
-                movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
-                return;
+                if (weaponAwareApproaches && type.Ranged)
+                {
+                    if (ProjectileSystem.CanFireFrom(units, id, target, type, units.Position[id], sight, combat.ObstacleHeight))
+                    {
+                        movement.SetGoal(id, units.Position[id]);
+                        return;
+                    }
+                }
+                else
+                {
+                    bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
+                        ProjectileSystem.HasTerrainSight(units, id, target, type));
+                    movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
+                    return;
+                }
             }
 
             Vector2 direction = offset == Vector2.Zero ? Vector2.Down : offset / distance;
+            var movementField = buildings.MovementField?.ForUnit(type);
             float approachRange = Mathf.Max(range, type.MinimumFireRange + 0.05f);
             for (int sample = 0; sample < 8; sample++)
             {
                 int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
                 Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * approachRange;
-                if (!ClearApproach(candidate, type.Footprint, buildings.MovementField?.ForUnit(type))) continue;
-                movement.SetGoal(id, Ground(candidate));
+                if (!ClearApproach(candidate, type.Footprint, movementField)) continue;
+                Vector3 goal = Ground(candidate);
+                if (weaponAwareApproaches && type.Ranged &&
+                    !ProjectileSystem.CanFireFrom(units, id, target, type, goal, sight, combat.ObstacleHeight)) continue;
+                movement.SetGoal(id, goal);
+                return;
+            }
+            if (weaponAwareApproaches && type.Ranged)
+            {
+                movement.SetGoal(id, units.Position[target]);
                 return;
             }
             units.Target[id] = -1;

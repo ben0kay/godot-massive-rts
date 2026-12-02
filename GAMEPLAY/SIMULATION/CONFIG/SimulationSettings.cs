@@ -42,6 +42,11 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "128,256,1")]
     public int ExactTerrainRectangleLimit { get; set; } = 192;
 
+    [ExportGroup("Autonomous Engagement")]
+    [Export] public bool EnableAutonomousEngagement { get; set; }
+    [Export] public bool EnableWeaponAwareApproaches { get; set; }
+    [Export] public bool EnableEngagementDiagnostics { get; set; }
+
     internal int EffectiveExactTerrainRectangleLimit =>
         Mathf.Clamp(ExactTerrainRectangleLimit, LegacyTerrainRectangleLimit, MaxExactTerrainRectangles);
 

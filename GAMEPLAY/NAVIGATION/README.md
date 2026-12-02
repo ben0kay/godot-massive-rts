@@ -111,3 +111,34 @@ shows local clearance rather than connectivity from the unit’s position.
 The overlay samples incrementally and refreshes on movement-field changes.
 Large maps use larger display cells. Display sampling leaves simulation
 collision and route budgets untouched.
+
+
+## NAV-ENGAGEMENT1A and 1B
+
+**Source implemented. Awaiting owner validation.**
+
+Open **Autonomous Engagement** in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+All three switches default off. Reload the battle scene after changing them.
+
+- **Enable Engagement Diagnostics** works independently. Shift+F4 includes one
+  count per steering call, grouped by outcome, on the router's existing counter
+  interval. Shift+F5 adds range, cover, terrain and stopping information for
+  the selected autonomous combatant in Test Clash. The existing route details
+  show the current request age, source, goal and sampled movement. A bounded
+  search miss reports inconclusive. Exact point blockage describes footprint
+  clearance at that point.
+- **Enable Autonomous Engagement** and **Enable Weapon Aware Approaches** must
+  both be on to change ranged approaches. Tactical units and guards try the
+  straight-in firing point using the unit footprint and terrain-grounded weapon
+  geometry. Navigation routes to that point with zero stopping radius. The
+  existing Fortress wave approach samples use the same weapon validity check.
+  Shot geometry is evaluated with the aimed mount and the nominal projectile
+  arc where applicable. Actual combat still resolves the live muzzle, cover,
+  blockers, trajectory and impact. Exact pursuit remains the fallback in the
+  absence of a valid firing point.
+
+For the owner check, replay the same mountain seed with tanks and infantry on
+both sides and capture a selected tank with Shift+F4. Compare a visible
+summit-edge target with one behind the crest. Also compare a valid shot across
+water with a melee unit attempting the same crossing.

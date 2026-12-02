@@ -257,7 +257,7 @@ public partial class CommandSandbox : Node3D
         };
         useBoundedTerrainNavigation = settings.EnableBoundedTerrainNavigation || slopeBlockers.Length != 0 || paint?.RequiresBoundedTerrainRouting == true;
         movement = new CommandMovement(units, halfWidth, useBoundedTerrainNavigation,
-            settings.EnableIndependentRouteScheduling, settings.EnableSharedRouteReuse);
+            settings.EnableIndependentRouteScheduling, settings.EnableSharedRouteReuse, settings.EnableEngagementDiagnostics);
         units.Forest = paint?.Forest;
         units.ForestCrushing = ForestCrushing.Create(units.Forest, settings, halfWidth);
         units.MarshCells = paint?.MarshCells;
@@ -309,7 +309,8 @@ public partial class CommandSandbox : Node3D
         units.Wrecks.FireEffects = impactRings;
         waves = new FortressWaves(units, buildings, movement, EnemySpawnEdge,
             WaveDefinitions, Mathf.Max(1f, BetweenWavesSeconds), EnemySpawnPattern, EnemySpawnWidth,
-            EnemiesPerRow, EnemyRowDelay, EnemySpawnRate, impactRings);
+            EnemiesPerRow, EnemyRowDelay, EnemySpawnRate, impactRings,
+            settings.EnableAutonomousEngagement && settings.EnableWeaponAwareApproaches);
         projectileRenderer = new ProjectileRenderer();
         AddChild(projectileRenderer);
         if (LevelSettings?.DarknessAffectsDetection == true)
