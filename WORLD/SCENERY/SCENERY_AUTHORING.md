@@ -238,3 +238,7 @@ Forests → Clearing frequency (0% default), Clearing size (40%), Clearing irreg
 ## Broadleaf palette tuning (BROADLEAF-PALETTE1)
 
 Oak and birch use muted, darker green and autumn canopy pigments authored in `FoliagePalette.Oak` (`TreeAppearance.cs`) and `BirchTreeMesh.Palette`. Their maximum seeded brightness factors are now 1.06 and 1.02 respectively. Seasonal stop names, positions, coverage, progression and sampling are unchanged. Pine, snow variants, dead trees, bark, geometry, LOD, batching and shared lighting remain unchanged. Rebuild/reopen existing maps to resolve the new tints through the shared sampler. Initial palette tuning; owner visual acceptance under the same day/night controls pending.
+
+### BROADLEAF-PALETTE2 — Neutral crown material
+
+After the owner's day/night comparison, retain the PALETTE1 seasonal pigments but replace the pure white crown material with neutral `#b0b0b0` for oak and `#a8a8a8` for birch. The existing source-color material multiplies the same instance tint in all seasons and LODs. Birch's baked silver bark is now `#b5b1a4` (dark markings unchanged), and branch material `#aaa597`. No time-of-day multiplier, shared shader/finish changes, pine changes, geometry or simulation changes. These are provisional visual values; compare on the same map and lighting settings after reopening. Source implemented; owner visual acceptance pending.

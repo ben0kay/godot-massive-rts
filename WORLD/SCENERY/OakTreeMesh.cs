@@ -32,7 +32,8 @@ internal static class OakTreeMesh
     {
         using var foliage = new SurfaceTool();
         foliage.Begin(Mesh.PrimitiveType.Triangles);
-        foliage.SetMaterial(ForestCover.TreeMaterial(Colors.White, foliage: true, oak: true, finish: SurfaceFinish.MatteFoliage));
+        // Neutral crown pigment reduces brightness in every season under shared lighting.
+        foliage.SetMaterial(ForestCover.TreeMaterial(new Color("#b0b0b0"), foliage: true, oak: true, finish: SurfaceFinish.MatteFoliage));
         var cluster = new SphereMesh { RadialSegments = 6, Rings = 2, Height = 2f, Radius = 1f };
         if (lod == 0)
         {
