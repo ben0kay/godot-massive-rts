@@ -9,6 +9,7 @@ internal enum SceneryLodOverride { Automatic, ForceFull, ForceSimplified, ForceF
 public partial class SceneryLodSettings : Resource
 {
     [Export] public bool EnableAdaptiveSceneryLod { get; set; } = true;
+    [Export] public bool EnableGeothermalEffects { get; set; } = true;
     [Export] public bool EnableGroundVegetation { get; set; } = true;
     [Export(PropertyHint.Range, "0,32768,1")] public int GroundVegetationInstanceLimit { get; set; } = 32768;
     [Export] public float GroundVegetationReferenceSize { get; set; } = .7f;

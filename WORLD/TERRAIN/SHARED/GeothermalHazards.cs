@@ -42,7 +42,7 @@ internal sealed class GeothermalHazards
     internal bool IsAirborne(int id) => airborne[id];
 
     // =========================================================
-    internal bool Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, float halfWidth, float dt, bool gridCurrent = false)
+    internal bool Step(UnitState units, SpatialGrid grid, ObstacleField obstacles, float halfWidth, float dt, bool gridCurrent = false, ShockwaveRenderer effects = null)
     {
         bool moved = flights.Count > 0;
         for (int i = flights.Count - 1; i >= 0; i--)
@@ -81,12 +81,11 @@ internal sealed class GeothermalHazards
             {
                 if (!gridReady) { grid.Rebuild(units); gridReady = true; }
                 cycle.InitialBurst = false;
+                vent.EmitPressureWave(effects, vent.GlobalPosition);
                 moved |= Launch(vent, units, grid, obstacles, halfWidth);
             }
             cycle.Clock = Mathf.PosMod(next, period);
-            float activity = cycle.Clock >= startBurst ? 1f
-                : cycle.Clock <= vent.Rest ? 0f
-                : Mathf.Floor((cycle.Clock - vent.Rest) / Mathf.Max(0.001f, vent.Warning) * 8f) / 16f;
+            float activity = GeothermalVent.ActivityAt(cycle.Clock, vent.Rest, vent.Warning);
             if (activity == cycle.LastActivity) continue;
             cycle.LastActivity = activity;
             vent.SetActivity(activity);

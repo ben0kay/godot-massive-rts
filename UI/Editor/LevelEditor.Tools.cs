@@ -499,6 +499,14 @@ public partial class LevelEditor
             SetValue(vent.Strength, (float)value, strength => vent.Strength = strength);
         Number(context, "Eruption damage", vent.Damage, 0, 1000).ValueChanged += value =>
             SetValue(vent.EruptionDamage, (float)value, damage => vent.EruptionDamage = damage);
+        Heading(context, "Eruption preview", 15);
+        if (SceneryLodSettings.Current.EnableGeothermalEffects)
+        {
+            Button(context, "Preview warning + eruption", () => vent.StartEffectPreview(true));
+            Button(context, "Preview eruption", () => vent.StartEffectPreview(false));
+            Button(context, "Stop / dormant", vent.StopEffectPreview);
+        }
+        else Heading(context, "Geothermal effects disabled in scenery settings.", 12);
     }
 
     private BoxMesh squareCursor;

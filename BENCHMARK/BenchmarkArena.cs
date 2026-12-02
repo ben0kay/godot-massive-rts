@@ -1247,7 +1247,7 @@ public partial class BenchmarkArena : Node3D
             start = Stamp(); grid.Rebuild(units); gridMs += Elapsed(start);
             if (units.Morale?.Resolve(units, grid, airSquadron, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary) == true)
                 grid.Rebuild(units);
-            units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true);
+            units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true, effects: shockwaves);
             units.Rally?.Step(units, grid, dt, shockwaves);
             units.Shields?.Step(units, grid, dt, panel.ShieldInterval, 0f, panel.ShieldsEnabled);
             // Keep expensive searches together so pursuit still builds at most one index per acquisition step.
