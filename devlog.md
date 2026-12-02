@@ -1439,3 +1439,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-PERF-REFINEMENT1A: Added recording-only refinement attribution and bounded exact-repeat observations without changing search or cache behavior. Awaiting owner captures.
 
 - 2026-12-02 — NAV-PERF-REFINEMENT1B: Added opt-in exact node clearance reuse within a single refinement and actual hit/evaluation counters. Awaiting owner A/B.
+
+- 2026-12-02 — NAV-PERF-REFINEMENT1B default: Enabled exact node clearance reuse in DefaultSimulationSettings.tres at owner request. Baseline toggle retained; owner A/B pending.

@@ -308,7 +308,7 @@ observations to answer collision or navigation queries.
 For matched Shift+F6 captures, toggle **Enable Refinement Node Clearance
 Reuse** under **Terrain Navigation** in
 `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and restart
-the battle. The default is off. The option also applies to Fortress routing.
+the battle. The shared resource default is on (owner request, 2026-12-02); disable it for the baseline comparison. The option also applies to Fortress routing.
 
 A visited node already proves exact footprint clearance, so an improving
 link can reuse that fact. Other exact node results use one lazy 1,024-slot

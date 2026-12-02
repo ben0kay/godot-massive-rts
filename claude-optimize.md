@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 0 | PERF-CAPTURE2 | Source implemented. Keep raw aggregate counters and consistent capture settings. |
 | 1 | NAV-PERF-REFINEMENT1A | Source implemented · awaiting owner captures. Shift+F6 attributes refinement by profile, request detail and goal kind, with bounded exact-repeat observations. Measure before choosing cache representation. |
-| 2 | NAV-PERF-REFINEMENT1B/C | 1B source implemented, awaiting owner A/B. Off by default, exact node clearance reuse is confined to each refinement. 1C stale-entry and hot-loop work remains planned. |
+| 2 | NAV-PERF-REFINEMENT1B/C | 1B source implemented, awaiting owner A/B. Enabled in the shared default resource at the owner's request; switch off for baseline comparison. Exact node clearance reuse is confined to each refinement. 1C stale-entry and hot-loop work remains planned. |
 | 3 | BATTLE-LOAD1 / 2 | Startup timing and staged, demand-aware preparation; reuse existing BATTLE-LOAD0 progress UI. Measure cold/warm startup before relocating live work. |
 | 4 | NAV-CACHE1 — static preflight | Extend existing immutable terrain/graph cache with reusable exact clearance and neighbour-link data; see design below. This absorbs the proposed NAV-PREFLIGHT1A–D / REFINE2 scope; not separate implementations. |
 | 5 | NAV-PERF2A/B | Existing NAV-CACHE1 live dynamic overlay and selective route/queue invalidation scope; establish static/dynamic provenance before using static proofs in a changing battle. Integrate with stage 4 where necessary, no duplicate index or lifecycle. |
