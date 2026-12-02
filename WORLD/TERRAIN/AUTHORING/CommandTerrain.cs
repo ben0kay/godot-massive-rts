@@ -36,6 +36,35 @@ public partial class CommandTerrain : Node3D
 
     private MeshInstance3D Ground => GetParent()?.GetNodeOrNull<MeshInstance3D>("Ground");
 
+    private readonly List<GeothermalVent> geothermalVents = new();
+    private float lastVentPixels = float.NaN;
+    private bool lastVentStrategic;
+    private SceneryLodOverride lastVentOverride;
+    private bool lastVentAdaptive;
+
+    internal bool HasGeothermalVents => geothermalVents.Count > 0;
+    internal void RegisterVent(GeothermalVent vent)
+    {
+        if (!geothermalVents.Contains(vent)) geothermalVents.Add(vent);
+        InvalidateVentLod();
+    }
+    internal void UnregisterVent(GeothermalVent vent) => geothermalVents.Remove(vent);
+    internal void InvalidateVentLod() => lastVentPixels = float.NaN;
+
+    internal void UpdateVentLod(float pixels, bool strategic)
+    {
+        if (geothermalVents.Count == 0) return;
+        var mode = SceneryLodSettings.Rocks;
+        bool adaptive = SceneryLodSettings.Current.EnableAdaptiveSceneryLod;
+        if (lastVentPixels == pixels && lastVentStrategic == strategic &&
+            lastVentOverride == mode && lastVentAdaptive == adaptive) return;
+        lastVentPixels = pixels;
+        lastVentStrategic = strategic;
+        lastVentOverride = mode;
+        lastVentAdaptive = adaptive;
+        foreach (var vent in geothermalVents) vent.UpdateVisualTier(pixels, strategic);
+    }
+
     private int fingerprint;
     private double previewDelay;
     public event Action SurfaceChanged;

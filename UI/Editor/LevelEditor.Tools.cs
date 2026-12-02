@@ -483,6 +483,8 @@ public partial class LevelEditor
     private void VentSettings(GeothermalVent vent)
     {
         Heading(context, "Geothermal Vent", 17);
+        Number(context, "Rock formation (0–2)", vent.AppearanceVariant, 0, 2, 1).ValueChanged += value =>
+            SetValue(vent.AppearanceVariant, (int)value, variant => vent.AppearanceVariant = variant);
         Number(context, "Eruption radius", vent.EffectiveRadius, 1, 20, 0.5).ValueChanged += value =>
             SetValue(vent.Radius, (float)value, radius => { vent.Radius = radius; vent.ShowRadius(vent == ventSelection); });
         Number(context, "Dormant seconds", vent.Rest, 0.25, 120, 0.25).ValueChanged += value =>
@@ -1117,7 +1119,7 @@ public partial class LevelEditor
                 CommandUnitPlacement group when group.PaintedOffsets.Length > 0 => distance <= 4 ||
                     group.Positions(0).Any(position => new Vector2(position.X - point.X, position.Z - point.Z).LengthSquared() <= 4),
                 TerrainHill hill => distance <= Mathf.Min(8, hill.Radius),
-                GeothermalVent => distance <= 1.6f,
+                GeothermalVent vent => distance <= vent.PickRadius,
                 BuildingRuin ruin => ruin.BoundsAt(ruin.GlobalPosition).HasPoint(ObstacleField.Xz(point)),
                 TerrainTrench trench => trench.Floor.HasPoint(ObstacleField.Xz(point)),
                 _ => distance <= (node.Name == "Citadel" ? 7 : 4)
@@ -1191,7 +1193,9 @@ public partial class LevelEditor
                     SetStatus($"A map supports up to {GeothermalVent.MaxPerMap} vents.");
                     return;
                 }
-                node = new GeothermalVent { Name = "GeothermalVent", Radius = ventPlacementRadius };
+                node = new GeothermalVent { Name = "GeothermalVent", Radius = ventPlacementRadius,
+                    AppearanceVariant = (int)((unchecked((uint)Mathf.RoundToInt(point.X * 13f) * 73856093u ^
+                        (uint)Mathf.RoundToInt(point.Z * 13f) * 19349663u)) % 3u) };
                 parent = "Terrain";
                 break;
             case Tool.Fabricator:

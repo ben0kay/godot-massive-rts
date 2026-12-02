@@ -496,7 +496,8 @@ public partial class WorldPaint : Node3D
 
     private void UpdateSceneryLod()
     {
-        if (Forest == null && rockGroups.Count == 0 && data?.DecorativeCount is not > 0) return;
+        if (Forest == null && rockGroups.Count == 0 && data?.DecorativeCount is not > 0 &&
+            terrain?.HasGeothermalVents != true) return;
         var camera = GetViewport().GetCamera3D();
         pixelsPerUnit = OrthographicScale.PixelsPerUnit(GetViewport(), camera);
         bool overhead = camera != null && Mathf.Abs(camera.GlobalTransform.Basis.Z.Normalized().Y) > .94f;
@@ -505,6 +506,7 @@ public partial class WorldPaint : Node3D
             pixelsPerUnit * settings.TreeReferenceSize, overhead);
         var nextRock = settings.Select(SceneryLodSettings.Rocks, rockTier, pixelsPerUnit * settings.RockReferenceSize, false);
         bool strategic = camera is IsometricCamera { StrategicIcons: true };
+        terrain?.UpdateVentLod(pixelsPerUnit, strategic);
         UpdateGroundVegetationLod(settings, strategic);
         if (strategic) treeTier = nextRock = SceneryTier.Flat;
         bool treesChanged = Forest != null && (Forest.Tier != treeTier || strategic != strategicScenery);
