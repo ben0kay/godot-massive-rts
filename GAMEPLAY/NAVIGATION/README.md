@@ -57,3 +57,14 @@ Owner validation: compare a high-detail river and irregular lakes on the same se
 In **Test Clash**, select one friendly ground unit in the live battle to see its debug readout. **Shift+F5** toggles the box in battles with live selection. The box samples the unit's target, order, latest navigation decision, queue depth/capacity and actual horizontal distance moved about four times a second. It traces one selected unit and does not request routes or run additional pathfinding.
 
 **Route queue full** means the scheduler could not accept that unit's request on the last attempt. **Waiting for route** or **Refining route** indicates pending work. **Refinement inconclusive** means no validated route was found within the search's limits. A clear route or active detour with little movement points to a later stage, such as contact, crowd steering, or combat stopping. **Shift+F4** still captures the battle-wide counters for comparison.
+
+## NAV-RESPONSIVENESS1A — Route diagnostics
+
+In Test Clash, **Shift+F5** shows the selected unit’s latest steering decision,
+request age, route endpoints, footprint, authored slope limit and sampled
+movement. **Shift+F4** copies queue depth, oldest and completed waits,
+admissions, duplicate and overflow counts, graph and refinement work,
+recent route timing, router refreshes and the visible selected-unit details.
+Queue ages are router updates. The rolling counters cover the current HUD
+interval. A bounded search that finds no route is inconclusive. An exact
+point goal that fails footprint clearance is blocked for that request.

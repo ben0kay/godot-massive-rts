@@ -29,6 +29,7 @@ public sealed partial class ObstacleNavigation
         private readonly Dictionary<Vector2, Visit> visits = new();
         private readonly PriorityQueue<(Vector2 Point, float Cost), (float Score, int Order)> open = new();
         private int sequence, popped;
+        internal int Popped => popped;
 
         internal RouteRefinement(ObstacleField field, Request request, Graph graph)
         {

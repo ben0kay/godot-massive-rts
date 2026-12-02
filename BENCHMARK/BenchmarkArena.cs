@@ -89,7 +89,10 @@ public partial class BenchmarkArena : Node3D
     private TerrainHeightField terrain;
     private int groundSamples;
     private double terrainCompileMs, terrainMeshMs, groundingMs;
-    private double routeBuildMs;
+    private double routeBuildMs, peakRouteBuildMs;
+    private int routerRefreshCount;
+    private string routerRefreshReason;
+    private string lastRouteTiming;
     private BenchmarkMode mode;
     private uint battleSeed;
     private const int InitialTargetsPerFrame = 512;
@@ -126,7 +129,10 @@ public partial class BenchmarkArena : Node3D
 
         string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, UseBoundedTerrainNavigation);
         DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,
-            panel.EngineMetrics.Text, terrainReport).Trim());
+            panel.EngineMetrics.Text, terrainReport, lastRouteTiming,
+            $"Router refreshes this battle: {routerRefreshCount} · last: {routerRefreshReason ?? "—"}",
+            $"Seed {battleSeed} · map width {BattleBoundary * 2:F0} · speed {BattleSpeed:F2}× · slope rectangles {autoBattlerSlopeBlockers.Length}",
+            unitDebugBox?.Visible == true ? unitDebugText.Text : "").Trim());
         const string copied = "Performance and terrain navigation report copied.";
         if (campaignHud != null) campaignHud.Report(copied);
         else panel.Status.Text = copied;
@@ -404,6 +410,8 @@ public partial class BenchmarkArena : Node3D
         }
         if (units?.ForestCrushing != null) autoBattlerPaint?.RebuildForest();
         WreckField.RestoreAuthoringPreview(autoBattlerPlaytestMap);
+        routerRefreshCount = 0;
+        routerRefreshReason = lastRouteTiming = null;
         baseMovementObstacles = obstacles = null; navigation = null; battleWalls.Mesh = null; battleObstacleShadows.Mesh = null;
         meleeSteering = null;
         units = null; projectiles = null; grid = null; separation = null; hardSeparation = null; trample = null; voluntaryMovement = null; deployment = null; spawning = false;
@@ -850,7 +858,7 @@ public partial class BenchmarkArena : Node3D
         if (!paused && !spawning && units?.Wrecks?.ConsumeObstacleChange((float)delta) == true)
         {
             obstacles = units.Wrecks.Combine(baseMovementObstacles, BattleBoundary);
-            RebuildBattleNavigation(deferGraphs: true);
+            RebuildBattleNavigation(deferGraphs: true, reason: "wreck obstacles changed");
         }
         // Also handles an empty battlefield or a terminal objective left by the preceding frame.
         if (!spawning && offenseCitadel != null && !offenseBattleEnded) TryFinishOffense();
@@ -898,7 +906,9 @@ public partial class BenchmarkArena : Node3D
                 {
                     long routeStart = Stamp();
                     navigation.BuildQueuedRoutes();
-                    routeBuildMs += Elapsed(routeStart);
+                    double routeElapsed = Elapsed(routeStart);
+                    routeBuildMs += routeElapsed;
+                    peakRouteBuildMs = Math.Max(peakRouteBuildMs, routeElapsed);
                 }
             }
             bool smooth = panel.SmoothMotion && panel.Separation != SeparationMode.Hard;
@@ -1355,7 +1365,9 @@ public partial class BenchmarkArena : Node3D
         {
             if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields();
             else SetBattleObstacles(remainingObstacles, battleWalls.Mesh);
-            RebuildBattleNavigation(deferGraphs: denseChanged);
+            RebuildBattleNavigation(deferGraphs: denseChanged, reason: denseChanged
+                ? (defensesChanged ? "dense forest and defenses changed" : "dense forest changed")
+                : "defenses changed");
         }
         tick++;
         double tickMs = Elapsed(total);
@@ -1459,10 +1471,11 @@ public partial class BenchmarkArena : Node3D
             $"Walls  {obstacles.RectangleCount}\nLOS checks / blocks  {obstacles.LosQueries:N0} / {obstacles.LosBlocks:N0}\nClipped moves  {obstacles.ClippedMoves:N0}\n";
         if (navigation != null)
         {
-            obstacleStats += $"Route build  {routeBuildMs / divisor:F3} ms/frame\n" +
+            lastRouteTiming = $"Route build (last HUD interval) {routeBuildMs / divisor:F3} ms/frame · peak {peakRouteBuildMs:F3} ms";
+            obstacleStats += lastRouteTiming + "\n" +
                 $"Route cache hit / miss  {navigation.CacheHits:N0} / {navigation.CacheMisses:N0}\n" +
                 $"Routes built / failed / queued  {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0} / {navigation.QueueDepth:N0}\n" +
-                $"Longest route wait  {navigation.MaxWaitFrames} frames\n" +
+                $"Longest completed route wait  {navigation.MaxWaitFrames} router updates\n" +
                 $"Route waits / cached stalls / queue full  {navigation.RouteWaits:N0} / {navigation.CachedRouteStalls:N0} / {navigation.QueueFullWaits:N0}\n" +
                 (navigation.LastIndividualFailure.Length > 0 ? $"Last failed individual route  {navigation.LastIndividualFailure}\n" : "") +
                 $"Corridor results reused  {navigation.CorridorReuses:N0}\n" +
@@ -1537,7 +1550,7 @@ public partial class BenchmarkArena : Node3D
         groundSamples = 0;
         groundingMs = 0;
         movementMs = separationMs = gridMs = targetingMs = combatMs = projectileMs = simulationMs = renderMs = 0;
-        worstTickMs = armyUploadMs = routeBuildMs = 0;
+        worstTickMs = armyUploadMs = routeBuildMs = peakRouteBuildMs = 0;
         grid?.ResetTargetingTimings();
         units?.BlockedSight?.ResetCounters();
         obstacles?.ResetCounters();

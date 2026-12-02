@@ -1387,3 +1387,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-02 — BROADLEAF-PALETTE2: Darkened oak and birch crown base materials and softened birch silver bark/branches, preserving seasonal palettes, pine, shared lighting and gameplay. Source reviewed; owner visual validation pending.
 - 2026-12-02 — Made recessed lake colour respond to sampled bed depth and exposed basin fallback in the Water tool. Source reviewed; owner visual validation pending.
+
+- 2026-12-02 — NAV-RESPONSIVENESS1A: Added selected-unit route age and stage diagnostics and queue, graph, refinement and refresh telemetry to debug captures. Owner river-battle baseline pending.

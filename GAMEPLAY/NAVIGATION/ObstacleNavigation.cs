@@ -26,7 +26,7 @@ public sealed partial class ObstacleNavigation
     }
     private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier);
     private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid);
-    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint, bool Inconclusive);
+    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates);
     private struct Follower
     {
         public Route Route;
@@ -49,7 +49,7 @@ public sealed partial class ObstacleNavigation
     private readonly Dictionary<RouteKey, Route> routes = new();
     private readonly Queue<RouteKey> cacheOrder = new();
     private readonly Queue<Request> requests = new();
-    private readonly HashSet<RouteKey> pending = new();
+    private readonly Dictionary<RouteKey, int> pending = new();
     private readonly float sectorSize;
     private readonly int capacity, budget;
     private readonly bool boundedTerrain;
@@ -57,6 +57,50 @@ public sealed partial class ObstacleNavigation
     private int frame;
     private int observedUnit = -1, observedFrame = -1;
     private string observedDecision;
+    private Vector2 observedStart, observedGoal;
+    private int cacheRejectedDetail;
+    private int lastWaitUpdates;
+    private int queueAdmissions, queueDuplicates, refinementPops;
+    private int graphBuilds;
+    private double graphBuildMs;
+    private int lastGraphType = -1;
+
+    internal int OldestPendingUpdates => requests.TryPeek(out var head) ? frame - head.Frame : 0;
+
+    internal string DescribeQueue()
+    {
+        int active = refinement == null ? 0 : 1;
+        Graph graph = lastGraphType >= 0 ? graphs[lastGraphType] : null;
+        string lastGraph = graph == null ? "—" :
+            $"{catalog[lastGraphType].Id} · {graph.BuildMs:F3} ms · {graph.CandidateCount} candidates · PortalOnly {graph.PortalOnly}";
+        return $"Queue {QueueDepth:N0}/{capacity:N0} · ordinary {QueueDepth - active:N0} · deferred 0 · active {active} · oldest {OldestPendingUpdates:N0} updates\n" +
+            $"Admissions / duplicates / overflow {queueAdmissions:N0} / {queueDuplicates:N0} / {QueueFullWaits:N0}\n" +
+            $"Completed wait last / max {lastWaitUpdates:N0} / {MaxWaitFrames:N0} updates\n" +
+            $"Live graphs {graphBuilds:N0} · {graphBuildMs:F3} ms total · last {lastGraph}\n" +
+            $"Refinement starts / solved / inconclusive {RefinementsStarted:N0} / {RefinementsResolved:N0} / {RefinementsLimited:N0} · pops {refinementPops:N0}";
+    }
+
+    internal string DescribeObservedRoute()
+    {
+        string state = ObservedRouteState;
+        if (observedFrame < 0 || frame - observedFrame > 2) return state;
+        string detail = observedRequest is RouteKey key
+            ? $" · {DetailName(key.Detail)}" : "";
+        if (observedRequest is RouteKey request)
+        {
+            if (pending.TryGetValue(request, out int admitted))
+                detail += $" · age {frame - admitted:N0} updates";
+            else if (routes.TryGetValue(request, out var result))
+                detail += $" · completed wait {result.WaitUpdates:N0} updates";
+        }
+        if (cacheRejectedDetail >= 0) detail += $" · unusable {DetailName(cacheRejectedDetail)} cache";
+        return $"{state}{detail}\nRoute start {observedStart:F1} · goal {observedGoal:F1}";
+    }
+
+    private static string DetailName(int detail) => detail switch
+    {
+        0 => "sector", 1 => "fine sector", 2 => "individual", _ => "structure"
+    };
     private RouteKey? observedRequest;
 
     internal void ObserveUnit(int id)
@@ -72,14 +116,15 @@ public sealed partial class ObstacleNavigation
     {
         get
         {
-            if (observedFrame < 0 || frame - observedFrame > 2) return "No recent route request";
+            if (observedFrame < 0 || frame - observedFrame > 2) return "No recent steering · check order, target or combat hold";
             if (observedRequest is RouteKey key)
             {
                 if (refinement != null && requests.TryPeek(out var active) && active.Key == key)
                     return "Refining route";
-                if (pending.Contains(key)) return "Waiting for route";
+                if (pending.ContainsKey(key)) return "Waiting for route";
                 if (observedDecision == "Waiting for route" && routes.TryGetValue(key, out var result))
                     return result.Inconclusive ? "Refinement inconclusive" :
+                        result.GoalBlocked ? "Exact goal blocked for footprint" :
                         result.Points == null ? "Route search failed" : "Route ready · awaiting steering";
             }
             return observedDecision;
@@ -134,6 +179,9 @@ public sealed partial class ObstacleNavigation
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
         RouteWaits = CachedRouteStalls = QueueFullWaits = 0;
         RefinementsStarted = RefinementsResolved = RefinementsLimited = 0;
+        queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
+        graphBuildMs = 0;
+        lastGraphType = -1;
     }
 
     // =========================================================
@@ -155,9 +203,8 @@ public sealed partial class ObstacleNavigation
         }
         else report.AppendLine("No live movement field.");
         if (navigation == null) return report.Append("No live route graph or queue.").ToString();
-        report.AppendLine($"Route requests (current counters): cache hit / miss {navigation.CacheHits:N0} / {navigation.CacheMisses:N0} · built / failed {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0} · queued {navigation.QueueDepth:N0} · longest wait {navigation.MaxWaitFrames:N0} frames");
-        if (boundedOptIn)
-            report.AppendLine($"Refinement started / solved / inconclusive: {navigation.RefinementsStarted:N0} / {navigation.RefinementsResolved:N0} / {navigation.RefinementsLimited:N0} · active {navigation.refinement != null}");
+        report.AppendLine($"Cache hit / miss {navigation.CacheHits:N0} / {navigation.CacheMisses:N0} · completed / failed {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0}");
+        report.AppendLine(navigation.DescribeQueue());
         report.AppendLine("Per type: candidates after clearance / unique positions · pair checks · matrix bytes · graph build ms");
         int built = 0;
         for (int i = 0; i < navigation.graphs.Length; i++)
@@ -188,14 +235,18 @@ public sealed partial class ObstacleNavigation
                 if (builtGraph) break;
                 graph = graphs[type] = new Graph(field, catalog[type].Footprint, boundedTerrain);
                 builtGraph = true;
+                graphBuilds++;
+                graphBuildMs += graph.BuildMs;
+                lastGraphType = type;
             }
             Vector2[] points = null;
-            bool hasReachableCorner = false, endsAtAttackPoint = false, inconclusive = false;
+            bool hasReachableCorner = false, endsAtAttackPoint = false, inconclusive = false, goalBlocked = false;
             int validAttackPoints = 0;
             if (refinement == null)
             {
                 // Exact point goals that cannot fit are conclusively blocked for this footprint.
                 bool canFinish = !boundedTerrain || request.Stop > 0f || Fits(field, request.Goal, graph.Radius);
+                goalBlocked = !canFinish;
                 if (canFinish)
                     points = graph.FindRoute(field, request.Start, request.Goal, request.Stop, out hasReachableCorner,
                         out endsAtAttackPoint, out validAttackPoints);
@@ -209,7 +260,10 @@ public sealed partial class ObstacleNavigation
             if (usedRefinement)
             {
                 // The head owns the single search workspace. Resume it on the next update.
-                if (!refinement.Step(out points)) break;
+                int before = refinement.Popped;
+                bool finished = refinement.Step(out points);
+                refinementPops += refinement.Popped - before;
+                if (!finished) break;
                 refinement = null;
                 inconclusive = points == null;
                 if (inconclusive) RefinementsLimited++;
@@ -234,10 +288,12 @@ public sealed partial class ObstacleNavigation
                 if (routes.Count == capacity) routes.Remove(cacheOrder.Dequeue());
                 cacheOrder.Enqueue(request.Key);
             }
-            routes[request.Key] = new Route(points, request.Start, request.Goal, request.Stop, frame, endsAtAttackPoint, inconclusive);
+            lastWaitUpdates = frame - request.Frame;
+            routes[request.Key] = new Route(points, request.Start, request.Goal, request.Stop, frame,
+                endsAtAttackPoint, inconclusive, goalBlocked, lastWaitUpdates);
             if (points == null && !inconclusive) FailedRoutes++;
             RoutesBuilt++;
-            MaxWaitFrames = Math.Max(MaxWaitFrames, frame - request.Frame);
+            MaxWaitFrames = Math.Max(MaxWaitFrames, lastWaitUpdates);
             if (usedRefinement) break;
         }
     }
@@ -250,6 +306,7 @@ public sealed partial class ObstacleNavigation
         float radius = catalog[type].Footprint;
         ref Follower follower = ref followers[id];
         bool observe = observedUnit == id;
+        if (observe) cacheRejectedDetail = -1;
         routeCorner = false;
         if (follower.ClearanceExit is Vector2 exit)
         {
@@ -327,12 +384,14 @@ public sealed partial class ObstacleNavigation
                     if (next < points.Length && !field.BlocksCorridor(start, points[next], radius))
                     {
                         CacheHits++;
+                        Record($"Following {DetailName(detail)} cached route");
                         follower = new Follower { Route = route, Next = next, GoalSector = goalSector };
                         RememberWaypoint(field, ref follower, next, start, points[next], radius);
                         routeCorner = true;
                         return points[next];
                     }
                 }
+                if (observe) cacheRejectedDetail = detail;
                 // Even a half-unit sector can straddle a rock corner or shoreline.
                 // An unusable shared result must not freeze another soldier in that sector.
                 if (!individual)
@@ -355,6 +414,7 @@ public sealed partial class ObstacleNavigation
                     CacheMisses++;
                     CachedRouteStalls++;
                     Record(route.Inconclusive ? "Refinement inconclusive · retry cooldown" :
+                        route.GoalBlocked ? "Exact goal blocked for footprint" :
                         points == null ? "Cached route search failed" : "Cached route unusable · retry cooldown", key);
                     return start;
                 }
@@ -374,13 +434,15 @@ public sealed partial class ObstacleNavigation
         {
             QueueRoute(key, start, goal, stop, fineGrid);
             if (observe)
-                Record(pending.Contains(key) ? "Waiting for route" : "Route queue full", key);
+                Record(pending.ContainsKey(key) ? "Waiting for route" : "Route queue full", key);
         }
 
         void Record(string decision, RouteKey? key = null)
         {
             if (!observe) return;
             observedFrame = frame;
+            observedStart = start;
+            observedGoal = goal;
             observedDecision = decision;
             observedRequest = key;
         }
@@ -401,7 +463,7 @@ public sealed partial class ObstacleNavigation
             return null;
         }
         if (!route.Inconclusive) return route.Points != null;
-        if (pending.Contains(key)) return null;
+        if (pending.ContainsKey(key)) return null;
         if (frame - route.Frame >= RefinementRetryFrames)
         {
             QueueRoute(key, start, goal, 0f, fineGrid: true);
@@ -477,13 +539,18 @@ public sealed partial class ObstacleNavigation
 
     private void QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
     {
-        if (pending.Contains(key)) return;
-        if (requests.Count >= capacity)
+        if (pending.ContainsKey(key))
+        {
+            queueDuplicates++;
+            return;
+        }
+        if (pending.Count >= capacity)
         {
             QueueFullWaits++;
             return;
         }
-        pending.Add(key);
+        pending.Add(key, frame);
+        queueAdmissions++;
         requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
     }
 

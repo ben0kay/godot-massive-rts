@@ -1,6 +1,6 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
-**Status:** Planned — not implemented.  
+**Status:** 1A source implemented. Owner baseline and gameplay validation pending.
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Source reviewed:** `34cbd6e495d004986ba3f415ddffc8221d61278c` (2026-12-02). Reinspect current main before coding.  
 **Engine:** Godot 4 .NET / C#
@@ -77,7 +77,7 @@ Natural slope movement now has a global enabled setting and a map-level opt-in. 
 
 | Pass | Scope | Status |
 | --- | --- | --- |
-| NAV-RESPONSIVENESS1A | Diagnose queue and selected-unit wait age | Planned |
+| NAV-RESPONSIVENESS1A | Diagnose queue and selected-unit wait age | Source implemented |
 | NAV-RESPONSIVENESS1B | Independent ordinary/refinement scheduling | Planned |
 | NAV-RESPONSIVENESS1C | Safe bounded progress while awaiting a route | Planned |
 | NAV-RESPONSIVENESS1D | Improve reuse, request lifetime and fairness | Planned |
@@ -88,6 +88,8 @@ Natural slope movement now has a global enabled setting and a map-level opt-in. 
 Extend existing Shift+F5 selected-unit debug and Shift+F4 capture, not a second profiler. Report current request age in router updates (and elapsed unpaused seconds if sampled accurately), queue stage and oldest pending age, ordinary/refinement depths and capacity, admissions/duplicates/overflow, completed wait age, graph construction time and candidates/PortalOnly state, refinement pops and outcomes, cache usability/fallback level, and router refresh count/reason where available. Distinguish waiting, actively searching, cooldown, inconclusive, proven blocked, ready, following, and later movement/crowd/combat stops. Report current unit footprint, slope profile, start/goal and actual movement delta; optional selected-unit bridge diagnostics may use already compiled graph data without starting a search. Keep hot-loop bookkeeping constant-time, no all-unit debug scans per frame, and expensive snapshots on demand. Queue-position scans, if any, only for selected-unit samples.
 
 Capture owner baseline on same seed, unit mix, map, settings, camera and battle speed. Compare open field vs river with accessible crossing, inaccessible crossing, and natural slopes off/on on separate runs. Record actual route build ms/frame, FPS/frame time, live queue age, moving/stationary counts if cheaply available. Separate startup from live waits. No extended benchmark without owner request.
+
+Implementation: Shift+F5 shows selected steering state and wait age in router updates. Shift+F4 captures live queue state, graph and search diagnostics, the latest route timing interval and visible selected-unit details. Compare the same battle in Godot to establish the baseline.
 
 ### 1B — Remove head-of-line blocking
 

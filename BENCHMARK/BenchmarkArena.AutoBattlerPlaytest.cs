@@ -87,7 +87,7 @@ public partial class BenchmarkArena
     private bool UseBoundedTerrainNavigation =>
         boundedTerrainNavigationOptIn || autoBattlerSlopeBlockers.Length != 0 || autoBattlerPaint?.RequiresBoundedTerrainRouting == true;
 
-    private void RebuildBattleNavigation(bool deferGraphs = false)
+    private void RebuildBattleNavigation(bool deferGraphs = false, string reason = "battle setup")
     {
         navigation = offenseBattleEnded || obstacles == null ? null :
             new ObstacleNavigation(obstacles, catalog, units.Position.Length, Config.RouteSectorSize,
@@ -96,6 +96,11 @@ public partial class BenchmarkArena
                 ReuseCorridors = panel.ReuseCorridors,
                 ReuseWaypoints = panel.ReuseWaypoints
             };
+        if (navigation != null)
+        {
+            routerRefreshCount++;
+            routerRefreshReason = reason;
+        }
     }
 
     internal void ConfigureAutoBattlerPlaytest(CommandSandbox map)

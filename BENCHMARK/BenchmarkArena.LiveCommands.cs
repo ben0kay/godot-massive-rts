@@ -219,10 +219,12 @@ public partial class BenchmarkArena
                 : HasDefenseAttackers && defenseCombat?.Target(id) != null ? "Structure acquired" : "No enemy acquired";
             Vector2 position = ObstacleField.Xz(units.Position[id]);
             string moved = changed ? "—" : position.DistanceTo(unitDebugLastPosition).ToString("0.00");
-            string route = navigation?.ObservedRouteState ?? "No obstacle router";
-            string queue = navigation == null ? "" : $" · queue {navigation.QueueDepth:N0}/{navigation.QueueCapacity:N0}";
+            string route = navigation?.DescribeObservedRoute() ?? "No obstacle router";
+            string queue = navigation == null ? "" : $"Queue {navigation.QueueDepth:N0}/{navigation.QueueCapacity:N0} · oldest {navigation.OldestPendingUpdates:N0} updates\n";
+            ref readonly UnitStats type = ref catalog[units.Type[id]];
             unitDebugText.Text = $"DEBUG · #{id} {catalog[units.Type[id]].Name}\n{targetText}\n" +
-                $"Order · {units.LiveOrders?.Kind(id)?.ToString() ?? "Auto"}\n{route}{queue}\n" +
+                $"Order · {units.LiveOrders?.Kind(id)?.ToString() ?? "Auto"}\n{queue}{route}\n" +
+                $"Footprint radius {type.Footprint:F2} · authored max slope {type.MaximumSlopeDegrees:F0}°\n" +
                 $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample";
             unitDebugLastPosition = position;
             unitDebugId = id;
