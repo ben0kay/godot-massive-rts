@@ -1229,6 +1229,7 @@ public partial class BenchmarkArena : Node3D
                 acquisitionStep = targetingStep++;
                 start = Stamp();
                 grid.PrunePursuitCells = panel.PrunePursuitCells;
+                units.LivingAirTags = airSquadron?.LivingTags;
                 CombatSystem.Acquire(units, grid, Config, acquisitionStep, targetingStepSeconds, BattleSight,
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,

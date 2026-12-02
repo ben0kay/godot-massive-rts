@@ -44,11 +44,13 @@ public static class CombatSystem
         int delaySteps = Mathf.CeilToInt(FarMeleeRetargetDelaySeconds / acquisitionSeconds);
         // Rotate the starting ID so recurring budget pressure is spread across the formation.
         int count = end < 0 ? units.Count : end;
+        bool checkTargetFilters = units.HasTargetFilters;
         int first = limitPursuitQueries && count > 0 ? (int)(tick * 997L % count) : 0;
         for (int visited = 0, slot = first; visited < count; visited++, slot = slot + 1 == count ? 0 : slot + 1)
         {
             int i = activeIds == null ? slot : activeIds[slot];
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (checkTargetFilters && i % localInterval == localPhase) units.ResetExhaustedTargeting(i);
             if (units.LiveOrders?.Kind(i) != null)
             {
                 if (i % localInterval == localPhase) units.LiveOrders.Acquire(i, grid, config, obstacles, tick);

@@ -36,6 +36,7 @@ public sealed class GuardGroup
         for (int id = Start + offset; id < End; id += interval)
         {
             if (!units.IsCombatant(id) || units.IsAirborne(id)) continue;
+            units.ResetExhaustedTargeting(id);
             Vector3 post = posts[id - Start];
             ref readonly UnitStats type = ref units.Catalog[units.Type[id]];
             if (!type.TargetsUnits) { units.Target[id] = -1; continue; }

@@ -1401,3 +1401,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-RESPONSIVENESS1D: Added bounded same-type reuse of solved route suffixes and expiry of unused movement route requests. Existing scheduler and target/order behavior remain the default. River and hillside acceptance pending.
 
 - 2026-12-02 — Added sampled red blocked-cell shading for a single selected ground unit in Test Clash, controlled by the same debug switch as the route box.
+
+- 2026-12-02 — Only Target filters now return to default targeting when the last eligible enemy is gone. Shared living tag counts preserve multi-tag and exclusion rules without scanning armies.

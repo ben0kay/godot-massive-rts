@@ -67,6 +67,24 @@ public sealed class UnitState
     }
 
     private TagTargeting[] tagTargets;
+    private readonly LivingTargetTags livingGroundTags = new();
+    internal LivingTargetTags LivingAirTags { get; set; }
+    internal bool HasTargetFilters => tagTargets != null;
+
+    internal void ResetExhaustedTargeting(int id)
+    {
+        var filter = TagTargetingFor(id);
+        if (filter.Mode != TagTargetingMode.OnlyTarget || filter.Selected == UnitTags.None) return;
+
+        byte faction = Faction[id];
+        byte type = Type[id];
+        if (Catalog[type].TargetsUnits && livingGroundTags.HasEnemy(faction, filter)) return;
+        if (type == RuntimeUnitCatalog.Interceptor && LivingAirTags?.HasEnemy(faction, filter) == true) return;
+
+        SetTagTargeting(id, default);
+        SetTargetPriority(id, 0);
+    }
+
     internal TagTargeting TagTargetingFor(int id) => tagTargets?[id] ?? default;
     internal bool HasTagTargeting(int id) => TagTargetingFor(id).Active;
 
@@ -228,6 +246,7 @@ public sealed class UnitState
     {
         retreating ??= new bool[Health.Length];
         retreating[id] = true;
+        livingGroundTags.Remove(Faction[id], Catalog.Tags(Type[id]));
         Target[id] = -1;
         SetPrismCharge(id, 0f);
         PrimaryTurrets?.Remove(id);
@@ -413,6 +432,7 @@ public sealed class UnitState
     {
         FactionAlive[faction]++;
         Alive++;
+        livingGroundTags.Add(faction, Catalog.Tags(type));
         ref readonly var stats = ref Catalog[type];
         if (ArmyStatistics != null)
         {
@@ -555,6 +575,7 @@ public sealed class UnitState
         RoofWeapons?.Remove(id);
         FactionAlive[Faction[id]]--;
         Alive--;
+        livingGroundTags.Remove(Faction[id], Catalog.Tags(Type[id]));
         if (ArmyStatistics != null)
         {
             ref var total = ref ArmyStatistics[Faction[id]];

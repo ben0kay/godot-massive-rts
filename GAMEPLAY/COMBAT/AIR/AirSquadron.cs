@@ -50,6 +50,7 @@ public partial class AirSquadron : Node3D
     internal int StrategicIconCount => visuals?.StrategicIconCount ?? 0;
     internal string MeshLodStats => visuals?.MeshLodStats ?? "";
     private InterceptorLauncher interceptors;
+    internal LivingTargetTags LivingTags { get; private set; }
     internal bool HasInterceptorEffects => interceptors?.HasEffects == true;
     private TerrainHeightField terrain;
     private float boundary, clearance;
@@ -75,6 +76,7 @@ public partial class AirSquadron : Node3D
             if (flight.Faction == Factions.Blue) blueAlive += flight.Count;
             else redAlive += flight.Count;
         fighters = new Fighter[blueAlive + redAlive];
+        LivingTags = new LivingTargetTags();
         grid = new AirSpatialGrid(fighters.Length);
         int start = 0;
         foreach (var flight in flights)
@@ -116,6 +118,7 @@ public partial class AirSquadron : Node3D
             float heading = direction > 0f ? 0f : Mathf.Pi;
             if (i < starts.Length && x * x + z * z > 1f)
                 heading = Mathf.Atan2(-x, -z);
+            LivingTags.Add(faction, entry.Tags);
             fighters[id] = new Fighter
             {
                 Trail = stats.Trail, ExhaustSmoke = stats.ExhaustSmoke, CrashSmoke = stats.CrashSmoke,
@@ -254,6 +257,7 @@ public partial class AirSquadron : Node3D
         total.Strength -= fighter.BattleRating;
         if (fighter.Faction == Factions.Blue) blueAlive--;
         else redAlive--;
+        LivingTags.Remove(fighter.Faction, fighter.Tags);
         fighter.Crashing = true;
         fighter.CrashVelocity = new Vector3(Mathf.Sin(fighter.Heading) * fighter.Speed * 0.78f,
             -2.8f, Mathf.Cos(fighter.Heading) * fighter.Speed * 0.78f);
