@@ -85,6 +85,7 @@ public partial class BenchmarkArena
     {
         error = null;
         var entryField = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater)
+            .Concat(autoBattlerSlopeBlockers)
             .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
         var authored = new List<(Vector3 Local, byte Type)>(paintedRedReserveCount);
         foreach (var group in RedReserveFormation.Groups(autoBattlerPlaytestMap))
@@ -108,7 +109,7 @@ public partial class BenchmarkArena
         {
             var item = ordered[i];
             float radius = catalog[item.Type].Footprint;
-            var lane = RedReserveFormation.Project(item.Local, radius, autoBattlerPlaytestMap, entryField, leadIn, handoffRadius: leadIn);
+            var lane = RedReserveFormation.Project(item.Local, radius, autoBattlerPlaytestMap, ReserveProfile(entryField, item.Type), leadIn, handoffRadius: leadIn);
             if (!lane.Clear || Mathf.Abs(item.Local.X) + radius > RedReserveFormation.HalfWidth ||
                 Mathf.Abs(item.Local.Z) + radius > RedReserveFormation.HalfWidth)
             {
@@ -193,6 +194,7 @@ public partial class BenchmarkArena
         if (limit <= 0f) return null;
         float center = (float.IsFinite(offset) ? Mathf.Clamp(offset, -100f, 100f) : 0f) * 0.01f * limit;
         var entryField = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater)
+            .Concat(autoBattlerSlopeBlockers)
             .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings))), autoBattlerPaint?.BridgeAreas);
         int acrossSlots = Mathf.FloorToInt(2f * limit / stride) + 1;
         int next = 0, groupIndex = 0, remaining = groups[0].Count;
@@ -212,9 +214,10 @@ public partial class BenchmarkArena
             {
                 Vector2 point = entry + inward * (row * stride);
                 var world = new Vector3(point.X, 0f, point.Y);
+                var profile = ReserveProfile(entryField, groups[groupIndex].Type);
                 if (Mathf.Abs(point.X) > limit || Mathf.Abs(point.Y) > limit || !rules.AllowsSide(world, radius, blue) ||
-                    entryField?.IntersectsCircle(point, radius) == true ||
-                    (row > 0 && entryField?.BlocksCorridor(point - inward * stride, point, radius) == true)) break;
+                    profile?.IntersectsCircle(point, radius) == true ||
+                    (row > 0 && profile?.BlocksCorridor(point - inward * stride, point, radius) == true)) break;
                 soldiers[next++] = new SoldierPlacement(0, 0, faction, groups[groupIndex].Type)
                     { AuthoredPosition = world, AuthoredFacing = inward };
                 if (--remaining == 0 && ++groupIndex < groups.Length) remaining = groups[groupIndex].Count;
@@ -222,6 +225,9 @@ public partial class BenchmarkArena
         }
         return next == count ? new ReserveWave(soldiers, float.IsFinite(seconds) ? Mathf.Clamp(seconds, 0, 299) : 30f) : null;
     }
+
+    private ObstacleField ReserveProfile(ObstacleField field, byte type) =>
+        field?.HasNaturalSlopes == true ? field.ForUnit(catalog[type]) : field;
 
     private void ReleaseReserves(float dt)
     {

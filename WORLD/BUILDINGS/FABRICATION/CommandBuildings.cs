@@ -27,6 +27,7 @@ internal sealed class CommandBuildings
     private readonly List<CommandStructure> structures = new();
     private readonly BatchRecipe[] recipes;
     private readonly ObstacleRectangle[] authoredWalls, paintedRocks, paintedWater, movementTerrain;
+    private readonly ObstacleRectangle[] naturalSlopes;
     private readonly Rect2[] bridges;
     private readonly List<CarbonDeposit> deposits = new();
     private readonly List<ExtractorJob> extractorJobs = new();
@@ -62,6 +63,7 @@ internal sealed class CommandBuildings
         this.paintedRocks = paintedRocks;
         this.paintedWater = paintedWater;
         this.movementTerrain = movementTerrain;
+        naturalSlopes = Array.FindAll(movementTerrain, area => area.Source == ObstacleSource.NaturalSlope);
         this.bridges = bridges;
         extractorSettings = GD.Load<CarbonExtractorSettings>(
             "res://WORLD/RESOURCES/CARBON/DefaultCarbonExtractorSettings.tres")
@@ -178,12 +180,13 @@ internal sealed class CommandBuildings
         };
         float best = float.PositiveInfinity;
         goal = default;
+        var workerField = FieldForRelease(workerType);
         foreach (Vector2 point in points)
         {
             Vector3 candidate = units.OnTerrain(new Vector3(point.X, 0f, point.Y));
             float distance = ObstacleField.Xz(candidate - from).LengthSquared();
             if (distance >= best || !OnMap(candidate, radius) ||
-                field?.IntersectsCircle(point, radius) == true) continue;
+                workerField?.IntersectsCircle(point, radius) == true) continue;
             best = distance;
             goal = candidate;
         }
@@ -295,7 +298,7 @@ internal sealed class CommandBuildings
             if (Overlaps(min, max, rock)) return true;
         foreach (var water in paintedWater)
             if (Overlaps(min, max, water)) return true;
-        return false;
+        return NaturalSlopeMovement.Overlaps(naturalSlopes, area);
     }
 
     private static bool Overlaps(Vector2 min, Vector2 max, ObstacleRectangle other)
@@ -496,12 +499,13 @@ internal sealed class CommandBuildings
         Vector3 spawn = building.FrontEdge + Vector3.Back * (radius + 0.15f);
         Vector3 exit = spawn + Vector3.Back * (radius + 1.0f);
         bool workerExit = building == Citadel;
-        if (!IsClearGround(spawn, radius) || !IsClearGround(exit, radius) ||
-            field?.BlocksCorridor(ObstacleField.Xz(spawn), ObstacleField.Xz(exit), radius) == true ||
+        var releaseField = FieldForRelease(type);
+        if (!IsClearGround(spawn, radius, releaseField) || !IsClearGround(exit, radius, releaseField) ||
+            releaseField?.BlocksCorridor(ObstacleField.Xz(spawn), ObstacleField.Xz(exit), radius) == true ||
             (workerExit && !SpawnClear(spawn, radius))) return false;
 
         Vector3 anchor = building.Rally ?? (exit + Vector3.Back * (3f + radius));
-        Vector3? destination = FindReleaseGoal(building, anchor, spawn, radius, workerExit);
+        Vector3? destination = FindReleaseGoal(building, anchor, spawn, radius, workerExit, releaseField);
         if (workerExit && !destination.HasValue) return false;
 
         // Fabricator launches may overlap. Separation sorts out the units during movement.
@@ -512,7 +516,7 @@ internal sealed class CommandBuildings
         return true;
     }
 
-    private Vector3? FindReleaseGoal(CommandStructure building, Vector3 anchor, Vector3 spawn, float radius, bool workerExit)
+    private Vector3? FindReleaseGoal(CommandStructure building, Vector3 anchor, Vector3 spawn, float radius, bool workerExit, ObstacleField releaseField)
     {
         float spacing = radius * 2f + 0.45f;
         float minimumDistanceSquared = (radius + 2f) * (radius + 2f);
@@ -525,7 +529,7 @@ internal sealed class CommandBuildings
                 int slot = (building.NextReleaseSlot + attempt) % slots;
                 Vector3 goal = anchor + Vector3.Right * ((slot % columns - 2) * spacing)
                     + Vector3.Back * ((slot / columns - 1) * spacing);
-                if (goal.DistanceSquaredTo(spawn) < minimumDistanceSquared || !IsClearGround(goal, radius)) continue;
+                if (goal.DistanceSquaredTo(spawn) < minimumDistanceSquared || !IsClearGround(goal, radius, releaseField)) continue;
                 building.NextReleaseSlot = (slot + 1) % slots;
                 return goal;
             }
@@ -537,7 +541,7 @@ internal sealed class CommandBuildings
             int lateral = (column + 1) / 2 * (column % 2 == 0 ? -1 : 1);
             Vector3 goal = anchor + Vector3.Right * (lateral * spacing) + Vector3.Back * (row * spacing);
             if (goal.DistanceSquaredTo(spawn) < minimumDistanceSquared) continue;
-            if (workerExit ? FreePosition(goal, radius, true) : IsClearGround(goal, radius)) return goal;
+            if (workerExit ? FreePosition(goal, radius, true, releaseField) : IsClearGround(goal, radius, releaseField)) return goal;
         }
         return null;
     }
@@ -554,14 +558,18 @@ internal sealed class CommandBuildings
         return true;
     }
 
-    public bool IsSpawnClear(Vector3 point, float radius) => FreePosition(point, radius, false);
+    private ObstacleField FieldForRelease(byte type) =>
+        field?.HasNaturalSlopes == true ? field.ForUnit(units.Catalog[type]) : field;
 
-    private bool IsClearGround(Vector3 point, float radius) =>
-        OnMap(point, radius) && field?.IntersectsCircle(ObstacleField.Xz(point), radius) != true;
+    public bool IsSpawnClear(Vector3 point, byte type) =>
+        FreePosition(point, units.Catalog[type].Footprint, false, FieldForRelease(type));
 
-    private bool FreePosition(Vector3 point, float radius, bool checkGoals)
+    private bool IsClearGround(Vector3 point, float radius, ObstacleField placementField) =>
+        OnMap(point, radius) && placementField?.IntersectsCircle(ObstacleField.Xz(point), radius) != true;
+
+    private bool FreePosition(Vector3 point, float radius, bool checkGoals, ObstacleField placementField)
     {
-        if (!IsClearGround(point, radius)) return false;
+        if (!IsClearGround(point, radius, placementField)) return false;
         for (int id = 0; id < units.Count; id++)
         {
             if (units.Health[id] <= 0) continue;

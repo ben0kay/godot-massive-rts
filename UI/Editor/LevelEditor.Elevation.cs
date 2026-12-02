@@ -214,5 +214,6 @@ public partial class LevelEditor
             RefreshMap(terrainChanged: true);
         }
         Remember(() => Apply(before), () => Apply(after));
+        RefreshSlopeWarnings();
     }
 }

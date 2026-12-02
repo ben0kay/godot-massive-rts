@@ -16,7 +16,7 @@ public partial class CommandUnitPlacement : Marker3D
     internal int SoldierCount => PaintedOffsets.Length == 0 ? Mathf.Clamp(Count, 1, 256) : PaintedOffsets.Length;
     internal IEnumerable<Vector3> Positions(float footprint) => PositionsAt(GlobalPosition, GlobalRotation.Y, footprint);
 
-    private IEnumerable<Vector3> PositionsAt(Vector3 center, float yaw, float footprint)
+    internal IEnumerable<Vector3> PositionsAt(Vector3 center, float yaw, float footprint)
     {
         var basis = new Basis(Vector3.Up, yaw);
         if (PaintedOffsets.Length != 0)

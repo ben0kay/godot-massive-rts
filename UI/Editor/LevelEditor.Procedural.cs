@@ -306,10 +306,18 @@ public partial class LevelEditor
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
         var naturalCliffOptions = Section(form, "Natural cliffs", expanded: true);
-        var naturalCliffs = new CheckBox { Text = "Automatic natural cliffs", ButtonPressed = true,
-            TooltipText = "Analyze the final natural terrain for future movement restrictions. Analysis only until SLOPE1B." };
+        var naturalCliffs = new CheckBox { Text = "Natural cliffs and unit slope limits", ButtonPressed = true,
+            TooltipText = "Analyze final slopes and opt the generated map into unit slope limits when enabled in simulation settings." };
         naturalCliffOptions.AddChild(naturalCliffs);
         SciFiUI.StyleButton(naturalCliffs, SciFiButtonStyle.Compact, config: cosmetics);
+        var slopeProfile = new OptionButton();
+        slopeProfile.AddItem("Custom preview angle");
+        var slopeUnits = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").ReadRoster().Ground;
+        foreach (var unit in slopeUnits)
+            slopeProfile.AddItem(string.IsNullOrEmpty(unit.DisplayName) ? unit.Id : unit.DisplayName);
+        slopeProfile.Select(0);
+        naturalCliffOptions.AddChild(slopeProfile);
+        SciFiUI.StyleButton(slopeProfile, SciFiButtonStyle.Compact, config: cosmetics);
         const string slopeHint = "Preview threshold in degrees. Steeper triangles are highlighted after elevation and flatness shaping. This setting does not change heights or unit movement.";
         var slopeRow = Field(naturalCliffOptions, "Preview angle", slopeHint);
         var maximumSlope = new HSlider { MinValue = 15, MaxValue = 75, Step = 5, Value = 40,
@@ -321,8 +329,11 @@ public partial class LevelEditor
         slopeValue.CustomMinimumSize = new Vector2(44, 0);
         slopeValue.HorizontalAlignment = HorizontalAlignment.Center;
         slopeValue.TooltipText = slopeHint;
-        maximumSlope.ValueChanged += angle => slopeValue.Text = $"{angle:0}°";
-        var slopeNote = Heading(naturalCliffOptions, "Analysis only — no movement restrictions yet.", 12);
+        maximumSlope.ValueChanged += _ => slopeValue.Text = $"{PreviewSlope():0.#}°";
+        bool globalSlopeMovement = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath)?.EnableNaturalSlopeMovement == true;
+        var slopeNote = Heading(naturalCliffOptions, globalSlopeMovement
+            ? "Movement uses each unit's slope limit on opted-in maps."
+            : "Preview only while slope movement is off in simulation settings.", 12);
         slopeNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         slopeNote.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
         var liquidOptions = Section(liquidForm, "Liquid settings", expanded: true);
@@ -966,10 +977,24 @@ public partial class LevelEditor
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
         naturalCliffs.Toggled += enabled =>
         {
-            maximumSlope.Editable = enabled;
+            slopeProfile.Disabled = !enabled;
+            maximumSlope.Editable = enabled && slopeProfile.Selected == 0;
+            Invalidate();
+        };
+        slopeProfile.ItemSelected += index =>
+        {
+            maximumSlope.Editable = index == 0 && naturalCliffs.ButtonPressed;
+            slopeValue.Text = $"{PreviewSlope():0.#}°";
             Invalidate();
         };
         maximumSlope.ValueChanged += _ => Invalidate();
+
+        float PreviewSlope()
+        {
+            if (slopeProfile.Selected <= 0) return (float)maximumSlope.Value;
+            float angle = slopeUnits[slopeProfile.Selected - 1].MaximumSlopeDegrees;
+            return float.IsFinite(angle) ? Mathf.Clamp(angle, 0f, 90f) : 90f;
+        }
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
@@ -1072,7 +1097,7 @@ public partial class LevelEditor
                     (float)riverFrequency.Value / 100f, (float)riverVariation.Value / 100f, (float)riverRoughness.Value / 100f,
                     (float)lakeIrregularity.Value / 100f, (float)lakeBranching.Value / 100f,
                      new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)),
-                    AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: (float)maximumSlope.Value,
+                    AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: PreviewSlope(),
                     ScatteredTrees: (float)scatteredTrees.Value / 100f,
                     RockPockets: new RockPocketDistribution.Options((RockPocketDistribution.Pattern)rockPattern.GetSelectedId(),
                         (float)rockSize.Value / 100f, (float)rockVariation.Value / 100f, (float)rockSeparation.Value / 100f,
@@ -1208,6 +1233,17 @@ public partial class LevelEditor
             review.UpdateGroundBounds();
             review.ReadAuthoredWalls(updateVisuals: true);
             reviewPaint.Compile();
+            string slopeError = null;
+            if (review.LevelSettings.EnableNaturalSlopeMovement &&
+                GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) is { EnableNaturalSlopeMovement: true } simulation)
+            {
+                try
+                {
+                    var groundUnits = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(1f);
+                    NaturalSlopeMovement.ValidateAuthored(review, groundUnits, review.CompileSlopeField(reviewPaint, groundUnits, simulation));
+                }
+                catch (InvalidOperationException error) { slopeError = error.Message; }
+            }
 
             var reviewCamera = new IsometricCamera
             {
@@ -1236,7 +1272,14 @@ public partial class LevelEditor
             var title = Heading(actions, "Review generated map", 22);
             title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             actions.AddChild(UIButtonFactory.CreateSciFi("Back", Back, SciFiButtonStyle.Secondary));
-            actions.AddChild(UIButtonFactory.CreateSciFi("Finalize", Finalize, SciFiButtonStyle.Primary));
+            var finalize = UIButtonFactory.CreateSciFi("Finalize", Finalize, SciFiButtonStyle.Primary);
+            finalize.Disabled = slopeError != null;
+            actions.AddChild(finalize);
+            if (slopeError != null)
+            {
+                title.Text = slopeError;
+                title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            }
             actions.AddChild(new ViewportTelemetry(standalone: true));
 
             var cameraPanel = Panel(reviewUi, Control.LayoutPreset.TopLeft, 12, 76, 270, 180);
@@ -1406,6 +1449,7 @@ public partial class LevelEditor
         ProceduralBattlefield.Candidate candidate)
     {
         settings.MapSize = candidate.Size;
+        settings.EnableNaturalSlopeMovement = candidate.EnableNaturalSlopeMovement;
         target.BaseTerrain = candidate.BaseTerrain;
         target.SnowCoverage = candidate.SnowCoverage;
         target.TerrainLayers = candidate.Composition.Active ? TerrainCompositionSettings.From(candidate.Composition) : null;

@@ -378,6 +378,7 @@ public partial class LevelEditor : Node
         else ApplyGeneratedTerrain(generated);
         ShowEditor();
         SetStatus();
+        RefreshSlopeWarnings();
     }
 
     private void ShowEditor()

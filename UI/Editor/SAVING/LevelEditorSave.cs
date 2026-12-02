@@ -197,6 +197,13 @@ internal static class LevelEditorSave
         if (paint?.Data is WorldPaintData data &&
             paint.TerrainValidationError(new(data.RockCells), new(data.WaterCells)) is string terrainError)
             throw new InvalidOperationException(terrainError);
+        if (map.LevelSettings?.EnableNaturalSlopeMovement == true &&
+            GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) is { EnableNaturalSlopeMovement: true } simulation)
+        {
+            var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(1f);
+            paint?.Compile();
+            NaturalSlopeMovement.ValidateAuthored(map, catalog, map.CompileSlopeField(paint, catalog, simulation));
+        }
         if (paint?.Data is WorldPaintData barricadeData &&
             barricadeData.BlueBarricadeCells.Count + barricadeData.RedBarricadeCells.Count > WorldPaint.MaxBarricades)
             throw new InvalidOperationException("The light barricade layout exceeds the map paint budget.");

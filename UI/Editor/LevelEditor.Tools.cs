@@ -135,6 +135,54 @@ public partial class LevelEditor
         UpdateControls();
     }
 
+    private ObstacleField EditorSlopeField()
+    {
+        if (map.LevelSettings?.EnableNaturalSlopeMovement != true ||
+            GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) is not { EnableNaturalSlopeMovement: true } settings)
+            return null;
+        placementCatalog ??= GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(1f);
+        return map.CompileSlopeField(paint, placementCatalog, settings);
+    }
+
+    private bool TryEditorSlopeField(out ObstacleField field)
+    {
+        field = null;
+        try { field = EditorSlopeField(); }
+        catch (InvalidOperationException error)
+        {
+            SetStatus(error.Message);
+            return false;
+        }
+        return true;
+    }
+
+    private void RefreshSlopeWarnings()
+    {
+        try
+        {
+            var field = EditorSlopeField();
+            NaturalSlopeMovement.ValidateAuthored(map, placementCatalog, field);
+        }
+        catch (InvalidOperationException error) { SetStatus(error.Message); }
+    }
+
+    private bool FormationFitsSlope(Node3D node, Vector3 center)
+    {
+        if (node is not CommandUnitPlacement group) return true;
+        if (!TryEditorSlopeField(out var slopes)) return false;
+        if (slopes == null || !placementCatalog.TryResolve(group.Unit?.Id, out byte type)) return true;
+        var unit = placementCatalog[type];
+        var profile = slopes.ForUnit(unit);
+        float yaw = group.IsInsideTree() ? group.GlobalRotation.Y : group.Rotation.Y;
+        foreach (var point in group.PositionsAt(center, yaw, unit.Footprint))
+            if (profile.IntersectsCircle(ObstacleField.Xz(point), unit.Footprint))
+            {
+                SetStatus($"This position is too steep for {unit.Name}.");
+                return false;
+            }
+        return true;
+    }
+
     private void RefreshMap(bool terrainChanged = false)
     {
         if (terrainChanged || paint?.Data?.UsesNaturalLakeBasins == true)
@@ -149,6 +197,7 @@ public partial class LevelEditor
         paint.Compile();
         RefreshLayout();
         RefreshRedDisruptors();
+        if (workingElevation == null && beforePaint == null) RefreshSlopeWarnings();
     }
 
     private void RefreshPlacement(Node3D node)
@@ -978,6 +1027,7 @@ public partial class LevelEditor
         bool forestBrush = ForestBrush;
         Remember(() => SetPaint(previous, faction, refreshLayout, undergrowthOnly, forestBrush),
             () => SetPaint(next, faction, refreshLayout, undergrowthOnly, forestBrush));
+        RefreshSlopeWarnings();
     }
 
     private void SetPaint((Cells Rocks, Cells Water, Cells Forest, Cells DenseForest, Cells Marsh, Cells Road, Rubble Rubble, Rubble Undergrowth, Cells Zone, ForestFamilies Families, ForestFamilies GeneratedFamilies, ForestTrees GeneratedTrees) cells, byte faction, bool refreshLayout = true, bool undergrowthOnly = false, bool forestBrush = false)
@@ -1015,7 +1065,11 @@ public partial class LevelEditor
         if (refreshLayout) map.AutoBattlerRules?.SetZoneCells(faction, cells.Zone);
         map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: false);
         if (refreshLayout || previewReserveEntry || rubbleChanged) RefreshMap();
-        else paint.Compile();
+        else
+        {
+            paint.Compile();
+            if (beforePaint == null) RefreshSlopeWarnings();
+        }
     }
 
     // =========================================================
@@ -1154,6 +1208,7 @@ public partial class LevelEditor
                 return false;
             }
         }
+        if (parent != RedReserveFormation.ContainerName && !FormationFitsSlope(node, point)) return false;
         if (parent != RedReserveFormation.ContainerName && !FitsPresetSide(node, point))
         {
             SetStatus("Place the entire formation or defense inside its allowed deployment area.");
@@ -1210,6 +1265,7 @@ public partial class LevelEditor
             point = tower.SnapCenter(point);
             if (!TowerSiteClear(tower, point)) return;
         }
+        if (!editingReserve && !FormationFitsSlope(node, point)) return;
         if (!FitsPresetSide(node, point))
         {
             SetStatus("Move the entire enemy formation or defense onto its faction’s side.");

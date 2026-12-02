@@ -61,6 +61,7 @@ internal static class ProceduralBattlefield
         internal TerrainComposition Composition { get; init; }
         // Null means analysis disabled; an empty mask means analyzed with no steep triangles.
         internal IReadOnlyDictionary<Vector2I, TerrainHeightField.SteepTriangles> NaturalSlopeMask { get; init; }
+        internal bool EnableNaturalSlopeMovement { get; init; }
         internal double ProposedSteepArea { get; init; }
         internal float MaximumSlopeDegrees { get; init; } = 40f;
     }
@@ -336,7 +337,7 @@ internal static class ProceduralBattlefield
         // Analyze only the finalized natural samples, after the flatness mask and protected landings.
         // Keep explicit authored cliffs separate; no paint or navigation changes in SLOPE1A.
         float slopeThreshold = float.IsFinite(settings.MaximumSlopeDegrees)
-            ? Mathf.Clamp(settings.MaximumSlopeDegrees, 15f, 75f) : 40f;
+            ? Mathf.Clamp(settings.MaximumSlopeDegrees, 0f, 90f) : 40f;
         var naturalSlopeMask = settings.AnalyzeNaturalCliffs
             ? surface.BuildNaturalSlopeMask(new Rect2(-half, -half, size, size), slopeThreshold) : null;
         double proposedSteepArea = 0;
@@ -486,7 +487,7 @@ internal static class ProceduralBattlefield
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,
             ExactTerrainRectangles = waterRectangles + rockRectangles,
-            NaturalSlopeMask = naturalSlopeMask, ProposedSteepArea = proposedSteepArea, MaximumSlopeDegrees = slopeThreshold
+            EnableNaturalSlopeMovement = settings.AnalyzeNaturalCliffs, NaturalSlopeMask = naturalSlopeMask, ProposedSteepArea = proposedSteepArea, MaximumSlopeDegrees = slopeThreshold
         };
     }
 

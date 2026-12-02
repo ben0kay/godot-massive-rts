@@ -162,6 +162,12 @@ public partial class LevelEditor
     private bool TowerSiteClear(CommandLaserPlacement tower, Vector3 point)
     {
         var area = tower.Footprint(point);
+        if (!TryEditorSlopeField(out var slopes)) return false;
+        if (slopes != null && NaturalSlopeMovement.Overlaps(slopes.Rectangles, area))
+        {
+            SetStatus("A defense needs a foundation clear of restricted natural slopes.");
+            return false;
+        }
         float half = map.MapSize * 0.5f;
         var (rocks, water) = paint.Compile();
         var obstacles = map.ReadAuthoredWalls().Concat(rocks).Concat(water)
@@ -300,6 +306,9 @@ public partial class LevelEditor
         var blocked = rocks.Concat(water).Concat(walls)
             .Concat(Objects().OfType<CommandLaserPlacement>().Select(tower => tower.Footprint(tower.GlobalPosition))).ToArray();
         var collision = editingReserve || blocked.Length == 0 ? null : new ObstacleField(blocked, half);
+        ObstacleField slopes = null;
+        if (!editingReserve && !TryEditorSlopeField(out slopes)) return;
+        slopes = slopes?.ForUnit(placementCatalog[type]);
         Vector2 center = (area.Min + area.Max) * 0.5f;
         var offsets = new List<Vector2>();
         foreach (var cell in DeploymentLayout.RectangleSoldierSlots(area, densityScale, radius, evenlySpaced))
@@ -309,6 +318,7 @@ public partial class LevelEditor
             if (Mathf.Abs(point.X) + radius > half || Mathf.Abs(point.Z) + radius > half ||
                 (!editingReserve && rules?.AllowsFormation(point, radius, faction, zone) == false) ||
                 collision?.IntersectsCircle(ObstacleField.Xz(point), radius) == true ||
+                slopes?.IntersectsCircle(ObstacleField.Xz(point), radius) == true ||
                 candidates.TryGet(cell, out _) || !candidates.TryPaint(slot, out _)) continue;
             if (existing + offsets.Count >= limit) throw new InvalidOperationException($"This fill would exceed the level limit of {limit:N0} authored soldiers.");
             offsets.Add(ObstacleField.Xz(point) - center);

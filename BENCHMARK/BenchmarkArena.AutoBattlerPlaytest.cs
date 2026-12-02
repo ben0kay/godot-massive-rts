@@ -13,6 +13,7 @@ public partial class BenchmarkArena
     private SoldierPlacement[] autoBattlerEnemies;
     private readonly List<BuildingPlacement> autoBattlerDefenses = new();
     private ObstacleRectangle[] autoBattlerCover, autoBattlerWater;
+    private string naturalSlopeLoadError;
     private ObstacleRectangle[] autoBattlerSlopeBlockers = Array.Empty<ObstacleRectangle>();
     private ObstacleRectangle[] autoBattlerTrenchBlockers = System.Array.Empty<ObstacleRectangle>();
     private ForestCover autoBattlerForest;
@@ -141,7 +142,16 @@ public partial class BenchmarkArena
         terrain = commandTerrain?.Field;
         var paint = autoBattlerPaint = map.GetNodeOrNull<WorldPaint>("WorldPaint");
         var (rocks, water) = paint?.Compile() ?? (Array.Empty<ObstacleRectangle>(), Array.Empty<ObstacleRectangle>());
-        autoBattlerSlopeBlockers = NaturalSlopeMovement.Compile(commandTerrain, paint, catalog, BattleBoundary, forestSettings);
+        try
+        {
+            var slopes = map.CompileSlopeField(paint, catalog, forestSettings);
+            NaturalSlopeMovement.ValidateAuthored(map, catalog, slopes);
+            if (slopes != null) autoBattlerSlopeBlockers = slopes.Rectangles.ToArray();
+        }
+        catch (InvalidOperationException error)
+        {
+            naturalSlopeLoadError = error.Message;
+        }
         autoBattlerCover = map.ReadAuthoredWalls(updateVisuals: true).Concat(rocks).ToArray();
         autoBattlerWater = water;
         weather.SetWater(paint?.MovementWater ?? water);

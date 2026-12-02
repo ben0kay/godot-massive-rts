@@ -1,4 +1,5 @@
 // Standalone flat-ground scene for testing Fortress Defense squad commands.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -19,6 +20,29 @@ public partial class CommandSandbox : Node3D
     private BenchmarkSummary summary;
     private CommandPerformanceHud performance;
     private bool useBoundedTerrainNavigation;
+    private TerrainHeightField slopeTerrain;
+    private RuntimeUnitCatalog slopeCatalog;
+    private Rect2[] slopeBridges = System.Array.Empty<Rect2>();
+    private float slopeBoundary;
+    private ObstacleField slopeField;
+
+    internal ObstacleField CompileSlopeField(WorldPaint paint, RuntimeUnitCatalog catalog, SimulationSettings settings)
+    {
+        if (!NaturalSlopeMovement.Enabled(this, settings)) return null;
+        var terrain = GetNodeOrNull<CommandTerrain>("Terrain");
+        float half = MapSize * .5f;
+        var bridges = paint?.BridgeAreas ?? System.Array.Empty<Rect2>();
+        if (ReferenceEquals(slopeTerrain, terrain?.Field) && ReferenceEquals(slopeCatalog, catalog) &&
+            slopeBoundary == half && slopeBridges.AsSpan().SequenceEqual(bridges)) return slopeField;
+
+        var rectangles = NaturalSlopeMovement.Compile(terrain, paint, catalog, half);
+        slopeField = rectangles.Length == 0 ? null : new ObstacleField(rectangles, half);
+        slopeTerrain = terrain?.Field;
+        slopeCatalog = catalog;
+        slopeBridges = bridges;
+        slopeBoundary = half;
+        return slopeField;
+    }
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
@@ -204,7 +228,21 @@ public partial class CommandSandbox : Node3D
             (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());
         var settings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(settings.EffectiveMovementSpeedMultiplier);
-        var slopeBlockers = NaturalSlopeMovement.Compile(commandTerrain, paint, catalog, halfWidth, settings);
+        ObstacleField naturalSlopes;
+        try
+        {
+            naturalSlopes = CompileSlopeField(paint, catalog, settings);
+            NaturalSlopeMovement.ValidateAuthored(this, catalog, naturalSlopes);
+        }
+        catch (InvalidOperationException error)
+        {
+            GD.PushError(error.Message);
+            var errorLayer = new CanvasLayer();
+            AddChild(errorLayer);
+            errorLayer.AddChild(new Label { Text = error.Message, Position = new Vector2(20, 20) });
+            return;
+        }
+        var slopeBlockers = naturalSlopes == null ? System.Array.Empty<ObstacleRectangle>() : naturalSlopes.Rectangles.ToArray();
         int capacity = NonWaveUnitCapacity + CountWaveSlots();
         var hitSettings = GD.Load<HitFeedbackSettings>("res://VISUALS/FEEDBACK/UNIT_HITS/HitFeedbackSettings.tres")
             ?? new HitFeedbackSettings();
@@ -362,7 +400,7 @@ public partial class CommandSandbox : Node3D
                 continue;
             }
             foreach (var point in placement.Positions(units.Catalog[type].Footprint))
-                if (buildings.IsSpawnClear(point, units.Catalog[type].Footprint)) units.TrySpawn(type, (byte)placement.Faction, point);
+                if (buildings.IsSpawnClear(point, type)) units.TrySpawn(type, (byte)placement.Faction, point);
                 else GD.PushWarning($"Starting unit at X/Z {point.X:0.##}, {point.Z:0.##} is blocked.");
         }
     }
@@ -432,7 +470,7 @@ public partial class CommandSandbox : Node3D
         for (int slot = 0; slot < count; slot++)
         {
             Vector3 point = CommandMovement.Slot(start, right, columns, slot, count, spacing);
-            if (buildings.IsSpawnClear(point, units.Catalog[type].Footprint)) units.TrySpawn(type, faction, point);
+            if (buildings.IsSpawnClear(point, type)) units.TrySpawn(type, faction, point);
             else GD.PushWarning($"Starting unit at X/Z {point.X:0.##}, {point.Z:0.##} is blocked.");
         }
     }

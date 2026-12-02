@@ -1,4 +1,5 @@
 // Hosts the off-map reserve painting grid and battlefield entry preview.
+using System;
 using System.Linq;
 using Godot;
 
@@ -107,7 +108,11 @@ public partial class LevelEditor
     {
         var groups = RedReserveFormation.Groups(map).Where(group => group.Unit != null).ToArray();
         var (rocks, _) = paint.Compile();
+        ObstacleField slopes = null;
+        try { slopes = EditorSlopeField(); }
+        catch (InvalidOperationException error) { SetStatus(error.Message); }
         var areas = rocks.Concat(paint.MovementWater).Concat(map.ReadAuthoredWalls())
+            .Concat(slopes == null ? Array.Empty<ObstacleRectangle>() : slopes.Rectangles.ToArray())
             .Concat(Objects().OfType<CommandLaserPlacement>().Select(tower => tower.Footprint(tower.GlobalPosition))).ToArray();
         var field = areas.Length == 0 ? null : new ObstacleField(areas, map.MapSize * 0.5f, paint.BridgeAreas);
         using var lines = new SurfaceTool();
@@ -135,10 +140,12 @@ public partial class LevelEditor
         foreach (var group in groups)
         {
             float radius = UnitOutline.FromDefinition(group.Unit, UnitOutline.EffectiveSize(group.Unit)).Footprint;
+            var profile = field?.HasNaturalSlopes == true && placementCatalog.TryResolve(group.Unit.Id, out byte type)
+                ? field.ForUnit(placementCatalog[type]) : field;
             foreach (var point in group.Positions(radius))
             {
                 var local = group.GetParent<Node3D>().ToLocal(point);
-                var lane = RedReserveFormation.Project(local, radius, map, field, 0f, widest);
+                var lane = RedReserveFormation.Project(local, radius, map, profile, 0f, widest);
                 var edge = lane.Goal - facing * (4f * widest + 0.05f);
                 Color color = lane.Clear ? new Color("#64e5cb") : new Color("#ff4d53");
                 float side = across.Dot(edge - marker.Start);

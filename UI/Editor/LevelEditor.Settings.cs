@@ -46,6 +46,13 @@ public partial class LevelEditor
 
         var form = Page("Map");
         mapSize = Number(form, "Map width and depth", metadata.MapSize, 64, LevelDefinition.DefaultMapSize, 4);
+        var slopeMovement = new CheckButton
+        {
+            Text = "Use unit slope limits on this map",
+            ButtonPressed = metadata.EnableNaturalSlopeMovement,
+            TooltipText = "Requires Enable Natural Slope Movement in the shared simulation settings."
+        };
+        form.AddChild(slopeMovement);
         Heading(form, "Base Terrain", 15);
         var baseTerrain = new OptionButton();
         TerrainCatalog.PopulateBaseOptions(baseTerrain, TerrainCatalog.All, map.BaseTerrain, snowySuffix: true);
@@ -101,11 +108,11 @@ public partial class LevelEditor
             try
             {
                 string title = levelTitle.Text.Trim(), description = levelDescription.Text;
-                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain, metadata.DarknessPercent, metadata.DarknessAffectsDetection, map.SnowCoverage);
+                var before = (metadata.DisplayName, metadata.Description, metadata.MapSize, map.OpeningCameraSize, cameraMarker.Transform, map.BaseTerrain, metadata.DarknessPercent, metadata.DarknessAffectsDetection, map.SnowCoverage, metadata.EnableNaturalSlopeMovement);
                 var after = (title, description, (float)mapSize.Value, (float)zoom.Value,
                     new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)yawDegrees.Value)),
                         new Vector3((float)x.Value, cameraMarker.Position.Y, (float)z.Value)),
-                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed, (float)snowCoverage.Value / 100f);
+                    (CommandSandbox.BaseTerrainStyle)baseTerrain.GetSelectedId(), (int)darknessSetting.Value, detectionSetting.ButtonPressed, (float)snowCoverage.Value / 100f, slopeMovement.ButtonPressed);
                 string previousDialogue = metadata.MissionDialoguePath ?? "";
                 string nextDialogue = dialoguePath?.Text.Trim() ?? previousDialogue;
                 if (nextDialogue != previousDialogue && nextDialogue.Length > 0 &&
@@ -113,11 +120,12 @@ public partial class LevelEditor
                      ResourceLoader.Load(nextDialogue) is not MissionDialogueSequence))
                     throw new InvalidOperationException("Choose an existing res:// MissionDialogueSequence resource.");
                 var rules = readRules();
-                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection, float SnowCoverage) values, Action rulesAction, string dialogue)
+                void Apply((string Title, string Description, float Size, float Zoom, Transform3D Camera, CommandSandbox.BaseTerrainStyle Terrain, int Darkness, bool Detection, float SnowCoverage, bool SlopeMovement) values, Action rulesAction, string dialogue)
                 {
                     metadata.DisplayName = values.Title;
                     metadata.Description = values.Description;
                     metadata.MapSize = values.Size;
+                    metadata.EnableNaturalSlopeMovement = values.SlopeMovement;
                     map.OpeningCameraSize = values.Zoom;
                     cameraMarker.Transform = values.Camera;
                     map.BaseTerrain = values.Terrain;

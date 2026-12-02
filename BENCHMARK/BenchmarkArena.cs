@@ -322,6 +322,11 @@ public partial class BenchmarkArena : Node3D
             if (editorSettings != null) panel.RestoreBattleSettings(editorSettings);
             if (editorLayout != null) painter.ReplaceLayout(editorLayout);
             EnterDeployment();
+            if (naturalSlopeLoadError != null)
+            {
+                panel.Status.Text = naturalSlopeLoadError;
+                campaignHud?.Report(naturalSlopeLoadError);
+            }
         }
         else Spawn();
     }
@@ -623,6 +628,7 @@ public partial class BenchmarkArena : Node3D
     private void StartPaintedBattle(DeploymentLayout layout, DeploymentPainter.BattleSettings settings, Mesh wallMesh)
     {
         if (BattleLoading) return;
+        if (naturalSlopeLoadError != null) { ReportStartError(naturalSlopeLoadError); return; }
         // Freeze authoring inputs during the staged start. Copy roster and settings
         // before yielding; layout metadata is read under the same input lock.
         settings = settings with { Orders = (GuardOrder[])settings.Orders.Clone() };

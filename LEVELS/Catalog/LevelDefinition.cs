@@ -33,6 +33,8 @@ public partial class LevelDefinition : Resource
 
     internal string MenuName => CustomName.Length == 0 ? Id : CustomName;
 
+    [Export] public bool EnableNaturalSlopeMovement { get; set; }
+
     internal const float DefaultMapSize = 5000f;
     private float mapSize = DefaultMapSize;
 
