@@ -24,12 +24,14 @@ global uniform float battlefield_darkness;
 
 void fragment() {
     float shore_distance = UV.x;
-    float depth = smoothstep(0.12, depth_fade_distance, shore_distance);
+    bool recessed = UV2.x > 0.5;
+    float shore_depth = smoothstep(0.12, depth_fade_distance, shore_distance);
+    float depth = recessed ? smoothstep(0.0, 4.0, UV.y) : shore_depth;
     vec3 color = mix(water_color.rgb * 0.69, deep_water_color.rgb * 0.70, depth);
-    float contact = 1.0 - smoothstep(0.04, shoreline_width, shore_distance);
+    float contact = 1.0 - smoothstep(0.04, shoreline_width, recessed ? UV.y : shore_distance);
     color = mix(color, shoreline_color.rgb * 0.32, contact * 0.47);
     if (natural_bank) {
-        float shallows = 1.0 - smoothstep(0.0, depth_fade_distance, shore_distance);
+        float shallows = recessed ? 1.0 - depth : 1.0 - smoothstep(0.0, depth_fade_distance, shore_distance);
         color = mix(color, vec3(0.16, 0.32, 0.28), shallows * 0.68);
     }
 

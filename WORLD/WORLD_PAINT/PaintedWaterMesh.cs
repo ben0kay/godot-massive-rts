@@ -151,8 +151,10 @@ internal static class PaintedWaterMesh
             if (vertices.TryGetValue(key, out int index)) return index;
             float distance = Distance(point);
             float x = point.X * Step, z = point.Y * Step;
-            float y = lakeLevel ?? ((terrain?.At(x, z) ?? 0f) + SurfaceOffset);
-            surface.SetUV(new Vector2(distance, 0f));
+            float bed = terrain?.At(x, z) ?? 0f;
+            float y = lakeLevel ?? (bed + SurfaceOffset);
+            surface.SetUV(new Vector2(distance, lakeLevel.HasValue ? y - bed : 0f));
+            surface.SetUV2(new Vector2(lakeLevel.HasValue ? 1f : 0f, 0f));
             surface.AddVertex(new Vector3(x, y, z));
             index = vertices.Count;
             vertices.Add(key, index);

@@ -111,10 +111,25 @@ public partial class LevelEditor
         var recessed = new CheckBox { Text = "Recess natural lakes", ButtonPressed = paint.Data.RecessedNaturalLakes };
         context.AddChild(recessed);
         var depth = Number(context, "Lake depth", paint.Data.LakeBasinDepth, 0.5, 4, 0.1);
+        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        context.AddChild(status);
+        var terrain = map.GetNodeOrNull<CommandTerrain>("Terrain");
+        if (terrain != null)
+        {
+            terrain.SurfaceChanged += UpdateControls;
+            status.TreeExiting += () => terrain.SurfaceChanged -= UpdateControls;
+        }
+
         void UpdateControls()
         {
             recessed.Disabled = paint.Data.BankStyle != WorldPaintData.WaterBankStyle.NaturalSandy;
             depth.Editable = paint.Data.UsesNaturalLakeBasins;
+            status.Visible = paint.Data.UsesNaturalLakeBasins;
+            var basins = terrain?.LakeBasins;
+            status.Text = basins == null ? "Paint a broad pond to use lake depth."
+                : basins.RecessedBodies == 0 && basins.LegacyBodies > 0
+                    ? "Terrain-following water on this map. Lake depth applies to recessed bodies."
+                    : $"{basins.RecessedBodies} recessed · {basins.LegacyBodies} terrain-following";
             recessed.TooltipText = "Broad inland water bodies can form recessed lakes. Narrow channels and bridge crossings retain their existing surface.";
         }
         bank.ItemSelected += index =>

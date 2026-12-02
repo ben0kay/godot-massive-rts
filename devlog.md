@@ -1386,3 +1386,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-12-02 | Dense forest compile fix | Source implemented.** Imported LINQ for the two ordered dense-core candidate selections. Placement behavior is preserved.
 
 - 2026-12-02 — BROADLEAF-PALETTE2: Darkened oak and birch crown base materials and softened birch silver bark/branches, preserving seasonal palettes, pine, shared lighting and gameplay. Source reviewed; owner visual validation pending.
+- 2026-12-02 — Made recessed lake colour respond to sampled bed depth and exposed basin fallback in the Water tool. Source reviewed; owner visual validation pending.
