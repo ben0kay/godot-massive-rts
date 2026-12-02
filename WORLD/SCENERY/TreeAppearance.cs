@@ -62,9 +62,10 @@ internal sealed record FoliagePalette(Color Base, Color Secondary, float MinBrig
     internal static readonly FoliagePalette Pine = new(new(.87f, .97f, 1f), new(1f, .96f, .84f),
         .96f, 1.04f, WoodlandTint: true, VaryWoodlandBrightness: true);
     internal static readonly FoliagePalette LegacyCrown = Pine with { VaryWoodlandBrightness = false };
-    internal static readonly FoliagePalette Oak = new(new("#54743c"), new("#6f8240"), .89f, 1.12f,
-        new FoliageStop[] { new(0f, "Yellow", new("#c6a447")), new(.33f, "Amber", new("#bd7638")),
-            new(.67f, "Orange", new("#ae5430")), new(1f, "Red", new("#8d3730")) });
+    // Muted olive greens and earthy autumn pigments; keep shared lighting unchanged.
+    internal static readonly FoliagePalette Oak = new(new("#4e663e"), new("#626e44"), .89f, 1.06f,
+        new FoliageStop[] { new(0f, "Yellow", new("#a88f53")), new(.33f, "Amber", new("#9f7045")),
+            new(.67f, "Orange", new("#93533b")), new(1f, "Red", new("#7c3e37")) });
 
     internal Color Sample(uint seed, uint shape, SeasonalFoliage settings)
     {

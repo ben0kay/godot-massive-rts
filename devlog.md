@@ -1378,3 +1378,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Unit slope limits: Authored owner-approved maximum natural slope angles for all 22 ground units using six shared profiles (25°, 30°, 35°, 40°, 45°, 50°); aircraft, existing uphill speed penalties and the global default-off activation gate remain unchanged. Resource diff checked; owner gameplay and navigation performance validation pending.
 
 - **2026-12-02 | Procedural scenery density | Source implemented.** Tuned density and clustering by decorative layer and relabeled the Scenery sliders as Amount. Targets scale with eligible area and leave more room for sparse placements. Owner visual validation pending.
+
+- 2026-12-02 — BROADLEAF-PALETTE1: Muted and darkened oak and birch green/autumn canopy palettes and reduced their maximum seeded brightness factors. Pine, bark, shared lighting and gameplay unchanged; source reviewed, owner visual validation pending.
