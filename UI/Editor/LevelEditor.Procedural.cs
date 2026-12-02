@@ -303,6 +303,8 @@ public partial class LevelEditor
         masterRow.AddChild(trueRandom);
         SciFiUI.StyleButton(trueRandom, SciFiButtonStyle.Primary, config: cosmetics);
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
+        var ruggedness = Percentage(general, "Terrain ruggedness", "",
+            "Sharpens ridges and hill faces within the existing elevation range. 0% keeps the original terrain shape.", initial: 30);
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
             "Reserves broad flat areas before generating hills. Includes mandatory flat fortress and river landings. 100% flattens the base terrain, not separate cliffs.", initial: 65);
         var naturalCliffOptions = Section(form, "Natural cliffs", expanded: true);
@@ -998,7 +1000,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, ruggedness, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -1024,6 +1026,7 @@ public partial class LevelEditor
                     foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
                         Roll(slider);
                 habitatEnabled.ButtonPressed = random.Next(2) == 1;
+                Roll(ruggedness);
                 Roll(maximumSlope); // Keep the natural-cliff enable choice under author control.
                 if (Regional() && SelectedPool().Length == 0)
                 {
@@ -1105,7 +1108,8 @@ public partial class LevelEditor
                     ClearingFrequency: (float)clearingFrequency.Value / 100f,
                     ClearingSize: (float)clearingSize.Value / 100f,
                     ClearingIrregularity: (float)clearingIrregularity.Value / 100f,
-                    PreviewTraversability: habitatView.GetSelectedId() == TraversabilityViewId);
+                    PreviewTraversability: habitatView.GetSelectedId() == TraversabilityViewId,
+                    Ruggedness: (float)ruggedness.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

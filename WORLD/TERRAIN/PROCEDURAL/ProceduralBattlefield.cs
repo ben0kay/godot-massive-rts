@@ -33,7 +33,7 @@ internal static class ProceduralBattlefield
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
-        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false);
+        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -289,6 +289,11 @@ internal static class ProceduralBattlefield
             }
         }
 
+        float ruggedness = float.IsFinite(settings.Ruggedness) ? Mathf.Clamp(settings.Ruggedness, 0f, 1f) : 0f;
+        using var ridgeNoise = !allFlat && ruggedness > 0f
+            ? new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x361C93AB), Frequency = 8f, FractalOctaves = 2 }
+            : null;
+
         float Height(Vector2 point)
         {
             if (allFlat) return 0f;
@@ -301,8 +306,15 @@ internal static class ProceduralBattlefield
                 envelope *= Mathf.SmoothStep(cutoff, cutoff + transition, mask);
             }
             float u = point.X / size, v = point.Y / size;
-            float shape = hills.GetNoise2D(u * 0.9f, v) * 1.45f +
-                foothills.GetNoise2D(u, v * 1.15f) * 0.35f * detailScale;
+            float detail = foothills.GetNoise2D(u, v * 1.15f);
+            if (ridgeNoise != null)
+            {
+                // The folded coherent contour makes crests sharper. Replace detail
+                // within its original amplitude instead of adding extra relief.
+                float ridge = 1f - 2f * Mathf.Abs(ridgeNoise.GetNoise2D(u, v * 1.15f));
+                detail = Mathf.Lerp(detail, ridge, ruggedness);
+            }
+            float shape = hills.GetNoise2D(u * 0.9f, v) * 1.45f + detail * 0.35f * detailScale;
             if (settings.Preset == Layout.MountainPass)
                 shape += 1.4f * Mathf.SmoothStep(0.16f, 0.43f, Mathf.Abs(u));
             return shape * relief * envelope;

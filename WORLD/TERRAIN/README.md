@@ -133,3 +133,7 @@ Active slope fields participate in placement, combat movement, reinforcement ent
 ### Uphill movement speed
 
 Ground movement uses the incline in the direction of travel on the current terrain triangle. The uphill penalty ramps from the existing 2% grade dead zone to its cap at a 20° incline. Tier 1 caps at 20% slowdown, tiers 2 and 3 at 30% and 40%, and tier 4 and above at 50%. Fractional tiers interpolate. This affects speed wherever a unit can walk and operates independently of the optional Maximum Slope Degrees traversal restriction. The existing downhill bonus is retained.
+
+### TERRAIN-RUGGED1 — Terrain ruggedness
+
+The procedural **Terrain ruggedness** slider blends the existing foothill detail toward sharper, seeded ridges. New generator dialogs start at 30%, and True Random varies the slider. At 0%, the same seed and settings reproduce the original height formula. Elevation still sets relief strength. Flatness and river/fortress protections still fade the full height result, and elevation zero or 100% flatness keeps the base flat. Final height samples drive the slope preview and movement compiler. Existing saved maps keep their authored height samples.
