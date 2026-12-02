@@ -58,7 +58,7 @@ internal sealed class HardSeparation
             if (!units.IsCombatant(id) || units.IsAirborne(id)) continue;
             Vector2 origin = ObstacleField.Xz(units.Position[id]);
             float radius = units.Catalog[units.Type[id]].Footprint;
-            var movementField = obstacles?.ForTier(units.Catalog[units.Type[id]].SizeTier);
+            var movementField = obstacles?.ForUnit(units.Catalog[units.Type[id]]);
             if (Fits(units, origin, radius, movementField, boundary, out _)) Add(id, origin);
             else if (!FindRoom(units, id, origin, radius, movementField, boundary))
             {
@@ -88,7 +88,7 @@ internal sealed class HardSeparation
             }
 
             float radius = units.Catalog[units.Type[id]].Footprint;
-            var movementField = obstacles?.ForTier(units.Catalog[units.Type[id]].SizeTier);
+            var movementField = obstacles?.ForUnit(units.Catalog[units.Type[id]]);
             Remove(id, from);
             if (!Fits(units, to, radius, movementField, boundary, out int blocker))
             {
@@ -168,7 +168,7 @@ internal sealed class HardSeparation
         Vector2 from = accepted[id], to = from + shift;
         float radius = units.Catalog[units.Type[id]].Footprint;
         Remove(id, from);
-        var movementField = obstacles?.ForTier(units.Catalog[units.Type[id]].SizeTier);
+        var movementField = obstacles?.ForUnit(units.Catalog[units.Type[id]]);
         bool fits = FitsStep(units, from, to, radius, movementField, boundary, out int blocker);
         if (!fits && blocker >= 0 && TryYield(units, blocker, faction, moverTier, shift, obstacles, boundary, remaining - 1))
             fits = FitsStep(units, from, to, radius, movementField, boundary, out _);

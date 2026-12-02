@@ -46,6 +46,7 @@ public partial class UnitDefinition : Resource
     [Export(PropertyHint.Range, "0.5,3.0,0.05")] public float SizeMultiplier { get; set; } = 1f;
     [Export] public UnitTags Tags { get; set; }
     [Export(PropertyHint.Range, "1,5,0.5,or_greater")] public float SizeTier { get; set; } = 1f;
+    [Export(PropertyHint.Range, "0,90,1,suffix:°")] public float MaximumSlopeDegrees { get; set; } = 90f;
     [Export] public bool LeavesVisualWreck { get; set; }
     [Export(PropertyHint.Range, "0,95,1")] public float WreckBurialPercent { get; set; } = 65f;
     [Export(PropertyHint.Range, "1,120,1")] public float VisualWreckLifetime { get; set; } = 30f;

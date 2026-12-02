@@ -73,7 +73,7 @@ public sealed partial class ObstacleNavigation
         float sectorSize, int capacity, int budget, bool deferGraphs = false, bool boundedTerrain = false)
     {
         this.catalog = catalog;
-        this.boundedTerrain = boundedTerrain;
+        this.boundedTerrain = boundedTerrain || field.HasNaturalSlopes;
         fields = new ObstacleField[catalog.Count];
         this.sectorSize = sectorSize;
         this.capacity = capacity;
@@ -81,8 +81,8 @@ public sealed partial class ObstacleNavigation
         graphs = new Graph[catalog.Count];
         for (int i = 0; i < graphs.Length; i++)
         {
-            fields[i] = field.ForTier(catalog[i].SizeTier);
-            if (!deferGraphs && !boundedTerrain) graphs[i] = new Graph(fields[i], catalog[i].Footprint, false);
+            fields[i] = field.ForUnit(catalog[i]);
+            if (!deferGraphs && !this.boundedTerrain) graphs[i] = new Graph(fields[i], catalog[i].Footprint, false);
         }
         followers = new Follower[soldiers];
         approachMemos = new ApproachMemo[soldiers];
@@ -511,7 +511,7 @@ public sealed partial class ObstacleNavigation
 
             void AddTerrainCorner(Vector2 corner, Vector2 direction, ObstacleSource source)
             {
-                if (simplify && (source is ObstacleSource.Rock or ObstacleSource.Water) &&
+                if (simplify && (source is ObstacleSource.Rock or ObstacleSource.Water or ObstacleSource.NaturalSlope) &&
                     IsStraightOrInterior(corner, direction)) return;
                 if (TryCorner(field, corner, direction, out Vector2 point)) AddPoint(point);
             }

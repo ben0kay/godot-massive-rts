@@ -26,7 +26,7 @@ internal sealed class CommandBuildings
     private readonly CommandMovement movement;
     private readonly List<CommandStructure> structures = new();
     private readonly BatchRecipe[] recipes;
-    private readonly ObstacleRectangle[] authoredWalls, paintedRocks, paintedWater, movementWater;
+    private readonly ObstacleRectangle[] authoredWalls, paintedRocks, paintedWater, movementTerrain;
     private readonly Rect2[] bridges;
     private readonly List<CarbonDeposit> deposits = new();
     private readonly List<ExtractorJob> extractorJobs = new();
@@ -51,7 +51,7 @@ internal sealed class CommandBuildings
     public bool QueueWorker() => Workers.Enqueue(CanOperateCitadel);
 
     public CommandBuildings(Node3D root, UnitState units, CommandMovement movement, float citadelHealth, ObstacleRectangle[] authoredWalls, Node3D citadelView, CitadelWorkerSettings workerSettings,
-        ObstacleRectangle[] paintedRocks, ObstacleRectangle[] paintedWater, ObstacleRectangle[] movementWater,
+        ObstacleRectangle[] paintedRocks, ObstacleRectangle[] paintedWater, ObstacleRectangle[] movementTerrain,
         Rect2[] bridges, int startingCarbon)
     {
         Carbon = new CarbonBalance(startingCarbon);
@@ -61,7 +61,7 @@ internal sealed class CommandBuildings
         this.authoredWalls = authoredWalls;
         this.paintedRocks = paintedRocks;
         this.paintedWater = paintedWater;
-        this.movementWater = movementWater;
+        this.movementTerrain = movementTerrain;
         this.bridges = bridges;
         extractorSettings = GD.Load<CarbonExtractorSettings>(
             "res://WORLD/RESOURCES/CARBON/DefaultCarbonExtractorSettings.tres")
@@ -426,11 +426,11 @@ internal sealed class CommandBuildings
         var forest = units.ForestCrushing;
         CombatSight = ObstacleField.WithDenseForest(CoverField,
             forest?.DenseEnabled == true ? forest.DenseSight : paint?.DenseForestSight);
-        areas.AddRange(movementWater);
+        areas.AddRange(movementTerrain);
         var denseMovement = forest?.DenseMovement ?? paint?.DenseForestBlockers;
         if (denseMovement != null) areas.AddRange(denseMovement);
         baseMovementField = areas.Count == 0 ? null :
-            movementWater.Length == 0 && bridges.Length == 0 && (denseMovement?.Length ?? 0) == 0
+            movementTerrain.Length == 0 && bridges.Length == 0 && (denseMovement?.Length ?? 0) == 0
                 ? CoverField : new ObstacleField(areas.ToArray(), movement.MapHalfWidth, bridges);
         RefreshWreckObstacles(deferGraphs);
     }

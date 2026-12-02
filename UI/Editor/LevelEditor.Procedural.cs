@@ -310,8 +310,8 @@ public partial class LevelEditor
             TooltipText = "Analyze the final natural terrain for future movement restrictions. Analysis only until SLOPE1B." };
         naturalCliffOptions.AddChild(naturalCliffs);
         SciFiUI.StyleButton(naturalCliffs, SciFiButtonStyle.Compact, config: cosmetics);
-        const string slopeHint = "Maximum traversable slope in degrees. Steeper triangles are classified after elevation and flatness shaping. Analysis only; movement is unchanged.";
-        var slopeRow = Field(naturalCliffOptions, "Max. slope", slopeHint);
+        const string slopeHint = "Preview threshold in degrees. Steeper triangles are highlighted after elevation and flatness shaping. This setting does not change heights or unit movement.";
+        var slopeRow = Field(naturalCliffOptions, "Preview angle", slopeHint);
         var maximumSlope = new HSlider { MinValue = 15, MaxValue = 75, Step = 5, Value = 40,
             CustomMinimumSize = new Vector2(42, 24), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             Scrollable = false, TooltipText = slopeHint };

@@ -17,6 +17,8 @@ public sealed class ObstacleField
     private readonly float lowestMaximumBlockingTier = float.PositiveInfinity;
     private System.Collections.Generic.Dictionary<float, ObstacleField> tierFields;
     private readonly bool hasInteriorEscape;
+    internal bool HasNaturalSlopes { get; }
+    private System.Collections.Generic.Dictionary<(float Tier, float Angle), ObstacleField> movementProfiles;
     private readonly Vector2?[] airborneHeights;
     internal bool HasDynamicDenseForest => lowestMaximumBlockingTier < float.PositiveInfinity;
     public int RectangleCount => rectangles.Length;
@@ -95,6 +97,7 @@ public sealed class ObstacleField
         for (int i = 0; i < leaves.Length; i++)
         {
             var area = rectangles[i];
+            HasNaturalSlopes |= area.Source == ObstacleSource.NaturalSlope;
             highestMinimumBlockingTier = Mathf.Max(highestMinimumBlockingTier, area.MinimumBlockingTier);
             if (area.MaximumBlockingTierExclusive > 0f)
                 lowestMaximumBlockingTier = Mathf.Min(lowestMaximumBlockingTier, area.MaximumBlockingTierExclusive);
@@ -108,7 +111,9 @@ public sealed class ObstacleField
         if (leaves.Length > 0) Build(leaves, 0, leaves.Length);
     }
 
-    internal ObstacleField ForTier(float tier)
+    internal ObstacleField ForTier(float tier) => ForMovementProfile(tier, 90f);
+
+    private ObstacleField ForLegacyTier(float tier)
     {
         if (tier <= lowestWreckTier && tier >= highestMinimumBlockingTier && tier < lowestMaximumBlockingTier) return this;
         tierFields ??= new();
@@ -116,6 +121,23 @@ public sealed class ObstacleField
         var remaining = Array.FindAll(rectangles, area => tier >= area.MinimumBlockingTier && (area.WreckTier == 0f || area.WreckTier >= tier) &&
             (area.MaximumBlockingTierExclusive == 0f || tier < area.MaximumBlockingTierExclusive));
         return tierFields[tier] = new ObstacleField(remaining, Boundary, Bridges);
+    }
+
+    // Sight-only callers use ForTier, which excludes slope occupancy.
+    internal ObstacleField ForUnit(in UnitStats unit) =>
+        ForMovementProfile(unit.SizeTier, unit.MaximumSlopeDegrees);
+
+    internal ObstacleField ForMovementProfile(float tier, float angle)
+    {
+        if (!HasNaturalSlopes) return ForLegacyTier(tier);
+        movementProfiles ??= new();
+        var key = (tier, angle);
+        if (movementProfiles.TryGetValue(key, out var cached)) return cached;
+        var remaining = Array.FindAll(rectangles, area =>
+            area.Source == ObstacleSource.NaturalSlope ? area.SlopeProfileDegrees == angle :
+            tier >= area.MinimumBlockingTier && (area.WreckTier == 0f || area.WreckTier >= tier) &&
+            (area.MaximumBlockingTierExclusive == 0f || tier < area.MaximumBlockingTierExclusive));
+        return movementProfiles[key] = new ObstacleField(remaining, Boundary, Bridges);
     }
 
     internal static bool TouchesSweep(ObstacleRectangle area, Vector2 from, Vector2 to, float radius)

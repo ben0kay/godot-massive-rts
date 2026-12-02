@@ -358,7 +358,7 @@ internal partial class DreadnaughtCombat : Node3D
             Vector2 from = ObstacleField.Xz(position);
             Vector2 desired = from + (right * outward.X - forward * outward.Y) * Mathf.Min(0.16f, radius - clearance);
             ref readonly var victimType = ref units.Catalog[units.Type[victim]];
-            Vector2 safe = movementObstacles?.ForTier(victimType.SizeTier).ClipMove(from, desired, radius) ?? desired;
+            Vector2 safe = movementObstacles?.ForUnit(victimType).ClipMove(from, desired, radius) ?? desired;
             units.Wrecks?.CrushAlong(from, safe, victimType);
             units.Position[victim] = new Vector3(safe.X, position.Y, safe.Y);
             units.Grounding?.MarkMoved(victim);

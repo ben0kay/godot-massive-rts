@@ -85,7 +85,7 @@ public sealed class GuardGroup
             Vector2 from = ObstacleField.Xz(position);
             int target = units.Target[id];
             ref readonly UnitStats type = ref units.Catalog[units.Type[id]];
-            var movementField = obstacles?.ForTier(type.SizeTier);
+            var movementField = obstacles?.ForUnit(type);
             float rangedReach = type.Ranged ? units.RangedReach(id, type) : 0f;
             float engagementRadiusSquared = type.Ranged ? rangedReach * rangedReach : radiusSquared;
             bool engaging = IsEngaging(units, id, target, anchor, engagementRadiusSquared);

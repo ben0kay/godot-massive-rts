@@ -13,6 +13,7 @@ public partial class BenchmarkArena
     private SoldierPlacement[] autoBattlerEnemies;
     private readonly List<BuildingPlacement> autoBattlerDefenses = new();
     private ObstacleRectangle[] autoBattlerCover, autoBattlerWater;
+    private ObstacleRectangle[] autoBattlerSlopeBlockers = Array.Empty<ObstacleRectangle>();
     private ObstacleRectangle[] autoBattlerTrenchBlockers = System.Array.Empty<ObstacleRectangle>();
     private ForestCover autoBattlerForest;
     private WorldPaint autoBattlerPaint;
@@ -83,7 +84,7 @@ public partial class BenchmarkArena
     private float BattleBoundary => autoBattlerPlaytestMap?.MapSize * 0.5f ?? DeploymentLayout.WorldHalfWidth;
 
     private bool UseBoundedTerrainNavigation =>
-        boundedTerrainNavigationOptIn || autoBattlerPaint?.RequiresBoundedTerrainRouting == true;
+        boundedTerrainNavigationOptIn || autoBattlerSlopeBlockers.Length != 0 || autoBattlerPaint?.RequiresBoundedTerrainRouting == true;
 
     private void RebuildBattleNavigation(bool deferGraphs = false)
     {
@@ -136,9 +137,11 @@ public partial class BenchmarkArena
         map.AddChild(redDisruptorView);
         DisruptorGridVisual.Refresh(redDisruptorView, map.AutoBattlerRules.RedDisruptorCells.ToArray(),
             Factions.Red, DisruptorHeight);
-        terrain = map.GetNodeOrNull<CommandTerrain>("Terrain")?.Field;
+        var commandTerrain = map.GetNodeOrNull<CommandTerrain>("Terrain");
+        terrain = commandTerrain?.Field;
         var paint = autoBattlerPaint = map.GetNodeOrNull<WorldPaint>("WorldPaint");
         var (rocks, water) = paint?.Compile() ?? (Array.Empty<ObstacleRectangle>(), Array.Empty<ObstacleRectangle>());
+        autoBattlerSlopeBlockers = NaturalSlopeMovement.Compile(commandTerrain, paint, catalog, BattleBoundary, forestSettings);
         autoBattlerCover = map.ReadAuthoredWalls(updateVisuals: true).Concat(rocks).ToArray();
         autoBattlerWater = water;
         weather.SetWater(paint?.MovementWater ?? water);
@@ -199,7 +202,7 @@ public partial class BenchmarkArena
 
         if (HasCitadelObjective && offenseCitadelSlot < 0) campaignMapError = "This battle requires exactly one objective Citadel.";
         autoBattlerTrenchBlockers = map.GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>();
-        autoBattlerPaintCollision = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerWater).Concat(autoBattlerTrenchBlockers)
+        autoBattlerPaintCollision = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerWater).Concat(autoBattlerTrenchBlockers).Concat(autoBattlerSlopeBlockers)
             .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>())
             .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings)))
             .Concat(BuildingRuin.AuthoredOn(map).Select(ruin => new ObstacleRectangle
@@ -225,7 +228,7 @@ public partial class BenchmarkArena
             (!hasZone || (rules.MultiFactionDeployment
                 ? AutoBattlerRules.InsideZone(position, radius, campaignZoneCells ??= new HashSet<Vector2I>(rules.BlueDeploymentCells))
                 : rules.AllowsBlueDeployment(position, radius))) &&
-            autoBattlerPaintCollision?.ForTier(catalog[placement.Type].SizeTier).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
+            autoBattlerPaintCollision?.ForUnit(catalog[placement.Type]).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
     }
 
     private ObstacleField BuildAutoBattlerField(IEnumerable<ObstacleRectangle> areas, Rect2[] bridges = null)
@@ -244,6 +247,6 @@ public partial class BenchmarkArena
         var denseMovement = forest?.DenseMovement ?? autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>();
         autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), denseSight);
         SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
-            .Concat(denseMovement), autoBattlerPaint?.BridgeAreas), null);
+            .Concat(denseMovement).Concat(autoBattlerSlopeBlockers), autoBattlerPaint?.BridgeAreas), null);
     }
 }

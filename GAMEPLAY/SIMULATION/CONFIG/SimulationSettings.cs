@@ -30,6 +30,8 @@ public partial class SimulationSettings : Resource
     // Sampled at battle initialization. Off keeps legacy routing.
     [Export] public bool EnableBoundedTerrainNavigation { get; set; }
 
+    [Export] public bool EnableNaturalSlopeMovement { get; set; }
+
     internal const int LegacyTerrainRectangleLimit = 128;
     internal const int MaxExactTerrainRectangles = 256;
 

@@ -142,7 +142,7 @@ public sealed class TrampleSystem
             charge.Heading = heading;
             if (distance <= launchRange && charge.RunUp >= type.Trample.RunUp &&
                 units.MoveSpeed[id] >= type.Speed * EntrySpeedFraction &&
-                obstacles?.ForTier(type.SizeTier).BlocksCorridor(charge.Start, Xz(units.Position[target]), 0f) != true)
+                obstacles?.ForUnit(type).BlocksCorridor(charge.Start, Xz(units.Position[target]), 0f) != true)
             {
                 charge.Active = true;
                 charge.Distance = type.Trample.Distance;
@@ -174,7 +174,7 @@ public sealed class TrampleSystem
                 Vector2 from = Xz(units.Position[id]);
                 Vector2 to = from + shove;
                 ref readonly var type = ref units.Catalog[units.Type[id]];
-                Place(units, id, obstacles?.ForTier(type.SizeTier).ClipMove(from, to, type.Footprint) ?? to);
+                Place(units, id, obstacles?.ForUnit(type).ClipMove(from, to, type.Footprint) ?? to);
                 appliedShove = true;
             }
             shoves[id] = Vector2.Zero;
@@ -188,7 +188,7 @@ public sealed class TrampleSystem
     {
         ref Charge charge = ref states[slot];
         ref readonly UnitStats type = ref units.Catalog[units.Type[id]];
-        obstacles = obstacles?.ForTier(type.SizeTier);
+        obstacles = obstacles?.ForUnit(type);
         charge.BypassThisTick = true;
         float momentumFraction = charge.Momentum / type.Trample.Efficiency;
         float speed = units.TravelSpeed(id, type) * (0.55f + 0.45f * momentumFraction);

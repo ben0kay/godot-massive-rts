@@ -36,7 +36,7 @@ public static class MovementSystem
                 melee?.Reset(i);
                 continue;
             }
-            var movementField = obstacles?.ForTier(catalog[units.Type[i]].SizeTier);
+            var movementField = obstacles?.ForUnit(catalog[units.Type[i]]);
             ref readonly UnitStats type = ref catalog[units.Type[i]];
             var opening = units.OpeningOrders;
             bool hasOrder = opening?.Active(i) == true;

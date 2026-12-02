@@ -134,7 +134,7 @@ internal sealed class GeothermalHazards
     {
         float limit = Mathf.Max(0f, halfWidth - stats.Footprint);
         end = new Vector2(Mathf.Clamp(end.X, -limit, limit), Mathf.Clamp(end.Y, -limit, limit));
-        var field = obstacles?.ForTier(stats.SizeTier);
+        var field = obstacles?.ForUnit(stats);
         if (field == null) return end;
         end = field.ClipMove(start, end, stats.Footprint);
         if (!field.IntersectsCircle(end, stats.Footprint)) return end;

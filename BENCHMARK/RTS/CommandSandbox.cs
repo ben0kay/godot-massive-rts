@@ -189,7 +189,8 @@ public partial class CommandSandbox : Node3D
         AddChild(camera);
         camera.MakeCurrent();
         FrameOpening(camera);
-        var terrain = GetNodeOrNull<CommandTerrain>("Terrain")?.Field;
+        var commandTerrain = GetNodeOrNull<CommandTerrain>("Terrain");
+        var terrain = commandTerrain?.Field;
         if (AutoBattlerRules != null)
         {
             ReadAuthoredWalls(updateVisuals: true);
@@ -203,6 +204,7 @@ public partial class CommandSandbox : Node3D
             (System.Array.Empty<ObstacleRectangle>(), System.Array.Empty<ObstacleRectangle>());
         var settings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         var catalog = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(settings.EffectiveMovementSpeedMultiplier);
+        var slopeBlockers = NaturalSlopeMovement.Compile(commandTerrain, paint, catalog, halfWidth, settings);
         int capacity = NonWaveUnitCapacity + CountWaveSlots();
         var hitSettings = GD.Load<HitFeedbackSettings>("res://VISUALS/FEEDBACK/UNIT_HITS/HitFeedbackSettings.tres")
             ?? new HitFeedbackSettings();
@@ -215,7 +217,7 @@ public partial class CommandSandbox : Node3D
             DeathFeedback = deathFeedback,
             Wrecks = WreckField.Create(this, catalog, terrain)
         };
-        useBoundedTerrainNavigation = settings.EnableBoundedTerrainNavigation || paint?.RequiresBoundedTerrainRouting == true;
+        useBoundedTerrainNavigation = settings.EnableBoundedTerrainNavigation || slopeBlockers.Length != 0 || paint?.RequiresBoundedTerrainRouting == true;
         movement = new CommandMovement(units, halfWidth, useBoundedTerrainNavigation);
         units.Forest = paint?.Forest;
         units.ForestCrushing = ForestCrushing.Create(units.Forest, settings, halfWidth);
@@ -228,7 +230,7 @@ public partial class CommandSandbox : Node3D
         units.HeavyRubbleCells = paint?.HeavyRubbleCells;
         units.HeavyRubbleSpeed = paint?.HeavyRubbleSpeed ?? 0.75f;
         buildings = new CommandBuildings(this, units, movement, CitadelHealth, ReadAuthoredWalls(groundForPlay: true), GetNodeOrNull<Node3D>("Citadel"),
-            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
+            WorkerProductionSettings ?? GD.Load<CitadelWorkerSettings>("res://GAMEPLAY/PRODUCTION/DefaultCitadelWorkerSettings.tres"), rocks, water, (paint?.MovementWater ?? water).Concat(commandTerrain?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>()).Concat(slopeBlockers).ToArray(), paint?.BridgeAreas ?? System.Array.Empty<Rect2>(), StartingCarbon);
         units.Wrecks.SeedAuthored(this, terrain);
         buildings.RefreshWreckObstacles();
         if (GetNodeOrNull<Node3D>("StartingFabricators") is Node3D fabricators)

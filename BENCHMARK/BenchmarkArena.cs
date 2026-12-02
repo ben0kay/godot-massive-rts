@@ -1098,7 +1098,7 @@ public partial class BenchmarkArena : Node3D
         float radius = type.Footprint;
         float edge = obstacles?.Boundary ?? autoBattlerPlaytestMap.MapSize * 0.5f;
         return Mathf.Abs(position.X) + radius <= edge && Mathf.Abs(position.Z) + radius <= edge &&
-            obstacles?.ForTier(type.SizeTier).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
+            obstacles?.ForUnit(type).IntersectsCircle(ObstacleField.Xz(position), radius) != true;
     }
 
     private void AcquireGuards(int acquisitionStep)

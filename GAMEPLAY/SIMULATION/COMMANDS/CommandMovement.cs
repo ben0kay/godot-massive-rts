@@ -96,7 +96,7 @@ internal sealed class CommandMovement
         ref readonly var stats = ref units.Catalog[units.Type[id]];
         float radius = stats.Footprint;
         if (units.Health[id] <= 0 || !OnMap(goal, radius) ||
-            field?.ForTier(stats.SizeTier).IntersectsCircle(ObstacleField.Xz(goal), radius) == true) return;
+            field?.ForUnit(stats).IntersectsCircle(ObstacleField.Xz(goal), radius) == true) return;
         SetGoal(id, goal);
         attackMove[id] = attack;
         units.Target[id] = -1;
@@ -175,7 +175,7 @@ internal sealed class CommandMovement
             if (arrived) continue;
 
             byte type = units.Type[id];
-            var movementField = field?.ForTier(stats.SizeTier);
+            var movementField = field?.ForUnit(stats);
             if (movementField?.BlocksCorridor(start, waypoint, stats.Footprint) == true)
             {
                 navigation ??= new ObstacleNavigation(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs, boundedTerrainNavigation);

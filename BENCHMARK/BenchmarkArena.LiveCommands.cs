@@ -388,14 +388,15 @@ public partial class BenchmarkArena
 
     private Vector3[] FindApproach(int[] ids, Vector3 from, Vector3 to, Vector3 side, float width)
     {
-        float radius = 0, tier = 0;
+        float radius = 0, tier = 0, slope = 90f;
         foreach (int id in ids)
         {
             var type = catalog[units.Type[id]];
             radius = Mathf.Max(radius, ObstacleField.Xz(units.Position[id] - from).Length() * .72f + type.Footprint);
             tier = Mathf.Max(tier, type.SizeTier);
+            slope = Mathf.Min(slope, type.MaximumSlopeDegrees);
         }
-        var field = obstacles?.ForTier(tier);
+        var field = obstacles?.ForMovementProfile(tier, slope);
         Vector2 start = ObstacleField.Xz(from), finish = ObstacleField.Xz(to);
         if (!Inside(finish)) return null;
         for (int i = 0; i < 4; i++)

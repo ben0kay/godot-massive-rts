@@ -17,6 +17,7 @@ public readonly record struct ObstacleRectangle(
     // Authored scene meshes can supply exact world bounds. Painted saves use cells.
     [JsonIgnore] public Vector2? AirborneHeightRange { get; init; }
     [JsonIgnore] internal ObstacleSource Source { get; init; }
+    [JsonIgnore] internal float SlopeProfileDegrees { get; init; }
     [JsonIgnore] internal float MinimumBlockingTier { get; init; }
     [JsonIgnore] internal float MaximumBlockingTierExclusive { get; init; }
     [JsonIgnore] internal float WreckTier { get; init; }

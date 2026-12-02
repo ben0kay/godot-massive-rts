@@ -85,7 +85,7 @@ internal sealed class BattleMorale(uint seed)
             Vector2 waypoint = crossing ? retreat.Exit : navigation == null ? approach :
                 navigation.Steer(id, type, from, approach, 0f, out _, out _);
             Vector2 next = from.MoveToward(waypoint, stats.Speed * dt);
-            var field = obstacles?.ForTier(stats.SizeTier);
+            var field = obstacles?.ForUnit(stats);
             if (field != null && !crossing) next = field.ClipMove(from, next, stats.Footprint);
             Vector2 movement = next - from;
             if (movement.LengthSquared() > 0.00000001f)

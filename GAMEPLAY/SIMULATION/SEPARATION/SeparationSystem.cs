@@ -396,7 +396,7 @@ public sealed class SeparationSystem
             position.Z += pz;
             if (obstacles != null)
             {
-                Vector2 safe = obstacles.ForTier(units.Catalog[units.Type[id]].SizeTier)
+                Vector2 safe = obstacles.ForUnit(units.Catalog[units.Type[id]])
                     .ClipMove(ObstacleField.Xz(units.Position[id]), ObstacleField.Xz(position),
                     footprintByType[units.Type[id]]);
                 position.X = safe.X;
