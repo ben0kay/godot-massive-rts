@@ -27,6 +27,7 @@ public partial class BenchmarkArena
         internal readonly double[] Baseline = new double[(int)CaptureMetric.Count];
         internal readonly double[] Total = new double[(int)CaptureMetric.Count];
         internal readonly ObstacleField.CaptureQueries Obstacles = new();
+        internal readonly RefinementCapture Refinement = new();
         internal readonly Dictionary<string, int> RefreshReasons = new();
         internal ObstacleField MovementField, BaseField, SightField;
         internal SpatialGrid Grid;
@@ -108,6 +109,7 @@ public partial class BenchmarkArena
         {
             navigation.CaptureLongestCompletedWait = 0;
             navigation.CaptureRouting = true;
+            navigation.SetRefinementCapture(detail.Refinement);
             detail.HadRouteProfiler = true;
         }
         ConnectCaptureFields();
@@ -144,7 +146,11 @@ public partial class BenchmarkArena
         detail.Obstacles.Active = false;
         SetCaptureFields(detail, null);
         if (detail.Grid != null) detail.Grid.CaptureTargeting = detail.PreviousGridCapture;
-        if (navigation != null) navigation.CaptureRouting = false;
+        if (navigation != null)
+        {
+            navigation.SetRefinementCapture(null);
+            navigation.CaptureRouting = false;
+        }
     }
 
     private void CancelPerformanceRecording()
@@ -255,6 +261,7 @@ public partial class BenchmarkArena
         Array.Clear(detail.Baseline, (int)CaptureMetric.RouteHits, (int)CaptureMetric.Count - (int)CaptureMetric.RouteHits);
         if (navigation == null) return;
         detail.HadRouteProfiler = navigation.CaptureRouting = true;
+        navigation.SetRefinementCapture(detail.Refinement);
         detail.RefreshReasons[reason] = detail.RefreshReasons.GetValueOrDefault(reason) + 1;
     }
 
@@ -324,6 +331,7 @@ public partial class BenchmarkArena
         report.AppendLine($"Obstacle field refresh {Cpu(d.FieldMs)} · router replacement {Cpu(d.RouterMs)} · {refreshes:N0} live refreshes");
         foreach (var reason in d.RefreshReasons) report.AppendLine($"  {reason.Key} · {reason.Value:N0}");
 
+        report.AppendLine().AppendLine(d.Refinement.Describe());
         report.AppendLine("\nTarget acquisition and pursuit");
         if (!d.HadTargetProfiler) report.AppendLine("Target profiling unavailable · no combat spatial grid");
         else

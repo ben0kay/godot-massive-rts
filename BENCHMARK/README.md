@@ -284,3 +284,20 @@ Use **Rendering → Forest Rendering** in Benchmark or **DEBUG → Rendering & E
 ## BATTLE-LOAD0 — Fight loading progress
 
 Painted battles (including Campaign, Skirmish and Level Editor Test Clash) use a shared modal navy/cyan progress overlay. It appears after deployment validation, before the frame-driven preparation begins. Ground unit and initial target counts are real; overall percent is approximate weighted stage progress, not a time estimate. Legacy navigation graphs are prepared one per frame; NAV-TERRAIN1B's bounded opt-in keeps its on-demand graphs. The existing normal benchmark Spawn path remains unchanged. Fight input is locked until successful startup or cleanup; invalid spawn returns to deployment with its existing error. No new combat steps occur while loading. Individual synchronous field/graph/renderer operations can still stall the bar. LOAD1 diagnostics and LOAD2 optimization remain separate. Source implemented, awaiting owner validation.
+
+
+### NAV-PERF-REFINEMENT1A
+
+Shift+F6 attributes refinement CPU, pops, stale entries, bridge checks,
+outcomes and queue pressure by unit movement profile, request detail,
+goal kind and lattice pitch. Node counts include boundary/footprint attempts,
+goal counts include the existing compound approach check, and smoothing
+is shown separately from neighbor edges. The CPU timing includes search
+initialization and slices, with 1D reconstruction reported separately.
+
+Exact-repeat observations use every 32nd recorded refinement and 8,192
+replaceable slots. Matching requires the same router, field, footprint,
+exact coordinates and query kind. Directed edges preserve their ordering,
+and goal checks also match stop distance. Same- and cross-refinement counts
+are observed lower bounds, with no extrapolation. Recording never uses the
+observations to answer collision or navigation queries.

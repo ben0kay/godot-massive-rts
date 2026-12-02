@@ -132,6 +132,28 @@ public sealed partial class ObstacleNavigation
     private int graphBuilds;
     private double graphBuildMs;
     internal bool CaptureRouting { get; set; }
+    private RefinementCapture refinementCapture;
+    private int refinementCaptureRouter;
+
+    internal void SetRefinementCapture(RefinementCapture capture)
+    {
+        refinementCapture = capture;
+        refinementCaptureRouter = capture?.NextRouter() ?? 0;
+        if (refinement == null) return;
+        var request = activeRefinement.Request;
+        var stats = capture == null ? null : RefinementProfile(request);
+        if (refinement.SetCapture(capture, stats, refinementCaptureRouter, RefinementFieldSlot(request)) && stats != null)
+            stats.Resumed++;
+    }
+
+    private int RefinementFieldSlot(Request request) => Array.IndexOf(fields, fields[request.Key.Type]);
+
+    private RefinementCapture.Totals RefinementProfile(Request request)
+    {
+        ref readonly var type = ref catalog[request.Key.Type];
+        return refinementCapture.For(new(type.Id, type.Footprint, type.SizeTier, type.MaximumSlopeDegrees,
+            request.Key.Detail, request.Key.FiringPoint, request.FineGrid));
+    }
     internal int CaptureLongestCompletedWait { get; set; }
     internal int CaptureSharedHits => sharedRouteHits;
     internal int CaptureFinishReuses => finishReuses;
@@ -380,6 +402,8 @@ public sealed partial class ObstacleNavigation
             var work = refinement == null ? deferredRefinements.Dequeue() : activeRefinement;
             if (DropExpired(work.Request))
             {
+                if (refinement?.Profile is { } abandoned) abandoned.Dropped++;
+                else if (refinementCapture != null) RefinementProfile(work.Request).Dropped++;
                 refinement = null;
                 activeRefinement = default;
             }
@@ -420,6 +444,7 @@ public sealed partial class ObstacleNavigation
             if (DropExpired(request))
             {
                 requests.Dequeue();
+                if (refinement?.Profile is { } abandoned) abandoned.Dropped++;
                 refinement = null;
                 activeRefinement = default;
                 continue;
@@ -500,10 +525,25 @@ public sealed partial class ObstacleNavigation
     {
         activeRefinement = work;
         byte type = work.Request.Key.Type;
+        var stats = refinementCapture == null ? null : RefinementProfile(work.Request);
+        if (stats != null)
+        {
+            int age = frame - work.Request.Frame;
+            stats.Started++;
+            stats.QueueSum += age;
+            stats.QueueMax = Math.Max(stats.QueueMax, age);
+            stats.QueueDepthMax = Math.Max(stats.QueueDepthMax, QueueDepth);
+        }
         long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
         refinement = new RouteRefinement(fields[type], work.Request, graphs[type],
-            PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f);
-        if (started != 0) CaptureRefinementTicks += Stopwatch.GetTimestamp() - started;
+            PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f,
+            refinementCapture, stats, refinementCaptureRouter, stats == null ? 0 : RefinementFieldSlot(work.Request));
+        if (started != 0)
+        {
+            long elapsed = Stopwatch.GetTimestamp() - started;
+            CaptureRefinementTicks += elapsed;
+            if (stats != null) stats.Ticks += elapsed;
+        }
         RefinementsStarted++;
     }
 
@@ -513,8 +553,20 @@ public sealed partial class ObstacleNavigation
         int before = refinement.Popped;
         long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
         bool finished = refinement.Step(popAllowance, out points);
-        if (started != 0) CaptureRefinementTicks += Stopwatch.GetTimestamp() - started;
-        refinementPops += refinement.Popped - before;
+        long elapsed = started == 0 ? 0 : Stopwatch.GetTimestamp() - started;
+        if (started != 0) CaptureRefinementTicks += elapsed;
+        int pops = refinement.Popped - before;
+        refinementPops += pops;
+        if (refinement.Profile is { } stats)
+        {
+            stats.Pops += pops;
+            stats.Ticks += elapsed;
+            if (finished)
+            {
+                if (points == null) stats.Inconclusive++;
+                else stats.Solved++;
+            }
+        }
         if (!finished) return false;
 
         if (points == null && PartialEngagement != null)

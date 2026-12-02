@@ -15,7 +15,7 @@
 | Order | Milestone | Scope / gate |
 | --- | --- | --- |
 | 0 | PERF-CAPTURE2 | Source implemented. Keep raw aggregate counters and consistent capture settings. |
-| 1 | NAV-PERF-REFINEMENT1A | Next: attribute expensive refinement work by profile/type, request detail and pursuit/firing goal; count repeated exact node/edge/goal checks, stale pops, bridge checks, solves and queue pressure. Measure before choosing cache representation. |
+| 1 | NAV-PERF-REFINEMENT1A | Source implemented · awaiting owner captures. Shift+F6 attributes refinement by profile, request detail and goal kind, with bounded exact-repeat observations. Measure before choosing cache representation. |
 | 2 | NAV-PERF-REFINEMENT1B/C | Small bounded search-local reuse and hot-loop cleanup only where demonstrated beneficial; keep as a fallback or interim pass, not a competing persistent cache. Do not change search semantics/budgets. |
 | 3 | BATTLE-LOAD1 / 2 | Startup timing and staged, demand-aware preparation; reuse existing BATTLE-LOAD0 progress UI. Measure cold/warm startup before relocating live work. |
 | 4 | NAV-CACHE1 — static preflight | Extend existing immutable terrain/graph cache with reusable exact clearance and neighbour-link data; see design below. This absorbs the proposed NAV-PREFLIGHT1A–D / REFINE2 scope; not separate implementations. |

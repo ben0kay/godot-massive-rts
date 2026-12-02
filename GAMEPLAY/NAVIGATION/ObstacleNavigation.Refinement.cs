@@ -35,8 +35,52 @@ public sealed partial class ObstacleNavigation
         private float bestPartialScore;
         private int sequence, popped;
         internal int Popped => popped;
+        private RefinementCapture capture;
+        internal RefinementCapture.Totals Profile { get; private set; }
+        private long captureRequest;
+        private int captureRouter, captureField;
+        private bool sampleRepeats;
 
-        internal RouteRefinement(ObstacleField field, Request request, Graph graph, bool retainPartial)
+        internal bool SetCapture(RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot)
+        {
+            if (ReferenceEquals(capture, recorder)) return false;
+            capture = recorder;
+            Profile = totals;
+            captureRouter = router;
+            captureField = fieldSlot;
+            captureRequest = capture?.NextRequest() ?? 0;
+            sampleRepeats = captureRequest != 0 && (captureRequest - 1) % RefinementCapture.RepeatStride == 0;
+            return true;
+        }
+
+        private void Sample(RefinementCapture.Check kind, Vector2 from, Vector2 to = default, float stop = 0f)
+        {
+            capture.Observe(Profile, captureRequest, new(captureRouter, captureField, graph.Radius, kind, from, to, stop));
+        }
+
+        private bool CheckGoal(Vector2 point)
+        {
+            if (Profile != null) Profile.Goals++;
+            if (sampleRepeats) Sample(RefinementCapture.Check.Goal, point, request.Goal, request.Stop);
+            return CanApproach(field, point, request.Goal, graph.Radius, request.Stop, checkBoundary: true);
+        }
+
+        private bool CheckNode(Vector2 point)
+        {
+            if (Profile != null) Profile.Nodes++;
+            if (sampleRepeats) Sample(RefinementCapture.Check.Node, point);
+            return Fits(field, point, graph.Radius);
+        }
+
+        private bool CheckEdge(Vector2 from, Vector2 to)
+        {
+            if (Profile != null) Profile.Edges++;
+            if (sampleRepeats) Sample(RefinementCapture.Check.Edge, from, to);
+            return field.BlocksCorridor(from, to, graph.Radius);
+        }
+
+        internal RouteRefinement(ObstacleField field, Request request, Graph graph, bool retainPartial,
+            RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot)
         {
             this.field = field;
             this.request = request;
@@ -48,7 +92,8 @@ public sealed partial class ObstacleNavigation
                 minimumProgress = Mathf.Max(2f, graph.Radius * 2f);
             }
             pitch = request.FineGrid ? .5f : 1f;
-            if (!Fits(field, request.Start, graph.Radius)) return;
+            SetCapture(recorder, totals, router, fieldSlot);
+            if (!CheckNode(request.Start)) return;
             visits.Add(request.Start, new Visit(0f, request.Start));
             open.Enqueue((request.Start, 0f), (Estimate(request.Start), sequence++));
         }
@@ -62,8 +107,12 @@ public sealed partial class ObstacleNavigation
             {
                 popped++;
                 Vector2 current = node.Point;
-                if (node.Cost != visits[current].Cost) continue;
-                if (current != request.Start && CanApproach(field, current, request.Goal, graph.Radius, request.Stop, checkBoundary: true))
+                if (node.Cost != visits[current].Cost)
+                {
+                    if (Profile != null) Profile.Stale++;
+                    continue;
+                }
+                if (current != request.Start && CheckGoal(current))
                 {
                     path = BuildPath(current);
                     return true;
@@ -88,6 +137,7 @@ public sealed partial class ObstacleNavigation
 
                 foreach (var bridge in graph.Bridges)
                 {
+                    if (Profile != null) Profile.Bridges += 2;
                     TryPortal(current, bridge.Start, bridge.End, node.Cost);
                     TryPortal(current, bridge.End, bridge.Start, node.Cost);
                 }
@@ -137,7 +187,7 @@ public sealed partial class ObstacleNavigation
             if (from == to) return;
             float cost = previousCost + from.DistanceTo(to);
             if ((visits.TryGetValue(to, out var existing) && cost >= existing.Cost) ||
-                !Fits(field, to, graph.Radius) || field.BlocksCorridor(from, to, graph.Radius)) return;
+                !CheckNode(to) || CheckEdge(from, to)) return;
             visits[to] = new Visit(cost, from);
             open.Enqueue((to, cost), (cost + Estimate(to), sequence++));
         }
@@ -152,7 +202,13 @@ public sealed partial class ObstacleNavigation
             for (int i = reversed.Count - 1; i >= 0;)
             {
                 int next = Math.Max(0, i - SmoothingLookahead);
-                while (next < i && field.BlocksCorridor(from, reversed[next], graph.Radius)) next++;
+                while (next < i)
+                {
+                    if (Profile != null) Profile.Smoothing++;
+                    if (sampleRepeats) Sample(RefinementCapture.Check.Edge, from, reversed[next]);
+                    if (!field.BlocksCorridor(from, reversed[next], graph.Radius)) break;
+                    next++;
+                }
                 from = reversed[next];
                 path.Add(from);
                 i = next - 1;
