@@ -44,7 +44,7 @@ The shared soldier meshes now bake **25% darker side faces** and **12.5% darker 
 
 ArmyRenderer caches opted-in unit types once and packs their live member slots into one lazy 256-instance additive ground-plane batch during Sync. The shader animates opacity from TIME even when the army is stationary; no per-unit timers, material instances or spatial queries. Position uses GroundPose (same interpolation as the blob shadow). Flat terrain approximation may clip slopes; depth testing stays enabled. Special reserve-entry clip renderers omit the aura. Only Mobile Generator opts in by default.
 
-Tier 2+ ground meshes follow the terrain triangle under their rendered position, with visual lean capped at 30 degrees. ArmyRenderer samples only when rewriting an eligible mesh transform on elevated terrain. Tier 1 and 1.5 units and airborne units skip the slope sample. Dreadnaught mount visuals follow the same tilt. Movement, collision and projectile origins stay in the simulation coordinate system.
+Ground vehicles above size tier 1 follow the terrain triangle under their rendered position, with visual lean capped at 35 degrees. Other ground units above tier 1 use 45% of the local gradient and cap at 15 degrees. Tier 1 meshes, airborne units, level terrain and strategic icons skip the hull's slope sample. Dreadnaught mount visuals use the same tilt calculation as the hull. These visual limits are independent of movement limits, collision and projectile origins.
 
 ### Battlefield darkness
 
