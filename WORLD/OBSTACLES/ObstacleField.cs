@@ -37,22 +37,54 @@ public sealed class ObstacleField
         public double Microseconds => Timed == 0 ? 0d : Ticks * 1_000_000d / Stopwatch.Frequency / Timed;
     }
 
+    internal sealed class CaptureQueries
+    {
+        internal struct Totals { public long Calls, Timed, Ticks; }
+        internal readonly Totals[] Samples = new Totals[5];
+        internal long LosBlocked, MovesClipped;
+        internal bool Active = true;
+    }
+
+    private CaptureQueries captureQueries;
+
+    internal void SetQueryCapture(CaptureQueries capture)
+    {
+        if (ReferenceEquals(captureQueries, capture)) return;
+        captureQueries = capture;
+        BaseSight?.SetQueryCapture(capture);
+        if (DenseForestSight != this) DenseForestSight?.SetQueryCapture(capture);
+        if (tierFields != null)
+            foreach (var field in tierFields.Values) field.SetQueryCapture(capture);
+        if (movementProfiles != null)
+            foreach (var field in movementProfiles.Values) field.SetQueryCapture(capture);
+    }
+
     private readonly QuerySample[] samples = new QuerySample[5];
     public QuerySample Sample(Query query) => samples[(int)query];
 
     private long BeginSample(Query query)
     {
-        if (!ProfileQueries) return 0;
-        ref QuerySample sample = ref samples[(int)query];
-        return (++sample.Calls & 63) == 1 ? Stopwatch.GetTimestamp() : 0;
+        int index = (int)query;
+        bool sampleManual = ProfileQueries && (++samples[index].Calls & 63) == 1;
+        bool sampleCapture = captureQueries is { Active: true } capture && (++capture.Samples[index].Calls & 63) == 1;
+        return sampleManual || sampleCapture ? Stopwatch.GetTimestamp() : 0;
     }
 
     private void EndSample(Query query, long start)
     {
         if (start == 0) return;
-        ref QuerySample sample = ref samples[(int)query];
-        sample.Ticks += Stopwatch.GetTimestamp() - start;
-        sample.Timed++;
+        int index = (int)query;
+        long elapsed = Stopwatch.GetTimestamp() - start;
+        if (ProfileQueries && (samples[index].Calls & 63) == 1)
+        {
+            samples[index].Ticks += elapsed;
+            samples[index].Timed++;
+        }
+        if (captureQueries is { Active: true } capture && (capture.Samples[index].Calls & 63) == 1)
+        {
+            capture.Samples[index].Ticks += elapsed;
+            capture.Samples[index].Timed++;
+        }
     }
 
     public float Boundary { get; }
@@ -120,7 +152,7 @@ public sealed class ObstacleField
         if (tierFields.TryGetValue(tier, out var cached)) return cached;
         var remaining = Array.FindAll(rectangles, area => tier >= area.MinimumBlockingTier && (area.WreckTier == 0f || area.WreckTier >= tier) &&
             (area.MaximumBlockingTierExclusive == 0f || tier < area.MaximumBlockingTierExclusive));
-        return tierFields[tier] = new ObstacleField(remaining, Boundary, Bridges);
+        return tierFields[tier] = new ObstacleField(remaining, Boundary, Bridges) { captureQueries = captureQueries };
     }
 
     // Sight-only callers use ForTier, which excludes slope occupancy.
@@ -137,7 +169,7 @@ public sealed class ObstacleField
             area.Source == ObstacleSource.NaturalSlope ? area.SlopeProfileDegrees == angle :
             tier >= area.MinimumBlockingTier && (area.WreckTier == 0f || area.WreckTier >= tier) &&
             (area.MaximumBlockingTierExclusive == 0f || tier < area.MaximumBlockingTierExclusive));
-        return movementProfiles[key] = new ObstacleField(remaining, Boundary, Bridges);
+        return movementProfiles[key] = new ObstacleField(remaining, Boundary, Bridges) { captureQueries = captureQueries };
     }
 
     internal static bool TouchesSweep(ObstacleRectangle area, Vector2 from, Vector2 to, float radius)
@@ -211,7 +243,11 @@ public sealed class ObstacleField
         long start = BeginSample(Query.Sight);
         bool blocked = Trace(Xz(from), Xz(to), 0f, true, out _);
         EndSample(Query.Sight, start);
-        if (blocked) LosBlocks++;
+        if (blocked)
+        {
+            LosBlocks++;
+            if (captureQueries is { Active: true } capture) capture.LosBlocked++;
+        }
         return blocked;
     }
 
@@ -223,7 +259,11 @@ public sealed class ObstacleField
         long start = BeginSample(Query.Sight);
         bool blocked = nodeCount > 0 && BlocksSightExcept(0, Xz(from), Xz(to - from), new Box(own.Min, own.Max));
         EndSample(Query.Sight, start);
-        if (blocked) LosBlocks++;
+        if (blocked)
+        {
+            LosBlocks++;
+            if (captureQueries is { Active: true } capture) capture.LosBlocked++;
+        }
         return blocked;
     }
 
@@ -275,6 +315,7 @@ public sealed class ObstacleField
         if (hitWall && hit == 0f && limit >= 1f && CanExitClearance(from, to, radius)) return to;
 
         ClippedMoves++;
+        if (captureQueries is { Active: true } capture) capture.MovesClipped++;
         float fraction = Mathf.Max(0f, Mathf.Min(hit, limit) - 0.002f / delta.Length());
         return from + delta * fraction;
     }

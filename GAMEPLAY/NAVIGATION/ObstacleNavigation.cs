@@ -1,5 +1,6 @@
 // Shares static corner graphs and budgeted sector routes across soldiers.
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using Godot;
 
@@ -130,6 +131,15 @@ public sealed partial class ObstacleNavigation
     private int queueAdmissions, queueDuplicates, refinementPops;
     private int graphBuilds;
     private double graphBuildMs;
+    internal bool CaptureRouting { get; set; }
+    internal int CaptureLongestCompletedWait { get; set; }
+    internal int CaptureSharedHits => sharedRouteHits;
+    internal int CaptureFinishReuses => finishReuses;
+    internal int CaptureRefinementPops => refinementPops;
+    internal int CaptureGraphBuilds => graphBuilds;
+    internal double CaptureGraphBuildMs => graphBuildMs;
+    internal long CaptureRefinementTicks { get; private set; }
+    internal long CaptureOrdinaryTicks { get; private set; }
     private int lastGraphType = -1;
 
     internal int OldestPendingUpdates
@@ -256,7 +266,7 @@ public sealed partial class ObstacleNavigation
         for (int i = 0; i < graphs.Length; i++)
         {
             fields[i] = field.ForUnit(catalog[i]);
-            if (!deferGraphs && !this.boundedTerrain) graphs[i] = new Graph(fields[i], catalog[i].Footprint, false);
+            if (!deferGraphs && !this.boundedTerrain) BuildGraph((byte)i);
         }
         followers = new Follower[soldiers];
         approachMemos = new ApproachMemo[soldiers];
@@ -280,6 +290,7 @@ public sealed partial class ObstacleNavigation
         sharedRouteHits = expiredRequests = finishReuses = 0;
         queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
         graphBuildMs = 0;
+        CaptureRefinementTicks = CaptureOrdinaryTicks = 0;
         if (engagementOutcomes != null)
         {
             Array.Clear(engagementOutcomes);
@@ -462,6 +473,15 @@ public sealed partial class ObstacleNavigation
 
     private GraphResult SearchGraph(Request request)
     {
+        if (!CaptureRouting) return SearchGraphCore(request);
+        long started = Stopwatch.GetTimestamp();
+        var result = SearchGraphCore(request);
+        CaptureOrdinaryTicks += Stopwatch.GetTimestamp() - started;
+        return result;
+    }
+
+    private GraphResult SearchGraphCore(Request request)
+    {
         var field = fields[request.Key.Type];
         var graph = graphs[request.Key.Type];
         // Exact point goals that cannot fit are conclusively blocked for this footprint.
@@ -480,8 +500,10 @@ public sealed partial class ObstacleNavigation
     {
         activeRefinement = work;
         byte type = work.Request.Key.Type;
+        long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
         refinement = new RouteRefinement(fields[type], work.Request, graphs[type],
             PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f);
+        if (started != 0) CaptureRefinementTicks += Stopwatch.GetTimestamp() - started;
         RefinementsStarted++;
     }
 
@@ -489,7 +511,9 @@ public sealed partial class ObstacleNavigation
     {
         partial = null;
         int before = refinement.Popped;
+        long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
         bool finished = refinement.Step(popAllowance, out points);
+        if (started != 0) CaptureRefinementTicks += Stopwatch.GetTimestamp() - started;
         refinementPops += refinement.Popped - before;
         if (!finished) return false;
 
@@ -530,6 +554,7 @@ public sealed partial class ObstacleNavigation
             cacheOrder.Enqueue(request.Key);
         }
         lastWaitUpdates = frame - request.Frame;
+        if (CaptureRouting) CaptureLongestCompletedWait = Math.Max(CaptureLongestCompletedWait, lastWaitUpdates);
         routes[request.Key] = new Route(result.Points, request.Start, request.Goal, request.Stop, frame,
             result.EndsAtAttackPoint, inconclusive, result.GoalBlocked, lastWaitUpdates) { PartialPoints = partialPoints };
         if (ReuseSharedRoutes && request.Key.Detail != 3)

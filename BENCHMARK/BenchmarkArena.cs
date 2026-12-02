@@ -151,6 +151,7 @@ public partial class BenchmarkArena : Node3D
     public override void _Ready()
     {
         TreeExiting += ClearUnitClearance;
+        TreeExiting += CancelPerformanceRecording;
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         forestSettings = simulationSettings;
         engagementSettings = (SimulationSettings)simulationSettings.Duplicate();
@@ -448,7 +449,7 @@ public partial class BenchmarkArena : Node3D
             SetBattleObstacles(wall, ObstacleRenderer.Build(wall, Config.ObstacleHeight, Config.ObstacleTint));
         }
         units = CreateUnitState();
-        if (mode is BenchmarkMode.Melee or BenchmarkMode.Ranged) grid = new SpatialGrid(targetCount, Config.CellSize, profileTargeting: true);
+        if (mode is BenchmarkMode.Melee or BenchmarkMode.Ranged) SetBattleSpatialGrid(new SpatialGrid(targetCount, Config.CellSize, profileTargeting: true));
         ApplyDarknessDetection();
         projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
         Deployment chosenLayout = (Deployment)panel.LayoutChoice.Selected;
@@ -524,11 +525,14 @@ public partial class BenchmarkArena : Node3D
         : $"Painted {painter.Layout.Placements.Count:N0} • " +
         $"{painter.Layout.Obstacles.Field?.RectangleCount ?? 0} wall rectangles • {painter.Layout.Defenses.Count} defenses";
 
-    private void SetBattleObstacles(ObstacleField field, Mesh mesh)
+    private void SetBattleObstacles(ObstacleField field, Mesh mesh, bool measureField = true)
     {
+        long fieldStart = measureField && recording != null ? Stamp() : 0;
         baseMovementObstacles = field;
         obstacles = units?.Wrecks?.Combine(field, BattleBoundary) ?? field;
         obstacles?.ResetCounters();
+        if (fieldStart != 0) recording.Details.FieldMs += Elapsed(fieldStart);
+        ConnectCaptureFields();
         battleWalls.Mesh = mesh;
         battleObstacleShadows.Mesh = GroundShadowMeshes.Obstacles(field, Config.ObstacleHeight);
     }
@@ -843,7 +847,7 @@ public partial class BenchmarkArena : Node3D
             if (redTraps != null && (redTraps.Count > 0 || blueDisruptors.Count > 0))
                 units.Disruptors = new DisruptorGrid(blueDisruptors, redTraps);
             if (defenseSystem != null) defenseCombat = new StructureCombat(units, defenseSystem.Structures);
-            grid = new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null);
+            SetBattleSpatialGrid(new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null));
             ApplyDarknessDetection();
             projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
             // Resolve the same heading used in the placement preview only after
@@ -878,7 +882,10 @@ public partial class BenchmarkArena : Node3D
         AdvanceLiveCommandUi(delta);
         if (!paused && !spawning && units?.Wrecks?.ConsumeObstacleChange((float)delta) == true)
         {
+            long fieldStart = recording == null ? 0 : Stamp();
             obstacles = units.Wrecks.Combine(baseMovementObstacles, BattleBoundary);
+            if (fieldStart != 0) recording.Details.FieldMs += Elapsed(fieldStart);
+            ConnectCaptureFields();
             RebuildBattleNavigation(deferGraphs: true, reason: "wreck obstacles changed");
         }
         // Also handles an empty battlefield or a terminal objective left by the preceding frame.
@@ -1038,7 +1045,12 @@ public partial class BenchmarkArena : Node3D
             tacticalHud?.Refresh();
             if (campaignBattleRunning && tacticalHud?.Visible == true && ReserveCapacity > 0)
                 tacticalHud.SetArrivals(ReserveCountdown());
-            if (campaignRoster == null) UpdateOverlay();
+            if (campaignRoster == null || recording != null)
+            {
+                var engine = ReadEngineProfile();
+                if (recording is { } capture) SampleCaptureEngine(capture.Details, engine);
+                if (campaignRoster == null) UpdateOverlay(engine);
+            }
             hudClock = 0;
             ResetTimings();
         }
@@ -1310,7 +1322,7 @@ public partial class BenchmarkArena : Node3D
             hardSeparation = null;
             trample = grid == null ? null : TrampleSystem.Create(units, autoAttackCount);
         }
-        bool profileMovement = panel.ProfileMovement;
+        bool profileMovement = panel.ProfileMovement || recording != null;
         int samplePhase = profileMovement ? tick % MovementProfile.SampleStride : -1;
         start = Stamp();
         var activeTrample = hard ? null : trample;
@@ -1356,6 +1368,13 @@ public partial class BenchmarkArena : Node3D
                     Config.SeparationNeighbourBudget, separationPadding, tick, movementFlags, alliedYieldSettings,
                     trample, obstacles, panel.WeightedSeparation, strongEnemyContact: strongEnemies,
                     regularSeparation: separationMode == SeparationMode.Normal);
+                if (recording?.Details is { } detail)
+                {
+                    detail.SeparationPairs += separation.OverlapPairs;
+                    detail.SeparationCaps += separation.BudgetHits;
+                    detail.SeparationCandidates += separation.ProfileCandidateTotal;
+                    detail.SoldierPasses += separation.ProfileSoldierPasses;
+                }
             }
             separationMs += Elapsed(start);
         }
@@ -1410,7 +1429,7 @@ public partial class BenchmarkArena : Node3D
         worstTickMs = Math.Max(worstTickMs, tickMs);
     }
     // =========================================================
-    private void UpdateOverlay()
+    private void UpdateOverlay(EngineProfile engine)
     {
         double divisor = Math.Max(1, measuredFrames);
         string costPerTick = measuredTicks > 0 ? $"{simulationMs / measuredTicks:F3} ms" : "N/A";
@@ -1418,9 +1437,6 @@ public partial class BenchmarkArena : Node3D
         bool separating = (panel.Separation == SeparationMode.Normal || panel.StrongEnemySeparation) && units?.Alive > 1 && !spawning && mode != BenchmarkMode.RenderingOnly;
         int overlapPairs = separating ? separation?.OverlapPairs ?? 0 : 0;
         int separationCaps = separating ? separation?.BudgetHits ?? 0 : 0;
-        var viewport = GetViewport().GetViewportRid();
-        double renderCpu = RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport);
-        double renderGpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
         double syncDivisor = Math.Max(1, measuredSyncs);
         string separationSamples = separating && separation != null
             ? $"{separation.MeanPenetration:F3} / {separation.MaxPenetration:F3}"
@@ -1539,11 +1555,11 @@ public partial class BenchmarkArena : Node3D
             $"Render sync / tick  {renderMs / Math.Max(1, measuredTicks):F3} ms\n" +
             $"Army upload / sync  {armyUploadMs / syncDivisor:F3} ms\n" +
             $"Dense / sparse / writes per sync\n{denseUploads / syncDivisor:F1} / {sparseUploads / syncDivisor:F1} / {changedWrites / syncDivisor:F0}\n\n" +
-            $"Viewport CPU  {ViewportTime(renderCpu)}\nViewport GPU  {ViewportTime(renderGpu)}\n" +
-            $"Draw calls  {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0}\n" +
-            $"Rendered objects  {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame):F0}\n" +
+            $"Viewport CPU  {ViewportTime(engine.Cpu)}\nViewport GPU  {ViewportTime(engine.Gpu)}\n" +
+            $"Draw calls  {engine.Draws:F0}\n" +
+            $"Rendered objects  {engine.Objects:F0}\n" +
             $"Soldier instances  {armyRenderer?.InstanceCount ?? 0:N0}\n" +
-            $"Managed heap  {GC.GetTotalMemory(false) / 1048576.0:F1} MiB\nStatic memory  {StaticMemory()}";
+            $"Managed heap  {engine.Managed:F1} MiB\nStatic memory  {StaticMemory(engine.Static)}";
     }
 
     private static string QueryLine(string label, ObstacleField.QuerySample sample) =>
@@ -1556,11 +1572,8 @@ public partial class BenchmarkArena : Node3D
     {
         return double.IsFinite(milliseconds) && milliseconds > 0 ? $"{milliseconds:F2} ms" : "N/A";
     }
-    private static string StaticMemory()
-    {
-        double bytes = Performance.GetMonitor(Performance.Monitor.MemoryStatic);
-        return bytes > 0 ? $"{bytes / 1048576.0:F1} MiB" : "N/A";
-    }
+    private static string StaticMemory(double mebibytes) =>
+        mebibytes > 0 ? $"{mebibytes:F1} MiB" : "N/A";
     private string MovementBreakdown()
     {
         if (!panel.ProfileMovement) return "";
@@ -1582,6 +1595,7 @@ public partial class BenchmarkArena : Node3D
     private void ResetTimings()
     {
         AccumulateCaptureCosts();
+        AccumulateDetailedCapture();
         movementProfile = default;
         groundSamples = 0;
         groundingMs = 0;
@@ -1592,5 +1606,6 @@ public partial class BenchmarkArena : Node3D
         obstacles?.ResetCounters();
         navigation?.ResetCounters();
         measuredFrames = measuredTicks = maxTicksInFrame = measuredSyncs = denseUploads = sparseUploads = changedWrites = 0;
+        if (recording?.Details is { } capture) ReadDetailedCounters(capture.Baseline);
     }
 }

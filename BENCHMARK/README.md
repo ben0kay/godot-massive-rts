@@ -46,6 +46,29 @@ Under **Edit painted deployment → Paint tools → Battle orders**, choose **Au
 
 Enable **CPU and separation → Profile movement** for a per-tick breakdown. Melee sidestep and contact-hold timings are estimates from a rotating 1-in-32 soldier sample. The calls and blocked counts show the actual sample, including sidestep calls that return no movement during their wait period. Cavalry run-up is timed directly. Remaining movement is the estimated residual and includes the rest of the soldier loop and charge movement. Separation and terrain grounding have their own existing measurements. Switch profiling off for baseline FPS comparisons.
 
+**PERF-CAPTURE2 · Shift+F6** starts a detailed interval recording in the live
+Benchmark or shared tactical battle arena. Press it again to copy the report.
+Shift+F4 still copies the latest HUD snapshot. Recording activates existing
+movement, obstacle, targeting and navigation profiling without changing the
+manual switches or battle settings. Stop, reset or scene exit removes the
+recording overrides. Reset completes and copies the active recording.
+
+The report subtracts the start baseline, tallies each HUD window before
+its counters reset and flushes old router and grid counters before replacement.
+Movement and sight obstacle fields, including lazily derived profiles, feed one
+recording total. Calls and recorded events are exact for the existing profiled
+APIs. Melee timing uses the existing 1-in-32 stride and obstacle timing samples
+one in 64 calls per query kind. Estimated query totals can overlap subsystem
+timings. Viewport timing, draw calls, object count and memory are sampled at HUD
+cadence and unsupported metrics show unavailable. The separate Fortress
+Defense command scene, startup preparation and unsampled query APIs are
+outside the recording. Recording has instrumentation overhead.
+
+For an owner check, make a short capture, then a 30-second one with the same
+seed and camera. Repeat with manual profiling initially on and off. Check
+consecutive recordings, dynamic obstacle/router replacements and a battle
+reset during recording. Confirm Shift+F4 still works.
+
 ## Pursuit diagnostics
 
 In the CPU overlay, **Scheduled acquisition causes** splits global searches by whether the soldier had a previous target. Loss rows use the distance to the retained dead target **at search time**, compared with that soldier's local search radius. Rows show searches per real second and CPU ms per simulation tick.

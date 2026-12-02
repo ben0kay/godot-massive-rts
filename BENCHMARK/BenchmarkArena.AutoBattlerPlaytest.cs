@@ -89,6 +89,7 @@ public partial class BenchmarkArena
 
     private void RebuildBattleNavigation(bool deferGraphs = false, string reason = "battle setup")
     {
+        long started = BeginCapturedRouterReplacement();
         navigation = offenseBattleEnded || obstacles == null ? null :
             new ObstacleNavigation(obstacles, catalog, units.Position.Length, Config.RouteSectorSize,
                 Mathf.Clamp(Config.RouteCacheCapacity, 64, 8192), Mathf.Clamp(Config.RoutesPerFrame, 1, 64), deferGraphs, UseBoundedTerrainNavigation,
@@ -98,6 +99,7 @@ public partial class BenchmarkArena
                 ReuseCorridors = panel.ReuseCorridors,
                 ReuseWaypoints = panel.ReuseWaypoints
             };
+        EndCapturedRouterReplacement(started, reason);
         if (navigation != null)
         {
             routerRefreshCount++;
@@ -256,6 +258,7 @@ public partial class BenchmarkArena
 
     private void RefreshAutoBattlerFields()
     {
+        long fieldStart = recording == null ? 0 : Stamp();
         var survivingDefenses = defenseSystem?.Structures.Where(structure => structure?.Destroyed == false)
             .Select(structure => structure.Area with { Source = ObstacleSource.Structure }) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
@@ -264,6 +267,7 @@ public partial class BenchmarkArena
         var denseMovement = forest?.DenseMovement ?? autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>();
         autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), denseSight);
         SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
-            .Concat(denseMovement).Concat(autoBattlerSlopeBlockers), autoBattlerPaint?.BridgeAreas), null);
+            .Concat(denseMovement).Concat(autoBattlerSlopeBlockers), autoBattlerPaint?.BridgeAreas), null, measureField: false);
+        if (fieldStart != 0) recording.Details.FieldMs += Elapsed(fieldStart);
     }
 }

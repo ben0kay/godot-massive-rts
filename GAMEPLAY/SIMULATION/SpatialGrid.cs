@@ -28,7 +28,9 @@ public sealed class SpatialGrid
     public bool PrunePursuitCells { get; set; } = true;
     public int LimitedQueries { get; private set; }
     private readonly bool profileTargeting;
-    public bool ProfileTargeting => profileTargeting;
+    internal bool CaptureTargeting { get; set; }
+    public bool ProfileTargeting => profileTargeting || CaptureTargeting;
+    internal int ProfiledLocalQueryCaps { get; private set; }
     public int LocalSearchQueries { get; private set; }
     public long LocalSearchTicks { get; private set; }
     public long PursuitSearchTicks { get; private set; }
@@ -56,7 +58,7 @@ public sealed class SpatialGrid
 
     public void ResetTargetingTimings()
     {
-        LocalSearchQueries = 0;
+        LocalSearchQueries = ProfiledLocalQueryCaps = 0;
         LocalSearchTicks = PursuitSearchTicks = PursuitBuildTicks = 0;
         Array.Clear(pursuitSamples);
         Array.Clear(scheduledPursuitSamples);
@@ -159,7 +161,7 @@ public sealed class SpatialGrid
     public int FindEnemy(UnitState units, int id, float radius, int budget, int tick, ObstacleField clearSight = null, int rank = 1, int incumbent = -1, float minimumRange = 0f, float meleeReachPadding = -1f, Vector3? guardPost = null, float guardRadius = 0f)
     {
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
-        if (!profileTargeting) return SearchLocal(units, id, radius, budget, tick, clearSight, rank, incumbent, minimumRange, meleeReachPadding, guardPost, guardRadius);
+        if (!ProfileTargeting) return SearchLocal(units, id, radius, budget, tick, clearSight, rank, incumbent, minimumRange, meleeReachPadding, guardPost, guardRadius);
         LocalSearchQueries++;
         long start = Stopwatch.GetTimestamp();
         int found = SearchLocal(units, id, radius, budget, tick, clearSight, rank, incumbent, minimumRange, meleeReachPadding, guardPost, guardRadius);
@@ -235,7 +237,7 @@ public sealed class SpatialGrid
                     int faction = BitOperations.TrailingZeroCount(mask);
                     for (int other = Head(center.X + dx, center.Y + dz, faction); other >= 0; other = next[other])
                     {
-                        if (++examined > budget) { LimitedQueries++; return varied ? ChooseRank(ranked, rankedCount, rank) : best; }
+                        if (++examined > budget) { LimitedQueries++; if (CaptureTargeting) ProfiledLocalQueryCaps++; return varied ? ChooseRank(ranked, rankedCount, rank) : best; }
                         if (units.Health[other] <= 0f || !units.CanDetectGroundTarget(position, other) || (varied && other == incumbent)) continue;
                         if (minimumSquared > 0f && ObstacleField.Xz(position).DistanceSquaredTo(ObstacleField.Xz(units.Position[other])) < minimumSquared)
                             continue;
@@ -297,7 +299,7 @@ public sealed class SpatialGrid
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
         int enemies = EnemiesOf(units.Faction[id]);
         if (enemies == 0) return -1;
-        bool measure = profileTargeting && reason != PursuitReason.Preparation;
+        bool measure = ProfileTargeting && reason != PursuitReason.Preparation;
         long start = measure ? Stopwatch.GetTimestamp() : 0;
         if (!pursuitTreesReady)
         {

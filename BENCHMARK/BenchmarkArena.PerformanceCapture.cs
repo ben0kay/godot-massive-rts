@@ -15,6 +15,7 @@ public partial class BenchmarkArena
         internal readonly int[] FrameTimes = new int[4096];
         internal readonly double[] FrameSums = new double[4096];
         internal CaptureCosts Baseline, Total;
+        internal readonly DetailedRecording Details = new();
         internal EngagementPlanner.AlternativeCounters AlternativesStart;
         internal EngagementPlanner.PartialCounters PartialStart;
         internal readonly long Started = Stamp();
@@ -84,6 +85,7 @@ public partial class BenchmarkArena
             PartialStart = units.Engagement?.CapturePartial() ?? default
         };
         recording.PreviousFrame = recording.Started;
+        StartDetailedCapture(recording.Details);
         if (units.Engagement != null) units.Engagement.Recording = true;
         recordingLayer = new CanvasLayer { Layer = 25 };
         AddChild(recordingLayer);
@@ -132,6 +134,8 @@ public partial class BenchmarkArena
         double elapsed = Elapsed(capture.Started) / 1000.0;
         AccumulateCaptureCosts();
         SampleCaptureQueue();
+        AccumulateDetailedCapture();
+        EndDetailedCapture(capture.Details);
         recording = null;
         recordingLayer?.QueueFree();
         recordingLayer = null;
@@ -154,7 +158,7 @@ public partial class BenchmarkArena
         var costs = capture.Total;
         double frameCount = Math.Max(1, capture.Frames);
         double tickCount = Math.Max(1, capture.Steps);
-        string report = $"PERF-CAPTURE1 · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
+        string report = $"PERF-CAPTURE2 · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
             $"Start army\n{capture.StartingArmy}\nEnd army\n{CaptureArmy()}\n" +
             $"Start camera · {capture.StartingCamera}\nEnd camera · {CaptureCamera()}\n" +
             $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · frames {capture.Frames:N0}\n" +
@@ -174,6 +178,7 @@ public partial class BenchmarkArena
             report += "\n" + EngagementPlanner.DescribeAlternatives(planner.CaptureAlternatives(), capture.AlternativesStart);
         if (units.Engagement is { PartialApproachesEnabled: true } partialPlanner)
             report += "\n" + EngagementPlanner.DescribePartial(partialPlanner.CapturePartial(), capture.PartialStart);
+        report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         DisplayServer.ClipboardSet(report);
         const string copied = "Performance recording copied.";
         if (campaignHud != null) campaignHud.Report(copied);

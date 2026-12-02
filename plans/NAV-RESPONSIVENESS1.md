@@ -188,6 +188,12 @@ Owner-approved design direction to plan: autonomous units should prefer a legal,
 - Keep exclusion scoped and reversible: expire on meaningful target/source motion, current field revision/change, legal shot availability, relevant range/weapon/filter/order change, death, reset or documented retry expiry. Do not clear player Only Target or tag settings because an eligible enemy is unreachable; the already implemented exhausted-tag reset is only for no living eligible enemies. Preserve explicit Focus Target, Hold, Move/Attack Move, opening orders, structure objectives and reserve rules. Explicit focus on a blocked enemy should report the blocked condition, not silently pick a different enemy. Review automatic order acquisition separately; no unapproved command policy changes. Aircraft unaffected.
 - Acceptance: reproduce mountain scenario with tanks north/south and summit infantry, plus reachable opposing tanks/infantry around base. Tanks must engage legal targets/approaches instead of permanent summit fixation. Test infantry climbing unchanged, direct tank firing at summit from a clear legal position, hill crest occluding shot, indirect artillery, reachable summit via legal low-gradient ramp, far legal bridge, inaccessible bank, only inaccessible enemies remaining, enemy descending mountain, obstacle removal/new wreck, target death, priority/Only Target and explicit focus. No false "unreachable" from bounded search miss; no endless oscillation; both factions symmetric. Track time to useful alternate acquisition, route demand, wait ages, LOS, FPS and CPU using same seed/settings. Owner runtime acceptance required.
 
+**PERF-CAPTURE2 — Source Implemented · Awaiting Owner Validation.** Shift+F6
+aggregates existing movement, obstacle, routing, targeting and rendering
+profiles across HUD resets and live field/router replacements. Use the detailed
+captures to prioritize NAV-PERF1A/1B and NAV-PERF2A/2B. The capture changes
+measurement only.
+
 ### NAV-PERF1A — Low-risk movement hot-loop cleanup
 
 - `ObstacleNavigation` already stores per-type movement field references. Share a revision-bound per-catalogue array with `MovementSystem`, normal/hard separation, command movement and other hot consumers of `ObstacleField.ForUnit`. Cache exactly the existing profile (tier, slope, boundary, forest/wreck rules) and renew on field identity/revision/catalogue change. No duplicated field rebuild or permission changes.

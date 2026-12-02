@@ -47,6 +47,8 @@ public sealed class SeparationSystem
     public float MeanPenetration => OverlapPairs > 0 ? (float)(penetrationSum / OverlapPairs) : 0f;
     // Average pair tests per soldier per pass. Compare with the neighbour budget to see headroom.
     public float CandidatesPerSoldier { get; private set; }
+    internal long ProfileCandidateTotal => candidateTotal;
+    internal int ProfileSoldierPasses { get; private set; }
 
     public SeparationSystem(int capacity)
     {
@@ -74,7 +76,7 @@ public sealed class SeparationSystem
         this.trample = trample;
         MaxPenetration = CandidatesPerSoldier = 0f;
         penetrationSum = 0;
-        candidateTotal = 0;
+        candidateTotal = ProfileSoldierPasses = 0;
         if (units.Count == 0 || passes <= 0) return;
 
         CacheFootprints(units);
@@ -101,6 +103,7 @@ public sealed class SeparationSystem
             Scan(gapLimit, neighbourBudget, tick + pass);
             Apply(units, alive, passCap, obstacles);
         }
+        ProfileSoldierPasses = aliveTotal;
         if (aliveTotal > 0) CandidatesPerSoldier = (float)candidateTotal / aliveTotal;
     }
 
