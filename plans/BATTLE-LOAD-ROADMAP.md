@@ -101,7 +101,7 @@ Acceptance: unused types never eagerly build; clear corridor workloads start wit
 
 # NAV-CACHE1 — Reusable static navigation data
 
-**Dependency:** LOAD2 architecture stable; coordinate with NAV-TERRAIN1B rather than hard-wire cache to a soon-replaced dense matrix.
+**Dependency:** LOAD2 architecture stable for startup/retry caching; coordinate with NAV-TERRAIN1B. The live obstacle-index separation and selective route/queue invalidation subpasses are specified in [NAV-RESPONSIVENESS1 section 8](NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) as NAV-PERF2A/B, part of this NAV-CACHE1 scope. Implement once; retain this section for startup/retry cache identity and lifecycle. Other live optimizations and the mountain target-lock follow-up are also ordered there.
 
 Separate immutable authored/static terrain and exact blocker data from battle-local dynamic state (defenses, destroyed structures, dense forest crushing, wrecks and temporary changes). Reuse compiled static terrain, paint rectangles, bridge portals and safe graph topology across deployment, same-map battle and retry only where identity/version/clearance/capability match. Preserve exact authored blocker provenance and field composition. Share read-only data rather than carrying route followers, queues, solver scratch arrays, runtime counters or damaged state into a new battle.
 
