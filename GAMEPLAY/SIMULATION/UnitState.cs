@@ -311,12 +311,7 @@ public sealed class UnitState
                 Mathf.FloorToInt(position.Z / WorldPaint.CellSize));
             if (HeavyRubbleCells?.Contains(cell) == true) surfaceScale = Mathf.Min(surfaceScale, HeavyRubbleSpeed);
             if (MarshCells?.Contains(cell) == true)
-            {
-                float tier = stats.SizeTier;
-                float marshScale = tier <= 2f ? Mathf.Lerp(0.85f, 0.75f, Mathf.Clamp(tier - 1f, 0f, 1f))
-                    : Mathf.Lerp(0.75f, 0.60f, Mathf.Clamp(tier - 2f, 0f, 1f));
-                surfaceScale = Mathf.Min(surfaceScale, marshScale);
-            }
+                surfaceScale = Mathf.Min(surfaceScale, PaintedTerrainProfiles.Marsh.SpeedScale(stats.SizeTier));
             if (RoadCells?.Contains(cell) == true) surfaceScale *= RoadSpeedMultiplier;
         }
         return stats.Speed * surfaceScale * (Disruptors?.SpeedScale(position, Faction[id]) ?? 1f);

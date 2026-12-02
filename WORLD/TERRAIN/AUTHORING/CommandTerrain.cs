@@ -239,7 +239,7 @@ public partial class CommandTerrain : Node3D
                 Mathf.FloorToInt(offset.Y / WorldPaint.CellSize));
             if (marsh.Contains(cell)) covered++;
         }
-        return covered * 0.08f;
+        return covered * PaintedTerrainProfiles.Marsh.DepressionPerSample;
     }
 
     private void BuildCliffs(List<TerrainCliff> cliffs, float half)

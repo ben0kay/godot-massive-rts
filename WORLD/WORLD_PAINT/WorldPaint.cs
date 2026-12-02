@@ -39,8 +39,7 @@ public partial class WorldPaint : Node3D
     internal const int MaxBarricades = 2048;
     private MultiMeshInstance3D barricadeView;
     internal HashSet<Vector2I> RoadCells { get; private set; }
-    internal float RoadSpeedMultiplier => 1f + (data != null && float.IsFinite(data.RoadSpeedBonus)
-        ? Mathf.Clamp(data.RoadSpeedBonus, 0f, 0.5f) : 0.2f);
+    internal float RoadSpeedMultiplier => PaintedTerrainProfiles.Road.SpeedMultiplier(data?.RoadSpeedBonus ?? PaintedTerrainProfiles.DefaultRoadBonus);
     private Node3D forestView;
     internal ObstacleField DenseForestSight { get; private set; }
     internal ObstacleRectangle[] DenseForestBlockers { get; private set; } = Array.Empty<ObstacleRectangle>();
@@ -337,16 +336,15 @@ public partial class WorldPaint : Node3D
             return;
         }
 
+        var appearance = TerrainCatalog.Marsh.OverlayAppearance;
         if (marshView == null)
         {
             marshView = AddView("MarshPreview");
             marshView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            var material = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
-            material.RenderPriority += 1;
-            material.SetShaderParameter("marsh", true);
-            marshView.MaterialOverride = material;
+            marshView.MaterialOverride = appearance.CreateMaterial();
         }
-        marshView.Mesh = ForestFloor.Build(MarshCells, Surface, heightOffset: 0.028f);
+        marshView.Mesh = ForestFloor.Build(MarshCells, Surface, heightOffset: appearance.HeightOffset,
+            organicForest: appearance.Boundary == TerrainOverlayBoundary.Organic);
     }
 
     // Reuse the irregular-edged floor mesh, sampling the same surface as ground units.
@@ -366,16 +364,15 @@ public partial class WorldPaint : Node3D
             if (roadView != null) roadView.Mesh = null;
             return;
         }
+        var appearance = TerrainCatalog.Road.OverlayAppearance;
         if (roadView == null)
         {
             roadView = AddView("RoadPreview");
             roadView.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            var material = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
-            material.RenderPriority += 2;
-            material.SetShaderParameter("road", true);
-            roadView.MaterialOverride = material;
+            roadView.MaterialOverride = appearance.CreateMaterial();
         }
-        roadView.Mesh = ForestFloor.Build(RoadCells, Surface, heightOffset: 0.04f);
+        roadView.Mesh = ForestFloor.Build(RoadCells, Surface, heightOffset: appearance.HeightOffset,
+            organicForest: appearance.Boundary == TerrainOverlayBoundary.Organic);
     }
 
     private void RebuildViews(HashSet<Vector2I> rocks, HashSet<Vector2I> water)

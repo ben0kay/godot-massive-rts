@@ -185,7 +185,7 @@ public partial class WorldPaintData : Resource
         set { roadCells = value ?? new Cells(); EmitChanged(); }
     }
 
-    [Export(PropertyHint.Range, "0,0.5,0.01")] public float RoadSpeedBonus { get; set; } = 0.2f;
+    [Export(PropertyHint.Range, "0,0.5,0.01")] public float RoadSpeedBonus { get; set; } = PaintedTerrainProfiles.DefaultRoadBonus;
 
     private Godot.Collections.Dictionary<Vector2I, int> undergrowthCells = new();
 

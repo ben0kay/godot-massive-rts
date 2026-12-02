@@ -26,7 +26,8 @@ internal enum TerrainMechanicsIdentity { Marsh, Road, None, Water }
 
 internal sealed record FunctionalTerrainDefinition(string Id, string Name, string Description,
     FunctionalTerrainCategory Category, Type VisualProvider, TerrainMechanicsIdentity Mechanics,
-    string MaterialPath = null, IReadOnlyList<WorldPaintData.WaterBankStyle> WaterBanks = null) : ITerrainCatalogEntry;
+    string MaterialPath = null, IReadOnlyList<WorldPaintData.WaterBankStyle> WaterBanks = null,
+    TerrainOverlayAppearance OverlayAppearance = null) : ITerrainCatalogEntry;
 
 internal sealed record TerrainDefinition(string Id, string Name, string Description,
     Terrain LegacyStyle, ClimateTags Climates, TerrainSurfaceFamily Family,
@@ -115,15 +116,15 @@ internal static class TerrainCatalog
     internal static FunctionalTerrainDefinition Marsh { get; } = new("marsh", "Marsh",
         "Paint passable wet ground that slows ground units by tier.",
         FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Marsh,
-        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+        PaintedTerrainProfiles.FloorMaterial, OverlayAppearance: PaintedTerrainProfiles.MarshAppearance);
     internal static FunctionalTerrainDefinition Road { get; } = new("road", "Road",
         "Paint a road that boosts ground unit speed.",
         FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Road,
-        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+        PaintedTerrainProfiles.FloorMaterial, OverlayAppearance: PaintedTerrainProfiles.RoadAppearance);
     internal static FunctionalTerrainDefinition ForestFloorSurface { get; } = new("forest-floor", "Forest Floor",
         "Ground cover derived from existing woodland paint.",
         FunctionalTerrainCategory.DerivedOverlay, typeof(ForestFloor), TerrainMechanicsIdentity.None,
-        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+        PaintedTerrainProfiles.FloorMaterial);
     internal static FunctionalTerrainDefinition Water { get; } = new("water", "Water",
         "Paint water with an industrial rim or natural sandy bank.",
         FunctionalTerrainCategory.Liquid, typeof(PaintedWaterMesh), TerrainMechanicsIdentity.Water,

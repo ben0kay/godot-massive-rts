@@ -59,6 +59,12 @@ Grass Terrain, Dry Grass and Rich Grass author a separate low-contrast GrassGrai
 
 Rubble retains its own paint and placement pipeline. Natural shoreline is a water bank variant. Cliffs, trenches, bridges and hazards retain their dedicated authoring and runtime paths. Functional IDs are metadata and do not replace the saved paint masks or serialized base styles.
 
+## Marsh and road profiles (TERRAIN-CATALOG2B)
+
+`PaintedTerrainProfiles` owns the immutable marsh and road appearance and gameplay values. The catalogue exposes each overlay appearance to the existing paint rebuild. It specifies the shared floor material, shader mode, boundary treatment, mesh offset and render priority offset. Both profiles retain legacy boundaries. Edit the corresponding appearance profile for finish changes and keep the existing painted mask authoritative.
+
+Ground movement uses the marsh tier curve (85%, 75%, 60% at tiers 1, 2 and 3+, interpolated between tiers). The height compiler subtracts 0.08 world units per covered sample, up to 0.32. The road profile preserves the 20% default and clamps finite map overrides to 0–50%. The existing movement path takes the strongest slowdown before multiplying by the road bonus. No new saved settings or per-unit catalogue lookups are needed.
+
 ## Planned functional terrain and liquids
 
-See [Functional Terrain, Marsh and Liquids roadmap](../../plans/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md) for the follow-on appearance and mechanics bindings, marsh redesign and opt-in recessed natural lake geometry. These are planned milestones, not currently available terrain features. Existing base and composition contracts remain authoritative until the relevant implementation is approved.
+See [Functional Terrain, Marsh and Liquids roadmap](../../plans/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md) for the marsh redesign and opt-in recessed natural lake geometry. These are planned milestones, not currently available terrain features. Existing base and composition contracts remain authoritative until the relevant implementation is approved.

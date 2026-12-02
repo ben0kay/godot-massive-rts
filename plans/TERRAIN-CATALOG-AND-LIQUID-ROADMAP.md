@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts  
 **Branch:** main  
 **Planning date:** 2026-12-01  
-**Status:** TERRAIN-CATALOG2A source implemented, awaiting owner validation. Later phases are listed below.
+**Status:** TERRAIN-CATALOG2A and 2B source implemented, awaiting owner validation. Later phases are listed below.
 
 ## 1. Objective
 
@@ -18,7 +18,7 @@ This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-T
 | Order | Milestone | Scope | Suggested executor | Status |
 | --- | --- | --- | --- | --- |
 | 1 | TERRAIN-CATALOG2A | Shared functional/specialized terrain registry, compatibility adapters | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
-| 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Planned |
+| 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Planned |
 | 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Planned |
 | 5 | LIQUID-BASIN1B | Actual terrain recess, horizontal lake surface, authoring/preview integration | Codex recommended | Planned |
@@ -119,4 +119,4 @@ Lava: choose impassable or damage-bearing behavior, thermal effects, exposure ti
 
 ## 12. Workflow, scope and validation
 
-Follow CodePreferences.md. One focused commit per approved milestone, update this roadmap status and actual terrain/paint/lighting authoring documentation, append required dated devlog entry for source implementation, push main without force. Check main for concurrent changes. Prefer source/diff review and one practical C# build if available; shader import only where Godot readily available. Owner handles visual/gameplay/FPS acceptance. Report any unavailable builds, assumptions, changed defaults and remaining validation. Do not advance owner-gated phases without approval. No source implementation in this planning commit.
+Follow CodePreferences.md. One focused commit per approved milestone, update this roadmap status and actual terrain/paint/lighting authoring documentation, append required dated devlog entry for source implementation, push main without force. Check main for concurrent changes. Prefer source/diff review and one practical C# build if available; shader import only where Godot readily available. Owner handles visual/gameplay/FPS acceptance. Report any unavailable builds, assumptions, changed defaults and remaining validation. Do not advance owner-gated phases without approval. The original planning commit introduced no source changes.
