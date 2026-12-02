@@ -162,7 +162,7 @@ Cached decisions keep
 their point or exact pursuit between updates. Affected entries are discarded
 on target, weapon, order, material position or geometry changes. An
 uncached deferred tactical decision uses ordinary approach behavior,
-while a deferred cached decision without a valid goal waits for its slot.
+and deferred cached decisions without valid goals also use ordinary approach behavior.
 Immediate collision, attack and projectile simulation still run normally.
 
 Shift+F4 reports decisions per simulation second, deferred calls, firing-point
@@ -177,8 +177,7 @@ of scheduling and firing-position caching with the engagement master and
 weapon-aware approaches enabled. Reload the battle to apply the resource or
 tactical debug option. On clear, flat geometry, an already usable direct
 shot can hold without predicting a muzzle or searching for a firing point.
-With caching, tactical and guard steering defer speculative visibility work
-to planning admissions. Existing same-endpoint sight results are reused
+Speculative visibility work in tactical and guard steering runs under planning admissions. Existing same-endpoint sight results are reused
 when available. Indirect planning skips the terrain sweep only where a
 nonnegative arc stays over flat ground, and still checks applicable cover.
 Fortress waves keep their existing bearings and use the same weapon predicates.
@@ -187,3 +186,43 @@ The firing and projectile simulation still use their live collision rules.
 Shift+F4 also distinguishes terrain queries and fast-path hits. Compare the
 same open-plains and mountain seed at 2 Hz with fast paths off and on. Include
 direct, prism and indirect weapons, cover and trenches, and a moving target.
+
+
+## NAV-ENGAGEMENT1B.3 and 1B.4
+
+The master and **Weapon Aware Approaches** jointly gate hypothetical
+engagement work. The existing router, movement and weapons still run with
+the master off. Enable **Engagement Diagnostics** independently. Shift+F4
+shows per-outcome steering calls and distinct units for the counter interval.
+Transient routing outcomes never reject a target. A cached unsuccessful
+search can suppress the same request even after its timed cooldown expires.
+
+Regular pursuit retains its standoff when a proposed goal is unavailable.
+The shared validator reports accepted, within standoff, outside bounds,
+clearance blocked, or weapon invalid. It checks the same playable footprint
+bounds used by the router. Swept travel and real firing retain their usual
+checks. With caching enabled, positive points are reused until invalidated
+or refreshed after four planning periods. Negative outcomes have a
+quarter-second minimum retry interval for equivalent inputs. Blocked
+corridors, shot obstruction and invalidated intentions drive new planning.
+Existing Fortress bearings are capped under the same admission policy.
+
+Two independent switches default off in **Autonomous Engagement** in
+`DefaultSimulationSettings.tres` and in tactical **Debug → Simulation & Combat**.
+They require the master and weapon-aware approaches. Reload the battle scene
+after changing any of these settings.
+
+- **Enable Engagement Current Shot Prediction** adds a predictive check for
+  the current position when legacy movement considers a shot clear.
+- **Enable Engagement Indirect Arc Prediction** runs the sampled nominal arc
+  for a hypothetical position. With it off, the planner uses the conservative
+  chord from muzzle to aim against relevant terrain and cover. Some positions
+  that can fire over relief may be rejected by this approximation. Actual
+  artillery always uses its existing trajectory and collision.
+
+Owner check: compare identical open-field and mountain seeds at 2 Hz with
+the master off, then on. Check normal ranged standoff, visible plateau edges,
+hidden crest targets, artillery over terrain, river shots and crossings,
+dense forest, guard limits, and Fortress reinforcements. Repeat with the
+prediction switches separately and capture Shift+F4 plus FPS on identical
+large battles.

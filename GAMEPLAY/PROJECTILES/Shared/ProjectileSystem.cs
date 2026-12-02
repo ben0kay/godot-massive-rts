@@ -116,8 +116,7 @@ public sealed class ProjectileSystem
         {
             var mounts = units.Catalog.PrimaryRockets(unitType);
             if (mounts.Length > 0)
-                muzzle += MountedRocket.HullBasis(units.Facing[shooter], type.Shape) *
-                    (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
+                muzzle += RocketMuzzleOffset(units.Facing[shooter], type.Shape, mounts[units.RocketMountIndex(shooter)].Pose);
         }
         return !TerrainBlocksShot(terrain, muzzle, UnitAim(units, shooter, target, projectile) - muzzle);
     }
@@ -169,24 +168,25 @@ public sealed class ProjectileSystem
         }
         if (primary is PrimaryTurret turret)
         {
-            muzzle += MountedRocket.HullBasis(heading, type.Shape) * turret.Weapon.Pose.Origin;
+            muzzle = TurretAiming.Mount(from, heading, type, turret.Weapon.Pose.Origin);
             float yaw = TurretAiming.Yaw(ObstacleField.Xz(to - muzzle));
             muzzle += TurretAiming.Rotation(yaw) * turret.Muzzle;
         }
         else
         {
             if (mounts.Length > 0)
-                muzzle += MountedRocket.HullBasis(heading, type.Shape) *
-                    (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
+                muzzle += RocketMuzzleOffset(heading, type.Shape, mounts[units.RocketMountIndex(shooter)].Pose);
             else if (type.Outline.IsChevron)
-            {
-                Vector3 tip = type.Outline.ArtilleryBarrelTip(type.Height);
-                muzzle += new Vector3(-heading.X * tip.Z, tip.Y, -heading.Y * tip.Z);
-            }
+                muzzle = ArtilleryMuzzle(from, heading, type);
         }
 
         if (indirect)
-            return ClearIndirectApproach(units, flight, muzzle, aim, sight?.WithoutDenseForest, obstacleHeight);
+        {
+            var cover = sight?.WithoutDenseForest;
+            return units.EngagementIndirectArcPrediction
+                ? ClearIndirectApproach(units, flight, muzzle, aim, cover, obstacleHeight)
+                : ClearIndirectChord(units, flight, muzzle, aim, cover, obstacleHeight);
+        }
 
         Vector3 coverAim = to + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
         if (turretMounted && sight?.BlocksSight(muzzle, coverAim) == true) return false;
@@ -221,8 +221,26 @@ public sealed class ProjectileSystem
     private static bool CanPlanShotAt(UnitState units, int shooter, int target, in UnitStats type, Vector3 from, Vector3 offset)
     {
         float reach = units.RangedReach(shooter, from, type);
-        return ObstacleField.Xz(offset).LengthSquared() >= type.MinimumFireRange * type.MinimumFireRange &&
+        return units.IsCombatant(target) && !units.IsAirborne(target) &&
+            ObstacleField.Xz(offset).LengthSquared() >= type.MinimumFireRange * type.MinimumFireRange &&
             offset.LengthSquared() <= reach * reach && units.CanDetectGroundTarget(from, target) && !units.InDenseForest(from);
+    }
+
+    // The chord under the nominal arc is a conservative planning test.
+    // Actual artillery still uses the live projectile trajectory and collision.
+    private static bool ClearIndirectChord(UnitState units, in ProjectileFlight flight,
+        Vector3 muzzle, Vector3 aim, ObstacleField cover, float obstacleHeight)
+    {
+        Vector3 path = aim - muzzle;
+        bool explosive = flight.ExplosionRadius > 0f;
+        if (flight.BlocksOnObstacles && cover != null &&
+            (explosive ? cover.AirborneHit(muzzle, path, obstacleHeight) < .9999f : cover.BlocksSight(muzzle, aim)))
+            return false;
+        if (units.Grounding?.Field is not { } terrain ||
+            (!explosive && units.Trenches?.MayCross(muzzle, aim) != true)) return true;
+        if (!terrain.HasElevation && units.Trenches == null && muzzle.Y > 0f && aim.Y >= 0f) return true;
+        units.Engagement?.CountTerrain();
+        return !TerrainBlocksShot(terrain, muzzle, path);
     }
 
     // Sample the nominal projectile arc with a fixed number of swept segments.
@@ -281,6 +299,15 @@ public sealed class ProjectileSystem
         return true;
     }
 
+    private static Vector3 RocketMuzzleOffset(Vector2 heading, UnitShape shape, Transform3D pose) =>
+        MountedRocket.HullBasis(heading, shape) * (pose * MountedRocket.Muzzle);
+
+    private static Vector3 ArtilleryMuzzle(Vector3 from, Vector2 heading, in UnitStats type)
+    {
+        Vector3 tip = type.Outline.ArtilleryBarrelTip(type.Height);
+        return from + new Vector3(-heading.X * tip.Z, type.Height * .5f + tip.Y, -heading.Y * tip.Z);
+    }
+
     private static Transform3D PrimaryTurretPose(UnitState units, int id, in PrimaryTurret turret) =>
         new(TurretAiming.Rotation(units.EnsurePrimaryTurrets().WorldYaw(units, id, turret)),
             TurretAiming.Mount(units, id, turret.Weapon.Pose.Origin));
@@ -324,20 +351,14 @@ public sealed class ProjectileSystem
         else if (mounts.Length > 0)
         {
             var mount = mounts[units.RocketMountIndex(shooter)];
-            var hull = MountedRocket.HullBasis(units.Facing[shooter], type.Shape);
-            muzzle += hull * (mount.Pose * MountedRocket.Muzzle);
+            muzzle += RocketMuzzleOffset(units.Facing[shooter], type.Shape, mount.Pose);
             projectile = mount.Projectile;
             shotDamage = mount.Damage;
             damageType = mount.DamageType;
             extras = mount.Extras;
         }
         else if (type.Outline.IsChevron)
-        {
-            Vector2 heading = units.Facing[shooter];
-            Vector3 tip = type.Outline.ArtilleryBarrelTip(type.Height);
-            muzzle = units.Position[shooter] +
-                new Vector3(-heading.X * tip.Z, type.Height * 0.5f + tip.Y, -heading.Y * tip.Z);
-        }
+            muzzle = ArtilleryMuzzle(units.Position[shooter], units.Facing[shooter], type);
         var definition = units.Catalog.Definition(units.Type[shooter]);
         float spread = Mathf.Clamp(definition.AimSpreadDegrees, 0f, 15f);
         if (spread > 0f && !againstStructure)

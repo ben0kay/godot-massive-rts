@@ -453,7 +453,7 @@ internal sealed class FortressWaves
         if (target < 0) units.Engagement?.Invalidate(id);
         if (target >= 0)
         {
-            if (weaponAwareApproaches && type.Ranged && units.Engagement is { PlansApproaches: true } engagement)
+            if (weaponAwareApproaches && type.Ranged && !units.IsAirborne(target) && units.Engagement is { } engagement)
             {
                 PlanWaveEngagement(engagement, id, target, type, sight);
                 return;
@@ -465,31 +465,15 @@ internal sealed class FortressWaves
             float distance = offset.Length();
             if (distance <= (type.PrismBeam.Enabled ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
             {
-                if (weaponAwareApproaches && type.Ranged)
-                {
-                    if (ProjectileSystem.CanFireFrom(units, id, target, type, units.Position[id], sight, combat.ObstacleHeight))
-                    {
-                        movement.SetGoal(id, units.Position[id]);
-                        return;
-                    }
-                }
-                else
-                {
-                    bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
-                        ProjectileSystem.HasTerrainSight(units, id, target, type));
-                    movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
-                    return;
-                }
-            }
-
-            if (TryWaveFiringPoint(id, target, type, sight, offset, distance, range, out var approach))
-            {
-                movement.SetGoal(id, approach);
+                bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
+                    ProjectileSystem.HasTerrainSight(units, id, target, type));
+                movement.SetGoal(id, clear ? units.Position[id] : units.Position[target]);
                 return;
             }
-            if (weaponAwareApproaches && type.Ranged)
+
+            if (TryWaveFiringPoint(target, type, offset, distance, range, out var approach))
             {
-                movement.SetGoal(id, units.Position[target]);
+                movement.SetGoal(id, approach);
                 return;
             }
             units.Target[id] = -1;
@@ -542,45 +526,59 @@ internal sealed class FortressWaves
         Vector2 offset = ObstacleField.Xz(from - enemy);
         float distance = offset.Length();
         bool inRange = distance <= (type.PrismBeam.Enabled ? reach : range) && distance >= type.MinimumFireRange;
-        if (inRange && ProjectileSystem.CanHoldOpenShot(units, id, target, type, sight))
+        bool clear = inRange && (ProjectileSystem.CanHoldOpenShot(units, id, target, type, sight) ||
+            ((!type.DirectFire(units.Catalog.Projectiles) || sight?.BlocksSight(from, enemy) != true) &&
+                ProjectileSystem.HasTerrainSight(units, id, target, type)));
+        Vector2 defender = ObstacleField.Xz(enemy);
+        Vector2 direction = offset == Vector2.Zero ? Vector2.Down : offset / distance;
+        float standOff = Mathf.Max(range, type.MinimumFireRange + .05f);
+        Vector2 endpoint = defender + direction * standOff;
+        Vector3 fallback = clear ? from : Ground(endpoint);
+        var field = buildings.MovementField?.ForUnit(type);
+        bool trouble = !clear && (inRange || field?.BlocksCorridor(ObstacleField.Xz(from), endpoint, type.Footprint) == true);
+        bool predictCurrent = clear && units.EngagementCurrentShotPrediction;
+        if (field == null || (!trouble && !predictCurrent && !engagement.HasFiringPoint(id)))
         {
-            movement.SetEngagementGoal(id, from);
+            movement.SetEngagementGoal(id, fallback);
             return;
         }
-        if (engagement.TryBegin(units, id, target, reach, inRange, out var intent, out var goal, out long started))
+        if (engagement.TryBegin(units, id, target, reach, clear, out var intent, out var goal, out long started))
         {
-            bool clear = inRange && ProjectileSystem.CanFireFrom(units, id, target, type, from, sight, combat.ObstacleHeight);
-            intent = clear ? EngagementIntent.Hold :
-                TryWaveFiringPoint(id, target, type, sight, offset, distance, range, out goal)
-                    ? EngagementIntent.FiringPoint : EngagementIntent.Pursue;
+            intent = EngagementIntent.Pursue;
+            if (predictCurrent && ProjectileSystem.CanFireFrom(units, id, target, type, from, sight, combat.ObstacleHeight))
+                intent = EngagementIntent.Hold;
+            else if (trouble || predictCurrent)
+            {
+                // Keep Fortress's existing bearings under one shared admission.
+                for (int sample = 0; sample < 8; sample++)
+                {
+                    int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
+                    Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * standOff;
+                    if (engagement.ValidateFiringPoint(units, id, target, type, field, sight, candidate,
+                            combat.ObstacleHeight, out goal) != FiringPointResult.Accepted) continue;
+                    intent = EngagementIntent.FiringPoint;
+                    break;
+                }
+            }
             engagement.Complete(units, id, target, reach, intent, goal, started);
         }
-
-        movement.SetEngagementGoal(intent switch
-        {
-            EngagementIntent.FiringPoint => goal,
-            EngagementIntent.Pursue => enemy,
-            EngagementIntent.Deferred when !engagement.UsesCache && !inRange => enemy,
-            _ => from
-        });
+        movement.SetEngagementGoal(id, intent == EngagementIntent.FiringPoint && (!clear || predictCurrent) ? goal : fallback);
     }
 
-    private bool TryWaveFiringPoint(int id, int target, in UnitStats type, ObstacleField sight,
+    private bool TryWaveFiringPoint(int target, in UnitStats type,
         Vector2 offset, float distance, float range, out Vector3 goal)
     {
         Vector2 defender = ObstacleField.Xz(units.Position[target]);
         Vector2 direction = offset == Vector2.Zero ? Vector2.Down : offset / distance;
         var movementField = buildings.MovementField?.ForUnit(type);
         float approachRange = Mathf.Max(range, type.MinimumFireRange + .05f);
-        bool weaponApproach = weaponAwareApproaches && type.Ranged;
         for (int sample = 0; sample < 8; sample++)
         {
-            if (weaponApproach) units.Engagement?.CountFiringPoint();
             int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
             Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * approachRange;
             if (!ClearApproach(candidate, type.Footprint, movementField)) continue;
             goal = Ground(candidate);
-            if (!weaponApproach || ProjectileSystem.CanFireFrom(units, id, target, type, goal, sight, combat.ObstacleHeight)) return true;
+            return true;
         }
         goal = default;
         return false;

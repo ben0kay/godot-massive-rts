@@ -252,6 +252,8 @@ public partial class CommandSandbox : Node3D
             catalog.HasRangedRecoil ? new RangedRecoilSystem(capacity) : null)
         {
             EngagementFastPaths = settings.UseEngagementFastPaths,
+            EngagementCurrentShotPrediction = settings.UseWeaponAwareEngagement && settings.EnableEngagementCurrentShotPrediction,
+            EngagementIndirectArcPrediction = settings.UseWeaponAwareEngagement && settings.EnableEngagementIndirectArcPrediction,
             Engagement = EngagementPlanner.Create(settings, capacity, 1f / Engine.PhysicsTicksPerSecond),
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             DeathFeedback = deathFeedback,

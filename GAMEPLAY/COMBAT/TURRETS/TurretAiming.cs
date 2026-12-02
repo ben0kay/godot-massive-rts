@@ -20,9 +20,11 @@ internal static class TurretAiming
     internal static Vector3 Mount(UnitState units, int id, Vector3 offset)
     {
         ref readonly var stats = ref units.Catalog[units.Type[id]];
-        return units.Position[id] + Vector3.Up * (stats.Height * .5f) +
-            MountedRocket.HullBasis(units.Facing[id], stats.Shape) * offset;
+        return Mount(units.Position[id], units.Facing[id], stats, offset);
     }
+
+    internal static Vector3 Mount(Vector3 from, Vector2 heading, in UnitStats stats, Vector3 offset) =>
+        from + Vector3.Up * (stats.Height * .5f) + MountedRocket.HullBasis(heading, stats.Shape) * offset;
 }
 
 internal readonly record struct PrimaryTurret(MountedRocket Weapon, float RestYaw, float TurnSpeed,

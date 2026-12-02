@@ -1417,3 +1417,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Added compact procedural elevation input and live per-value descriptions for 0–24; generation, preview invalidation and randomization remain unchanged. Source reviewed; owner UI validation pending.
 
 - 2026-12-02 — TERRAIN-BUDGET-SCALING1: Scaled the shared rock/water paint capacity by map area up to 131,072 cells, including validation and natural lake basin handling; preview reports combined usage. Density controls and exact rectangle limits unchanged. Awaiting owner validation.
+
+- 2026-12-02 — NAV-ENGAGEMENT1B.3/1B.4: Preserved ranged standoff on rejected proposals, typed endpoint and route outcomes, and gated speculative planning behind shared admissions and independent prediction switches. Awaiting owner gameplay and performance validation.

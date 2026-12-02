@@ -219,7 +219,7 @@ Follow AGENTS.md and lessons-learned.md, current navigation/terrain/obstacle and
 
 ## 9. NAV-ENGAGEMENT1 — Weapon-aware autonomous engagement and recovery
 
-**Status:** 1A, 1B, 1B.1 and 1B.2 source implemented, awaiting owner validation. Later passes are planned.
+**Status:** 1A, 1B and 1B.1–1B.4 source implemented, awaiting owner validation. Later passes are planned.
 **Origin:** Owner's mountain/plateau scenario, source audit and independent Claude assessment of the supplied code excerpts. Claude had no repository access. Reinspect live main before coding; runtime hypotheses and performance benefits are unmeasured.
 **Relationship:** This section is the detailed implementation contract for NAV-TARGET1A/B in section 8, not a parallel target system. NAV-ENGAGEMENT1A fulfills NAV-TARGET1A; 1B–1E together fulfill NAV-TARGET1B. 1F–1H extend the contract. Preserve existing NAV-RESPONSIVENESS1, NAV-PERF, NAV-CACHE, BATTLE-LOAD and terrain roadmap work. Do not duplicate completed instrumentation or route reuse. Coordinate pending safe progress in NAV-RESPONSIVENESS1C with 1D. Implement only explicitly authorized milestones.
 
@@ -266,6 +266,8 @@ Starting experimental tuning (not measured or final): 8 bearings x up to 3 disti
 | NAV-ENGAGEMENT1B | Separate movement restrictions from weapon validity | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1B.1 | Scheduled and cached weapon-aware decisions | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1B.2 | Ordinary combat and visibility fast paths | Source Implemented · Awaiting Owner Validation |
+| NAV-ENGAGEMENT1B.3 | Legacy fallback, route outcome semantics and explicit firing-point validation | Source Implemented · Awaiting Owner Validation |
+| NAV-ENGAGEMENT1B.4 | Trouble-driven admissions, latched decisions and predictive weapon controls | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1C | Bounded alternative firing-position selection | Planned |
 | NAV-ENGAGEMENT1D | Optional closest-reachable partial approach | Planned |
 | NAV-ENGAGEMENT1E | Autonomous recovery and regional temporary exclusions (completes NAV-TARGET1B) | Planned |
@@ -280,6 +282,10 @@ Starting experimental tuning (not measured or final): 8 bearings x up to 3 disti
 **1B.1 — Staggered engagement decisions.** Schedule the existing weapon-aware approaches independently of SIM60. Optionally reuse per-unit positive and negative decisions until the next refresh or invalidation. Cap admissions and preserve the existing route queue and actual firing checks.
 
 **1B.2 — Engagement fast paths.** Keep ordinary legal shots on a cheap path, reuse equivalent visibility inputs, and remove repeated speculative checks from tactical, guard and Fortress movement where possible. Measure with engagement diagnostics before changing defaults.
+
+**1B.3 — Correctness follow-up.** 1B.1 already corrected the CommandMovement constructor and forwarded diagnostics to the Fortress router. This pass preserves legacy ranged stopping when a new point is rejected, separates endpoint generation and typed validation, and distinguishes timed cooldown from retry suppression for unchanged failed requests. Captures distinguish steering calls from unique units for each outcome.
+
+**1B.4 — Planning follow-up.** 1B.1/1B.2 already supplied the shared scheduler, reuse and flat-geometry checks. This pass admits speculative work on blocked approaches or cached decisions needing refresh, keeps a valid cached point across successful route attachment, and backs off unsuccessful attempts. Optional current-shot and indirect-arc predictions default off. The indirect fallback uses a conservative obstacle and terrain chord. Ground-only candidate validation and normal weapon execution remain separate.
 
 **1C — Bounded firing-position search.** Cheap priority: fire now if legal; use existing direct advance to a weapon-valid stopping position if possible; only on obstruction/failure request alternative candidate selection. For terrain-blocked ranged units do not set combat pursuit to the inaccessible enemy center under the enabled feature. Sample up to eight deterministic bearings around enemy (initially oriented toward attacker) and up to three radii within actual usable min/max range, e.g. near 90% reach, intermediate and closer legal distance. Include current useful positions; closer is not necessarily better under a cliff. Reject illegal footprint/map position first, then range and actual weapon visibility using correct height/cover/arc predicates. Indirect weapons use their real trajectory/eligibility semantics, not a blanket bypass of all collision. Route to the best validated candidate as an ordinary point goal with zero point-stop; candidate legality does not guarantee reachable route. Try bounded alternatives asynchronously through existing router; preserve valid existing approach/follower while searching when safe. Revalidate on target movement, relevant geometry/weapon changes and arrival; avoid unnecessary retargeting/replanning. Keep target entity separate from firing waypoint; do not conflate live order destination or dead-target waypoint. Share budgets and limit outstanding candidate/route attempts even before 1F. Acceptance: tank can advance to a valid edge-infantry firing position, cannot shoot through crest or climb illegal slopes, seeks another angle when appropriate, and no unbounded search or per-tick sampling.
 

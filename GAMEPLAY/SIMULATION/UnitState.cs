@@ -106,6 +106,8 @@ public sealed class UnitState
     public int Count;
     internal EngagementPlanner Engagement { get; set; }
     internal bool EngagementFastPaths { get; set; }
+    internal bool EngagementCurrentShotPrediction { get; set; }
+    internal bool EngagementIndirectArcPrediction { get; set; }
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();
     internal UnitEffectLod EffectLod { get; set; }

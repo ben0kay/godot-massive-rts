@@ -11,7 +11,8 @@ internal enum RouteOutcome : byte
     Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed
 }
 
-internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false);
+internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false,
+    bool SuppressedUntilContextChanges = false);
 
 public sealed partial class ObstacleNavigation
 {
@@ -91,7 +92,8 @@ public sealed partial class ObstacleNavigation
     private string observedDecision;
     private Vector2 observedStart, observedGoal;
     private int cacheRejectedDetail;
-    private readonly long[] engagementOutcomes;
+    private readonly long[] engagementOutcomes, uniqueEngagementOutcomes;
+    private readonly ushort[] observedOutcomeMask;
     private int engagementFrame = -1;
     private float engagementDistance, engagementReach, engagementStop;
     private bool engagementInRange, engagementCoverBlocked, engagementTerrainBlocked, engagementForest, engagementWeaponBlocked;
@@ -148,7 +150,7 @@ public sealed partial class ObstacleNavigation
         int deferred = deferredRefinements?.Count ?? 0;
         string engagement = !EngagementDiagnostics ? "" : "\nSteering outcomes · " +
             string.Join(" · ", Array.ConvertAll(Enum.GetValues<RouteOutcome>(),
-                outcome => $"{outcome} {engagementOutcomes[(int)outcome]:N0}"));
+                outcome => $"{outcome} {engagementOutcomes[(int)outcome]:N0} calls / {uniqueEngagementOutcomes[(int)outcome]:N0} units"));
         return $"Queue {QueueDepth:N0}/{capacity:N0} · ordinary {QueueDepth - active - deferred:N0} · deferred {deferred:N0} · active {active} · oldest {OldestPendingUpdates:N0} updates\n" +
             $"Admissions / duplicates / overflow {queueAdmissions:N0} / {queueDuplicates:N0} / {QueueFullWaits:N0}\n" +
             $"Shared route hits / expired requests {sharedRouteHits:N0} / {expiredRequests:N0}\n" +
@@ -229,7 +231,12 @@ public sealed partial class ObstacleNavigation
         bool independentRouteScheduling = false, bool reuseSharedRoutes = true, bool engagementDiagnostics = false)
     {
         this.catalog = catalog;
-        if (engagementDiagnostics) engagementOutcomes = new long[Enum.GetValues<RouteOutcome>().Length];
+        if (engagementDiagnostics)
+        {
+            engagementOutcomes = new long[Enum.GetValues<RouteOutcome>().Length];
+            uniqueEngagementOutcomes = new long[engagementOutcomes.Length];
+            observedOutcomeMask = new ushort[soldiers];
+        }
         ReuseSharedRoutes = reuseSharedRoutes;
         if (ReuseSharedRoutes)
         {
@@ -270,7 +277,12 @@ public sealed partial class ObstacleNavigation
         sharedRouteHits = expiredRequests = finishReuses = 0;
         queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
         graphBuildMs = 0;
-        if (engagementOutcomes != null) Array.Clear(engagementOutcomes);
+        if (engagementOutcomes != null)
+        {
+            Array.Clear(engagementOutcomes);
+            Array.Clear(uniqueEngagementOutcomes);
+            Array.Clear(observedOutcomeMask);
+        }
         lastGraphType = -1;
     }
 
@@ -523,6 +535,13 @@ public sealed partial class ObstacleNavigation
         MaxWaitFrames = Math.Max(MaxWaitFrames, lastWaitUpdates);
     }
 
+    internal bool HasBlockedApproach(int id, byte type, Vector3 from, Vector3 goal, float stop)
+    {
+        var field = fields[type];
+        return field.RectangleCount != 0 &&
+            !CanApproachSoldier(field, id, ObstacleField.Xz(from), ObstacleField.Xz(goal), catalog[type].Footprint, stop);
+    }
+
     // Hold for a verified route when the direct corridor is blocked.
     public Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
         out bool detouring, out bool routeCorner) =>
@@ -544,7 +563,7 @@ public sealed partial class ObstacleNavigation
             {
                 detouring = routeCorner = true;
                 Record("Leaving obstacle clearance");
-                return Finish(exit, new(RouteOutcome.ClearanceExit), out status);
+                return Finish(id, exit, new(RouteOutcome.ClearanceExit), out status);
             }
             follower = default;
         }
@@ -553,7 +572,7 @@ public sealed partial class ObstacleNavigation
             follower = default;
             detouring = false;
             Record("Direct route clear");
-            return Finish(goal, new(RouteOutcome.Direct), out status);
+            return Finish(id, goal, new(RouteOutcome.Direct), out status);
         }
 
         detouring = true;
@@ -576,7 +595,7 @@ public sealed partial class ObstacleNavigation
             {
                 WaypointReuses++;
                 routeCorner = true;
-                return Finish(points[follower.Next], result, out status);
+                return Finish(id, points[follower.Next], result, out status);
             }
             int last = Math.Min(points.Length - 1, follower.Next + 3);
             for (int next = last; next >= follower.Next; next--)
@@ -584,7 +603,7 @@ public sealed partial class ObstacleNavigation
                 if (field.BlocksCorridor(start, points[next], radius)) continue;
                 RememberWaypoint(field, ref follower, next, start, points[next], radius);
                 routeCorner = true;
-                return Finish(points[next], result, out status);
+                return Finish(id, points[next], result, out status);
             }
             // Separation may leave a soldier with only the previous corner reachable.
             if (follower.Next > 0 && follower.Next < points.Length &&
@@ -592,7 +611,7 @@ public sealed partial class ObstacleNavigation
             {
                 RememberWaypoint(field, ref follower, follower.Next - 1, start, points[follower.Next - 1], radius);
                 routeCorner = true;
-                return Finish(points[follower.Next], result, out status);
+                return Finish(id, points[follower.Next], result, out status);
             }
         }
         follower = default;
@@ -615,7 +634,7 @@ public sealed partial class ObstacleNavigation
                 follower = new Follower { Route = shared, Next = entry, GoalSector = goalSector, FiringPoint = firingPoint };
                 RememberWaypoint(field, ref follower, entry, start, shared.Points[entry], radius);
                 routeCorner = true;
-                return Finish(shared.Points[entry], result, out status);
+                return Finish(id, shared.Points[entry], result, out status);
             }
         }
 
@@ -640,7 +659,7 @@ public sealed partial class ObstacleNavigation
                         follower = new Follower { Route = route, Next = next, GoalSector = goalSector, FiringPoint = firingPoint };
                         RememberWaypoint(field, ref follower, next, start, points[next], radius);
                         routeCorner = true;
-                        return Finish(points[next], result, out status);
+                        return Finish(id, points[next], result, out status);
                     }
                 }
                 if (observe) cacheRejectedDetail = detail;
@@ -664,19 +683,21 @@ public sealed partial class ObstacleNavigation
                     continue;
                 }
                 bool retryCooldown = frame - route.Frame < (route.Inconclusive ? RefinementRetryFrames : RetryFrames);
-                if (retryCooldown ||
-                    (!route.Inconclusive && points == null && start.DistanceSquaredTo(route.Start) < 0.0064f && goal.DistanceSquaredTo(route.Goal) < 0.0064f &&
-                    Mathf.Abs(stop - route.Stop) < 0.08f))
+                bool unchangedFailure = !route.Inconclusive && points == null &&
+                    start.DistanceSquaredTo(route.Start) < 0.0064f && goal.DistanceSquaredTo(route.Goal) < 0.0064f &&
+                    Mathf.Abs(stop - route.Stop) < 0.08f;
+                if (retryCooldown || unchangedFailure)
                 {
                     CacheMisses++;
                     CachedRouteStalls++;
                     Record(route.Inconclusive ? "Refinement inconclusive · retry cooldown" :
                         route.GoalBlocked ? "Exact goal blocked for footprint" :
-                        points == null ? "Cached route search failed" : "Cached route unusable · retry cooldown", key);
+                        points == null ? (unchangedFailure ? "Cached unsuccessful search · waiting for context change" : "Cached unsuccessful search · retry cooldown") :
+                        "Cached route unusable · retry cooldown", key);
                     RouteOutcome outcome = route.Inconclusive ? RouteOutcome.Inconclusive :
                         route.GoalBlocked ? RouteOutcome.ExactGoalBlocked :
                         points == null ? RouteOutcome.SearchFailed : RouteOutcome.Cooldown;
-                    return Finish(start, new(outcome, retryCooldown), out status);
+                    return Finish(id, start, new(outcome, retryCooldown, unchangedFailure), out status);
                 }
 
                 // Keep the existing key and its representative endpoints stable while pending.
@@ -688,7 +709,7 @@ public sealed partial class ObstacleNavigation
         }
         CacheMisses++;
         RouteWaits++;
-        return Finish(start, result, out status);
+        return Finish(id, start, result, out status);
 
         void RequestRoute(RouteKey key, bool fineGrid = false)
         {
@@ -708,10 +729,20 @@ public sealed partial class ObstacleNavigation
         }
     }
 
-    private Vector2 Finish(Vector2 waypoint, RouteSteeringStatus result, out RouteSteeringStatus status)
+    private Vector2 Finish(int id, Vector2 waypoint, RouteSteeringStatus result, out RouteSteeringStatus status)
     {
         status = result;
-        if (engagementOutcomes != null) engagementOutcomes[(int)result.Outcome]++;
+        if (engagementOutcomes != null)
+        {
+            int outcome = (int)result.Outcome;
+            engagementOutcomes[outcome]++;
+            ushort bit = (ushort)(1 << outcome);
+            if ((observedOutcomeMask[id] & bit) == 0)
+            {
+                observedOutcomeMask[id] |= bit;
+                uniqueEngagementOutcomes[outcome]++;
+            }
+        }
         return waypoint;
     }
 

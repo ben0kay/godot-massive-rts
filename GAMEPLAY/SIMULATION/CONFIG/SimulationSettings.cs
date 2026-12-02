@@ -57,6 +57,11 @@ public partial class SimulationSettings : Resource
 
     [Export] public bool EnableEngagementFastPaths { get; set; }
 
+    [Export] public bool EnableEngagementCurrentShotPrediction { get; set; }
+    [Export] public bool EnableEngagementIndirectArcPrediction { get; set; }
+
+    internal bool UseWeaponAwareEngagement => EnableAutonomousEngagement && EnableWeaponAwareApproaches;
+
     internal bool UseEngagementFastPaths =>
         EnableAutonomousEngagement && EnableWeaponAwareApproaches && EnableEngagementFastPaths;
 

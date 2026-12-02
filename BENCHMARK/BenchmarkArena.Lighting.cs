@@ -55,6 +55,10 @@ public partial class BenchmarkArena
             enabled => forestSettings.EnableStaggeredEngagementDecisions = enabled);
         AddToggle("Ordinary-combat fast paths", forestSettings.EnableEngagementFastPaths,
             enabled => forestSettings.EnableEngagementFastPaths = enabled);
+        AddToggle("Predict current-position shots", forestSettings.EnableEngagementCurrentShotPrediction,
+            enabled => forestSettings.EnableEngagementCurrentShotPrediction = enabled);
+        AddToggle("Predict indirect projectile arcs", forestSettings.EnableEngagementIndirectArcPrediction,
+            enabled => forestSettings.EnableEngagementIndirectArcPrediction = enabled);
         var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
         foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Engagement planning {hz} Hz", hz);
         frequency.Select(frequency.GetItemIndex(forestSettings.EffectiveEngagementDecisionFrequency));

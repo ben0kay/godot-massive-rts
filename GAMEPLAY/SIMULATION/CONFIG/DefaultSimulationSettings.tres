@@ -22,3 +22,5 @@ EngagementDecisionFrequency = 2
 EnableFiringPositionCaching = false
 EnableStaggeredEngagementDecisions = false
 EnableEngagementFastPaths = false
+EnableEngagementCurrentShotPrediction = false
+EnableEngagementIndirectArcPrediction = false

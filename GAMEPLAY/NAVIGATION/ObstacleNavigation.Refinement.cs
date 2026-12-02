@@ -7,7 +7,7 @@ namespace MassiveRts;
 
 public sealed partial class ObstacleNavigation
 {
-    private static bool InsideBoundary(ObstacleField field, Vector2 point, float radius)
+    internal static bool InsideBoundary(ObstacleField field, Vector2 point, float radius)
     {
         float edge = field.Boundary - radius;
         return Mathf.Abs(point.X) <= edge && Mathf.Abs(point.Y) <= edge;
