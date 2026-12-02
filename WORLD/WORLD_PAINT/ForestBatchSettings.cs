@@ -17,11 +17,11 @@ public partial class ForestBatchSettings : Resource
     internal const int ForestCellCeiling = 262144;
     private const int ScatteredTreeCeiling = 4096;
 
-    [Export(PropertyHint.Range, "0,262144,1")] public int MaximumForestCells { get; set; } = 16384;
+    [Export(PropertyHint.Range, "0,262144,1")] public int MaximumForestCells { get; set; } = ForestCellCeiling;
 
     [Export] public bool EnableProceduralTreeDistribution { get; set; } = true;
     [Export] public bool EnableScatteredTrees { get; set; } = true;
-    [Export(PropertyHint.Range, "0,4096,1")] public int MaximumScatteredTrees { get; set; } = 768;
+    [Export(PropertyHint.Range, "0,4096,1")] public int MaximumScatteredTrees { get; set; } = ScatteredTreeCeiling;
 
     private static ForestBatchSettings settings;
     private static ForestBatchSettings Config =>

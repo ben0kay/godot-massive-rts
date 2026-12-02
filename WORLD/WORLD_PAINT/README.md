@@ -137,16 +137,16 @@ The 3D editor, saved map and tactical battle rebuild the same basin from the aut
 
 ### Scenery budget evaluation
 
-The existing resource defaults remain in place. Raise individual limits in the Inspector or the corresponding resource, then reopen the editor or battle so the shared settings are loaded again.
+The resources default to the evaluation ceilings below. Adjust individual limits in the Inspector or the corresponding resource, then reopen the editor or battle so the shared settings are loaded again.
 
 | Resource | Setting | Default | Maximum |
 | --- | --- | ---: | ---: |
-| `ForestBatchSettings.tres` | Maximum Forest Cells (regular and dense combined) | 16,384 | 262,144 |
-| `ForestBatchSettings.tres` | Maximum Scattered Trees | 768 | 4,096 |
-| `SceneryLodSettings.tres` | Ground Vegetation Instance Limit | 2,048 | 32,768 |
-| `SceneryLodSettings.tres` | Shrub Instance Limit | 768 | 16,384 |
-| `SceneryLodSettings.tres` | Small Stone Instance Limit | 1,024 | 16,384 |
-| `SceneryLodSettings.tres` | Fallen Wood Instance Limit | 384 | 4,096 |
+| `ForestBatchSettings.tres` | Maximum Forest Cells (regular and dense combined) | 262,144 | 262,144 |
+| `ForestBatchSettings.tres` | Maximum Scattered Trees | 4,096 | 4,096 |
+| `SceneryLodSettings.tres` | Ground Vegetation Instance Limit | 32,768 | 32,768 |
+| `SceneryLodSettings.tres` | Shrub Instance Limit | 16,384 | 16,384 |
+| `SceneryLodSettings.tres` | Small Stone Instance Limit | 16,384 | 16,384 |
+| `SceneryLodSettings.tres` | Fallen Wood Instance Limit | 4,096 | 4,096 |
 
 The Forests tab shows the maximum coverage allowed by the configured cell budget and selected map size. Eligible land and clearing rules can reduce the realized coverage. A 1024 map at 38% coverage needs approximately 99,615 cells. The forest authoring limit does not discard saved coverage when lowered. Scattered tree and decorative instance limits still control both placement and visibility. Dense forest retains its independent exact obstacle limit. The maxima are available for evaluation, with no measured performance target at those counts.
 

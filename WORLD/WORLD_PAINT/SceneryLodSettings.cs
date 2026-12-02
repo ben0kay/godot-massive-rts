@@ -10,16 +10,16 @@ public partial class SceneryLodSettings : Resource
 {
     [Export] public bool EnableAdaptiveSceneryLod { get; set; } = true;
     [Export] public bool EnableGroundVegetation { get; set; } = true;
-    [Export(PropertyHint.Range, "0,32768,1")] public int GroundVegetationInstanceLimit { get; set; } = 2048;
+    [Export(PropertyHint.Range, "0,32768,1")] public int GroundVegetationInstanceLimit { get; set; } = 32768;
     [Export] public float GroundVegetationReferenceSize { get; set; } = .7f;
 
     [Export] public bool EnableShrubs { get; set; } = true;
     [Export] public bool EnableSmallStones { get; set; } = true;
-    [Export(PropertyHint.Range, "0,16384,1")] public int ShrubInstanceLimit { get; set; } = 768;
-    [Export(PropertyHint.Range, "0,16384,1")] public int SmallStoneInstanceLimit { get; set; } = 1024;
+    [Export(PropertyHint.Range, "0,16384,1")] public int ShrubInstanceLimit { get; set; } = 16384;
+    [Export(PropertyHint.Range, "0,16384,1")] public int SmallStoneInstanceLimit { get; set; } = 16384;
 
     [Export] public bool EnableFallenWood { get; set; } = true;
-    [Export(PropertyHint.Range, "0,4096,1")] public int FallenWoodInstanceLimit { get; set; } = 384;
+    [Export(PropertyHint.Range, "0,4096,1")] public int FallenWoodInstanceLimit { get; set; } = 4096;
 
     internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
     {
