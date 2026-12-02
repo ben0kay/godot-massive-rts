@@ -47,6 +47,14 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableWeaponAwareApproaches { get; set; }
     [Export] public bool EnableEngagementDiagnostics { get; set; }
 
+    [Export] public bool EnableEngagementDecisionScheduling { get; set; }
+    [Export(PropertyHint.Enum, "1 Hz:1,2 Hz:2,4 Hz:4,10 Hz:10,60 Hz:60")]
+    public int EngagementDecisionFrequency { get; set; } = 2;
+    internal int EffectiveEngagementDecisionFrequency =>
+        EngagementDecisionFrequency is 1 or 2 or 4 or 10 or 60 ? EngagementDecisionFrequency : 2;
+    [Export] public bool EnableFiringPositionCaching { get; set; }
+    [Export] public bool EnableStaggeredEngagementDecisions { get; set; }
+
     internal int EffectiveExactTerrainRectangleLimit =>
         Mathf.Clamp(ExactTerrainRectangleLimit, LegacyTerrainRectangleLimit, MaxExactTerrainRectangles);
 

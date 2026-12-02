@@ -42,6 +42,32 @@ public partial class BenchmarkArena
         if (debugTimeOfDay != null) debugTimeOfDay.Value = percent;
     }
 
+    private void AddEngagementOptions(VBoxContainer section)
+    {
+        var note = new Label { Text = "Engagement performance (reload battle to apply)" };
+        note.AddThemeFontSizeOverride("font_size", 12);
+        section.AddChild(note);
+        AddToggle("Schedule engagement decisions", forestSettings.EnableEngagementDecisionScheduling,
+            enabled => forestSettings.EnableEngagementDecisionScheduling = enabled);
+        AddToggle("Cache firing positions", forestSettings.EnableFiringPositionCaching,
+            enabled => forestSettings.EnableFiringPositionCaching = enabled);
+        AddToggle("Stagger scheduled decisions", forestSettings.EnableStaggeredEngagementDecisions,
+            enabled => forestSettings.EnableStaggeredEngagementDecisions = enabled);
+        var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+        foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Engagement planning {hz} Hz", hz);
+        frequency.Select(frequency.GetItemIndex(forestSettings.EffectiveEngagementDecisionFrequency));
+        frequency.ItemSelected += index => forestSettings.EngagementDecisionFrequency = frequency.GetItemId((int)index);
+        section.AddChild(frequency);
+
+        void AddToggle(string title, bool value, System.Action<bool> apply)
+        {
+            var toggle = new CheckButton { Text = title, ButtonPressed = value, FocusMode = Control.FocusModeEnum.None };
+            toggle.AddThemeFontSizeOverride("font_size", 13);
+            toggle.Toggled += apply;
+            section.AddChild(toggle);
+        }
+    }
+
     private void ApplyBattlefieldLight() =>
         lightingSettings.Apply(playtestSun ?? benchmarkSun, nightConfig);
 
@@ -62,6 +88,7 @@ public partial class BenchmarkArena
         };
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         simulation.AddChild(unitDebugToggle);
+        AddEngagementOptions(simulation);
         unitDebugToggle.Toggled += SetUnitDebugVisuals;
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);

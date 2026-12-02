@@ -101,6 +101,7 @@ public sealed class GuardGroup
             }
             if (!engaging)
             {
+                units.Engagement?.Invalidate(id);
                 units.Target[id] = -1;
                 if (!returnToPost)
                 {
@@ -133,11 +134,28 @@ public sealed class GuardGroup
                 }
                 else if (weaponAwareApproaches && type.Ranged && movementField != null)
                 {
-                    if (inRange && ProjectileSystem.CanFireFrom(units, id, target, type, position, sight, obstacleHeight))
-                        continue;
-                    firingPoint = MovementSystem.TryFiringPoint(units, id, target, type,
-                        movementField, sight, Mathf.Max(0f, reach - .02f), obstacleHeight, out var point);
-                    if (firingPoint) destination = ObstacleField.Xz(point);
+                    if (units.Engagement is { } engagement)
+                    {
+                        var intent = engagement.StraightApproach(units, id, target, type, movementField, sight,
+                            Mathf.Max(0f, reach - .02f), obstacleHeight, inRange, true, out var planned);
+                        if (intent == EngagementIntent.Hold || (intent == EngagementIntent.Deferred && engagement.UsesCache))
+                            continue;
+                        if (intent == EngagementIntent.Deferred)
+                        {
+                            if (inRange && clear) continue;
+                            if (clear) stop = Mathf.Max(0f, reach - .02f);
+                        }
+                        firingPoint = intent == EngagementIntent.FiringPoint;
+                        if (firingPoint) destination = ObstacleField.Xz(planned);
+                    }
+                    else
+                    {
+                        if (inRange && ProjectileSystem.CanFireFrom(units, id, target, type, position, sight, obstacleHeight))
+                            continue;
+                        firingPoint = MovementSystem.TryFiringPoint(units, id, target, type,
+                            movementField, sight, Mathf.Max(0f, reach - .02f), obstacleHeight, out var point);
+                        if (firingPoint) destination = ObstacleField.Xz(point);
+                    }
                 }
                 else if (inRange && clear)
                     continue;

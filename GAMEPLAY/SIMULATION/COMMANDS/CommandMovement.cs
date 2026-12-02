@@ -11,7 +11,7 @@ internal sealed class CommandMovement
     public const int SquadSize = 20;
     public const int DefaultColumns = 5;
     private readonly UnitState units;
-    private readonly bool boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes;
+    private readonly bool boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics;
     private readonly int[] active;
     private readonly bool[] ordered, hasExit, pursuing, attackMove, engaged;
     private readonly Vector3[] exits, engagementGoals;
@@ -25,12 +25,13 @@ internal sealed class CommandMovement
     private bool deferObstacleGraphs;
 
     public CommandMovement(UnitState units, float mapHalfWidth, bool boundedTerrainNavigation,
-        bool independentRouteScheduling, bool reuseSharedRoutes)
+        bool independentRouteScheduling, bool reuseSharedRoutes, bool engagementDiagnostics = false)
     {
         this.units = units;
         this.boundedTerrainNavigation = boundedTerrainNavigation;
         this.independentRouteScheduling = independentRouteScheduling;
         this.reuseSharedRoutes = reuseSharedRoutes;
+        this.engagementDiagnostics = engagementDiagnostics;
         MapHalfWidth = mapHalfWidth;
         int capacity = units.Position.Length;
         active = new int[capacity];
@@ -64,7 +65,7 @@ internal sealed class CommandMovement
 
     private ObstacleNavigation CreateNavigation() =>
         new(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs,
-            boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes);
+            boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics);
 
     internal static (Vector3 Front, Vector3 Right, int Columns) DragFormation(
         Vector3 start, Vector3 end, int count, float spacing)
@@ -104,6 +105,7 @@ internal sealed class CommandMovement
         float radius = stats.Footprint;
         if (units.Health[id] <= 0 || !OnMap(goal, radius) ||
             field?.ForUnit(stats).IntersectsCircle(ObstacleField.Xz(goal), radius) == true) return;
+        units.Engagement?.Invalidate(id);
         SetGoal(id, goal);
         attackMove[id] = attack;
         units.Target[id] = -1;
@@ -118,6 +120,12 @@ internal sealed class CommandMovement
         if (ordered[id]) return;
         ordered[id] = true;
         active[activeCount++] = id;
+    }
+
+    internal void SetEngagementGoal(int id, Vector3 goal)
+    {
+        if (ordered[id] && !pursuing[id] && !attackMove[id] && !engaged[id] && !hasExit[id] && units.Goal[id] == goal) return;
+        SetGoal(id, goal);
     }
 
     public bool HasCommand(int id) => ordered[id] && !pursuing[id];

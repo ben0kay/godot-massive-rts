@@ -1409,3 +1409,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1A/1B: Added structured steering outcomes and opt-in engagement traces. Ranged standoff points now have an opt-in weapon check separate from movement clearance and use existing point routing. Source implemented, awaiting owner gameplay validation.
 
 - 2026-12-02 — BROADLEAF-PALETTE4: Deepened six oak and six birch foliage pigments; retained neutral crowns, bark, brightness ranges, sampling and all other systems. Source implemented; owner visual acceptance pending.
+
+- 2026-12-02 — NAV-ENGAGEMENT1B.1: Added opt-in budgeted engagement decisions and firing-position reuse across tactical, guard and Fortress movement. Corrected Fortress CommandMovement diagnostics constructor wiring. Awaiting owner validation.

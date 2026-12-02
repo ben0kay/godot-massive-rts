@@ -17,3 +17,7 @@ ExactTerrainRectangleLimit = 192
 EnableAutonomousEngagement = false
 EnableWeaponAwareApproaches = false
 EnableEngagementDiagnostics = false
+EnableEngagementDecisionScheduling = false
+EngagementDecisionFrequency = 2
+EnableFiringPositionCaching = false
+EnableStaggeredEngagementDecisions = false

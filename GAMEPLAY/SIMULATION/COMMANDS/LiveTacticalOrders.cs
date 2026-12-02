@@ -134,6 +134,7 @@ internal sealed class LiveTacticalOrders
             units.Target[id] = -1;
             structures?.SetTarget(id, null);
             units.MoveSpeed[id] = 0;
+            units.Engagement?.Invalidate(id);
             if (command.Kind == LiveOrder.Auto) { active.Remove(id); continue; }
             Vector3 anchor = units.Position[id];
             active[id] = new Entry
@@ -286,6 +287,7 @@ internal sealed class LiveTacticalOrders
 
     private void Clear(int id, StructureCombat structures)
     {
+        units.Engagement?.Invalidate(id);
         active.Remove(id);
         units.Target[id] = -1;
         structures?.SetTarget(id, null);

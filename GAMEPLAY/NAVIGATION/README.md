@@ -142,3 +142,27 @@ For the owner check, replay the same mountain seed with tanks and infantry on
 both sides and capture a selected tank with Shift+F4. Compare a visible
 summit-edge target with one behind the crest. Also compare a valid shot across
 water with a melee unit attempting the same crossing.
+
+
+## NAV-ENGAGEMENT1B.1
+
+The Autonomous Engagement group in `DefaultSimulationSettings.tres` exposes
+decision scheduling, frequency (1, 2, 4, 10 or 60 Hz), firing-position caching,
+and scheduled decision staggering. The switches default off. The recommended
+trial enables all three switches at 2 Hz with Autonomous Engagement and
+Weapon Aware Approaches enabled. Tactical debug controls stage the same
+settings for the next battle scene reload.
+
+The planner admits up to 128 decisions per simulation tick. If the configured
+unit capacity exceeds what that cap can service at the selected frequency,
+the decision period grows. With staggering off, admissions are grouped at
+the start of each period and still respect the cap. Cached decisions keep
+their point or exact pursuit between updates. Affected entries are discarded
+on target, weapon, order, material position or geometry changes. An
+uncached deferred tactical decision uses ordinary approach behavior,
+while a deferred cached decision without a valid goal waits for its slot.
+Immediate collision, attack and projectile simulation still run normally.
+
+Shift+F4 reports decisions per simulation second, deferred calls, firing-point
+attempts, visibility checks, reuse, invalidations and planning CPU for the
+battle. The configured frequency is a planning cadence for eligible units.

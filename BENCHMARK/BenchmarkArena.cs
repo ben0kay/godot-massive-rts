@@ -74,7 +74,7 @@ public partial class BenchmarkArena : Node3D
     private DeploymentFactory deployment;
     private int autoAttackCount;
     private GuardGroup[] guards;
-    private SimulationSettings forestSettings;
+    private SimulationSettings forestSettings, engagementSettings;
     private bool boundedTerrainNavigationOptIn, weaponAwareApproaches, engagementDiagnostics;
     private int[] autoAttackIds;
     private DeploymentPainter painter;
@@ -129,7 +129,7 @@ public partial class BenchmarkArena : Node3D
 
         string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, UseBoundedTerrainNavigation);
         DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,
-            panel.EngineMetrics.Text, terrainReport, lastRouteTiming,
+            panel.EngineMetrics.Text, terrainReport, units?.Engagement?.Describe(), lastRouteTiming,
             $"Router refreshes this battle: {routerRefreshCount} · last: {routerRefreshReason ?? "—"}",
             $"Seed {battleSeed} · map width {BattleBoundary * 2:F0} · speed {BattleSpeed:F2}× · slope rectangles {autoBattlerSlopeBlockers.Length}",
             unitDebugBox?.Visible == true ? unitDebugText.Text : "").Trim());
@@ -145,6 +145,7 @@ public partial class BenchmarkArena : Node3D
         TreeExiting += ClearUnitClearance;
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         forestSettings = simulationSettings;
+        engagementSettings = (SimulationSettings)simulationSettings.Duplicate();
         weaponAwareApproaches = simulationSettings.EnableAutonomousEngagement && simulationSettings.EnableWeaponAwareApproaches;
         engagementDiagnostics = simulationSettings.EnableEngagementDiagnostics;
         boundedTerrainNavigationOptIn = simulationSettings.EnableBoundedTerrainNavigation;
@@ -480,6 +481,7 @@ public partial class BenchmarkArena : Node3D
         if (wrecks != null) wrecks.FireEffects = shockwaves;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
+            Engagement = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? EngagementPlanner.Create(engagementSettings, capacity, Config.TickSeconds) : null,
             ArmyStatistics = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new UnitState.ArmyTotals[Factions.Count] : null,
             Morale = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new BattleMorale(battleSeed) : null,
             VeterancyEnabled = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged,
@@ -1293,6 +1295,7 @@ public partial class BenchmarkArena : Node3D
         if (!holdMelee && !sidestepMelee) meleeSteering = null;
         else if (meleeSteering == null || !meleeSteering.Matches(holdMelee, sidestepMelee))
             meleeSteering = new MeleeSteering(units.Position.Length, holdMelee, sidestepMelee);
+        units.Engagement?.BeginStep(dt, obstacles, BattleSight, units.Grounding?.Field);
         MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
             Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
             BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);

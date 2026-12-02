@@ -50,7 +50,7 @@ public partial class CommandSandbox : Node3D
             { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false }) return;
 
         string terrainReport = movement.DescribeTerrainNavigation(GetNodeOrNull<WorldPaint>("WorldPaint"), useBoundedTerrainNavigation);
-        DisplayServer.ClipboardSet(terrainReport);
+        DisplayServer.ClipboardSet((terrainReport + "\n\n" + units.Engagement?.Describe()).Trim());
         performance?.ReportCopy();
         GD.Print("Terrain navigation report copied.");
         GetViewport().SetInputAsHandled();
@@ -251,6 +251,7 @@ public partial class CommandSandbox : Node3D
         units = new UnitState(capacity, catalog, new HitFeedbackSystem(capacity, hitSettings), terrain,
             catalog.HasRangedRecoil ? new RangedRecoilSystem(capacity) : null)
         {
+            Engagement = EngagementPlanner.Create(settings, capacity, 1f / Engine.PhysicsTicksPerSecond),
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             DeathFeedback = deathFeedback,
             Wrecks = WreckField.Create(this, catalog, terrain)

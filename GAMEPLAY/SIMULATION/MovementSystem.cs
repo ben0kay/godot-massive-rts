@@ -52,6 +52,7 @@ public static class MovementSystem
                 (!hasTarget || units.InDenseForest(units.Position[target])) &&
                 units.Forest.TryDenseExit(units.Position[i], out forestExit);
             if (exitingForest) hasTarget = false;
+            if (!hasTarget) units.Engagement?.Invalidate(i);
             if (hasOrder && opening.Holding(i))
             {
                 units.MoveSpeed[i] = 0f;
@@ -116,7 +117,8 @@ public static class MovementSystem
                     !ProjectileSystem.HasTerrainSight(units, i, target, type);
                 hasClearShot = !inside && inRange && !blockedInRange && !terrainBlocked;
                 bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null;
-                if (useWeaponApproach && hasClearShot)
+                var engagement = useWeaponApproach ? units.Engagement : null;
+                if (useWeaponApproach && engagement == null && hasClearShot)
                     hasClearShot = ProjectileSystem.CanFireFrom(units, i, target, type, units.Position[i], sight, obstacleHeight);
                 stop = !hasTarget || inside || terrainBlocked ? 0f :
                     rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
@@ -136,13 +138,35 @@ public static class MovementSystem
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
-                if (type.PrismBeam.Enabled && rangedCombat && hasClearShot && units.PrismCharge(i) > 0f)
+                if (engagement != null)
+                {
+                    var intent = engagement.StraightApproach(units, i, target, type, movementField, sight,
+                        reach - Mathf.Min(RangedStandOffBuffer, reach * .15f), obstacleHeight, hasClearShot,
+                        units.MoveSpeed[i] == 0f || (type.PrismBeam.Enabled && units.PrismCharge(i) > 0f), out var point);
+                    if (intent == EngagementIntent.Hold || (intent == EngagementIntent.Deferred && engagement.UsesCache))
+                    {
+                        units.MoveSpeed[i] = 0f;
+                        continue;
+                    }
+                    if (intent == EngagementIntent.FiringPoint)
+                    {
+                        destination = point;
+                        offset = point - units.Position[i];
+                        firingPoint = true;
+                    }
+                    if (intent != EngagementIntent.Deferred)
+                    {
+                        hasClearShot = false;
+                        stop = 0f;
+                    }
+                }
+                else if (type.PrismBeam.Enabled && rangedCombat && hasClearShot && units.PrismCharge(i) > 0f)
                 {
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
                 if (rangedCombat && units.MoveSpeed[i] == 0f && hasClearShot) continue;
-                if (useWeaponApproach)
+                if (useWeaponApproach && engagement == null)
                 {
                     float standOff = reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f);
                     if (TryFiringPoint(units, i, target, type, movementField, sight, standOff, obstacleHeight, out var point))
@@ -300,7 +324,7 @@ public static class MovementSystem
     // Validate the one straight-in standoff point. Point routing separately
     // verifies the swept corridor or a detour using the unit's movement profile.
     internal static bool TryFiringPoint(UnitState units, int id, int target, in UnitStats type,
-        ObstacleField movement, ObstacleField sight, float standOff, float obstacleHeight, out Vector3 point)
+        ObstacleField movement, ObstacleField sight, float standOff, float obstacleHeight, out Vector3 point, EngagementPlanner planner = null)
     {
         Vector3 from = units.Position[id], enemy = units.Position[target];
         Vector2 toward = ObstacleField.Xz(enemy - from);
@@ -321,6 +345,7 @@ public static class MovementSystem
             movement.IntersectsCircle(endpoint, type.Footprint)) return false;
 
         point = units.OnTerrain(new Vector3(endpoint.X, from.Y, endpoint.Y));
+        planner?.CountVisibility();
         return ProjectileSystem.CanFireFrom(units, id, target, type, point, sight, obstacleHeight);
     }
 }

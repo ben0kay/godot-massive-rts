@@ -200,6 +200,7 @@ internal sealed class FortressWaves
         bool activeShieldChanged = shields?.Step(units, grid, delta, ShieldSystem.DefaultInterval, 0f, true) == true;
         TryRelease(delta);
         var field = buildings.CombatSight;
+        units.Engagement?.BeginStep(delta, buildings.MovementField, field, units.Grounding?.Field);
         units.StepWeaponEffects(delta, impactRings);
         if (buildings.HasDefenses) buildings.StepDefenses(grid, Projectiles, delta, tick, impactRings);
         AcquireDefenderTargets(field);
@@ -449,8 +450,14 @@ internal sealed class FortressWaves
             structures.SetTarget(id, null);
         }
         units.Target[id] = target;
+        if (target < 0) units.Engagement?.Invalidate(id);
         if (target >= 0)
         {
+            if (weaponAwareApproaches && type.Ranged && units.Engagement is { } engagement)
+            {
+                PlanWaveEngagement(engagement, id, target, type, sight);
+                return;
+            }
             Vector2 defender = ObstacleField.Xz(units.Position[target]);
             float range = type.Ranged ? units.RangedReach(id, type) * 0.94f :
                 CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, SeparationGap);
@@ -533,6 +540,55 @@ internal sealed class FortressWaves
         if (!ClearApproach(approach, type.Footprint, movementField))
             approach = FindCitadelApproach(p, standOff, type.Footprint, movementField);
         movement.SetGoal(id, Ground(approach));
+    }
+
+    // Uses the existing Fortress bearing samples under one planning admission.
+    private void PlanWaveEngagement(EngagementPlanner engagement, int id, int target, in UnitStats type, ObstacleField sight)
+    {
+        Vector3 from = units.Position[id], enemy = units.Position[target];
+        float reach = units.RangedReach(id, type);
+        float range = reach * .94f;
+        Vector2 offset = ObstacleField.Xz(from - enemy);
+        float distance = offset.Length();
+        bool inRange = distance <= (type.PrismBeam.Enabled ? reach : range) && distance >= type.MinimumFireRange;
+        if (engagement.TryBegin(units, id, target, reach, inRange, out var intent, out var goal, out long started))
+        {
+            bool clear = false;
+            if (inRange)
+            {
+                engagement.CountVisibility();
+                clear = ProjectileSystem.CanFireFrom(units, id, target, type, from, sight, combat.ObstacleHeight);
+            }
+            intent = clear ? EngagementIntent.Hold : EngagementIntent.Pursue;
+            if (!clear)
+            {
+                var movementField = buildings.MovementField?.ForUnit(type);
+                Vector2 defender = ObstacleField.Xz(enemy);
+                Vector2 direction = offset == Vector2.Zero ? Vector2.Down : offset / distance;
+                float approachRange = Mathf.Max(range, type.MinimumFireRange + .05f);
+                for (int sample = 0; sample < 8; sample++)
+                {
+                    engagement.CountFiringPoint();
+                    int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
+                    Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * approachRange;
+                    if (!ClearApproach(candidate, type.Footprint, movementField)) continue;
+                    goal = Ground(candidate);
+                    engagement.CountVisibility();
+                    if (!ProjectileSystem.CanFireFrom(units, id, target, type, goal, sight, combat.ObstacleHeight)) continue;
+                    intent = EngagementIntent.FiringPoint;
+                    break;
+                }
+            }
+            engagement.Complete(units, id, target, reach, intent, goal, started);
+        }
+
+        movement.SetEngagementGoal(intent switch
+        {
+            EngagementIntent.FiringPoint => goal,
+            EngagementIntent.Pursue => enemy,
+            EngagementIntent.Deferred when !engagement.UsesCache && !inRange => enemy,
+            _ => from
+        });
     }
 
     private bool ClearApproach(Vector2 point, float radius, ObstacleField field) =>

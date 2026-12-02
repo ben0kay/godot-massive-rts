@@ -104,6 +104,7 @@ public sealed class UnitState
         Catalog.Tags(Type[target]), Catalog[Type[target]].SizeTier, TargetPriority(id));
 
     public int Count;
+    internal EngagementPlanner Engagement { get; set; }
     internal OpeningOrders OpeningOrders { get; set; }
     internal StructureShieldDomes StructureDomes { get; } = new();
     internal UnitEffectLod EffectLod { get; set; }
@@ -568,6 +569,7 @@ public sealed class UnitState
 
     private void RecordDeath(int id, Vector2 deathImpulse = default, bool skipTierOneWreck = false)
     {
+        Engagement?.Invalidate(id);
         CasualtyRecorder?.Record(Faction[id], Position[id]);
         BattleBadgeIds.Remove(id);
         if (Type[id] == RuntimeUnitCatalog.RallyCommander) Morale?.CommanderDied(id);
