@@ -1363,3 +1363,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-SLOPE2A: Added shared Natural Earth gravel and exposed-rock slope blending with independent visual settings and existing snow and battlefield exposure. Source implemented, awaiting owner visual validation.
 
 - 2026-12-01 — Procedural elevation: Added Gentle rolling and elevated shelves with legacy defaults, and kept generated review open with an actionable error if Finalize fails. Source implemented, awaiting owner validation.
+
+- 2026-12-02 — Level Editor startup: Deferred mode-dependent palette filtering and page selection until a map assigns its editor mode, fixing existing level open and procedural Finalize initialization. Source reviewed; editor validation pending.

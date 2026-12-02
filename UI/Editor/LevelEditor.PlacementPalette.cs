@@ -146,7 +146,6 @@ public partial class LevelEditor
                 }, i => UnitPlacementSelection.Dispatch(choices[i], SelectGroundBrush, SelectAircraftBrush),
                 paletteTools, selectFirst: false, configureCard: (card, i) => unitFilter.Add(choices[i], card),
                 tierFor: i => choices[i].Definition.SizeTier, configureGrid: grid => unitGrid = grid);
-        unitFilter.Refresh(choice => choice.Domain != UnitDomain.Air || AutoBattlerRules.SupportsAircraft(mode.CampaignId));
         palettePages = new[]
         {
             unitPage,
@@ -158,7 +157,7 @@ public partial class LevelEditor
             simulation
         };
         BuildZonePaintBar(picker);
-        ShowPalettePage(0);
+        // Mode-specific filtering and the initial page run after OpenMap assigns mode.
 
         Control BuildTerrain() => ToolPage(
             new[] { "Water", TerrainCatalog.Marsh.Name, TerrainCatalog.Road.Name, "Organic Elevation", "Tiered Elevation", "Bridge",
