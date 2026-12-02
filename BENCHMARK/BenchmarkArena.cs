@@ -142,6 +142,7 @@ public partial class BenchmarkArena : Node3D
 
     public override void _Ready()
     {
+        TreeExiting += ClearUnitClearance;
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
         forestSettings = simulationSettings;
         boundedTerrainNavigationOptIn = simulationSettings.EnableBoundedTerrainNavigation;

@@ -187,10 +187,14 @@ public sealed class ObstacleField
     public bool IntersectsCircle(Vector2 point, float radius)
     {
         long start = BeginSample(Query.Circle);
-        bool hit = nodeCount > 0 && IntersectsCircle(0, point, radius * radius);
+        bool hit = IntersectsCircleUnprofiled(point, radius);
         EndSample(Query.Circle, start);
         return hit;
     }
+
+    // Overlay sampling shares the exact query without adding profiler samples.
+    internal bool IntersectsCircleUnprofiled(Vector2 point, float radius) =>
+        nodeCount > 0 && IntersectsCircle(0, point, radius * radius);
 
     private bool IntersectsCircle(int index, Vector2 point, float radiusSquared)
     {

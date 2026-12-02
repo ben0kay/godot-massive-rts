@@ -16,6 +16,7 @@ public partial class BenchmarkArena
     private Control unitDebugBox;
     private Label unitDebugText;
     private bool showUnitDebug;
+    private CheckButton unitDebugToggle;
     private int unitDebugId = -1;
     private double unitDebugSampleClock;
     private Vector2 unitDebugLastPosition;
@@ -135,6 +136,7 @@ public partial class BenchmarkArena
     {
         CancelRightGesture();
         navigation?.ObserveUnit(-1);
+        ClearUnitClearance();
         unitDebugBox?.QueueFree();
         unitDebugBox = null;
         unitDebugText = null;
@@ -168,9 +170,15 @@ public partial class BenchmarkArena
     private bool ToggleUnitDebug()
     {
         if (liveBar == null) return false;
-        showUnitDebug = !showUnitDebug;
-        AdvanceUnitDebug(0);
+        SetUnitDebugVisuals(!showUnitDebug);
         return true;
+    }
+
+    private void SetUnitDebugVisuals(bool enabled)
+    {
+        showUnitDebug = enabled;
+        unitDebugToggle?.SetPressedNoSignal(enabled);
+        AdvanceUnitDebug(0);
     }
 
     private void AdvanceUnitDebug(double delta)
@@ -182,6 +190,7 @@ public partial class BenchmarkArena
             if ((uint)id >= (uint)units.Count || !units.IsCombatant(id)) id = -1;
         }
         navigation?.ObserveUnit(id);
+        UpdateUnitClearance(id);
         if (id < 0)
         {
             unitDebugBox?.Hide();

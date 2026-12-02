@@ -98,3 +98,14 @@ their existing lifetime.
 `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` defaults
 on and is read at battle setup. Toggle it and restart to compare shared
 hits, expired requests, queue age and route CPU using Shift+F4.
+
+### Selected unit debug visuals
+
+In Test Clash, **DEBUG → Simulation & Combat → Selected Unit Debug Visuals**
+and **Shift+F5** control both the route box and the red clearance overlay.
+A single selected ground unit shades cells whose centres fail the unit’s
+footprint check against the current movement profile or map edge. This
+shows local clearance rather than connectivity from the unit’s position.
+The overlay samples incrementally and refreshes on movement-field changes.
+Large maps use larger display cells. Display sampling leaves simulation
+collision and route budgets untouched.

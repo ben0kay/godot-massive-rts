@@ -1399,3 +1399,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Raised the natural slope occupancy limit from 512 to 1,024 exact rectangles per profile after a 256×256 generated map exceeded it. The shared rectangle cap and route graph budgets still apply.
 
 - 2026-12-02 — NAV-RESPONSIVENESS1D: Added bounded same-type reuse of solved route suffixes and expiry of unused movement route requests. Existing scheduler and target/order behavior remain the default. River and hillside acceptance pending.
+
+- 2026-12-02 — Added sampled red blocked-cell shading for a single selected ground unit in Test Clash, controlled by the same debug switch as the route box.

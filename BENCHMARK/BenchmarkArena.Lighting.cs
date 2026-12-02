@@ -53,6 +53,16 @@ public partial class BenchmarkArena
             SetDarkness, ApplyBattlefieldLight, out var sliders);
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
+        unitDebugToggle = new CheckButton
+        {
+            Text = "Selected Unit Debug Visuals",
+            TooltipText = "Show route details and red blocked cells for a single selected ground unit. Shift+F5 toggles both.",
+            ButtonPressed = showUnitDebug,
+            FocusMode = Control.FocusModeEnum.None
+        };
+        unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
+        simulation.AddChild(unitDebugToggle);
+        unitDebugToggle.Toggled += SetUnitDebugVisuals;
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);
         BenchmarkPanel.AddUnitLodControls(rendering);
