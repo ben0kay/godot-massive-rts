@@ -35,7 +35,8 @@ internal static class ProceduralBattlefield
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
         float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
-        ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f);
+        ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f,
+        bool WorldScaleTerrain = false);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -212,8 +213,12 @@ internal static class ProceduralBattlefield
 
         // Keep the default relief and give the low end finer control over nearly flat maps.
         float relief = settings.Relief < 9f ? settings.Relief * settings.Relief / 9f : settings.Relief;
+        // With world scale on, map size changes the sampled window rather than
+        // squeezing the height features into the playable width.
+        const float worldScaleReference = 1024f;
+        float terrainScale = settings.WorldScaleTerrain ? worldScaleReference : size;
         bool gentle = settings.HeightShape == ElevationShape.GentleRolling;
-        float heightScale = gentle ? relief * (0.6f * Mathf.Min(1f, size / 512f)) : relief;
+        float heightScale = gentle ? relief * (0.6f * Mathf.Min(1f, terrainScale / 512f)) : relief;
         float plateauStrength = float.IsFinite(settings.ElevatedPlateaus)
             ? Mathf.Clamp(settings.ElevatedPlateaus, 0f, 1f) : 0f;
         float detailScale = Mathf.Min(1f, settings.Relief / 9f);
@@ -269,7 +274,7 @@ internal static class ProceduralBattlefield
         FastNoiseLite flatMask = null;
         float cutoff = 0f, transition = .18f;
         bool allFlat = flatCoverage >= 1f || relief <= 0f;
-        float MaskAt(Vector2 point) => flatMask.GetNoise2D(point.X / size, point.Y / size);
+        float MaskAt(Vector2 point) => flatMask.GetNoise2D(point.X / terrainScale, point.Y / terrainScale);
         if (!allFlat && flatCoverage > 0f)
         {
             flatMask = new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x5B168C27), Frequency = 5f };
@@ -314,10 +319,10 @@ internal static class ProceduralBattlefield
                 if (mask <= cutoff) return 0f;
                 envelope *= Mathf.SmoothStep(cutoff, cutoff + transition, mask);
             }
-            float u = point.X / size, v = point.Y / size;
+            float u = point.X / terrainScale, v = point.Y / terrainScale;
             float shape = gentle ? rolling.GetNoise2D(u, v) : HillsAndRidges(u, v);
             if (settings.Preset == Layout.MountainPass)
-                shape += 1.4f * Mathf.SmoothStep(0.16f, 0.43f, Mathf.Abs(u));
+                shape += 1.4f * Mathf.SmoothStep(0.16f, 0.43f, Mathf.Abs(point.X / size));
             if (plateauStrength > 0f && shape > 0f)
                 shape = FlattenElevatedBands(shape, plateauStrength, gentle);
             return shape * heightScale * envelope;

@@ -309,6 +309,13 @@ public partial class LevelEditor
         heightShape.AddItem("Gentle rolling", (int)ProceduralBattlefield.ElevationShape.GentleRolling);
         shapeRow.AddChild(heightShape);
         SciFiUI.StyleButton(heightShape, SciFiButtonStyle.Compact, config: cosmetics);
+        var worldScaleTerrain = new CheckBox
+        {
+            Text = "World-scale terrain",
+            TooltipText = "Uses the hill widths of a 1024 map. Smaller maps show a smaller section of the landscape. Layout and flatness still fit the selected map."
+        };
+        general.AddChild(worldScaleTerrain);
+        SciFiUI.StyleButton(worldScaleTerrain, SciFiButtonStyle.Compact, config: cosmetics);
         var elevatedPlateaus = Percentage(general, "Elevated plateaus", "",
             "Widens flat shelves and hilltops at different heights. Higher settings concentrate the height change between shelves.", initial: 0);
         var ruggedness = Percentage(general, "Terrain ruggedness", "",
@@ -974,6 +981,7 @@ public partial class LevelEditor
             rockWidth.Value = habitatDefaults.RockProximity;
         };
         habitatView.ItemSelected += _ => Invalidate();
+        worldScaleTerrain.Toggled += _ => Invalidate();
         heightShape.ItemSelected += _ =>
         {
             ruggedness.Editable = heightShape.GetSelectedId() == (int)ProceduralBattlefield.ElevationShape.HillsAndRidges;
@@ -1125,7 +1133,8 @@ public partial class LevelEditor
                     PreviewTraversability: habitatView.GetSelectedId() == TraversabilityViewId,
                     Ruggedness: (float)ruggedness.Value / 100f,
                     HeightShape: (ProceduralBattlefield.ElevationShape)heightShape.GetSelectedId(),
-                    ElevatedPlateaus: (float)elevatedPlateaus.Value / 100f);
+                    ElevatedPlateaus: (float)elevatedPlateaus.Value / 100f,
+                    WorldScaleTerrain: worldScaleTerrain.ButtonPressed);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
