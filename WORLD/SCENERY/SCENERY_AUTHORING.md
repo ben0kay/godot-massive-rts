@@ -158,6 +158,10 @@ DecorativeAppearance accepts optional HabitatPreferences for opt-in procedural s
 
 Entity Editor > Scenery shows registered suitability weights and hard tag constraints for individual decorative assets as read-only metadata. Procedural habitat distance sliders tune the shared analysis rather than changing asset definitions. Diagnostic views isolate individual overlapping tags; see the habitat guide for defaults and units.
 
+### Procedural scenery amount
+
+The Scenery tab uses Amount for ground vegetation, shrubs, small stones and fallen wood. Placement targets scale with the number of eligible cells. The low end is tuned for sparse scatter, and at 100% the target densities are 50%, 20%, 16% and 3.5% of eligible cells respectively. Clustering controls grouping, with broader shrub patches and smaller stone clusters. Map Intelligence shows placed and requested prop counts. Placement rules and configured instance budgets still apply.
+
 ### Fallen wood
 
 Register elongated props in the FallenWood layer. Fallen Log uses a faceted

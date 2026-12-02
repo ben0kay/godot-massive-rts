@@ -645,8 +645,8 @@ public partial class LevelEditor
             AddScatterControls(string name, DecorativeLayer layer)
         {
             var fields = Section(sceneryForm, name, expanded: true);
-            var coverage = Percentage(fields, "Coverage", " of eligible cells",
-                "Zero turns this layer off. Each covered cell receives one prop.");
+            var coverage = Percentage(fields, "Amount", "",
+                "Controls prop density for this layer. Low values are sparse, and zero turns the layer off. See Map Intelligence for prop counts.");
             var clustering = Percentage(fields, "Clustering", "", "Higher values group props into patches.", initial: 55);
             var asset = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             Field(fields, "Asset").AddChild(asset);

@@ -24,7 +24,20 @@ internal static class DecorativeScatter
         int budget = SceneryLodSettings.Current.DecorationBudget(layer);
         float clustering = Mathf.Clamp(settings.Clustering, 0f, 1f);
         int scatterSeed = seed ^ 0x335F910D ^ unchecked((int)layer * 0x1F4A7C95);
-        using var noise = clustering > 0f ? new FastNoiseLite { Seed = scatterSeed, Frequency = .042f } : null;
+        var (maximumDensity, clusterFrequency) = layer switch
+        {
+            DecorativeLayer.GroundVegetation => (.50f, .055f),
+            DecorativeLayer.Shrubs => (.20f, .030f),
+            DecorativeLayer.SmallStones => (.16f, .080f),
+            DecorativeLayer.FallenWood => (.035f, .042f),
+            _ => (1f, .042f),
+        };
+        float amount = Mathf.Clamp(settings.Coverage, 0f, 1f);
+        // Keep the low end sparse while leaving room for dense placement at the top.
+        float density = maximumDensity * amount * (.25f + .75f * amount);
+        using var noise = clustering > 0f
+            ? new FastNoiseLite { Seed = scatterSeed, Frequency = clusterFrequency }
+            : null;
         var candidates = new PriorityQueue<(Vector2I Cell, string Id), (float Rank, int Order)>();
         bool useHabitat = habitat != null && habitatInfluence > 0f;
         // Reuse one scratch array across the entire grid; no allocation per cell.
@@ -105,7 +118,7 @@ internal static class DecorativeScatter
                 return GroundVegetation.FitsSurface(field, center, radius, out _);
             }
         }
-        int desired = Mathf.RoundToInt(eligible * Mathf.Clamp(settings.Coverage, 0f, 1f));
+        int desired = Mathf.RoundToInt(eligible * density);
         var stamps = paint.DecorativeCells(layer);
         if (elongated)
         {
