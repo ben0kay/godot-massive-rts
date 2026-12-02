@@ -8,6 +8,7 @@ namespace MassiveRts;
 
 internal static class ProceduralBattlefield
 {
+    internal enum ElevationShape { HillsAndRidges, GentleRolling }
     internal enum Layout { OpenPlains, RiverDivide, MountainPass, Cliffs }
     // Append-only pattern IDs; preserve the original two seeded profiles.
     internal enum ForestPattern { Groves = 0, LargeForest = 1, MixedWoodland = 2, TwinWoodlands = 3, ForestBelt = 4, PeripheralWoodland = 5 }
@@ -33,7 +34,8 @@ internal static class ProceduralBattlefield
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
-        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f);
+        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
+        ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -210,11 +212,18 @@ internal static class ProceduralBattlefield
 
         // Keep the default relief and give the low end finer control over nearly flat maps.
         float relief = settings.Relief < 9f ? settings.Relief * settings.Relief / 9f : settings.Relief;
+        bool gentle = settings.HeightShape == ElevationShape.GentleRolling;
+        float heightScale = gentle ? relief * (0.6f * Mathf.Min(1f, size / 512f)) : relief;
+        float plateauStrength = float.IsFinite(settings.ElevatedPlateaus)
+            ? Mathf.Clamp(settings.ElevatedPlateaus, 0f, 1f) : 0f;
         float detailScale = Mathf.Min(1f, settings.Relief / 9f);
-        float sampleThreshold = 0.035f * Mathf.Clamp(relief / 9f, 0.01f, 1f);
+        float sampleThreshold = 0.035f * Mathf.Clamp(heightScale / 9f, 0.01f, 1f);
 
         // Broad slopes extend to the map edges, tapering around the fortress and along the river valley.
         var hills = new FastNoiseLite { Seed = settings.Seed, Frequency = 3.1f };
+        using var rolling = gentle && relief > 0f && settings.FlatCoverage < 1f
+            ? new FastNoiseLite { Seed = settings.Seed, Frequency = 2.3f, FractalOctaves = 1 }
+            : null;
         var foothills = new FastNoiseLite { Seed = unchecked(settings.Seed + 1), Frequency = 7f };
         float ProtectedEnvelope(Vector2 point)
         {
@@ -285,12 +294,12 @@ internal static class ProceduralBattlefield
                 cutoff = scores[extra - 1];
                 // At high flatness leave enough range for the few remaining hills
                 // to attain full strength instead of fading the entire map away.
-                transition = Mathf.Min(.18f, Mathf.Max(.015f, (scores[^1] - cutoff) * .55f));
+                transition = gentle ? .28f : Mathf.Min(.18f, Mathf.Max(.015f, (scores[^1] - cutoff) * .55f));
             }
         }
 
         float ruggedness = float.IsFinite(settings.Ruggedness) ? Mathf.Clamp(settings.Ruggedness, 0f, 1f) : 0f;
-        using var ridgeNoise = !allFlat && ruggedness > 0f
+        using var ridgeNoise = !allFlat && !gentle && ruggedness > 0f
             ? new FastNoiseLite { Seed = unchecked(settings.Seed ^ 0x361C93AB), Frequency = 8f, FractalOctaves = 2 }
             : null;
 
@@ -306,6 +315,16 @@ internal static class ProceduralBattlefield
                 envelope *= Mathf.SmoothStep(cutoff, cutoff + transition, mask);
             }
             float u = point.X / size, v = point.Y / size;
+            float shape = gentle ? rolling.GetNoise2D(u, v) : HillsAndRidges(u, v);
+            if (settings.Preset == Layout.MountainPass)
+                shape += 1.4f * Mathf.SmoothStep(0.16f, 0.43f, Mathf.Abs(u));
+            if (plateauStrength > 0f && shape > 0f)
+                shape = FlattenElevatedBands(shape, plateauStrength, gentle);
+            return shape * heightScale * envelope;
+        }
+
+        float HillsAndRidges(float u, float v)
+        {
             float detail = foothills.GetNoise2D(u, v * 1.15f);
             if (ridgeNoise != null)
             {
@@ -314,10 +333,21 @@ internal static class ProceduralBattlefield
                 float ridge = 1f - 2f * Mathf.Abs(ridgeNoise.GetNoise2D(u, v * 1.15f));
                 detail = Mathf.Lerp(detail, ridge, ruggedness);
             }
-            float shape = hills.GetNoise2D(u * 0.9f, v) * 1.45f + detail * 0.35f * detailScale;
-            if (settings.Preset == Layout.MountainPass)
-                shape += 1.4f * Mathf.SmoothStep(0.16f, 0.43f, Mathf.Abs(u));
-            return shape * relief * envelope;
+            return hills.GetNoise2D(u * 0.9f, v) * 1.45f + detail * 0.35f * detailScale;
+        }
+
+        static float FlattenElevatedBands(float height, float strength, bool gentle)
+        {
+            const float bandHeight = .32f;
+            float band = Mathf.Floor(height / bandHeight);
+            float fraction = height / bandHeight - band;
+            float shoulder = strength * (gentle ? .16f : .28f);
+            // Keep the lowest band rising from the base. Equal-height shelves form
+            // around higher band boundaries, and continuous shoulders connect them.
+            float lower = band == 0f ? 0f : shoulder;
+            float blend = Mathf.Clamp((fraction - lower) / (1f - shoulder - lower), 0f, 1f);
+            blend = Mathf.Lerp(blend, Mathf.SmoothStep(0f, 1f, blend), strength);
+            return (band + blend) * bandHeight;
         }
 
         const float spacing = TerrainHeightField.Spacing;

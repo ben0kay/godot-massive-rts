@@ -143,3 +143,9 @@ The procedural **Terrain ruggedness** slider blends the existing foothill detail
 The shared `WORLD/TERRAIN/RENDERING/NaturalEarth.tres` material exposes **Slope Material Enabled**, the gravel and rock start angles, the full rock angle, strength and exposed rock colour in Shader Parameters. Defaults are on, 18° for initial gravel, 34° for initial rock, 58° for full rock blend and 85% strength. Changes apply on map or material reload. The angles use world-space face inclination independently of unit traversal.
 
 The opaque Natural Earth shader blends the already-composed terrain palettes into gravel and exposed rock, with one mipmapped detail sample on affected surfaces. It layers snow over the finish and retains existing baked face shading, shared battlefield exposure and weather compositing. Mask composition, terrain geometry, foliage and movement are unaffected. Turning the material setting off restores the existing finish.
+
+### Procedural elevation shape and shelves
+
+**Elevation shape** defaults to **Hills and ridges**. **Gentle rolling** uses the same Elevation control with broader seeded contours, reduced relief and softer fades at reserved flat areas. Ruggedness is available in Hills and ridges mode. **Elevated plateaus** defaults to 0% and widens flat shelves at higher elevations as it increases. Its percentage controls shelf width within elevation bands. Flatness coverage still reserves flat base ground. Generated shelves use the terrain heightfield, so their sides and access depend on the final profile and unit slope settings.
+
+Existing seeds retain the earlier height formula with Hills and ridges and zero elevated plateaus. Water and fortress protection envelopes still apply. Both shaping controls run before sampling and natural slope analysis. If Finalize cannot open the generated map, the review stays open and displays the error alongside Back.

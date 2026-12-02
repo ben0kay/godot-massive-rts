@@ -303,6 +303,14 @@ public partial class LevelEditor
         masterRow.AddChild(trueRandom);
         SciFiUI.StyleButton(trueRandom, SciFiButtonStyle.Primary, config: cosmetics);
         var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
+        var shapeRow = Field(general, "Elevation shape", "Gentle rolling uses broad, irregular contours and softer flat-area transitions.");
+        var heightShape = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        heightShape.AddItem("Hills and ridges", (int)ProceduralBattlefield.ElevationShape.HillsAndRidges);
+        heightShape.AddItem("Gentle rolling", (int)ProceduralBattlefield.ElevationShape.GentleRolling);
+        shapeRow.AddChild(heightShape);
+        SciFiUI.StyleButton(heightShape, SciFiButtonStyle.Compact, config: cosmetics);
+        var elevatedPlateaus = Percentage(general, "Elevated plateaus", "",
+            "Widens flat shelves and hilltops at different heights. Higher settings concentrate the height change between shelves.", initial: 0);
         var ruggedness = Percentage(general, "Terrain ruggedness", "",
             "Sharpens ridges and hill faces within the existing elevation range. 0% keeps the original terrain shape.", initial: 30);
         var flatCoverage = Percentage(general, "Flatness coverage", " of map",
@@ -966,6 +974,11 @@ public partial class LevelEditor
             rockWidth.Value = habitatDefaults.RockProximity;
         };
         habitatView.ItemSelected += _ => Invalidate();
+        heightShape.ItemSelected += _ =>
+        {
+            ruggedness.Editable = heightShape.GetSelectedId() == (int)ProceduralBattlefield.ElevationShape.HillsAndRidges;
+            Invalidate();
+        };
         baseTerrain.ItemSelected += _ => { PopulateLayers(); Invalidate(); };
         foreach (var layer in compositionControls)
         {
@@ -1000,7 +1013,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, ruggedness, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -1027,6 +1040,7 @@ public partial class LevelEditor
                         Roll(slider);
                 habitatEnabled.ButtonPressed = random.Next(2) == 1;
                 Roll(ruggedness);
+                Roll(elevatedPlateaus);
                 Roll(maximumSlope); // Keep the natural-cliff enable choice under author control.
                 if (Regional() && SelectedPool().Length == 0)
                 {
@@ -1109,7 +1123,9 @@ public partial class LevelEditor
                     ClearingSize: (float)clearingSize.Value / 100f,
                     ClearingIrregularity: (float)clearingIrregularity.Value / 100f,
                     PreviewTraversability: habitatView.GetSelectedId() == TraversabilityViewId,
-                    Ruggedness: (float)ruggedness.Value / 100f);
+                    Ruggedness: (float)ruggedness.Value / 100f,
+                    HeightShape: (ProceduralBattlefield.ElevationShape)heightShape.GetSelectedId(),
+                    ElevatedPlateaus: (float)elevatedPlateaus.Value / 100f);
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -1298,11 +1314,16 @@ public partial class LevelEditor
                     ApplyReviewLighting();
                 }, ApplyReviewLighting, out _);
 
-            void CloseReview()
+            void CloseReview(bool finalized = false)
             {
                 reviewWeather = null;
                 RemoveChild(review);
                 review.QueueFree();
+                if (finalized)
+                {
+                    PreviewEditorDarkness(metadata.DarknessPercent);
+                    return;
+                }
                 if (camera != null && previousCameraMode.HasValue)
                 {
                     camera.ProcessMode = previousCameraMode.Value;
@@ -1327,15 +1348,29 @@ public partial class LevelEditor
 
             void OpenGenerated()
             {
-                CloseReview();
-                OpenMap(adapter, null, result);
-                if (!home.Visible)
-                    dialog.QueueFree();
-                else
+                string errorMessage;
+                try
                 {
-                    message.Text = startStatus.Text;
-                    dialog.PopupCentered(new Vector2I(dialogWidth, dialogHeight));
+                    if (OpenMap(adapter, null, result))
+                    {
+                        CloseReview(finalized: true);
+                        dialog.QueueFree();
+                        return;
+                    }
+                    errorMessage = startStatus.Text;
                 }
+                catch (Exception error)
+                {
+                    GD.PushError(error.ToString());
+                    errorMessage = error.Message;
+                }
+
+                // Keep the reviewed map and Back available if the editor cannot open it.
+                home.Hide();
+                reviewCamera.MakeCurrent();
+                ApplyReviewLighting();
+                title.Text = $"Could not finalize. {errorMessage}";
+                title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
         }
     }

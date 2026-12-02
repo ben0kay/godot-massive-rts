@@ -1361,3 +1361,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — UNIT-PALETTE1 compile fixes: Initialize deployment roster list/grid before capturing the layout callback, preserving filter strip order; qualify Control.SizeFlags in Level Editor. Source review only; owner build pending.
 
 - 2026-12-01 — TERRAIN-SLOPE2A: Added shared Natural Earth gravel and exposed-rock slope blending with independent visual settings and existing snow and battlefield exposure. Source implemented, awaiting owner visual validation.
+
+- 2026-12-01 — Procedural elevation: Added Gentle rolling and elevated shelves with legacy defaults, and kept generated review open with an actionable error if Finalize fails. Source implemented, awaiting owner validation.

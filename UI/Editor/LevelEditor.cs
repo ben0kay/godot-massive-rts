@@ -318,14 +318,14 @@ public partial class LevelEditor : Node
         OpenMap(adapter, existing);
     }
 
-    private void OpenMap(LevelEditorMode adapter, LevelDefinition existing, ProceduralBattlefield.Candidate generated = null)
+    private bool OpenMap(LevelEditorMode adapter, LevelDefinition existing, ProceduralBattlefield.Candidate generated = null)
     {
         CommandSandbox next;
         LevelDefinition nextMetadata;
         try { next = adapter.Open(existing, out nextMetadata); }
-        catch (Exception error) { startStatus.Text = error.Message; return; }
-        if (existing == null) next.BaseTerrain = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
+        catch (Exception error) { startStatus.Text = error.Message; return false; }
         if (generated != null) ConfigureGeneratedMap(next, nextMetadata, generated);
+        else if (existing == null) next.BaseTerrain = (CommandSandbox.BaseTerrainStyle)newLevelTerrain.GetSelectedId();
         EndPaint();
         CancelBridge();
         CancelWallStroke();
@@ -379,6 +379,7 @@ public partial class LevelEditor : Node
         ShowEditor();
         SetStatus();
         RefreshSlopeWarnings();
+        return true;
     }
 
     private void ShowEditor()
