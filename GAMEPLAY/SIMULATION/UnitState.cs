@@ -320,20 +320,24 @@ public sealed class UnitState
     private const float DownhillBonus = 0.10f;
     internal float MaximumTravelSpeed => Catalog.MaxSpeed * (RoadCells == null ? 1f : RoadSpeedMultiplier) * (Grounding == null ? 1f : 1f + DownhillBonus);
 
-    // Ramps between a 2% dead zone and a 35% grade, measured in the travel direction.
+    private const float SlopeGradeDeadZone = 0.02f;
+    private const float MaxUphillSlowdownAngleDegrees = 20f;
+    private static readonly float UphillDeadZoneAngle = Mathf.Atan(SlopeGradeDeadZone);
+    private static readonly float UphillCapAngle = Mathf.DegToRad(MaxUphillSlowdownAngleDegrees);
+    private static readonly float UphillCapGrade = Mathf.Tan(UphillCapAngle);
+
+    // Use the incline in the direction of travel. Contouring a hillside stays neutral.
     internal float SlopeSpeedFactor(int id, in UnitStats stats, Vector2 direction)
     {
         if (Grounding == null) return 1f;
         float grade = Grounding.Field.Grade(Position[id], direction);
-        float steepness = Mathf.Abs(grade);
-        if (steepness <= 0.02f) return 1f;
-        float amount = Mathf.Min(1f, (steepness - 0.02f) / 0.33f);
-        if (grade <= 0f) return 1f + amount * DownhillBonus;
+        if (grade <= -SlopeGradeDeadZone)
+            return 1f + Mathf.Min(1f, (-grade - SlopeGradeDeadZone) / 0.33f) * DownhillBonus;
+        if (grade <= SlopeGradeDeadZone) return 1f;
 
-        float tier = stats.SizeTier;
-        float cap = tier <= 2f ? Mathf.Lerp(0.03f, 0.08f, Mathf.Clamp(tier - 1f, 0f, 1f))
-            : tier <= 3f ? Mathf.Lerp(0.08f, 0.15f, tier - 2f)
-            : Mathf.Lerp(0.15f, 0.22f, Mathf.Min(1f, (tier - 3f) * 0.5f));
+        float amount = grade >= UphillCapGrade ? 1f :
+            (Mathf.Atan(grade) - UphillDeadZoneAngle) / (UphillCapAngle - UphillDeadZoneAngle);
+        float cap = Mathf.Lerp(0.20f, 0.50f, Mathf.Clamp((stats.SizeTier - 1f) / 3f, 0f, 1f));
         return 1f - amount * cap;
     }
 

@@ -1353,3 +1353,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-SLOPE1C: Persisted map opt-in, added unit slope previews and shared terrain-revision placement checks. Global movement remains default-off pending owner validation.
 
 - 2026-12-01 — UNIT-PALETTE1: Added shared presentation-only category filtering to Level Editor, Benchmark placement and deployment/Test Clash HUD; reuses existing cards, thumbnails, selection dispatch and mode restrictions. Existing brush and reserve controls unchanged; aircraft use the shared compact thumbnail tile when eligible. Source review only; owner build/UI and placement acceptance pending.
+
+- 2026-12-01 — Uphill movement: Scaled speed loss by travel angle with caps from 20% for Tier 1 to 50% for Tier 4 and above. Existing downhill bonus retained.
