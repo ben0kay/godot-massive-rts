@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** All seven milestones completed at documentation/source level. Owner reports tanks retain their appearance. Runtime visual acceptance of the lighting migrations and renderer colour-space comparison remain outstanding.
+**Status:** Completed — all seven milestones completed at documentation/source level. Owner reports tanks retain their appearance. Runtime visual acceptance of the lighting migrations and renderer colour-space comparison remain outstanding.
 
 ## 1. Objective and owner direction
 

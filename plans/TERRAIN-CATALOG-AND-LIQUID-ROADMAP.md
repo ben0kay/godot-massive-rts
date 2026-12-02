@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts  
 **Branch:** main  
 **Planning date:** 2026-12-01  
-**Status:** TERRAIN-CATALOG2A, 2B and MARSH-VISUAL1 source implemented, awaiting owner validation. Later phases are listed below.
+**Status:** TERRAIN-CATALOG2A/2B, MARSH-VISUAL1 and LIQUID-BASIN1A/1B completed (source implemented); awaiting owner validation. LIQUID-SURFACE1, LIQUID-CATALOG1, MARSH-GEN1 and MARSH-HABITAT1 remain planned; ICE1/LAVA1 remain future design.
 
 ## 1. Objective
 
@@ -49,6 +49,8 @@ Check current slope mask/occupancy and terrain rebuild contracts before altering
 
 ## 4. TERRAIN-CATALOG2A — Registry extension (bounded)
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`b7ed9d08`)
+
 Goal: one discoverable terrain catalogue with explicit categories/authoring capabilities, while preserving the existing base/visual-layer API and serialized data.
 
 1. Add a typed functional/specialized definition model, exposed through the same catalogue entry point. Keep TerrainDefinition, ForStyle, Find and Eligible semantics for existing base callers unless a fully audited compatible adapter is used. Prefer separate typed collections and a unified discovery view over nullable fake legacy enums or forcing unrelated material families through ApplySurface.
@@ -60,6 +62,8 @@ Goal: one discoverable terrain catalogue with explicit categories/authoring capa
 Acceptance: existing selectors, materials, paint tools and saved maps unchanged in behavior; stable IDs documented, no duplicate identities, explicit category/slot filtering. Source review of catalogue callers and one practical build if available. Stop here for owner review. Expected to be small enough for regular ChatGPT.
 
 ## 5. TERRAIN-CATALOG2B — Appearance and mechanics profiles (bounded)
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`411d6045`)
 
 Goal: distinct reusable appearance and mechanics references, with real consumers for existing marsh and road; no full terrain simulation abstraction.
 
@@ -73,6 +77,8 @@ Acceptance: exact parity for tier-speed endpoints/interpolation, overlap order, 
 
 ## 6. MARSH-VISUAL1 — Wetland appearance
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`1aaa0e06`)
+
 **Implementation:** Dedicated MarshSurface material/profile, shared organic boundary helper and geometry, stationary irregular pools, mud/moss and restrained directional wet glints. Existing weather ordering, paint masks and mechanics retained. See terrain authoring for provisional tuning. Awaiting owner shader import and visual acceptance; do not begin procedural marsh until accepted.
 
 After catalogue bindings, replace the marsh-specific appearance with an independently authorable material/finish while reusing batched terrain-following overlay geometry. Target saturated ground rather than a green striped river: irregular shallow puddles, dark damp earth, muted olive moss, small subtle glints, gently varied wetness, natural soft perimeter. Avoid strong repetitive directional channels, conspicuous animation and bright shiny patches.
@@ -85,11 +91,15 @@ Acceptance: owner visual comparison on grass/earth, day/night, fog, near/far zoo
 
 ### A — Contract and opt-in settings
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`bcf77c68`)
+
 Design explicit per-body surface elevation, basin depth, bank slope/transition and stable identity or deterministic connected-component mapping. Choose a minimal backwards-compatible saved representation after inspecting WorldPaintData and terrain authoring/undo. Legacy maps and industrial banks retain current terrain-following rendering by default; natural 3D basin is opt-in until owner accepts. Do not infer gameplay or liquid levels from shader colours. Define how paint/erase, merging/splitting bodies, map resize, elevation edits and saved overrides invalidate derived basin geometry. Document limits and fallback/rejection for impossible bodies. No actual basin deformation or movement change in A.
 
 The saved settings are `WorldPaintData.RecessedNaturalLakes` (off by default) and `LakeBasinDepth` (1.5 world units, range 0.5–4). Only Natural Sandy water uses them. Existing water cells remain authoritative. A body is a four-neighbour connected component of valid water paint after rock and map-bound filtering. Its level, bank transition and geometry are derived at rebuild time from the final authored height samples, so merges, splits, undo, resize and elevation edits need no persistent body IDs or mesh data. Narrow, overlapping or unsuitable bodies retain the current surface path. The depth setting targets the interior of an eligible body.
 
 ### B — Geometry and integration
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`6dbf4561`)
 
 Source implemented. The Water tool exposes Natural Sandy, Recess natural lakes and Lake depth. Eligible components lower only native samples whose adjacent triangles fit inside the paint, and use a horizontal surface slightly below the lowest affected original sample. Bridges, authored cliffs, trenches, painted deployment zones and fortress locations retain the existing path. Procedural generation defaults remain legacy; generated maps can opt in after opening in the Level Editor. See the world-paint guide for setup and validation.
 

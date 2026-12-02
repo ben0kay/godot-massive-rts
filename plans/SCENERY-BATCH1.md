@@ -2,7 +2,7 @@
 
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
-**Status:** Source implemented — awaiting owner visual and performance validation.  
+**Status:** Completed (SCENERY-BATCH1 source implemented) — awaiting owner visual and performance validation. Linked follow-ups have independent statuses.
 **Priority:** Rendering performance on large battlefields.
 
 ## 1. Objective
@@ -268,19 +268,19 @@ Follow CodePreferences.md and the minimal validation policy.
 
 Commit and push to main.
 
-## Future rendering roadmap — planned, separate authorization
+## Related rendering roadmap — independent milestones
 
 | Milestone | Scope |
 | --- | --- |
-| SCENERY-BATCH1 | Adaptive forest batching and debug comparisons (this plan). |
-| [SCENERY-BATCH2](SCENERY-BATCH2.md) | Detailed adaptive painted-rock batching plan; other scenery types remain future work. |
-| [SCENERY-LOD1](SCENERY-LOD1.md) | Detailed automatic tree/rock LOD plan, including winter appearance, debug controls and strategic-view compatibility. |
-| [UNIT-LOD1](UNIT-LOD1.md) | Shared automatic unit mesh LOD; Standard Tank-only example, other meshes authored in separate passes. |
-| [UNIT-LOD2](UNIT-LOD2.md) | Shared cosmetic quality policy; Standard Tank casing example only. |
-| [UNIT-BATCH1](UNIT-BATCH1.md) | Experimental opt-in spatial unit batching; Tank pilot, default disabled pending profiling. |
+| SCENERY-BATCH1 | Completed — adaptive forest batching and debug comparisons (this plan). |
+| [SCENERY-BATCH2](SCENERY-BATCH2.md) | Completed — adaptive painted-rock batching; other scenery types remain future work. |
+| [SCENERY-LOD1](SCENERY-LOD1.md) | Completed — automatic tree/rock LOD, including winter appearance, debug controls and strategic-view compatibility. |
+| [UNIT-LOD1](UNIT-LOD1.md) | Completed — shared automatic unit mesh LOD; Standard Tank-only example, other meshes authored in separate passes. |
+| [UNIT-LOD2](UNIT-LOD2.md) | Completed — shared cosmetic quality policy; Standard Tank casing example only. |
+| [UNIT-BATCH1](UNIT-BATCH1.md) | Planned — experimental opt-in spatial unit batching; Tank pilot, default disabled pending profiling. |
 
-| STRATEGIC-VIEW1 | Automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
-| STRATEGIC-VIEW2 | Replace expensive 3D rendering at strategic zoom with batched moving unit icons and flat scenery/structure representations. |
+| STRATEGIC-VIEW1 | Completed — automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
+| STRATEGIC-VIEW2 | Completed — replace expensive 3D rendering at strategic zoom with batched moving unit icons and flat scenery/structure representations. |
 
 Adaptive batching reduces unnecessary off-screen submissions; LOD reduces visible geometry complexity. Measure each milestone independently. No performance gains are guaranteed until profiled on representative maps.
 
@@ -347,6 +347,10 @@ Implementation requirements:
 - Verify on identical paused and active battles at representative zoom levels and army sizes. Compare GPU utilization, FPS/frame time and available draw/primitive statistics; distinguish presentation savings from unchanged simulation costs. Do not claim measured gains unless actually measured.
 
 Acceptance: full real-time overhead view with moving symbols and flat scenery; no expensive detailed 3D submissions for replaced objects; smooth, reversible return to current 3D battlefield; correct selection, movement, combat, reinforcements, forest destruction and visibility across transitions; no new per-entity nodes; no saved-map migration.
+
+### STRATEGIC-VIEW3 — Strategic symbol refinement
+
+**Status:** Completed (source implemented) — outlined screen-space symbols, stable-ID artwork and live sizing controls; awaiting owner validation (see development log).
 
 ### Delivery and sequencing
 

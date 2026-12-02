@@ -1,6 +1,6 @@
 # NAV-TERRAIN1 — Detailed Terrain, Bounded Shared Navigation
 
-**Status:** NAV-TERRAIN1A–C source implemented, awaiting owner validation. See the [navigation audit](../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a). NAV-TERRAIN1D remains conditional.
+**Status:** Core NAV-TERRAIN1A–C completed (source implemented) — awaiting owner validation. See the [navigation audit](../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a). NAV-TERRAIN1D remains conditional and unimplemented.
 **Execution order:** See [combined navigation and natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Complete NAV-TERRAIN1A, 1B and 1C before TERRAIN-SLOPE1. NAV-TERRAIN1D is conditional, not a mandatory dependency unless the initial navigation architecture cannot safely support slope blockers.
 **Repository:** ben0kay/godot-massive-rts, main
 **Source baseline:** b12360ee9fc184fd7a15dab7daca6a53debb143f
@@ -50,6 +50,8 @@ Read AGENTS.md, README.md, CodePreferences.md, endgoal.md and the relevant featu
 
 ## 4. NAV-TERRAIN1A — Audit, explicit budgets and diagnostics
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`8dbf5c9b`)
+
 **Implement first.** No relaxed limits or changed movement behavior yet.
 
 - Trace paint → generator/editor validation → exact merged fields → per-type graph → route queue/cache.
@@ -61,6 +63,8 @@ Read AGENTS.md, README.md, CodePreferences.md, endgoal.md and the relevant featu
 **Acceptance:** existing maps, bridge placement, generation and routes unchanged. Owner can inspect the actual counts on a complex river and dense forest. No new hot-loop work.
 
 ## 5. NAV-TERRAIN1B — Bound route planning, preserve exact fields
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`6e2a9c46`)
 
 Use the existing ObstacleNavigation and ObstacleField, not a second per-unit navigation stack.
 
@@ -77,6 +81,8 @@ Use the existing ObstacleNavigation and ObstacleField, not a second per-unit nav
 **Acceptance:** same legacy map and footprint, valid shared routes around water/rock, through bridges and along narrow passages; every accepted route segment clears the exact field. Compare graph size and route queue with simplification off/on using identical settings. No claims of FPS improvement without measurement.
 
 ## 6. NAV-TERRAIN1C — Unlock natural terrain authoring within safe limits
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`96b34733`)
 
 Only after 1B is source implemented and owner validates representative maps.
 

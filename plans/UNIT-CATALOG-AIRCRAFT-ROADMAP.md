@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Catalogue milestones 01–03 source complete. Aircraft LOD and categorized palette are planned.
+**Status:** Core milestones 01–06 completed at source level: UNIT-CATALOG1–3, AIR-LOD1/2 and UNIT-PALETTE1. AIRFRAME-VISUALS1 / AIR-LOD2B also completed. Owner validation pending. AIR-LOD3 and AIR-DEPLOYMENT1 remain separate optional/follow-on work.
 **Source review baseline:** main at `e3b4f38` (2026-12-01). Reinspect live code before each milestone.
 
 ## 1. Owner objective
@@ -53,6 +53,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 
 ## 01 — UNIT-CATALOG1: Unified authored catalogue and movement domain
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`635fd045`)
+
 **Objective:** One authoritative deployable UnitDefinition collection. Retain old readers long enough to migrate safely.
 
 **Implementation contract**
@@ -68,6 +70,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 
 ## 02 — UNIT-CATALOG2: Common runtime identity and domain-specific stats
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`626b18d5`)
+
 **Objective:** Shared read-only runtime lookup and compiled metadata for all deployable units while retaining domain-specialized data layouts.
 
 **Implementation contract**
@@ -82,6 +86,8 @@ Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 a
 **Implementation record:** Shared runtime lookup now resolves both domains. Ground indices 0–21 and air tag indices 22–23 retain their existing meanings. Flight groups carry stable IDs, and spawn copies per-type compiled flight stats into the existing fighter state. Bomb projectile registration remains in flight spawn order. C# build passed. Mixed, ground-only and no-air battles still need owner playtesting.
 
 ## 03 — UNIT-CATALOG3: Consumer migration and common placement identity
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`0fe31333`)
 
 **Objective:** Make all roster and selection consumers use one identity/metadata source, while preserving specialized mechanics. This is foundation work, not the visual bottom-bar redesign.
 
@@ -168,5 +174,7 @@ For each milestone update the status table (Planned / Source complete / Owner ac
 **Suggested Codex starting prompt:** Read AGENTS.md and this roadmap in full, including its prerequisites. Inspect main and implement UNIT-CATALOG1 only, preserving all stable IDs, ground indices, old maps/saves and existing gameplay/availability. Do not merge the air and ground simulation arrays. Follow minimal validation, update docs and roadmap status, commit and push to main without overwriting concurrent work. Report blockers and the next milestone. Continue with each subsequent milestone in order when authorized.
 
 ### AIRFRAME-VISUALS1 / AIR-LOD2B — Six-channel palette and stricter aircraft LOD budgets
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`4361fe7e`)
 
 AIRFRAME-VISUALS1 / AIR-LOD2B: Enhanced deployable aircraft now reuse Tank Destroyer's six shared UV armor channels (steel, charcoal, exposed steel, primary paint, secondary paint, emissive trim). LOD0 geometry and gameplay attachment locations are unchanged; lower tiers are independently composed from the original outlines, merged parts and single-ring convex plates with 4*n-4 triangles. Source-derived triangles Full/Reduced/Minimal: V-wing 570/220/96; Heavy Bomber 834/216/108. The aircraft cache rejects tiers above half the preceding tier or with mismatched canonical AABB. Custom/legacy meshes, support actors, ground units, effects and simulation remain unchanged. Owner build, actual mesh diagnostics, visual and FPS checks pending.

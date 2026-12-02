@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** SCENERY-STANDARD1, CLIMATE1 and SCENERY-REGIONS1 source implemented; awaiting owner validation. Future milestones require authorization.
+**Status:** SCENERY-STANDARD1, CLIMATE1, Birch, SCENERY-REGIONS1, SCENERY-LAYERS1A/B/C and SCENERY-HABITAT1A/B/C completed at source level; fallen wood habitat integration (1D) also implemented. Awaiting owner validation. Final SCENERY-AUTHORING1 consolidation and further CONTENT-EXPANSION remain open.
 
 ## 1. Objective and handoff
 
@@ -234,6 +234,8 @@ Continue existing MultiMesh batches, chunking, shared materials/geometry and LOD
 Owner validation: compare existing pine, oak and snowy maps; preview/generate identical seeded settings; inspect Entity Editor and manual/dense painting; force existing LODs; exercise falling/crushing, undo/redo and save/reopen. Owner performs full visual and FPS acceptance.
 
 ## 23. Post-CLIMATE1 handoff — Birch (regular ChatGPT, not Codex)
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`7ca23514`)
 
 After both milestones are completed and reviewed, the owner intends to have **regular ChatGPT** author Birch as the first new content example. Use the new scenery standard: a stable ID, distinctive trunk and foliage geometry/materials, species dimensions, four appropriate tree LODs, own seasonal palette, compatible climate tags, canonical previews and existing shared runtime infrastructure.
 
@@ -474,14 +476,14 @@ Milestones 5–7 require separate owner authorization and detailed plans when im
 
 ## 05 — SCENERY-HABITAT1: Environment-aware placement
 
-**Status:** HABITAT1A/B/C source implemented — awaiting owner validation. Fallen wood uses the same opt-in habitat weighting.
+**Status:** Completed (HABITAT1A/B/C and fallen wood integration 1D source implemented) — awaiting owner validation.
 
 **Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers; A–C may proceed for existing layers without LAYERS1C.
 
 - HABITAT1A: overlapping generation-only habitat analysis, catalogue metadata and diagnostic preview (implemented; see [habitat guide](../WORLD/HABITAT/README.md)). Normal preview bypasses analysis when habitat scatter is inactive.
 - HABITAT1B: source implemented — opt-in habitat eligibility/weighted asset selection and placement ranking in existing decorative scatter, with zero/off retaining the original path. Existing coverage, clustering, clearance and caps remain in use.
 - HABITAT1C: source implemented — adjustable woodland/water/rock proximity distances, reset to defaults, isolated habitat views, read-only Entity Editor suitability and updated authoring guidance.
-- HABITAT1D: adopt the shared metadata in fallen wood after LAYERS1C, without a new analyzer.
+- HABITAT1D: completed — fallen wood uses the shared habitat metadata and weighting in LAYERS1C (`08a57fae`); owner validation pending.
 
 Introduce reusable habitat eligibility/weighting rules for riverbanks, water edges, elevation bands, slopes, woodland interiors, woodland edges, open plains, rocky ground and suitable ground layers. Climate remains a broad eligibility filter; habitat rules refine local distribution.
 
@@ -516,11 +518,11 @@ These are suggestions, not a required asset list or authorization to create them
 
 | Order | Milestone | Scope |
 | --- | --- | --- |
-| 1 | SCENERY-STANDARD1 | Detailed — shared definitions, tree appearance, LODs, migration and initial authoring standard |
-| 2 | CLIMATE1 | Detailed — climate catalogue and eligible single-species generation |
-| Handoff | Birch | Regular ChatGPT, after 1–2; not part of Codex scope |
-| 3 | SCENERY-REGIONS1 | Detailed — coherent regional forest composition |
-| 4 | SCENERY-LAYERS1 | Detailed — additional decorative scenery layers |
-| 5 | SCENERY-HABITAT1 | A/B/C source implemented; D future — environment-aware local placement |
+| 1 | SCENERY-STANDARD1 | Completed — shared definitions, tree appearance, LODs, migration and initial authoring standard |
+| 2 | CLIMATE1 | Completed — climate catalogue and eligible single-species generation |
+| Handoff | Birch | Completed — Birch (`7ca23514`); not part of Codex scope |
+| 3 | SCENERY-REGIONS1 | Completed — coherent regional forest composition |
+| 4 | SCENERY-LAYERS1 | Completed — additional decorative scenery layers |
+| 5 | SCENERY-HABITAT1 | A/B/C and fallen wood D completed at source level — environment-aware local placement |
 | 6 | SCENERY-AUTHORING1 | Brief — complete and maintain the scenery authoring standard |
 | 7 | CONTENT-EXPANSION | Brief — gradual authoring of additional assets and supported climates |

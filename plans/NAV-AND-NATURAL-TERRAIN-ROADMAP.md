@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main
 **Engine:** Godot 4 .NET / C#
-**Status:** NAV-TERRAIN1A–C and TERRAIN-SLOPE1A.1–A.2 source implemented, awaiting owner validation. All later terrain passes remain planned. This document defines execution order, not authorization to start all milestones at once.
+**Status:** NAV-TERRAIN1A–C, TERRAIN-SLOPE1A.1–A.3/B.1–B.2/C, TERRAIN-RUGGED1 and TERRAIN-SLOPE2A completed at source level; awaiting owner validation. SLOPE2B remains planned, SLOPE3 optional. Global natural slope movement remains default-off pending owner validation.
 
 ## 1. Required sequence
 
@@ -49,7 +49,7 @@ Current baseline: Elevation 0–24 is relief amplitude, not maximum height. Belo
 
 ### Focused implementation passes
 
-**Codex handoff baseline (2026-12-01):** A.1 and A.2 are already source implemented (commits 490a3d3 and 5d58247). Do not redo them. Verified on main at 8ba3434: `TerrainHeightField.BuildNaturalSlopeMask(Rect2, float)` returns sparse native 2.1-unit cells with Near/Far triangle bits; `SlopeDegreesAt(Vector3)` supplies the grounding-triangle angle. `ProceduralBattlefield.Settings` appends AnalyzeNaturalCliffs and MaximumSlopeDegrees (direct callers default false/40; check newer trailing settings before editing). Generate builds Candidate.NaturalSlopeMask after final natural elevation and retains MaximumSlopeDegrees; null = disabled, empty = analyzed with no steep triangles. UI already has Natural cliffs toggle (on), 15–75° slider (40°, 5° steps), invalidation and True Random angle wiring. Preserve later rock pocket, scattered-tree, composition and other generator improvements. A.3 subsequently added the traversability preview and B.1 added the dormant occupancy compiler.
+**Historical Codex handoff baseline (2026-12-01, superseded by the status table above):** A.1 and A.2 are already source implemented (commits 490a3d3 and 5d58247). Do not redo them. Verified on main at 8ba3434: `TerrainHeightField.BuildNaturalSlopeMask(Rect2, float)` returns sparse native 2.1-unit cells with Near/Far triangle bits; `SlopeDegreesAt(Vector3)` supplies the grounding-triangle angle. `ProceduralBattlefield.Settings` appends AnalyzeNaturalCliffs and MaximumSlopeDegrees (direct callers default false/40; check newer trailing settings before editing). Generate builds Candidate.NaturalSlopeMask after final natural elevation and retains MaximumSlopeDegrees; null = disabled, empty = analyzed with no steep triangles. UI already has Natural cliffs toggle (on), 15–75° slider (40°, 5° steps), invalidation and True Random angle wiring. Preserve later rock pocket, scattered-tree, composition and other generator improvements. A.3 subsequently added the traversability preview and B.1 added the dormant occupancy compiler.
 
 NAV-TERRAIN1A–C are source implemented. Default bounded routing is enabled in DefaultSimulationSettings.tres; exact rock/water authoring cap is 192 (configurable 128–256) and 16,384 cells. Larger-than-legacy terrain already forces bounded routing. Do not expand these paint caps simply to accommodate natural slopes. The router's 256 total candidate limit is not an occupancy limit. Inspect live code and preserve existing work.
 
@@ -60,7 +60,9 @@ NAV-TERRAIN1A–C are source implemented. Default bounded routing is enabled in 
 - **B.2:** Integrate the compiled blockers into the existing exact movement field and bounded router. Keep gameplay dormant until the complete persistence/placement contract is ready in C. If C-critical wiring is needed earlier, implement it in B.2 rather than exposing a partially functional switch.
 - **C:** Finalize map-local persistence, editing/invalidation, placement checks and safe activation. Every phase must be independently compilable and leave existing maps playable.
 
-### A.3 — Traversability preview (next)
+### A.3 — Traversability preview
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`d3de78c3`)
 
 - Extend the existing preview view selector in LevelEditor.Procedural.cs with a distinct Natural cliff / Traversability mode. The existing HabitatPreview.Slope is approximate habitat analysis; retain it and its legend/IDs. Do not substitute habitat central differences for A.1 triangle flags.
 - Render from the same finalized natural heightfield and Candidate.NaturalSlopeMask used by A.2. Map each pixel's world coordinate to the 2.1-unit native cell and correct Near/Far triangle (diagonal local X + Z = Spacing). Handle negative coordinates, playable bounds and partial edge cells. Use a conservative pixel-footprint representation if needed for small steep features; label approximation. Do not confuse native grid with the 2-unit paint grid.
@@ -71,6 +73,8 @@ NAV-TERRAIN1A–C are source implemented. Default bounded routing is enabled in 
 
 ### B.1 — Natural slope occupancy compiler (dormant)
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`c9f84cd3`)
+
 - Add a reusable WORLD/TERRAIN-owned compiler, consuming the finalized sampled surface and explicit classification angle; retain the A.1 analyzer rather than implementing a second slope formula. Inspect actual CommandTerrain and its compiled trench, cliff plateau and bridge/deck/approach semantics, including sparse chunks and map bounds.
 - Convert only steep triangle footprints into a conservative fine occupancy representation compatible with the existing exact field. For rectangle-backed collision, rasterize positive-area overlaps on the chosen movement lattice, merge deterministically and retain every blocked cell. Document resolution and conservative expansion; ensure gentle ramps, legal plateau tops and bridge approaches are not swallowed by broad boxes. Native 2.1-unit cells must not be silently reinterpreted as 2-unit paint cells. Keep authored overrides explicit; preserve existing cliff rims/trench walls/bridge rules and do not create a route through water/rock by subtracting a slope blocker.
 - Introduce explicit movement-only slope provenance and independent bounded occupancy safety. Never consume or arbitrarily enlarge the rock/water authoring budget, truncate cells, or reduce collision fidelity merely to fit 256 route candidates. If exact compile limits are exceeded, return an explicit invalid result with counts and an actionable error. Do not enable partially compiled masks. Prefer existing spatial/merge infrastructure, not a new physics/nav-agent stack.
@@ -78,6 +82,8 @@ NAV-TERRAIN1A–C are source implemented. Default bounded routing is enabled in 
 - Acceptance: flat terrain, steep strips, diagonal faces, accessible summit, narrow legal ramp, map-edge faces and explicitly authored terrain. Check all steep regions are represented and no new artificial projectile cover. Source review and one practical build; owner visual/route acceptance at later phase.
 
 ### B.2 — Shared movement and navigation integration
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`faa33c37`); activation remains gated.
 
 - Unit definitions own **Maximum slope degrees**. Defaults are unrestricted (90°) for compatibility; gameplay tuning belongs in individual ground-unit resources. Aircraft ignore the field. A map never caps the unit angle. Compile and share exact masks by distinct enabled angle, independently of size tier. Keep the 1B candidate/refinement bounds and reject overflow for the active set instead of dropping profiles. Check movement and separation against the moving unit's profile.
 
@@ -89,6 +95,8 @@ NAV-TERRAIN1A–C are source implemented. Default bounded routing is enabled in 
 - Acceptance: existing feature-off maps behave as before, active test fields safely block steep faces and permit verified accessible paths, including separation and narrow bridges. Overflow is reported, no stale routes or unbounded matrix allocations. Record actual diagnostics only; no performance promises.
 
 ### C — Persistence, editing, placement and safe activation
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`7e005b4e`); global movement remains default-off.
 
 - Persist the map-local slope movement opt-in through the existing level-owned terrain/settings path. Old and newly blank authored maps default disabled, generated maps follow the author-selected opt-in. Recompute derived blockers from final compiled terrain, not serialized transient masks. Map Settings exposes opt-in/editing, uses the existing undo/redo and save lifecycle. Carry settings across generated review/Back/Finalize and save/reopen.
 - Use one authoritative revision of terrain/override data for derived occupancy, preview/validation and battle field. Invalidate on elevation brushes, tiered elevation, map resize, authored cliffs/trenches, bridge changes and other actual height/override edits. Avoid rebuilding per stroke sample or per frame; reuse existing commit/rebuild lifecycle. Validate before battle entry or saving invalid active terrain; do not silently remove blockers on overflow.
@@ -139,6 +147,8 @@ Test flat maps, ordinary hills, natural steep faces, gentle summit access, isola
 
 ## 4. TERRAIN-RUGGED1 — Procedural shape variation
 
+**Status:** Completed (source implemented) — awaiting owner validation. (`3782ee3d`)
+
 **Precondition:** TERRAIN-SLOPE1 accepted sufficiently to evaluate rugged terrain.
 
 - Add Terrain ruggedness 0–100% (proposed default 30%) to Terrain tab and True Random. Zero must reproduce the existing elevation formula with identical seed and settings.
@@ -151,6 +161,8 @@ Test flat maps, ordinary hills, natural steep faces, gentle summit access, isola
 **Precondition:** TERRAIN-RUGGED1 accepted for visual testing. Complete SLOPE2A and SLOPE2B separately; the material-only phase must not affect scenery or movement.
 
 ### SLOPE2A — Material finish
+
+**Status:** Completed (source implemented) — awaiting owner validation. (`95b6fa66`)
 
 - Extend existing Natural Earth material with a slope-dependent transition from natural earth/grass through exposed gravel to rock. Use actual world-space surface normals or equivalent precomputed slope. Configurable visual thresholds, strength and exposed rock color; visual thresholds independent from movement threshold. No individual rock meshes required.
 - Preserve centralized BattlefieldLighting, baked ground exposure, shared material policy, day/night appearance, fog/mist layering, weather and winter/snow variants. Do not force a material rewrite or independent lighting model. Review existing normal data and shader cost; reuse terrain details and textures.

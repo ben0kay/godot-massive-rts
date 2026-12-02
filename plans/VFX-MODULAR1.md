@@ -1,6 +1,6 @@
 # VFX-MODULAR1 — Shared Parameterized Visual Effects
 
-**Status:** Planned — not implemented.
+**Status:** Completed (original VFX-MODULAR1 shockwave, preview and authoring scope source implemented) — owner validation pending. Later provider migrations have independent scope; see live VFX authoring guide.
 **Repository:** ben0kay/godot-massive-rts | **Branch:** main | **Engine:** Godot 4 .NET / C#
 **Review baseline:** 863b140 (Codex review); recheck current main before implementation.
 
@@ -10,6 +10,8 @@ Make existing visual effects reusable with caller-specific cosmetic parameters. 
 
 ## 1. Mandatory reading and audit (VFX-AUDIT1)
 
+**Status:** Completed (source implemented) — awaiting owner validation.
+
 Read AGENTS.md and all required root documents in full, VISUALS/authoring.md, VISUALS/FEEDBACK/README.md, GAMEPLAY/PROJECTILES/README.md, relevant building and Entity Editor documentation, and UI/SciFi/README.md. Inspect actual source and resource references on current main.
 
 Audit ShockwaveRenderer.cs, ExplosionBurst.gdshader, ProjectileDefinition, ProjectileCatalog, ProjectileSystem, BroadsideWarhead.tres and the Broadside Artillery Tower definition. Trace all relevant impact paths and existing ring, burst, chip and rally behavior. Codex's review found no separate Precision Artillery definition; use Broadside Artillery as the production example, not Precision Artillery.
@@ -17,6 +19,8 @@ Audit ShockwaveRenderer.cs, ExplosionBurst.gdshader, ProjectileDefinition, Proje
 Also inventory ShellCasingEffects, ShieldRicochetEffects, ScorchMarks, MeleeEffects, CavalryDust, TreadMarks, BattlefieldFireEffects, DeathEffectRenderer, ProjectileLaunchEffects, ProjectileSmokeWake, MuzzleSmoke, PrismBeamEffects, BeamGroundGlow, UnitEffectLod and relevant shaders. Record existing callers, parameters, hard-coded appearance, ownership, pooling, tint channels, quality policy and potential duplication. Audit these now but do not migrate them in this milestone. WeaponEffectDefinition describes gameplay effects, not cosmetic VFX.
 
 ## 2. VFX-SHOCKWAVE1 — First production migration
+
+**Status:** Completed (source implemented) — awaiting owner validation.
 
 ### Authoring and runtime data
 
@@ -47,11 +51,15 @@ ProjectileSystem already separates damage resolution from the visual call per Co
 
 ## 3. ENTITY-VFX1 — Small Effects tab
 
+**Status:** Completed (source implemented) — awaiting owner validation.
+
 Reuse the existing Entity Editor viewport, camera and shared sci-fi UI. Add exactly three initial entries: Neutral White, Broadside (actual production configuration), Blue Energy (preview only). Provide Play, Loop and controls for initial/final radius, tint, faction blend, opacity and duration. Use actual production ShockwaveRenderer with isolated preview pool/state, not a duplicate shader or renderer. Preview edits are temporary unless explicitly saved through an existing authoring workflow; do not mutate live resources or battle settings. Stop looping and clear preview effects on tab exit/reset. No new EMP weapon.
 
 Defer the full browser, preset library, attached unit/building previews, and additional effect providers until a second provider needs the same workflow.
 
 ## 4. VFX-AUTHORING1 — Documentation
+
+**Status:** Completed (source implemented) — awaiting owner validation.
 
 Create VISUALS/VFX_AUTHORING.md and link from the relevant visual authoring guide. Document exact projectile resource fields, defaults, units, override precedence, catalog compilation, supported impact paths and a working Broadside example. Show how another projectile can request a larger or differently tinted ring without changing renderer code, damage, burst or chips. Explain neutral materials, per-instance colour, pool ownership and capacity, preview usage and when a new provider is genuinely required. Record audit findings and deferred items. Update relevant feature README and append devlog.md in the implementation commit.
 
@@ -68,6 +76,8 @@ Create VISUALS/VFX_AUTHORING.md and link from the relevant visual authoring guid
 - Commit and push to main following repository instructions when implementation is authorized.
 
 ## 6. Deferred follow-up milestones (not authorized by this first pass)
+
+**Status:** Later source work implemented typed explosion burst, muzzle flash, trail, smoke and contact styles. See [live VFX authoring guide](../VISUALS/VFX_AUTHORING.md) for actual supported consumers; do not infer every deferred feature or emitter is complete.
 
 Migrate other providers individually after audit, only where a concrete content-authoring need exists: muzzle flashes, explosion bursts, smoke/trails, sparks, ground glows, scorch marks, casings, debris, beams, melee and scenery feedback. Use typed provider-specific parameters and compatibility defaults. Prefer existing shared materials and instance tint. Keep projectile-owned impact settings on projectile definitions; use unit/building overrides only where logically appropriate. Consider lightweight battle-local shared access or optional presets only if repeated integrations justify them.
 

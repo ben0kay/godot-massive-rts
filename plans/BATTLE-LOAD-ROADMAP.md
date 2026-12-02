@@ -2,7 +2,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 source implemented, awaiting owner validation. Later milestones require separate authorization.  
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1/2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
 ## Objective
@@ -17,7 +17,7 @@ Owner reports approximately 60 seconds between pressing Fight and battle start o
 | 1 | BATTLE-LOAD1 | Startup timing, reuse NAV-TERRAIN1A diagnostics |
 | 2 | BATTLE-LOAD2 | Incremental, demand-aware graph preparation |
 | 3 | NAV-CACHE1 | Reuse immutable map navigation data, revision-aware invalidation |
-| 4 | NAV-TERRAIN1B / 1C | Existing bounded routing then terrain authoring unlock, as specified in NAV-TERRAIN1.md |
+| 4 | NAV-TERRAIN1B / 1C | Completed (source implemented; `6e2a9c46`, `96b34733`); owner validation pending. See NAV-TERRAIN1.md. |
 | 5 | NAV-REGIONS1 | Conditional; same scope as existing NAV-TERRAIN1D, not a second system |
 | 6 | WORLD-ACTIVITY1 | Conditional distance-based environmental processing |
 
@@ -110,6 +110,8 @@ Define version/cache keys covering map identity/content revision, dimensions, pa
 Reuse existing diagnostics to show cold/warm cost, hits, misses, invalidations, bytes and actual reused work. Test same-map retry, changed army, added wall, edited bridge, destroyed building and changed settings. If obstacle data is already inexpensive, avoid caching it merely for completeness.
 
 # NAV-TERRAIN1B / 1C — Bounded shared route planning
+
+**Status:** Completed (source implemented) — awaiting owner validation.
 
 Use the existing [NAV-TERRAIN1.md](NAV-TERRAIN1.md) full plan, not duplicate implementation. 1A is already source implemented. Complete 1B's candidate simplification, exact collision/clearance, safe local refinement and bounded work before 1C increases authoring limits. Integrate LOAD2 scheduler/cache rather than introducing independent jobs or keys. Keep exact collision on all cells, including distant ones. Preserve river and bridge connectivity, tier-specific movement, both factions, attack ranges and saved maps. Then proceed with the existing natural slope roadmap as authorized.
 

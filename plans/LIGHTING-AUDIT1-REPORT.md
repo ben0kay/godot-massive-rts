@@ -1,5 +1,7 @@
 # LIGHTING-AUDIT1 — Battlefield lighting baseline
 
+**Status:** Completed — audit report delivered; owner renderer/visual comparisons remain pending.
+
 Source baseline: main at `08a57fa`. The audit makes no runtime changes. A shader-only extraction is safe to proceed with at source level because the inputs, expressions and render modes can be preserved independently of color-space questions.
 
 ## Ownership and lifecycle
