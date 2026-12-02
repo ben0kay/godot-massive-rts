@@ -1413,3 +1413,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1B.1: Added opt-in budgeted engagement decisions and firing-position reuse across tactical, guard and Fortress movement. Corrected Fortress CommandMovement diagnostics constructor wiring. Awaiting owner validation.
 
 - 2026-12-02 — NAV-ENGAGEMENT1B.2: Added opt-in clear-shot holds, exact sight reuse and flat-arc planning shortcuts. Extended the engagement capture with terrain checks and fast-path hits. Awaiting owner validation.
+
+- 2026-12-02 — Added compact procedural elevation input and live per-value descriptions for 0–24; generation, preview invalidation and randomization remain unchanged. Source reviewed; owner UI validation pending.

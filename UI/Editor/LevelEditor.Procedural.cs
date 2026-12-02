@@ -302,7 +302,33 @@ public partial class LevelEditor
             TooltipText = "Randomize seed and all generation sliders and numeric settings across tabs, keeping map size, climate and layout choices. Refreshes the preview." };
         masterRow.AddChild(trueRandom);
         SciFiUI.StyleButton(trueRandom, SciFiButtonStyle.Primary, config: cosmetics);
-        var relief = CompactNumber(general, "Elevation", 0, 0, 24, tooltip: "Vertical strength of hills and valleys. 0 flat, 1 very gentle.");
+        const string elevationHint = "Vertical strength of hills and valleys (0–24). Descriptions are approximate; shape, flatness, ruggedness, map size and seed affect actual terrain.";
+        var elevationRow = Field(general, "Elevation", elevationHint);
+        var relief = new SpinBox { MinValue = 0, MaxValue = 24, Step = 1, Value = 0,
+            CustomMinimumSize = new Vector2(76, 0), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = elevationHint };
+        elevationRow.AddChild(relief);
+        string[] elevationDescriptions =
+        {
+            "Completely flat", "Barely noticeable", "Very subtle", "Subtle undulations",
+            "Gentle undulations", "Low rolling terrain", "Small hills", "Gentle hills",
+            "Rolling hills", "Moderate hills", "Defined hills", "Pronounced hills",
+            "Strong elevation", "High hills", "Large hills", "Steep hill terrain",
+            "Rugged terrain", "High ridges", "Mountainous terrain", "Strong mountain relief",
+            "Very high relief", "Extreme relief", "Dramatic mountains", "Severe relief", "Maximum relief"
+        };
+        var elevationDescription = Heading(elevationRow, elevationDescriptions[0], 12);
+        elevationDescription.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        elevationDescription.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        elevationDescription.ClipText = true;
+        elevationDescription.AddThemeColorOverride("font_color", UIMasterConfig.Current.MutedText);
+        void RefreshElevationDescription(double value)
+        {
+            elevationDescription.Text = elevationDescriptions[Math.Clamp((int)value, 0, elevationDescriptions.Length - 1)];
+            elevationDescription.TooltipText = elevationDescription.Text + ". " + elevationHint;
+        }
+        RefreshElevationDescription(relief.Value);
+        relief.ValueChanged += RefreshElevationDescription;
         var shapeRow = Field(general, "Elevation shape", "Gentle rolling uses broad, irregular contours and softer flat-area transitions.");
         var heightShape = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         heightShape.AddItem("Hills and ridges", (int)ProceduralBattlefield.ElevationShape.HillsAndRidges);
