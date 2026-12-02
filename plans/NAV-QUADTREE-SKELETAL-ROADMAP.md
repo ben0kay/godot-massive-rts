@@ -191,3 +191,52 @@ Use reproducible identical battles (saved preset if available), fixed configurat
 Record load time (cold/warm), memory/profile/node/portal counts, direct success, graph fallback/refinement CPU and pops, route solves/inconclusive, queue latency/overflow, time to useful movement, shared route hits, movement CPU, FPS/1% lows, SIM60 skipped ticks, legal slope/clearance and weapon behavior. Verify no false passage, clipping, artificial blocked gaps, or new targeting stalls. Measure actual speedup; no FPS or maximum army-size guarantee.
 
 Open decisions for future revisions: grid resolution, maximum leaf sizes/cost variation, clearance representation and exact fallback, number of movement layers, region connectivity proof, dynamic tile updates, worker scheduling and migration order. Begin with proof of benefit and correctness; do not implement or change defaults from this skeletal document alone.
+
+## 8. Deferred BAR-inspired crowd movement and separation investigation (NAV-QT-SEP)
+
+**Status:** Skeletal proposal only; no implementation authorized. Preserve the existing separation algorithms, debug switches and behavior during the quadtree migration. Baseline crowd measurements may be gathered with NAV-QT0 and NAV-QT7, but investigate substantial crowd changes separately after the experimental router is stable and its performance is understood. The master `claude-optimize.md` still owns ordering and existing separation investigations; consolidate any approved follow-up with that work instead of creating parallel systems.
+
+### Architecture comparison
+
+Source review of Recoil master and Massive RTS main, 2026-12-02:
+
+| Aspect | BAR / Recoil | Massive RTS | Investigation direction |
+| --- | --- | --- | --- |
+| Global pathfinding | QTPFS guides travel through terrain | Rectangle routing, intended quadtree migration | Keep global route search separate from local crowd response |
+| Local spatial indexing | QuadField nearby-object queries, reusable thread-local query storage | SeparationSystem counting-sort cell grid with contiguous arrays and forward half-stencil; SpatialGrid for other local queries; HardSeparation has its own occupancy index | Keep cache-friendly pair-once scanning; investigate candidate volume in mixed-footprint crowds, not an automatic rewrite to QuadField |
+| Preventive avoidance | GetObstacleAvoidanceDir predicts near-term relative positions and biases desired steering; filters by movement, range, direction and blocking/crush rules | Existing yielding, melee sidestep and movement steering; no equivalent general predictive avoidance established by this review | Test bounded local anticipatory steering as a distinct optional feature |
+| Avoidance frequency | Frame + unit ID stagger, retained previous direction, early exit for units that want to stop | Existing SIM60 separation passes and bounded neighbor work | Stagger optional avoidance updates only; retain physical separation and legal terrain checks at existing required cadence |
+| Contact response | Footprint, relative mass/speed, push resistance and sliding; some idle allies can be pushed rather than actively avoided | Footprint-weighted and tier-aware corrections, allied yielding, trample rules, optional strong enemy contact, hard mode with bounded yield chains | Preserve current response; investigate only demonstrated pinning, oscillation or throughput issues |
+| Parallel work | GroundMoveSystem uses parallel traversal planning, position computation and collision detection phases, with controlled synced updates and event processing | Reviewed separation loop is sequential, pair-once accumulation into both units' correction slots | Optional deterministic parallel detection/accumulation after profiling; no naive parallel writes to shared correction arrays |
+
+Recoil reference files:
+- [GroundMoveType.cpp](https://github.com/beyond-all-reason/RecoilEngine/blob/master/rts/Sim/MoveTypes/GroundMoveType.cpp#L1843): GetObstacleAvoidanceDir, predicted relative positions, distance/direction filters, stagger and mass-weighted steering.
+- [GroundMoveType.cpp collision handling](https://github.com/beyond-all-reason/RecoilEngine/blob/master/rts/Sim/MoveTypes/GroundMoveType.cpp#L2787): HandleUnitCollisions and CalculatePushVector.
+- [QuadField.h](https://github.com/beyond-all-reason/RecoilEngine/blob/master/rts/Sim/Misc/QuadField.h): local broadphase and reusable query buffers. This dynamic spatial index is distinct from QTPFS terrain nodes.
+- [GroundMoveSystem.cpp](https://github.com/beyond-all-reason/RecoilEngine/blob/master/rts/Sim/MoveTypes/Systems/GroundMoveSystem.cpp): staged parallel and sequential movement/collision phases.
+
+Massive RTS source owners: `GAMEPLAY/SIMULATION/SEPARATION/SeparationSystem.cs`, `HardSeparation.cs`, `SpatialGrid.cs`, `MovementSystem.cs`, `MeleeSteering.cs`, current movement/terrain clearance interfaces, benchmark diagnostics and `claude-optimize.md` crowd/obstacle proposals.
+
+### Skeletal follow-up milestones (conditional, separately approved)
+
+| ID | Investigation | Scope / gate |
+| --- | --- | --- |
+| NAV-QT-SEP0 | Profile and isolate crowd costs | Repeat same preset with stable quadtree and existing separation controls. Attribute grid build, candidate scan, contact correction, terrain clip, steering, hard-mode work, route waits and actual progress. Distinguish terrain-related waiting from blocked movement despite a valid route. |
+| NAV-QT-SEP1 | Mixed-footprint broadphase | Current normal separation cell width is driven by maximum footprint (and can grow to stay within grid memory budget). Measure candidates, cap hits and build cost for infantry-only vs mixed infantry/heavy vehicles. If evidence supports it, test smaller cells + bounded large-body index or size-aware layers, conservative cross-layer queries, deduplicated unordered pairs and stable fairness. Preserve existing contiguous arrays and pair-once accumulation wherever possible. Do not assume BAR's QuadField is faster. |
+| NAV-QT-SEP2 | Predictive local avoidance | Optional simple velocity-aware steering for units that intend to move, using nearby relevant blockers and their predicted short-horizon positions. Reuse a suitable existing spatial snapshot only if fresh enough; do not build a new expensive index or scan the army for each mover. Bound lookahead, neighbors, steering strength and work per tick. Smooth steering and preserve melee closure, ranged standoff, orders, facing, allied yielding and crushing. Avoidance cannot override terrain or valid contact semantics. Compare against current steering with same physical separation. |
+| NAV-QT-SEP3 | Stagger and reuse avoidance | Stable unit-ID/tick scheduling, cached avoidance direction, skip stopped/irrelevant units; immediate bounded reconsideration when a material goal/velocity/obstacle change invalidates the cached result. Tune cadence with matched captures; never stagger away correctness-critical physical overlap resolution, terrain sweeps or combat. Integrate with SEP2 as one optional feature, not a second solver. |
+| NAV-QT-SEP4 | Chokepoint/contact response | Only if measured congestion persists: investigate wall-aware push weighting and legal tangent movement, mass/footprint response, directional yielding and short-range local congestion. Reuse existing Claude crowd proposals and hard/normal separation settings. Do not reintroduce previous wall-slide regression or change combat balance without approval. |
+| NAV-QT-SEP5 | Optional parallel collision work | Only if separation remains a measured bottleneck: parallelize read-only candidate detection or partitioned correction accumulation; deterministic bounded reduction, stable ordering, exact terrain validation and serial authoritative application where needed. No unsafe concurrent pair writes, duplicated passes, scene-tree access, or unbounded workers competing with pathfinding/SIM60. |
+| NAV-QT-SEP6 | Acceptance and cleanup | Keep only changes that improve total CPU/frame time or meaningful crowd throughput at acceptable cost and preserve gameplay. Owner decides defaults and retirement of any redundant switches. |
+
+### Integration and FPS guardrails
+
+- Desired route from quadtree -> optional local avoidance -> existing movement and collision/separation pipeline. This is conceptual, not authorization to reorder current authoritative movement passes. Exact terrain clearance applies to every displacement, including corrective pushes. Moving soldiers do not become static quadtree blockers or trigger a terrain-tree rebuild every tick.
+- Do not add a second hard/normal separation solver alongside the existing selected one. Maintain existing tier, footprint, ally/enemy, melee contact, trample and slope restrictions. Preserve the existing master and debug settings.
+- New substantial avoidance experiments default OFF with a discoverable independent debug switch; off path has no avoidance index/queue/allocation/update cost. Keep optional broadphase or threading changes independently comparable; do not force them on with quadtree.
+- Share a bounded local-neighbor work budget where feasible; avoid stacking a full extra neighbor scan per unit per SIM60 tick. No per-unit Godot NavigationAgent3D/physics bodies. No ORCA/RVO rewrite or movement-speed rebalance assumed.
+- Avoidance may cost more than it saves. Do not promise fewer separation passes or reduce them automatically. Compare total movement + avoidance + separation + routing CPU and 1% lows, not merely the isolated separation time. Preserve progress and combat outcome quality.
+
+### Owner validation
+
+Use saved, identical battles with fixed seed, roster, camera, speed and settings. Include open-field opposing infantry, mixed heavy tanks and small soldiers, two-way traffic, a narrow bridge, wall corner/mountain pass, stationary allied archers, melee contact, trample and tier-restricted slopes. Compare existing separation against each independent experiment at representative 1k/5k/10k+ counts where practical. Record grid build/scan ms, candidates per soldier (including tail), budget hits, overlap count/depth, clipped pushes, throughput (units crossing per second), stationary time despite valid route, time to contact, avoidance CPU and skip/reuse rate, route requests and queue latency, simulation ms/tick, FPS/1% lows and skipped SIM60 ticks. Reject false passage, lost melee contact, jitter, persistent starvation or worse total frame-time tradeoffs. No performance claim until measured.
