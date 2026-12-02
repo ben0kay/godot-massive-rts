@@ -224,7 +224,11 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         const int tileWidth = 82, tileHeight = 44, tileGap = 4;
         int visibleCount = tileCount;
         int columns = Math.Max(1, (tileCount + 1) / 2);
-        GridContainer grid = null;
+        var list = new ScrollContainer { FollowFocus = true,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseForcePassScrollEvents = false };
+        var grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         var filter = new UnitPaletteFilter(unitPage, count =>
         {
             visibleCount = count;
@@ -232,12 +236,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             grid.Columns = columns;
             SizeRoster();
         });
-        var list = new ScrollContainer { FollowFocus = true,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseForcePassScrollEvents = false };
         unitPage.AddChild(list);
-        grid = new GridContainer { Columns = columns, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", tileGap);
         grid.AddThemeConstantOverride("v_separation", tileGap);
         list.AddChild(grid);

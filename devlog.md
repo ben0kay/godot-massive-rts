@@ -1357,3 +1357,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — Uphill movement: Scaled speed loss by travel angle with caps from 20% for Tier 1 to 50% for Tier 4 and above. Existing downhill bonus retained.
 
 - 2026-12-01 — TERRAIN-RUGGED1: Added seeded ruggedness control and True Random support, with original height output at zero and existing terrain protections. Source implemented, awaiting owner validation.
+
+- 2026-12-01 — UNIT-PALETTE1 compile fixes: Initialize deployment roster list/grid before capturing the layout callback, preserving filter strip order; qualify Control.SizeFlags in Level Editor. Source review only; owner build pending.

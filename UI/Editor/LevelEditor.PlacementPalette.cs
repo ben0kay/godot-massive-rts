@@ -129,7 +129,7 @@ public partial class LevelEditor
         var choices = unitRoster.All;
         int unitCardCount = choices.Count;
         int towers = defenseDefinitions.Length;
-        var unitPage = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        var unitPage = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         picker.AddChild(unitPage);
         GridContainer unitGrid = null;
         unitFilter = new UnitPaletteFilter(unitPage, count =>
