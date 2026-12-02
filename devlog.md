@@ -1341,3 +1341,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-SLOPE1A.3: Added the proposed traversability preview, native steep cell counts and clipped horizontal area diagnostics. Source implemented, awaiting owner validation.
 
 - 2026-12-01 — TERRAIN-SLOPE1B.1: Added dormant exact slope occupancy compilation, authored overrides, independent safety limits and overflow diagnostics. Source implemented, awaiting owner validation.
+- 2026-12-01 — TERRAIN-CATALOG2A: Registered marsh, road, forest floor and water with typed functional metadata and shared discovery while retaining base selectors and saved paint. Source reviewed; owner validation pending.

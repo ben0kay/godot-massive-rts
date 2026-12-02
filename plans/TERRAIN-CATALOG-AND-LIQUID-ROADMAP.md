@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts  
 **Branch:** main  
 **Planning date:** 2026-12-01  
-**Status:** Planned. Documentation only; no implementation authorized by creating this plan.
+**Status:** TERRAIN-CATALOG2A source implemented, awaiting owner validation. Later phases are listed below.
 
 ## 1. Objective
 
@@ -17,7 +17,7 @@ This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-T
 
 | Order | Milestone | Scope | Suggested executor | Status |
 | --- | --- | --- | --- | --- |
-| 1 | TERRAIN-CATALOG2A | Shared functional/specialized terrain registry, compatibility adapters | Regular ChatGPT, focused pass | Planned |
+| 1 | TERRAIN-CATALOG2A | Shared functional/specialized terrain registry, compatibility adapters | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Planned |
 | 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Planned |
 | 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Planned |

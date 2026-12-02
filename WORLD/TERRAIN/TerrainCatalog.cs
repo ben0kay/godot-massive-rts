@@ -14,10 +14,24 @@ internal enum TerrainSurfaceFamily { Slate, NaturalEarth }
 // Natural pigments share the original noise, detail and lighting shader.
 internal sealed record NaturalTerrainPalette(Color Earth, Color Shale, Color Gravel, float GravelAmount, Color Preview, float GrassGrain = 0f);
 
+internal interface ITerrainCatalogEntry
+{
+    string Id { get; }
+    string Name { get; }
+    string Description { get; }
+}
+
+internal enum FunctionalTerrainCategory { PaintedSurface, DerivedOverlay, Liquid }
+internal enum TerrainMechanicsIdentity { Marsh, Road, None, Water }
+
+internal sealed record FunctionalTerrainDefinition(string Id, string Name, string Description,
+    FunctionalTerrainCategory Category, Type VisualProvider, TerrainMechanicsIdentity Mechanics,
+    string MaterialPath = null, IReadOnlyList<WorldPaintData.WaterBankStyle> WaterBanks = null) : ITerrainCatalogEntry;
+
 internal sealed record TerrainDefinition(string Id, string Name, string Description,
     Terrain LegacyStyle, ClimateTags Climates, TerrainSurfaceFamily Family,
     TerrainLayerSlots SupportedSlots = TerrainLayerSlots.Base,
-    bool Snowy = false, bool SoftSnow = false, bool IndustrialPanels = false, NaturalTerrainPalette Palette = null)
+    bool Snowy = false, bool SoftSnow = false, bool IndustrialPanels = false, NaturalTerrainPalette Palette = null) : ITerrainCatalogEntry
 {
     internal bool Supports(TerrainLayerSlots slot) => (SupportedSlots & slot) == slot;
     internal bool SupportsClimate(ClimateTags tags) =>
@@ -97,6 +111,35 @@ internal static class TerrainCatalog
             ClimateTags.Temperate, TerrainSurfaceFamily.NaturalEarth, NaturalSlots, Palette: new(
                 new Color("#486a3c"), new Color("#365633"), new Color("#708367"), .07f, new Color("#41623a"), GrassGrain: .10f))
     });
+
+    internal static FunctionalTerrainDefinition Marsh { get; } = new("marsh", "Marsh",
+        "Paint passable wet ground that slows ground units by tier.",
+        FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Marsh,
+        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+    internal static FunctionalTerrainDefinition Road { get; } = new("road", "Road",
+        "Paint a road that boosts ground unit speed.",
+        FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Road,
+        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+    internal static FunctionalTerrainDefinition ForestFloorSurface { get; } = new("forest-floor", "Forest Floor",
+        "Ground cover derived from existing woodland paint.",
+        FunctionalTerrainCategory.DerivedOverlay, typeof(ForestFloor), TerrainMechanicsIdentity.None,
+        "res://WORLD/WORLD_PAINT/ForestFloor.tres");
+    internal static FunctionalTerrainDefinition Water { get; } = new("water", "Water",
+        "Paint water with an industrial rim or natural sandy bank.",
+        FunctionalTerrainCategory.Liquid, typeof(PaintedWaterMesh), TerrainMechanicsIdentity.Water,
+        WaterBanks: Array.AsReadOnly(new[] { WorldPaintData.WaterBankStyle.Industrial, WorldPaintData.WaterBankStyle.NaturalSandy }));
+
+    internal static IReadOnlyList<FunctionalTerrainDefinition> Functional { get; } =
+        Array.AsReadOnly(new[] { Marsh, Road, ForestFloorSurface, Water });
+
+    internal static IReadOnlyList<ITerrainCatalogEntry> Entries { get; } =
+        Array.AsReadOnly(All.Cast<ITerrainCatalogEntry>().Concat(Functional).ToArray());
+
+    private static readonly Dictionary<string, FunctionalTerrainDefinition> FunctionalById =
+        Functional.ToDictionary(item => item.Id, StringComparer.Ordinal);
+
+    internal static FunctionalTerrainDefinition FindFunctional(string id) =>
+        id != null && FunctionalById.TryGetValue(id, out var definition) ? definition : null;
 
     private static readonly Dictionary<Terrain, TerrainDefinition> ByStyle = All.ToDictionary(item => item.LegacyStyle);
     private static readonly Dictionary<string, TerrainDefinition> ById = All.ToDictionary(item => item.Id, StringComparer.Ordinal);

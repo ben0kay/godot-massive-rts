@@ -156,7 +156,7 @@ public partial class LevelEditor
         ShowPalettePage(0);
 
         Control BuildTerrain() => ToolPage(
-            new[] { "Water", "Marsh", "Road", "Organic Elevation", "Tiered Elevation", "Bridge",
+            new[] { "Water", TerrainCatalog.Marsh.Name, TerrainCatalog.Road.Name, "Organic Elevation", "Tiered Elevation", "Bridge",
                 "Industrial Walls", "Cliff Painter", "Geothermal Vent", "Trench" },
             new[] { Tool.Water, Tool.Marsh, Tool.Road, Tool.Elevation, Tool.TieredElevation, Tool.Bridge,
                 Tool.Wall, Tool.Cliff, Tool.Vent, Tool.Trench });
