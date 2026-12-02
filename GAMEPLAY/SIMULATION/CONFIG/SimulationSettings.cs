@@ -55,6 +55,11 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableFiringPositionCaching { get; set; }
     [Export] public bool EnableStaggeredEngagementDecisions { get; set; }
 
+    [Export] public bool EnableEngagementFastPaths { get; set; }
+
+    internal bool UseEngagementFastPaths =>
+        EnableAutonomousEngagement && EnableWeaponAwareApproaches && EnableEngagementFastPaths;
+
     internal int EffectiveExactTerrainRectangleLimit =>
         Mathf.Clamp(ExactTerrainRectangleLimit, LegacyTerrainRectangleLimit, MaxExactTerrainRectangles);
 

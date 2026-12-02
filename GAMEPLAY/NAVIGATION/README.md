@@ -156,7 +156,9 @@ settings for the next battle scene reload.
 The planner admits up to 128 decisions per simulation tick. If the configured
 unit capacity exceeds what that cap can service at the selected frequency,
 the decision period grows. With staggering off, admissions are grouped at
-the start of each period and still respect the cap. Cached decisions keep
+the start of each period and still respect the cap. Cache-only cold admissions
+also rotate across unit IDs when a single tick cannot service the capacity.
+Cached decisions keep
 their point or exact pursuit between updates. Affected entries are discarded
 on target, weapon, order, material position or geometry changes. An
 uncached deferred tactical decision uses ordinary approach behavior,
@@ -166,3 +168,22 @@ Immediate collision, attack and projectile simulation still run normally.
 Shift+F4 reports decisions per simulation second, deferred calls, firing-point
 attempts, visibility checks, reuse, invalidations and planning CPU for the
 battle. The configured frequency is a planning cadence for eligible units.
+
+
+## NAV-ENGAGEMENT1B.2
+
+**Enable Engagement Fast Paths** defaults off. It can be compared independently
+of scheduling and firing-position caching with the engagement master and
+weapon-aware approaches enabled. Reload the battle to apply the resource or
+tactical debug option. On clear, flat geometry, an already usable direct
+shot can hold without predicting a muzzle or searching for a firing point.
+With caching, tactical and guard steering defer speculative visibility work
+to planning admissions. Existing same-endpoint sight results are reused
+when available. Indirect planning skips the terrain sweep only where a
+nonnegative arc stays over flat ground, and still checks applicable cover.
+Fortress waves keep their existing bearings and use the same weapon predicates.
+The firing and projectile simulation still use their live collision rules.
+
+Shift+F4 also distinguishes terrain queries and fast-path hits. Compare the
+same open-plains and mountain seed at 2 Hz with fast paths off and on. Include
+direct, prism and indirect weapons, cover and trenches, and a moving target.

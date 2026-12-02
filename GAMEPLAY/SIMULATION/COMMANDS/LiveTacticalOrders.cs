@@ -275,6 +275,7 @@ internal sealed class LiveTacticalOrders
     public void Arrive(int id)
     {
         if (!active.TryGetValue(id, out var entry) || entry.Route == null || entry.Kind == LiveOrder.Bombard) return;
+        units.Engagement?.Invalidate(id);
         if (entry.Kind is LiveOrder.StandGround or LiveOrder.GuardArea)
         {
             entry.Anchor = units.OnTerrain(entry.Route.Points[^1] + entry.Offset);

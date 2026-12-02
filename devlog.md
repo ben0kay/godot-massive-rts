@@ -1411,3 +1411,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — BROADLEAF-PALETTE4: Deepened six oak and six birch foliage pigments; retained neutral crowns, bark, brightness ranges, sampling and all other systems. Source implemented; owner visual acceptance pending.
 
 - 2026-12-02 — NAV-ENGAGEMENT1B.1: Added opt-in budgeted engagement decisions and firing-position reuse across tactical, guard and Fortress movement. Corrected Fortress CommandMovement diagnostics constructor wiring. Awaiting owner validation.
+
+- 2026-12-02 — NAV-ENGAGEMENT1B.2: Added opt-in clear-shot holds, exact sight reuse and flat-arc planning shortcuts. Extended the engagement capture with terrain checks and fast-path hits. Awaiting owner validation.

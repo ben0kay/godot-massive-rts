@@ -251,6 +251,7 @@ public partial class CommandSandbox : Node3D
         units = new UnitState(capacity, catalog, new HitFeedbackSystem(capacity, hitSettings), terrain,
             catalog.HasRangedRecoil ? new RangedRecoilSystem(capacity) : null)
         {
+            EngagementFastPaths = settings.UseEngagementFastPaths,
             Engagement = EngagementPlanner.Create(settings, capacity, 1f / Engine.PhysicsTicksPerSecond),
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             DeathFeedback = deathFeedback,

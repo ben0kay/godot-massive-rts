@@ -104,27 +104,37 @@ public static class MovementSystem
                     hasTarget = false;
                 }
                 bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
+                bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null;
+                var engagement = useWeaponApproach && units.Engagement is { PlansApproaches: true } planner ? planner : null;
+                bool fast = useWeaponApproach && units.EngagementFastPaths;
+                bool observe = navigation?.IsObservingEngagement(i) == true && hasTarget;
+                bool deferredProbes = fast && engagement?.UsesCache == true;
+                if (fast && inRange && ProjectileSystem.CanHoldOpenShot(units, i, target, type, sight))
+                {
+                    units.MoveSpeed[i] = 0f;
+                    if (observe)
+                        navigation.ObserveEngagement(i, Mathf.Sqrt(distanceSquared), reach, 0f, true, false, false, false, false);
+                    continue;
+                }
                 float sightRange = steerMelee ? reach + 0.075f : reach;
                 // Water is transparent to projectile sight but still separates melee targets.
                 var attackSight = type.Ranged ? sight : movementField ?? sight?.WithoutDenseForest;
-                bool blockedInRange = attackSight != null && distanceSquared <= sightRange * sightRange &&
+                bool blockedInRange = (!deferredProbes || observe) && attackSight != null && distanceSquared <= sightRange * sightRange &&
                     (type.DirectFire(units.Catalog.Projectiles)) &&
                     (hasTarget && units.BlockedSight != null
                         ? units.BlockedSight.Blocks(units, i, target, attackSight)
                         : attackSight.BlocksSight(units.Position[i], destination));
-                bool terrainBlocked = rangedCombat && !inside && !blockedInRange &&
+                bool terrainBlocked = (!deferredProbes || observe) && rangedCombat && !inside && !blockedInRange &&
                     ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
                     !ProjectileSystem.HasTerrainSight(units, i, target, type);
                 hasClearShot = !inside && inRange && !blockedInRange && !terrainBlocked;
-                bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null;
-                var engagement = useWeaponApproach ? units.Engagement : null;
                 if (useWeaponApproach && engagement == null && hasClearShot)
                     hasClearShot = ProjectileSystem.CanFireFrom(units, i, target, type, units.Position[i], sight, obstacleHeight);
                 stop = !hasTarget || inside || terrainBlocked ? 0f :
                     rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
-                if (navigation?.IsObservingEngagement(i) == true && hasTarget)
+                if (observe)
                     navigation.ObserveEngagement(i, Mathf.Sqrt(distanceSquared), reach, stop,
-                        inRange, blockedInRange, terrainBlocked, inside, useWeaponApproach && inRange && !hasClearShot);
+                        inRange, blockedInRange, terrainBlocked, inside, useWeaponApproach && engagement == null && inRange && !hasClearShot);
                 bool holding = false;
                 if (steerMelee)
                 {
@@ -141,7 +151,7 @@ public static class MovementSystem
                 if (engagement != null)
                 {
                     var intent = engagement.StraightApproach(units, i, target, type, movementField, sight,
-                        reach - Mathf.Min(RangedStandOffBuffer, reach * .15f), obstacleHeight, hasClearShot,
+                        reach - Mathf.Min(RangedStandOffBuffer, reach * .15f), obstacleHeight, deferredProbes ? inRange : hasClearShot,
                         units.MoveSpeed[i] == 0f || (type.PrismBeam.Enabled && units.PrismCharge(i) > 0f), out var point);
                     if (intent == EngagementIntent.Hold || (intent == EngagementIntent.Deferred && engagement.UsesCache))
                     {
@@ -165,7 +175,11 @@ public static class MovementSystem
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
-                if (rangedCombat && units.MoveSpeed[i] == 0f && hasClearShot) continue;
+                if (rangedCombat && hasClearShot && (units.MoveSpeed[i] == 0f || (fast && engagement == null)))
+                {
+                    units.MoveSpeed[i] = 0f;
+                    continue;
+                }
                 if (useWeaponApproach && engagement == null)
                 {
                     float standOff = reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f);
@@ -324,8 +338,9 @@ public static class MovementSystem
     // Validate the one straight-in standoff point. Point routing separately
     // verifies the swept corridor or a detour using the unit's movement profile.
     internal static bool TryFiringPoint(UnitState units, int id, int target, in UnitStats type,
-        ObstacleField movement, ObstacleField sight, float standOff, float obstacleHeight, out Vector3 point, EngagementPlanner planner = null)
+        ObstacleField movement, ObstacleField sight, float standOff, float obstacleHeight, out Vector3 point)
     {
+        units.Engagement?.CountFiringPoint();
         Vector3 from = units.Position[id], enemy = units.Position[target];
         Vector2 toward = ObstacleField.Xz(enemy - from);
         float distance = toward.Length();
@@ -345,7 +360,6 @@ public static class MovementSystem
             movement.IntersectsCircle(endpoint, type.Footprint)) return false;
 
         point = units.OnTerrain(new Vector3(endpoint.X, from.Y, endpoint.Y));
-        planner?.CountVisibility();
         return ProjectileSystem.CanFireFrom(units, id, target, type, point, sight, obstacleHeight);
     }
 }

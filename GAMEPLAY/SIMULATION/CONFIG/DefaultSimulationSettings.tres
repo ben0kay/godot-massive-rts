@@ -21,3 +21,4 @@ EnableEngagementDecisionScheduling = false
 EngagementDecisionFrequency = 2
 EnableFiringPositionCaching = false
 EnableStaggeredEngagementDecisions = false
+EnableEngagementFastPaths = false

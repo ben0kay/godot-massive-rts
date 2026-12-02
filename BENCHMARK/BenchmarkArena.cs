@@ -481,6 +481,7 @@ public partial class BenchmarkArena : Node3D
         if (wrecks != null) wrecks.FireEffects = shockwaves;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
+            EngagementFastPaths = engagementSettings.UseEngagementFastPaths,
             Engagement = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? EngagementPlanner.Create(engagementSettings, capacity, Config.TickSeconds) : null,
             ArmyStatistics = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new UnitState.ArmyTotals[Factions.Count] : null,
             Morale = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new BattleMorale(battleSeed) : null,

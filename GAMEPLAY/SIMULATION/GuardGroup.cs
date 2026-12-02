@@ -118,13 +118,19 @@ public sealed class GuardGroup
             {
                 float reach = type.Ranged ? units.RangedReach(id, type) :
                     CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, separationGap);
-                bool indirect = type.Ranged && !type.PrismBeam.Enabled &&
-                    units.Catalog.Projectiles.Flight(type.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
-                var attackSight = type.Ranged ? sight ?? movementField : movementField;
-                bool clear = indirect || attackSight?.BlocksSight(position, units.Position[target]) != true;
                 bool inRange = position.DistanceSquaredTo(units.Position[target]) <= reach * reach;
-                if (clear && inRange && type.Ranged)
-                    clear = ProjectileSystem.HasTerrainSight(units, id, target, type);
+                bool weaponApproach = weaponAwareApproaches && type.Ranged && movementField != null;
+                var engagement = weaponApproach && units.Engagement is { PlansApproaches: true } planner ? planner : null;
+                bool clear = false;
+                if (!(weaponApproach && units.EngagementFastPaths && engagement?.UsesCache == true))
+                {
+                    bool indirect = type.Ranged && !type.PrismBeam.Enabled &&
+                        units.Catalog.Projectiles.Flight(type.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
+                    var attackSight = type.Ranged ? sight ?? movementField : movementField;
+                    clear = indirect || attackSight?.BlocksSight(position, units.Position[target]) != true;
+                    if (clear && inRange && type.Ranged)
+                        clear = ProjectileSystem.HasTerrainSight(units, id, target, type);
+                }
                 float minimum = type.MinimumFireRange;
                 if (minimum > 0f && from.DistanceSquaredTo(destination) < minimum * minimum)
                 {
@@ -132,9 +138,10 @@ public sealed class GuardGroup
                     if (away == Vector2.Zero) away = Vector2.Right;
                     destination = from + away.Normalized() * minimum;
                 }
-                else if (weaponAwareApproaches && type.Ranged && movementField != null)
+                else if (weaponApproach)
                 {
-                    if (units.Engagement is { } engagement)
+                    if (inRange && ProjectileSystem.CanHoldOpenShot(units, id, target, type, sight)) continue;
+                    if (engagement != null)
                     {
                         var intent = engagement.StraightApproach(units, id, target, type, movementField, sight,
                             Mathf.Max(0f, reach - .02f), obstacleHeight, inRange, true, out var planned);

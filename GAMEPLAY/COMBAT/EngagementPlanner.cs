@@ -23,13 +23,14 @@ internal sealed class EngagementPlanner
 
     private readonly Decision[] decisions;
     internal bool UsesCache => cache;
+    internal bool PlansApproaches => schedule || cache;
     private readonly bool schedule, cache, stagger, diagnostics;
     private readonly int period, groups;
     private ObstacleField movement, sight;
     private TerrainHeightField terrain;
     private int tick, geometry, remaining;
     private double seconds;
-    private long decisionsMade, reuse, invalidations, deferred, firingPoints, visibilityChecks, cpuTicks;
+    private long decisionsMade, reuse, invalidations, deferred, firingPoints, visibilityChecks, terrainChecks, fastPathHits, cpuTicks;
 
     private EngagementPlanner(SimulationSettings settings, int capacity, float step)
     {
@@ -44,7 +45,8 @@ internal sealed class EngagementPlanner
 
     internal static EngagementPlanner Create(SimulationSettings settings, int capacity, float step) =>
         settings.EnableAutonomousEngagement && settings.EnableWeaponAwareApproaches &&
-        (settings.EnableEngagementDecisionScheduling || settings.EnableFiringPositionCaching)
+        (settings.EnableEngagementDecisionScheduling || settings.EnableFiringPositionCaching ||
+            (settings.UseEngagementFastPaths && settings.EnableEngagementDiagnostics))
             ? new EngagementPlanner(settings, capacity, step) : null;
 
     internal void BeginStep(float delta, ObstacleField movementField, ObstacleField sightField, TerrainHeightField height)
@@ -86,6 +88,14 @@ internal sealed class EngagementPlanner
                         prior.Enemy != units.Position[target])) ||
                     (prior.Intent == EngagementIntent.Pursue &&
                         prior.Origin.DistanceSquaredTo(units.Position[id]) >= ContextMovementSquared);
+                if (!invalid && prior.Intent == EngagementIntent.FiringPoint && prior.Enemy != units.Position[target])
+                {
+                    ref readonly var type = ref units.Catalog[units.Type[id]];
+                    Vector3 shot = units.Position[target] - prior.Goal;
+                    float goalReach = units.RangedReach(id, prior.Goal, type);
+                    invalid = shot.LengthSquared() > goalReach * goalReach ||
+                        ObstacleField.Xz(shot).LengthSquared() < type.MinimumFireRange * type.MinimumFireRange;
+                }
                 if (invalid) Invalidate(id);
                 else
                 {
@@ -107,7 +117,9 @@ internal sealed class EngagementPlanner
         }
 
         int phase = tick % period;
-        bool due = !schedule || (stagger ? id % period == phase : phase < groups && id % groups == phase);
+        bool due = schedule
+            ? (stagger ? id % period == phase : phase < groups && id % groups == phase)
+            : id % groups == tick % groups;
         if (!due || remaining == 0)
         {
             if (diagnostics)
@@ -140,10 +152,12 @@ internal sealed class EngagementPlanner
 
     internal void CountFiringPoint() { if (diagnostics) firingPoints++; }
     internal void CountVisibility() { if (diagnostics) visibilityChecks++; }
+    internal void CountTerrain() { if (diagnostics) terrainChecks++; }
+    internal void CountFastPath() { if (diagnostics) fastPathHits++; }
 
     internal string Describe() => !diagnostics ? "" :
         $"Engagement decisions / sim second {decisionsMade / Math.Max(.001, seconds):F1} · decisions {decisionsMade:N0} · deferred {deferred:N0}\n" +
-        $"Firing-point calculations {firingPoints:N0} · visibility planning checks {visibilityChecks:N0} · cache reuse {reuse:N0} · invalidations {invalidations:N0} · planning CPU {cpuTicks * 1000.0 / Stopwatch.Frequency:F2} ms";
+        $"Firing-point calculations {firingPoints:N0} · visibility planning checks {visibilityChecks:N0} · terrain checks {terrainChecks:N0} · fast-path hits {fastPathHits:N0} · cache reuse {reuse:N0} · invalidations {invalidations:N0} · planning CPU {cpuTicks * 1000.0 / Stopwatch.Frequency:F2} ms";
 
     // =========================================================
     internal EngagementIntent StraightApproach(UnitState units, int id, int target, in UnitStats type,
@@ -156,16 +170,14 @@ internal sealed class EngagementPlanner
         bool clear = false;
         if (checkCurrentShot)
         {
-            CountVisibility();
             clear = ProjectileSystem.CanFireFrom(units, id, target, type, units.Position[id], attackSight, obstacleHeight);
         }
 
-        if (clear && holdImmediately) intent = EngagementIntent.Hold;
+        if (clear && (holdImmediately || units.EngagementFastPaths)) intent = EngagementIntent.Hold;
         else
         {
-            CountFiringPoint();
             bool found = MovementSystem.TryFiringPoint(units, id, target, type, field, attackSight,
-                standOff, obstacleHeight, out goal, this);
+                standOff, obstacleHeight, out goal);
             intent = found ? EngagementIntent.FiringPoint : clear ? EngagementIntent.Hold : EngagementIntent.Pursue;
         }
         Complete(units, id, target, standOff, intent, goal, started);

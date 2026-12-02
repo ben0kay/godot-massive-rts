@@ -129,38 +129,55 @@ public sealed class ProjectileSystem
     {
         Vector3 to = units.Position[target];
         Vector3 offset = to - from;
-        float flatDistanceSquared = ObstacleField.Xz(offset).LengthSquared();
-        float reach = units.RangedReach(shooter, from, type);
-        if (flatDistanceSquared < type.MinimumFireRange * type.MinimumFireRange ||
-            offset.LengthSquared() > reach * reach || !units.CanDetectGroundTarget(from, target) ||
-            units.InDenseForest(from)) return false;
+        units.Engagement?.CountVisibility();
+        if (!CanPlanShotAt(units, shooter, target, type, from, offset)) return false;
+        bool fast = units.EngagementFastPaths;
+        bool current = fast && from == units.Position[shooter];
         if (type.PrismBeam.Enabled)
-            return sight?.BlocksSight(from, to) != true && PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);
+        {
+            if (fast && OpenShotGeometry(units, sight) && from.Y >= 0f && to.Y >= 0f)
+            {
+                units.Engagement?.CountFastPath();
+                return true;
+            }
+            if (CenterBlocked()) return false;
+            if (units.Grounding?.Field != null) units.Engagement?.CountTerrain();
+            return PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);
+        }
 
         byte unitType = units.Type[shooter];
         int projectile = PrimaryProjectile(units, shooter, type);
         var flight = units.Catalog.Projectiles.Flight(projectile);
         bool indirect = flight.ObstacleFire == ObstacleFireMode.IndirectFire;
-        if (!indirect && sight?.BlocksSight(from, to) == true) return false;
+        if (fast && !indirect && OpenShotGeometry(units, sight))
+        {
+            units.Engagement?.CountFastPath();
+            return true;
+        }
+        if (!indirect && CenterBlocked()) return false;
 
         Vector3 aim = UnitAim(units, shooter, target, projectile);
         Vector3 muzzle = from + Vector3.Up * (type.Height * .5f);
-        Vector2 heading = ObstacleField.Xz(offset).Normalized();
-        if (heading == Vector2.Zero) heading = units.Facing[shooter];
-        Basis hull = MountedRocket.HullBasis(heading, type.Shape);
         var primary = units.Catalog.IndependentPrimary(unitType);
+        var mounts = units.Catalog.PrimaryRockets(unitType);
         bool turretMounted = primary.HasValue;
+        Vector2 heading = default;
+        if (!fast || turretMounted || mounts.Length > 0 || type.Outline.IsChevron)
+        {
+            heading = ObstacleField.Xz(offset).Normalized();
+            if (heading == Vector2.Zero) heading = units.Facing[shooter];
+        }
         if (primary is PrimaryTurret turret)
         {
-            muzzle += hull * turret.Weapon.Pose.Origin;
+            muzzle += MountedRocket.HullBasis(heading, type.Shape) * turret.Weapon.Pose.Origin;
             float yaw = TurretAiming.Yaw(ObstacleField.Xz(to - muzzle));
             muzzle += TurretAiming.Rotation(yaw) * turret.Muzzle;
         }
         else
         {
-            var mounts = units.Catalog.PrimaryRockets(unitType);
             if (mounts.Length > 0)
-                muzzle += hull * (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
+                muzzle += MountedRocket.HullBasis(heading, type.Shape) *
+                    (mounts[units.RocketMountIndex(shooter)].Pose * MountedRocket.Muzzle);
             else if (type.Outline.IsChevron)
             {
                 Vector3 tip = type.Outline.ArtilleryBarrelTip(type.Height);
@@ -175,8 +192,37 @@ public sealed class ProjectileSystem
         if (turretMounted && sight?.BlocksSight(muzzle, coverAim) == true) return false;
         Vector3 coverStart = turretMounted ? muzzle : from + Vector3.Up * (type.Height * .5f);
         if (units.Trenches?.BlocksFire(coverStart, coverAim) == true) return false;
-        return units.Grounding?.Field is not { HasElevation: true } terrain ||
-            !TerrainBlocksShot(terrain, muzzle, aim - muzzle);
+        if (units.Grounding?.Field is not { HasElevation: true } terrain) return true;
+        units.Engagement?.CountTerrain();
+        return !TerrainBlocksShot(terrain, muzzle, aim - muzzle);
+
+        bool CenterBlocked() => sight != null &&
+            (current && units.BlockedSight != null
+                ? units.BlockedSight.BlocksExactly(units, shooter, target, sight)
+                : sight.BlocksSight(from, to));
+    }
+
+    // An immediate hold proof for ordinary shots on geometry with no cover or relief.
+    internal static bool CanHoldOpenShot(UnitState units, int shooter, int target, in UnitStats type, ObstacleField sight)
+    {
+        if (!units.EngagementFastPaths || !OpenShotGeometry(units, sight)) return false;
+        Vector3 from = units.Position[shooter], to = units.Position[target];
+        if (type.PrismBeam.Enabled ? from.Y < 0f || to.Y < 0f :
+            units.Catalog.Projectiles.Flight(PrimaryProjectile(units, shooter, type)).ObstacleFire == ObstacleFireMode.IndirectFire)
+            return false;
+        if (!CanPlanShotAt(units, shooter, target, type, from, to - from)) return false;
+        units.Engagement?.CountFastPath();
+        return true;
+    }
+
+    private static bool OpenShotGeometry(UnitState units, ObstacleField sight) =>
+        (sight?.RectangleCount ?? 0) == 0 && units.Trenches == null && units.Grounding?.Field?.HasElevation != true;
+
+    private static bool CanPlanShotAt(UnitState units, int shooter, int target, in UnitStats type, Vector3 from, Vector3 offset)
+    {
+        float reach = units.RangedReach(shooter, from, type);
+        return ObstacleField.Xz(offset).LengthSquared() >= type.MinimumFireRange * type.MinimumFireRange &&
+            offset.LengthSquared() <= reach * reach && units.CanDetectGroundTarget(from, target) && !units.InDenseForest(from);
     }
 
     // Sample the nominal projectile arc with a fixed number of swept segments.
@@ -190,7 +236,21 @@ public sealed class ProjectileSystem
         float arc = Mathf.Min(flight.ArcHeight, ObstacleField.Xz(path).Length() * flight.ArcHeightPerDistance);
         bool explosive = flight.ExplosionRadius > 0f;
         if (!explosive && flight.BlocksOnObstacles && cover?.BlocksSight(muzzle, aim) == true) return false;
-        if (terrain == null && (!explosive || !flight.BlocksOnObstacles || cover == null)) return true;
+        bool checkCover = explosive && flight.BlocksOnObstacles && cover != null;
+        bool checkTerrain = terrain != null;
+        if (units.EngagementFastPaths)
+        {
+            checkCover &= (cover?.RectangleCount ?? 0) != 0;
+            // A nonnegative arc that starts above flat ground and ends at or
+            // above it has no earlier ground contact.
+            if (terrain is { HasElevation: false } && units.Trenches == null &&
+                muzzle.Y > 0f && aim.Y >= 0f && arc >= 0f) checkTerrain = false;
+        }
+        if (!checkTerrain && !checkCover)
+        {
+            if (units.EngagementFastPaths) units.Engagement?.CountFastPath();
+            return true;
+        }
 
         Vector3 previous = muzzle;
         for (int i = 1; i <= arcSegments; i++)
@@ -198,10 +258,12 @@ public sealed class ProjectileSystem
             float t = i / (float)arcSegments;
             Vector3 next = muzzle + path * t + Vector3.Up * (4f * arc * t * (1f - t));
             Vector3 segment = next - previous;
-            if (explosive && flight.BlocksOnObstacles &&
-                cover?.AirborneHit(previous, segment, obstacleHeight) < .9999f) return false;
-            if (terrain != null && (explosive || units.Trenches?.MayCross(previous, next) == true) &&
-                TerrainBlocksShot(terrain, previous, segment)) return false;
+            if (checkCover && cover.AirborneHit(previous, segment, obstacleHeight) < .9999f) return false;
+            if (checkTerrain && (explosive || units.Trenches?.MayCross(previous, next) == true))
+            {
+                units.Engagement?.CountTerrain();
+                if (TerrainBlocksShot(terrain, previous, segment)) return false;
+            }
             previous = next;
         }
         return true;

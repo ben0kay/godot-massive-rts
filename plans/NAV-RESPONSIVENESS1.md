@@ -219,7 +219,7 @@ Follow AGENTS.md and lessons-learned.md, current navigation/terrain/obstacle and
 
 ## 9. NAV-ENGAGEMENT1 — Weapon-aware autonomous engagement and recovery
 
-**Status:** 1A, 1B and 1B.1 source implemented, awaiting owner validation. Later passes are planned.
+**Status:** 1A, 1B, 1B.1 and 1B.2 source implemented, awaiting owner validation. Later passes are planned.
 **Origin:** Owner's mountain/plateau scenario, source audit and independent Claude assessment of the supplied code excerpts. Claude had no repository access. Reinspect live main before coding; runtime hypotheses and performance benefits are unmeasured.
 **Relationship:** This section is the detailed implementation contract for NAV-TARGET1A/B in section 8, not a parallel target system. NAV-ENGAGEMENT1A fulfills NAV-TARGET1A; 1B–1E together fulfill NAV-TARGET1B. 1F–1H extend the contract. Preserve existing NAV-RESPONSIVENESS1, NAV-PERF, NAV-CACHE, BATTLE-LOAD and terrain roadmap work. Do not duplicate completed instrumentation or route reuse. Coordinate pending safe progress in NAV-RESPONSIVENESS1C with 1D. Implement only explicitly authorized milestones.
 
@@ -265,7 +265,7 @@ Starting experimental tuning (not measured or final): 8 bearings x up to 3 disti
 | NAV-ENGAGEMENT1A | Reproduction diagnostics and structured route outcomes (NAV-TARGET1A) | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1B | Separate movement restrictions from weapon validity | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1B.1 | Scheduled and cached weapon-aware decisions | Source Implemented · Awaiting Owner Validation |
-| NAV-ENGAGEMENT1B.2 | Ordinary combat and visibility fast paths | Planned |
+| NAV-ENGAGEMENT1B.2 | Ordinary combat and visibility fast paths | Source Implemented · Awaiting Owner Validation |
 | NAV-ENGAGEMENT1C | Bounded alternative firing-position selection | Planned |
 | NAV-ENGAGEMENT1D | Optional closest-reachable partial approach | Planned |
 | NAV-ENGAGEMENT1E | Autonomous recovery and regional temporary exclusions (completes NAV-TARGET1B) | Planned |
