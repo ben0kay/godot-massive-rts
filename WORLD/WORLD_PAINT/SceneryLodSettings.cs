@@ -10,16 +10,16 @@ public partial class SceneryLodSettings : Resource
 {
     [Export] public bool EnableAdaptiveSceneryLod { get; set; } = true;
     [Export] public bool EnableGroundVegetation { get; set; } = true;
-    [Export(PropertyHint.Range, "0,4096,1")] public int GroundVegetationInstanceLimit { get; set; } = 2048;
+    [Export(PropertyHint.Range, "0,32768,1")] public int GroundVegetationInstanceLimit { get; set; } = 2048;
     [Export] public float GroundVegetationReferenceSize { get; set; } = .7f;
 
     [Export] public bool EnableShrubs { get; set; } = true;
     [Export] public bool EnableSmallStones { get; set; } = true;
-    [Export(PropertyHint.Range, "0,2048,1")] public int ShrubInstanceLimit { get; set; } = 768;
-    [Export(PropertyHint.Range, "0,2048,1")] public int SmallStoneInstanceLimit { get; set; } = 1024;
+    [Export(PropertyHint.Range, "0,16384,1")] public int ShrubInstanceLimit { get; set; } = 768;
+    [Export(PropertyHint.Range, "0,16384,1")] public int SmallStoneInstanceLimit { get; set; } = 1024;
 
     [Export] public bool EnableFallenWood { get; set; } = true;
-    [Export(PropertyHint.Range, "0,1024,1")] public int FallenWoodInstanceLimit { get; set; } = 384;
+    [Export(PropertyHint.Range, "0,4096,1")] public int FallenWoodInstanceLimit { get; set; } = 384;
 
     internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
     {
@@ -31,10 +31,10 @@ public partial class SceneryLodSettings : Resource
 
     internal int DecorationBudget(DecorativeLayer layer) => layer switch
     {
-        DecorativeLayer.Shrubs => Mathf.Clamp(ShrubInstanceLimit, 0, 2048),
-        DecorativeLayer.SmallStones => Mathf.Clamp(SmallStoneInstanceLimit, 0, 2048),
-        DecorativeLayer.FallenWood => Mathf.Clamp(FallenWoodInstanceLimit, 0, 1024),
-        _ => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 4096)
+        DecorativeLayer.Shrubs => Mathf.Clamp(ShrubInstanceLimit, 0, 16384),
+        DecorativeLayer.SmallStones => Mathf.Clamp(SmallStoneInstanceLimit, 0, 16384),
+        DecorativeLayer.FallenWood => Mathf.Clamp(FallenWoodInstanceLimit, 0, 4096),
+        _ => Mathf.Clamp(GroundVegetationInstanceLimit, 0, 32768)
     };
 
     [Export] public float TreeReferenceSize { get; set; } = 2f;

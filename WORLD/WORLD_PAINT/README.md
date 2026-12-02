@@ -134,3 +134,18 @@ The registered `marsh` overlay now resolves `WORLD/WORLD_PAINT/MarshSurface.tres
 In the Level Editor, select the Water tool, choose Natural Sandy bank, then enable **Recess natural lakes** and set **Lake depth** (0.5–4 world units, default 1.5). The setting is saved with world paint and defaults off. Broad connected bodies with a native-grid interior and at most three world units of existing relief derive a level 0.15 units below their lowest affected original terrain sample. The bed is shallower beside the unmodified banks. Bodies touching bridges, cliffs, trenches, authored deployment cells or protected fortress locations keep the terrain-following water path. Narrow bodies also keep that path. The existing paint mask remains the movement blocker.
 
 The 3D editor, saved map and tactical battle rebuild the same basin from the authored heightfield and paint. The procedural generator continues to produce terrain-following water by default. Existing shore-distance shading is used for both modes. Owner checks include an opt-in broad pond, narrow channels, a bridge, undo and reopen, and movement around the shoreline with slope navigation enabled.
+
+### Scenery budget evaluation
+
+The existing resource defaults remain in place. Raise individual limits in the Inspector or the corresponding resource, then reopen the editor or battle so the shared settings are loaded again.
+
+| Resource | Setting | Default | Maximum |
+| --- | --- | ---: | ---: |
+| `ForestBatchSettings.tres` | Maximum Forest Cells (regular and dense combined) | 16,384 | 262,144 |
+| `ForestBatchSettings.tres` | Maximum Scattered Trees | 768 | 4,096 |
+| `SceneryLodSettings.tres` | Ground Vegetation Instance Limit | 2,048 | 32,768 |
+| `SceneryLodSettings.tres` | Shrub Instance Limit | 768 | 16,384 |
+| `SceneryLodSettings.tres` | Small Stone Instance Limit | 1,024 | 16,384 |
+| `SceneryLodSettings.tres` | Fallen Wood Instance Limit | 384 | 4,096 |
+
+The Forests tab shows the maximum coverage allowed by the configured cell budget and selected map size. Eligible land and clearing rules can reduce the realized coverage. A 1024 map at 38% coverage needs approximately 99,615 cells. The forest authoring limit does not discard saved coverage when lowered. Scattered tree and decorative instance limits still control both placement and visibility. Dense forest retains its independent exact obstacle limit. The maxima are available for evaluation, with no measured performance target at those counts.

@@ -900,7 +900,7 @@ internal static class ProceduralBattlefield
     private static List<Vector2I> BuildForest(Settings settings, int edge, Func<Vector2I, bool> canPlace)
     {
         var forest = new List<Vector2I>();
-        int target = Math.Min(WorldPaint.MaxPaintedCells,
+        int target = Math.Min(ForestBatchSettings.ForestCellLimit,
             Mathf.RoundToInt(4 * edge * edge * settings.Forest));
         if (target == 0) return forest;
 

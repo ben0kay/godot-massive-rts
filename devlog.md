@@ -1367,3 +1367,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Level Editor startup: Deferred mode-dependent palette filtering and page selection until a map assigns its editor mode, fixing existing level open and procedural Finalize initialization. Source reviewed; editor validation pending.
 
 - 2026-12-02 — Procedural elevation: Added opt-in World-scale terrain using a fixed 1024-unit reference for hill widths while retaining local layout and flatness rules. Source reviewed, awaiting editor validation.
+
+- 2026-12-02 — Scenery budgets: Exposed larger evaluation limits for forest cells, scattered trees and four decorative layers. Preserved current defaults, kept dense obstacle limits independent and added the effective forest coverage readout.

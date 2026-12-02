@@ -423,6 +423,18 @@ public partial class LevelEditor
         }
         var forest = Percentage(forestOptions, "Forest coverage", " of map",
             "Target total woodland coverage, including any dense forest.");
+        var forestBudgetNote = Heading(forestOptions, "", 12);
+        forestBudgetNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        void RefreshForestBudget()
+        {
+            double cellsAcross = size.Value / WorldPaint.CellSize;
+            int budget = ForestBatchSettings.ForestCellLimit;
+            double maximum = Math.Min(1, budget / (cellsAcross * cellsAcross));
+            forestBudgetNote.Text = $"{forest.Value:0}% requested · {maximum:P2} maximum from the {budget:N0}-cell budget";
+        }
+        forest.ValueChanged += _ => RefreshForestBudget();
+        size.ValueChanged += _ => RefreshForestBudget();
+        RefreshForestBudget();
         var scatteredTrees = Percentage(forestOptions, "Scattered trees", "",
             "Adds isolated trees and little groves near woodland edges. No forest floor or combat penalties; heavy units can crush them. Zero disables.");
         var clearingFrequency = Percentage(forestOptions, "Clearing frequency", "",
@@ -1212,8 +1224,8 @@ public partial class LevelEditor
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
                 }
                 if (forestCoverage + 0.0001f < settings.Forest)
-                    message.Text += forestCount == WorldPaint.MaxPaintedCells
-                        ? "\nForest coverage limited by the paint cell budget."
+                    message.Text += Mathf.RoundToInt(mapCells * settings.Forest) > ForestBatchSettings.ForestCellLimit
+                        ? "\nForest request exceeds Maximum Forest Cells in ForestBatchSettings.tres."
                         : "\nForest coverage limited by available land.";
                 if (denseCount < Mathf.RoundToInt(forestCount * settings.DenseForest))
                     message.Text += "\nDense forest share limited by its obstacle budget.";
@@ -1484,7 +1496,7 @@ public partial class LevelEditor
         {
             var world = new WorldPaint { Data = candidate.Paint };
             root.AddChild(world);
-            if (candidate.Paint.ForestCells.Count + candidate.Paint.DenseForestCells.Count > WorldPaint.MaxPaintedCells ||
+            if (candidate.Paint.ForestCells.Count + candidate.Paint.DenseForestCells.Count > ForestBatchSettings.ForestCellCeiling ||
                 !WorldPaint.ValidDenseForest(new HashSet<Vector2I>(candidate.Paint.DenseForestCells)))
                 throw new InvalidOperationException("This forest exceeds the world-paint budget. Reduce forest coverage or density.");
             string error = world.TerrainValidationError(new(candidate.Paint.RockCells), new(candidate.Paint.WaterCells));

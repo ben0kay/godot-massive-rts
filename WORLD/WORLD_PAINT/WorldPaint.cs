@@ -291,7 +291,8 @@ public partial class WorldPaint : Node3D
         cells.RemoveWhere(cell => !Contains(cell));
         cells.ExceptWith(data?.RockCells ?? new Cells());
         cells.ExceptWith(data?.WaterCells ?? new Cells());
-        if (cells.Count > MaxPaintedCells) { cells.Clear(); dense.Clear(); }
+        if (cells.Count > ForestBatchSettings.ForestCellCeiling)
+            throw new InvalidOperationException($"Forest exceeds the {ForestBatchSettings.ForestCellCeiling:N0}-cell load ceiling.");
         DenseForestBlockers = ObstacleCellCompiler.Merge(dense, CellSize, MaxDenseForestRectangles)
             ?.Select(area => area with { Source = ObstacleSource.DenseForest, MinimumBlockingTier = 2f, AllowInteriorEscape = true }).ToArray()
             ?? Array.Empty<ObstacleRectangle>();

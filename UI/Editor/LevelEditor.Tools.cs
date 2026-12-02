@@ -988,15 +988,19 @@ public partial class LevelEditor
         paintPreviewPending = false;
         paintPreviewCooldown = PaintPreviewInterval;
         string terrainError = tool == Tool.Undergrowth ? null : paint.TerrainValidationError(new(rocks), new(water));
-        if (terrainError != null || undergrowth.Count > WorldPaint.MaxPaintedCells ||
-            forest.Count + denseForest.Count > WorldPaint.MaxPaintedCells ||
+        int forestLimit = Math.Min(ForestBatchSettings.ForestCellCeiling,
+            Math.Max(ForestBatchSettings.ForestCellLimit, previous.Forest.Count + previous.DenseForest.Count));
+        bool forestOverBudget = forest.Count + denseForest.Count > forestLimit;
+        if (terrainError != null || undergrowth.Count > WorldPaint.MaxPaintedCells || forestOverBudget ||
             !WorldPaint.ValidDenseForest(denseForest) ||
             marsh.Count > WorldPaint.MaxPaintedCells || roads.Count > WorldPaint.MaxPaintedCells || !WorldPaint.ValidRubble(rubble) || deployment.Count > WorldPaint.MaxPaintedCells)
         {
             beforePaint = null;
             previousCell = null;
             SetPaint(previous, strokeZoneFaction, refreshLayout: tool is Tool.Deployment or Tool.Erase or Tool.Rubble, undergrowthOnly: tool == Tool.Undergrowth, forestBrush: ForestBrush);
-            SetStatus(terrainError ?? "Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted.");
+            SetStatus(terrainError ?? (forestOverBudget
+                ? $"Stroke exceeded the {forestLimit:N0}-cell forest limit and was reverted."
+                : "Stroke exceeded the paint budget (up to 48 structural ruins) and was reverted."));
             return;
         }
         paintChanged = true;
