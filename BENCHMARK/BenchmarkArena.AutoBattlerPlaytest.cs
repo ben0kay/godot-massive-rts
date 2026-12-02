@@ -94,6 +94,7 @@ public partial class BenchmarkArena
                 Mathf.Clamp(Config.RouteCacheCapacity, 64, 8192), Mathf.Clamp(Config.RoutesPerFrame, 1, 64), deferGraphs, UseBoundedTerrainNavigation,
                 forestSettings.EnableIndependentRouteScheduling, forestSettings.EnableSharedRouteReuse, engagementDiagnostics)
             {
+                PartialEngagement = units.Engagement is { PartialApproachesEnabled: true } planner ? planner : null,
                 ReuseCorridors = panel.ReuseCorridors,
                 ReuseWaypoints = panel.ReuseWaypoints
             };

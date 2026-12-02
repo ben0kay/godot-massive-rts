@@ -8,7 +8,7 @@ namespace MassiveRts;
 internal enum RouteOutcome : byte
 {
     Direct, Following, ClearanceExit, Pending, QueueFull,
-    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed
+    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed, PartialFollowing, PartialHolding
 }
 
 internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false,
@@ -47,6 +47,8 @@ public sealed partial class ObstacleNavigation
     private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame,
         bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates)
     {
+        public Vector2[] PartialPoints { get; init; }
+
         // Nearby followers often ask the same route about the same target.
         public ObstacleField FinishField;
         public Vector2 FinishGoal;
@@ -59,13 +61,14 @@ public sealed partial class ObstacleNavigation
         public int Next;
         public Vector2I GoalSector;
         public Vector2 VerifiedStart;
-        public bool WaypointVerified, WaypointHasMargin, FiringPoint;
+        public bool WaypointVerified, WaypointHasMargin, FiringPoint, PartialArrived;
         public Vector2? ClearanceExit;
     }
 
     private readonly ObstacleField[] fields;
     private readonly Graph[] graphs;
     private readonly RuntimeUnitCatalog catalog;
+    internal EngagementPlanner PartialEngagement { private get; set; }
     private readonly Follower[] followers;
     private readonly ApproachMemo[] approachMemos;
     private readonly int[] lastSharedProbe;
@@ -372,8 +375,8 @@ public sealed partial class ObstacleNavigation
             else
             {
                 if (refinement == null) StartRefinement(work);
-                if (StepRefinement(refinementPopsPerUpdate, out var points))
-                    CompleteRoute(work.Request, work.Initial with { Points = points }, inconclusive: points == null);
+                if (StepRefinement(refinementPopsPerUpdate, out var points, out var partial))
+                    CompleteRoute(work.Request, work.Initial with { Points = points }, inconclusive: points == null, partialPoints: partial);
             }
         }
 
@@ -422,14 +425,15 @@ public sealed partial class ObstacleNavigation
             if (refinement == null && NeedsRefinement(result))
                 StartRefinement(new RefinementWork(request, result));
 
+            Vector2[] partial = null;
             bool usedRefinement = refinement != null;
             if (usedRefinement)
             {
-                if (!StepRefinement(RouteRefinement.PopsPerUpdate, out var points)) break;
+                if (!StepRefinement(RouteRefinement.PopsPerUpdate, out var points, out partial)) break;
                 result = result with { Points = points };
             }
             requests.Dequeue();
-            CompleteRoute(request, result, inconclusive: usedRefinement && result.Points == null);
+            CompleteRoute(request, result, inconclusive: usedRefinement && result.Points == null, partialPoints: partial);
             if (usedRefinement) break;
         }
     }
@@ -476,17 +480,21 @@ public sealed partial class ObstacleNavigation
     {
         activeRefinement = work;
         byte type = work.Request.Key.Type;
-        refinement = new RouteRefinement(fields[type], work.Request, graphs[type]);
+        refinement = new RouteRefinement(fields[type], work.Request, graphs[type],
+            PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f);
         RefinementsStarted++;
     }
 
-    private bool StepRefinement(int popAllowance, out Vector2[] points)
+    private bool StepRefinement(int popAllowance, out Vector2[] points, out Vector2[] partial)
     {
+        partial = null;
         int before = refinement.Popped;
         bool finished = refinement.Step(popAllowance, out points);
         refinementPops += refinement.Popped - before;
         if (!finished) return false;
 
+        if (points == null && PartialEngagement != null)
+            partial = refinement.TryBuildPartial(PartialEngagement);
         refinement = null;
         activeRefinement = default;
         if (points == null) RefinementsLimited++;
@@ -494,7 +502,7 @@ public sealed partial class ObstacleNavigation
         return true;
     }
 
-    private void CompleteRoute(Request request, GraphResult result, bool inconclusive)
+    private void CompleteRoute(Request request, GraphResult result, bool inconclusive, Vector2[] partialPoints = null)
     {
         pending.Remove(request.Key);
         if (result.Points == null && request.Key.Soldier >= 0 && request.Key.Detail == 2)
@@ -523,7 +531,7 @@ public sealed partial class ObstacleNavigation
         }
         lastWaitUpdates = frame - request.Frame;
         routes[request.Key] = new Route(result.Points, request.Start, request.Goal, request.Stop, frame,
-            result.EndsAtAttackPoint, inconclusive, result.GoalBlocked, lastWaitUpdates);
+            result.EndsAtAttackPoint, inconclusive, result.GoalBlocked, lastWaitUpdates) { PartialPoints = partialPoints };
         if (ReuseSharedRoutes && request.Key.Detail != 3)
         {
             if (result.Points?.Length > 0)
@@ -571,7 +579,13 @@ public sealed partial class ObstacleNavigation
         detouring = true;
         Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
-        if (follower.Route != null && follower.FiringPoint == firingPoint && (firingPoint || follower.Route.EndsAtAttackPoint
+        Route previousPartial = follower.Route?.PartialPoints != null ? follower.Route : null;
+        if (previousPartial != null && (!firingPoint || previousPartial.Goal != goal))
+        {
+            PartialEngagement?.CountPartial(PartialMetric.Invalidated);
+            follower = default;
+        }
+        if (follower.Route?.Points != null && follower.FiringPoint == firingPoint && (firingPoint || follower.Route.EndsAtAttackPoint
             ? CanFinish(field, follower.Route, goal, radius, stop)
             : follower.GoalSector == goalSector || CanFinish(field, follower.Route, goal, radius, stop)))
         {
@@ -607,7 +621,7 @@ public sealed partial class ObstacleNavigation
                 return Finish(id, points[follower.Next], result, out status);
             }
         }
-        follower = default;
+        if (previousPartial == null || !firingPoint || previousPartial.Goal != goal) follower = default;
 
         Vector2I sourceSector = Sector(start, sectorSize);
         // Probe the existing cache at most once per unit in a staggered window.
@@ -629,6 +643,20 @@ public sealed partial class ObstacleNavigation
                 routeCorner = true;
                 return Finish(id, shared.Points[entry], result, out status);
             }
+        }
+
+        // A pending complete request remains owned by the normal queue.
+        // A latched partial never enqueues replacement work for the same goal.
+        if (follower.Route?.PartialPoints != null)
+        {
+            if (TryFollowPartial(field, id, start, goal, radius, ref follower, out var partialStep, out var partialStatus))
+            {
+                routeCorner = partialStatus == RouteOutcome.PartialFollowing && partialStep != follower.Route.PartialPoints[^1];
+                if (observe) Record(DescribePartialStep(partialStatus, follower.Route.PartialPoints[^1]));
+                return Finish(id, partialStep, new(partialStatus), out status);
+            }
+            PartialEngagement?.CountPartial(PartialMetric.Invalidated);
+            follower = default;
         }
 
         for (int detail = 0; detail < 3; detail++)
@@ -654,6 +682,20 @@ public sealed partial class ObstacleNavigation
                         routeCorner = true;
                         return Finish(id, points[next], result, out status);
                     }
+                }
+                if (firingPoint && route.PartialPoints != null && route.Goal == goal &&
+                    !pending.ContainsKey(key) && start.DistanceSquaredTo(route.Start) <= 1f)
+                {
+                    follower = new Follower { Route = route, FiringPoint = true, GoalSector = goalSector };
+                    if (TryFollowPartial(field, id, start, goal, radius, ref follower, out var partialStep, out var partialStatus))
+                    {
+                        PartialEngagement?.CountPartial(PartialMetric.Attached);
+                        routeCorner = partialStatus == RouteOutcome.PartialFollowing && partialStep != route.PartialPoints[^1];
+                        if (observe) Record(DescribePartialStep(partialStatus, route.PartialPoints[^1]), key);
+                        return Finish(id, partialStep, new(partialStatus), out status);
+                    }
+                    follower = default;
+                    PartialEngagement?.CountPartial(PartialMetric.Rejected);
                 }
                 if (observe) cacheRejectedDetail = detail;
                 // Even a half-unit sector can straddle a rock corner or shoreline.

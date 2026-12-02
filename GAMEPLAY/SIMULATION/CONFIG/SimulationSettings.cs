@@ -64,6 +64,10 @@ public partial class SimulationSettings : Resource
 
     [Export] public bool EnableAlternativeFiringPositions { get; set; }
 
+    [Export] public bool EnableEngagementPartialApproaches { get; set; }
+
+    internal bool UseEngagementPartialApproaches => UseAlternativeFiringPositions && EnableEngagementPartialApproaches;
+
     internal bool UseAlternativeFiringPositions => UseWeaponAwareEngagement && EnableAlternativeFiringPositions;
     internal bool ScheduleEngagement => EnableEngagementDecisionScheduling || UseAlternativeFiringPositions;
     internal bool RetainEngagementIntentions => EnableFiringPositionCaching || ScheduleEngagement;
@@ -81,7 +85,7 @@ public partial class SimulationSettings : Resource
             : "on demand";
         string cache = RetainEngagementIntentions ? (EnableFiringPositionCaching ? "on" : "required by scheduler") : "off";
         return $"master on · weapon-aware on · {scheduling} · cache {cache} · fast paths {Flag(EnableEngagementFastPaths)} · " +
-            $"current-shot prediction {Flag(EnableEngagementCurrentShotPrediction)} · arc prediction {Flag(EnableEngagementIndirectArcPrediction)} · alternative positions {Flag(UseAlternativeFiringPositions)}{diagnostic}";
+            $"current-shot prediction {Flag(EnableEngagementCurrentShotPrediction)} · arc prediction {Flag(EnableEngagementIndirectArcPrediction)} · alternative positions {Flag(UseAlternativeFiringPositions)} · partial approaches {Flag(UseEngagementPartialApproaches)}{diagnostic}";
 
         static string Flag(bool enabled) => enabled ? "on" : "off";
     }

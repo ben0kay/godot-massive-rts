@@ -25,3 +25,4 @@ EnableEngagementFastPaths = false
 EnableEngagementCurrentShotPrediction = false
 EnableEngagementIndirectArcPrediction = false
 EnableAlternativeFiringPositions = false
+EnableEngagementPartialApproaches = false

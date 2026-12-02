@@ -293,3 +293,31 @@ Owner comparison: test a tank and Light Artillery against plateau infantry,
 an alternate-angle setup, and open field. Then use seed 12345 with the same
 2,102 starting units, camera and battle speed for two 30-second Shift+F6
 recordings. Compare Optimized 2 Hz with 1C off and on.
+
+
+## NAV-ENGAGEMENT1D
+
+Enable **Advanced → Closest Reachable Approach (1D)** with 1C on, then
+restart the battle. The master, weapon-aware approaches and 1C are
+prerequisites. Legacy and Optimized 2 Hz both leave 1D off.
+
+Only failed bounded refinement of a validated firing-position goal can
+supply partial progress. The refinement ranks popped nodes by improvement
+toward that position minus one quarter of route cost. It requires at least
+two units of progress or twice the footprint radius, whichever is larger,
+and extra endpoint clearance. It reconstructs at most 24 existing links
+once, with no smoothing pass or extra search. Existing entry and swept
+clearance checks apply. Partial progress is distinct from a completed
+route and is excluded from the shared complete-route index.
+
+A follower holds near the partial endpoint while normal combat continues.
+After at least two decision periods, scheduled planning can continue the
+1C investigation for the same enemy. Pending searches remain in the usual
+queue. A failed graph-only search or an exact blocked goal yields no
+partial route. Shift+F4 and Shift+F6 report 1D usage and reconstruction time.
+The selected-unit box distinguishes the intended firing destination from
+the partial endpoint.
+
+Compare 1C on with 1D off and on using the same mountain deployment and
+30-second capture settings. Also check impossible cliffs, bridge routing
+and ordinary open-field combat.

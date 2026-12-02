@@ -28,14 +28,25 @@ public sealed partial class ObstacleNavigation
         private readonly float pitch;
         private readonly Dictionary<Vector2, Visit> visits = new();
         private readonly PriorityQueue<(Vector2 Point, float Cost), (float Score, int Order)> open = new();
+        private const int MaxPartialWaypoints = 24;
+        private readonly bool retainPartial;
+        private readonly float initialDistance, minimumProgress;
+        private Vector2 bestPartial;
+        private float bestPartialScore;
         private int sequence, popped;
         internal int Popped => popped;
 
-        internal RouteRefinement(ObstacleField field, Request request, Graph graph)
+        internal RouteRefinement(ObstacleField field, Request request, Graph graph, bool retainPartial)
         {
             this.field = field;
             this.request = request;
             this.graph = graph;
+            this.retainPartial = retainPartial;
+            if (retainPartial)
+            {
+                initialDistance = request.Start.DistanceTo(request.Goal);
+                minimumProgress = Mathf.Max(2f, graph.Radius * 2f);
+            }
             pitch = request.FineGrid ? .5f : 1f;
             if (!Fits(field, request.Start, graph.Radius)) return;
             visits.Add(request.Start, new Visit(0f, request.Start));
@@ -58,6 +69,17 @@ public sealed partial class ObstacleNavigation
                     return true;
                 }
 
+                if (retainPartial && current != request.Start)
+                {
+                    float progress = initialDistance - current.DistanceTo(request.Goal);
+                    float score = progress - node.Cost * .25f;
+                    if (progress >= minimumProgress && score > bestPartialScore)
+                    {
+                        bestPartialScore = score;
+                        bestPartial = current;
+                    }
+                }
+
                 Vector2 scaled = (current - request.Start) / pitch;
                 Vector2 center = new(Mathf.Round(scaled.X), Mathf.Round(scaled.Y));
                 for (int z = -1; z <= 1; z++)
@@ -71,6 +93,34 @@ public sealed partial class ObstacleNavigation
                 }
             }
             return popped >= MaxPops || open.Count == 0;
+        }
+
+        internal Vector2[] TryBuildPartial(EngagementPlanner engagement)
+        {
+            if (bestPartialScore <= 0f) return null;
+            engagement.CountPartial(PartialMetric.Retained);
+            long started = engagement.StartPartialTiming();
+            var path = BuildPartial();
+            engagement.EndPartialTiming(started);
+            engagement.CountPartial(path == null ? PartialMetric.Rejected : PartialMetric.Built);
+            return path;
+        }
+
+        private Vector2[] BuildPartial()
+        {
+            // Retain a little stopping clearance at the end. The links already
+            // passed swept clearance checks when their predecessor was stored.
+            if (!Fits(field, bestPartial, graph.Radius + .2f)) return null;
+            Span<Vector2> reversed = stackalloc Vector2[MaxPartialWaypoints];
+            int count = 0;
+            for (Vector2 point = bestPartial; point != request.Start; point = visits[point].Previous)
+            {
+                if (count == reversed.Length) return null;
+                reversed[count++] = point;
+            }
+            var result = new Vector2[count];
+            for (int i = 0; i < count; i++) result[i] = reversed[count - i - 1];
+            return result;
         }
 
         // Prefer forward progress within the pop budget. The first exact route is sufficient.

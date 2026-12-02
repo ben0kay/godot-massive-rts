@@ -65,7 +65,10 @@ internal sealed class CommandMovement
 
     private ObstacleNavigation CreateNavigation() =>
         new(field, units.Catalog, active.Length, 12f, 128, 4, deferObstacleGraphs,
-            boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics);
+            boundedTerrainNavigation, independentRouteScheduling, reuseSharedRoutes, engagementDiagnostics)
+        {
+            PartialEngagement = units.Engagement is { PartialApproachesEnabled: true } planner ? planner : null
+        };
 
     internal static (Vector3 Front, Vector3 Right, int Columns) DragFormation(
         Vector3 start, Vector3 end, int count, float spacing)

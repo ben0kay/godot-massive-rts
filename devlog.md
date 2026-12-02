@@ -1429,3 +1429,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1C: Added opt-in incremental firing-position alternatives on existing engagement budgets and point routing, with retained intentions and capture diagnostics. Awaiting owner gameplay and performance validation.
 
 - 2026-12-02 — GEOTHERMAL2A: Replaced the fixed square vent with cached asymmetric natural-stone formations and terrain-sampled mineral staining; radius scales rock, plume and editor picking, with shared scenery LOD and unchanged launch mechanics. Source implemented; owner visual/build validation pending.
+
+- 2026-12-02 — NAV-ENGAGEMENT1D: Added opt-in partial progress from failed firing-position refinement with bounded predecessor reconstruction, separate route semantics and capture diagnostics. Awaiting owner validation.

@@ -19,7 +19,7 @@ internal sealed partial class EngagementPlanner
     private struct Decision
     {
         public Vector3 Origin, Enemy, Goal;
-        public int Target, Tick, Geometry;
+        public int Target, Tick, Geometry, PartialArrival;
         public float Reach;
         public byte Type, Weapon;
         public EngagementIntent Intent;
@@ -37,6 +37,7 @@ internal sealed partial class EngagementPlanner
 
     private EngagementPlanner(SimulationSettings settings, float step)
     {
+        PartialApproachesEnabled = settings.UseEngagementPartialApproaches;
         alternatives = settings.UseAlternativeFiringPositions ? new Dictionary<int, Investigation>() : null;
         schedule = settings.ScheduleEngagement;
         cache = settings.RetainEngagementIntentions;
@@ -112,7 +113,9 @@ internal sealed partial class EngagementPlanner
                     else Invalidate(id);
                     intent = EngagementIntent.Deferred;
                 }
-                else if (tick - prior.Tick < (intent == EngagementIntent.FiringPoint ? period * 4 : Math.Max(period, negativeRetry)))
+                else if (prior.PartialArrival != 0
+                    ? tick - prior.PartialArrival < Mathf.Max(period * 2, negativeRetry)
+                    : tick - prior.Tick < (intent == EngagementIntent.FiringPoint ? period * 4 : Math.Max(period, negativeRetry)))
                 {
                     if (Measuring) reuse++;
                     return false;
@@ -214,7 +217,8 @@ internal sealed partial class EngagementPlanner
         $"Firing-point calculations {firingPoints:N0} · visibility planning checks {visibilityChecks:N0} · terrain checks {terrainChecks:N0} · fast-path hits {fastPathHits:N0} · cache reuse {reuse:N0} · invalidations {invalidations:N0} · planning CPU {cpuTicks * 1000.0 / Stopwatch.Frequency:F2} ms\n" +
         "Firing-point results · " + string.Join(" · ", Array.ConvertAll(Enum.GetValues<FiringPointResult>(),
             result => $"{result} {candidateResults[(int)result]:N0}")) +
-        (AlternativesEnabled ? "\n" + DescribeAlternatives(CaptureAlternatives(), default) : "");
+        (AlternativesEnabled ? "\n" + DescribeAlternatives(CaptureAlternatives(), default) : "") +
+        (PartialApproachesEnabled ? "\n" + DescribePartial(CapturePartial(), default) : "");
 
     internal bool HasFiringPoint(int id) => decisions != null && decisions.TryGetValue(id, out var prior) && prior.Intent == EngagementIntent.FiringPoint;
 
@@ -229,6 +233,16 @@ internal sealed partial class EngagementPlanner
         if (!trouble && !predictCurrent && !HasFiringPoint(id) && alternatives?.ContainsKey(id) != true) return EngagementIntent.Deferred;
         if (!TryBegin(units, id, target, standOff, clearCurrentShot, out var intent, out goal, out long started))
             return intent;
+
+        if (PartialApproachesEnabled && intent == EngagementIntent.FiringPoint &&
+            decisions.TryGetValue(id, out var partialDecision) && partialDecision.PartialArrival != 0)
+        {
+            // The unit had time to acquire a real shot at the partial endpoint.
+            // Reassess the remaining firing positions on its normal decision turn.
+            RememberRejectedPoint(units, id, target, goal);
+            decisions.Remove(id);
+            intent = EngagementIntent.Pursue;
+        }
 
         if (AlternativesEnabled && intent == EngagementIntent.FiringPoint)
         {
