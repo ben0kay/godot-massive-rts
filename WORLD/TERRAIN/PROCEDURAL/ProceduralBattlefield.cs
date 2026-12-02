@@ -32,7 +32,8 @@ internal static class ProceduralBattlefield
         float NaturalShoreWidth = 3f, float NaturalShoreBlend = .65f,
         float RiverFrequency = 0f, float RiverWidthVariation = 0f, float RiverBankIrregularity = 0f,
         float LiquidIrregularity = 0f, float LiquidBranching = 0f, TerrainComposition Composition = default,
-        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null);
+        bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
+        float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -48,6 +49,8 @@ internal static class ProceduralBattlefield
         internal DecorativeScatter.Counts SmallStones { get; init; }
         internal DecorativeScatter.Counts FallenWood { get; init; }
         internal RockCounts Rocks { get; init; }
+        internal int WoodlandClearings { get; init; }
+        internal int WoodlandClearedCells { get; init; }
         internal LiquidCounts Liquids { get; init; }
         internal string RiverProfileLimit { get; init; }
         internal int ExactTerrainRectangles { get; init; }
@@ -182,6 +185,8 @@ internal static class ProceduralBattlefield
             ?? throw new InvalidOperationException($"Generated terrain exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
 
         var rankedForest = BuildForest(settings, edge, cell => OpenForScenery(cell) && !rocks.Contains(cell));
+        var clearings = WoodlandClearings.Carve(rankedForest, settings.Seed, settings.ClearingFrequency,
+            settings.ClearingSize, settings.ClearingIrregularity);
         var denseForest = SelectDenseForest(rankedForest, settings);
         var forest = new HashSet<Vector2I>(rankedForest);
         foreach (var cell in rankedForest)
@@ -335,7 +340,7 @@ internal static class ProceduralBattlefield
             HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface,
                 settings.HabitatAnalysis);
         ScatteredTreeDistribution.Populate(paint, rankedForest, forest, settings.Seed, settings.ScatteredTrees,
-            edge, cell => !forest.Contains(cell) && !rocks.Contains(cell) && OpenForScenery(cell) &&
+            edge, cell => !forest.Contains(cell) && !clearings.Cells.Contains(cell) && !rocks.Contains(cell) && OpenForScenery(cell) &&
                 GroundVegetation.FitsSurface(surface, Center(cell), .30f, out _));
         var plantPreview = new Dictionary<Vector2I, Color>();
         DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
@@ -441,6 +446,7 @@ internal static class ProceduralBattlefield
         }
         return new Candidate(size, heights, paint, preview, cliffs) {
             WoodlandSpecies = woodlandSpecies, VisualTrees = visualTrees, GroundVegetation = vegetation, Shrubs = shrubs, SmallStones = stones, FallenWood = fallenWood, Rocks = rockCounts, Liquids = liquidCounts,
+            WoodlandClearings = clearings.Count, WoodlandClearedCells = clearings.Cells.Count,
             FlatBaseShare = flatSamples / (float)Math.Max(1, mapSamples), BaseTerrain = terrain, SnowCoverage = snowCoverage, Composition = composition,
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,

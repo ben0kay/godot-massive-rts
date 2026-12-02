@@ -1335,3 +1335,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — FOREST-PRESETS1: Added Mixed Woodland, Twin Woodlands, Forest Belt and Peripheral Woodland to procedural forest patterns, with seeded warped shape ranking and unchanged coverage/eligibility/downstream forest systems. Legacy patterns preserved; source reviewed, Godot validation pending.
 
 - 2026-12-01 — ROCK-PRESETS1 / ROCK-SHAPES1: Added five connected pocket distributions, bounded size/separation/ridge/irregularity controls, sparse 0–5% isolated obstacles and distance-tapered detached fringe from actual rock edges. Preserved exact terrain budgets and legacy direct settings; source reviewed, Godot validation pending.
+
+- 2026-12-01 — WOODLAND-CLEARINGS1: Added optional connected woodland interior clearings, frequency/size/irregularity controls, minimum 150-cell eligibility, two-cell collar and remaining-component connectivity checks; carve before dense/species/scatter, report preview counts. Source reviewed; Godot validation pending.
