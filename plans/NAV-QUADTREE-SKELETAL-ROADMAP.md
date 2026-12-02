@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts · main  
 **Date:** 2026-12-02  
 **Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  
-**Scope:** Investigate a BAR-inspired adaptive traversability graph for massive autonomous ground battles. Keep existing gameplay and collision semantics.
+**Scope:** Plan a BAR-inspired adaptive traversability graph as the intended long-term replacement for rectangle-based terrain navigation, carrying forward existing navigation and combat optimizations. Keep existing gameplay and collision semantics. Final migration remains gated on owner acceptance.
 
 ## 1. Motivation and current architecture
 
@@ -53,7 +53,7 @@ Finalized heightfield + authored paint -> shared immutable terrain samples and b
 - Retain authored MaximumSlopeDegrees and all size/tier restrictions. Share only identical effective movement permissions; footprint matters even at identical angle. Avoid quantizing unit limits or enlarging passages without approval.
 - Grid/leaf centers alone do not establish clearance; certify entire usable corridor or validate exact swept segments. Attach arbitrary starts and goals safely, preserve bridge/ramp portals and fine fallback for unresolved narrow passages. A coarse graph miss is not proof of impossibility.
 - Separate permanent terrain from dynamic blockers (structures, crushed forests, enabled wrecks); exact overlay and revision-aware revalidation. Do not bake moving soldiers into the static graph. Preserve local crowd/separation.
-- Keep water, rock, walls, buildings, forest and trench semantics, slope speed penalties, placement/knockback/trample, aircraft and weapon LOS. Existing BVH can remain the authority while a new planner is compared; replacing natural-slope rectangles is a later independent decision, not required for prototype. Any replacement must preserve exact current cell-union blocking or explicitly approved gameplay changes; never silently drop cells/obstacles.
+- Keep water, rock, walls, buildings, forest and trench semantics, slope speed penalties, placement/knockback/trample, aircraft and weapon LOS. Existing BVH remains the transitional authority while the planner is compared; the intended final state replaces natural terrain rectangle compilation and rectangle-derived route generation with native terrain occupancy, clearance and adaptive traversal queries. Physical structure geometry may remain rectangular for exact collision, without driving the pathfinder. Any replacement must preserve exact current cell-union blocking or explicitly approved gameplay changes; never silently drop cells/obstacles.
 - Target location is not necessarily a movement goal: tanks may engage mountain infantry from reachable firing positions. Integrate with NAV-ENGAGEMENT, do not conflate reachability with weapon visibility or override target priorities.
 - Master experimental backend selector (Legacy Rectangles / Experimental Adaptive Navigation), legacy default until owner acceptance, restart-required; exactly one backend active, inactive path incurs no build/work (see 4A). Preserve save compatibility and map/global slope toggles.
 - Preparation: reuse existing BATTLE-LOAD stages and NAV-CACHE1 lifecycle, prepare participating profiles lazily where useful, reuse immutable same-map data across retries, keep battle-local state fresh. Bound memory, load time, searches and queues. No all-pairs routes. At 1-unit pitch, a 1024-square map has 1,048,576 cells, 1 MiB per byte/cell/profile (0.5 pitch quadruples this); excludes graph, proofs, dynamic overlays and scratch memory.
@@ -68,14 +68,14 @@ Defaults below are from `GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tr
 
 | Existing switch | Current default | Quadtree policy |
 | --- | --- | --- |
-| EnableBoundedTerrainNavigation | ON | Legacy-only route selection; not a prerequisite for quadtree |
+| EnableBoundedTerrainNavigation | ON | Superseded by backend selection for quadtree; legacy-only switch during transition, retire with legacy after approval |
 | EnableNaturalSlopeMovement | ON | Preserve gameplay semantics and map-level opt-in; do not disable slopes for speed |
-| EnableIndependentRouteScheduling | OFF | Legacy-only ordinary/refinement scheduling; quadtree gets one bounded scheduler, may reuse common scheduler code |
+| EnableIndependentRouteScheduling | OFF | Adapt the scheduling optimization to prioritize ordinary and detailed quadtree work within one shared budget; preserve the on/off comparison, not the old queue implementation |
 | EnableSharedRouteReuse | ON | Preserve as independently switchable backend-compatible route reuse; no legacy route index alongside it |
-| EnableRefinementNodeClearanceReuse | ON | Legacy request-relative refinement only; not required by quadtree, no legacy node memo allocated for pure quadtree |
-| ExactTerrainRectangleLimit | 192 | Retain while exact rectangle collision is authoritative; do not mistake it for quadtree node cap |
-| Reuse corridor checks | ON (panel) | Shared exact proof reuse only where compatible; keep switch or mark not applicable; no duplicate proof cache |
-| Reuse route waypoints | ON (panel) | Compatible follower optimization only; keep switch or mark not applicable |
+| EnableRefinementNodeClearanceReuse | ON | Adapt the proven optimization intent to reuse profile/version-aware exact node clearance and compatible edge proofs in quadtree/local refinement; preserve independent on/off control where there is optional work to compare; never allocate the old memo alongside the new one |
+| ExactTerrainRectangleLimit | 192 | Transitional rectangle compiler only; replace with measured quadtree memory/work limits as terrain sources migrate, never use a low rectangle cap to restrict final quadtree routes |
+| Reuse corridor checks | ON (panel) | Adapt to quadtree-compatible exact corridor/clearance proofs; preserve the switch, no duplicate proof cache |
+| Reuse route waypoints | ON (panel) | Preserve the switch and adapt follower/waypoint verification to new route results |
 | EnableAutonomousEngagement / EnableWeaponAwareApproaches | OFF / OFF | Orthogonal combat switches; quadtree must work with both off and with supported combinations on |
 | Engagement decision scheduling, firing-position cache, stagger, fast paths, current-shot/arc prediction, alternative positions, partial approaches | OFF (resource) | Preserve independently switchable engagement features and prerequisites; no duplicate planner or implicit activation |
 | EngagementDecisionFrequency | 2 Hz (resource) | Preserve if effective; do not silently change decision cadence |
@@ -90,8 +90,29 @@ Other BenchmarkPanel optimizations (long-range target throttling, pursuit query 
 - In pure quadtree mode: no legacy visibility graph construction, all-pairs edge matrix, request-relative refinement loop, legacy queue admission/retries, legacy route-cache population or node memo. Existing exact obstacle BVH is collision authority initially, not a second pathfinder. A local fine search may belong to the quadtree backend, sharing its one work budget and canonical substrate.
 - Remove implicit automatic legacy-route fallback from the experimental comparison. If a safe route is unresolved, return an explicit inconclusive/partial outcome (where supported), do not cross blocked terrain. A separately approved, opt-in bounded fallback may be investigated later; it must be lazy, counted, share the single global budget and remain off for pure-backend benchmarks. Legacy backend is always selectable on restart. No silent dual-running or full-map parallel path calculation.
 - Reuse NAV-CACHE1 / NAV-PERF2A/B static lifecycle and dynamic invalidation; do not maintain parallel caches for the same evidence or rebuild both graphs on a forest/wreck/structure change. Keep authoritative local movement, collision, slope and separation live.
-- Settings UI: backend selector in existing Debug -> Terrain Navigation area (exact placement to be checked), legacy-only controls visibly disabled/N/A when quadtree selected, applicable shared and engagement controls remain individually selectable. Preserve stored values when switching back. Show configured and effective backend, forced safety rules, active budgets and fallback status. No new master toggle per implementation pass if the backend selector or existing shared switch suffices.
+- Settings UI: backend selector in existing Debug -> Terrain Navigation area (exact placement to be checked), legacy-only controls visibly disabled/N/A when quadtree selected; existing optimization switches remain individually selectable with adapted semantics wherever useful. Preserve stored values when switching back. Show configured and effective backend, forced safety rules, active budgets and fallback status. No new master toggle per implementation pass if the backend selector or existing shared switch suffices.
 - Global route budget: bound total graph/leaf search, exact attachment, refinement, retries and smoothing across all ground requests; do not give every subpass an independent full budget. Bound startup memory and preparation, stage work through existing progress UI, no per-unit graph or full-map rebuild per simulation tick. Any optional workers must have their own bounded execution and deterministic admission, not compete unchecked with SIM60.
+
+### Long-term replacement and optimization continuity
+
+Owner clarification: quadtree should eventually **replace rectangle-based terrain navigation**, not be an unrelated alternate system forever. The backend selector exists for safe migration and A/B tests. Preserve the behavior and benefit of existing debug optimization switches by sharing or adapting their implementation rather than discarding years of tuning. Do not require turning all optimizations off to run quadtree, and do not run the legacy machinery in order to provide an optimization.
+
+| Optimization intent | Final quadtree implementation direction |
+| --- | --- |
+| Direct movement / corridor reuse | Cheap proven-clear direct routes, cache valid swept clearance by movement profile and geometry revision |
+| Waypoint reuse | Existing follower and verified waypoint semantics adapted to quadtree portals and smoothed routes |
+| Shared route reuse (NAV-RESPONSIVENESS1D) | Compatible shared regional/portal paths and validated route joins, avoiding repeated per-unit searches |
+| Node clearance reuse (NAV-PERF-REFINEMENT1B) | Shared canonical clearance evidence plus request-local reuse as measured; no duplicate cache or repeated exact tests solely to mimic legacy |
+| Refinement1C | Skip stale priority-queue entries, streamline hot loops and bound local refinement |
+| Independent route scheduling | One bounded scheduler, optional prioritization/fairness between long-distance and local work, prevent starvation |
+| Static preflight (NAV-CACHE1) | Shared immutable terrain/clearance/node/portal substrate, prepared once per compatible map/profile |
+| NAV-PERF2A/B | Dirty-region updates, revision-aware invalidation of affected routes and proofs |
+| Engagement, pursuit, targeting, separation optimizations | Same settings and gameplay semantics; consume quadtree reachability/route results where needed |
+| PERF-CAPTURE2 and debug controls | Preserve comparable metrics and individual A/B controls; expose effective settings and counters |
+
+Required correctness work (e.g. mandatory clearance checks and node topology) cannot be switched off; only optional optimization work can be toggled. For an optimization made intrinsic/obsolete by the new architecture, document why, show the effective state and obtain owner approval before retiring its toggle. Keep configured values through the transition and do not add duplicate toggles for the same purpose. Compare each adapted optimization's benefit using the same backend and identical battle settings, in addition to comparing the two backends.
+
+Final ownership: native terrain masks and profile-aware adaptive traversable regions drive all ground navigation. Rectangular geometry for buildings/walls or physical collision is not the same as rectangle-based pathfinding and may remain where it is the best representation. Once all natural terrain sources are migrated, no legacy terrain rectangle compiler or rectangle-corner pathfinder work should remain active in quadtree mode. After owner acceptance, remove redundant legacy routing infrastructure and retire only genuinely obsolete controls; preserve useful optimization settings.
 
 ### A/B and acceptance
 
@@ -110,17 +131,17 @@ Other BenchmarkPanel optimizations (long-range target throttling, pursuit query 
 | NAV-QT2 | Adaptive navigation nodes | Build bounded profile-aware quadtree leaves and validated neighboring portals; debug draw node sizes, blocked/unknown areas, portal widths and profile selection. Compare uniform/hierarchical grid vs quadtree size, construction and connectivity. No live routing by default. |
 | NAV-QT3 | Experimental routing backend | Bounded region/leaf A*, legal start/goal attachments, bridge portals, exact-checked smoothing, explicit inconclusive/partial on uncertainty; no implicit legacy fallback; use a single budget and compatible follower/cache interface. Master selector and A/B on static maps. |
 | NAV-QT4 | Connectivity & combat integration | Profile-aware reachable regions, access to legal firing positions, route failure semantics, target-recovery integration with NAV-ENGAGEMENT; no false definitive unreachable results. |
-| NAV-QT5 | Shared routes & dynamic state | Compatible route suffixes/portal paths, selective invalidation/rebuild using NAV-PERF2A/B; preserve forest crushing, construction/destruction, reinforcements, and exact dynamic collision. Optional localized flow fields only after evidence. |
-| NAV-QT6 | Natural slope representation migration | If planner A/B and profiling justify it, replace duplicated natural slope rectangle occupancy with a compact shared slope/clearance representation and equivalent exact movement query backend. Validate all collision/placement/overlay consumers; consider water/rock/forest separately. Do not remove structure BVH. |
-| NAV-QT7 | Scale, optional workers, acceptance | Profile 256/512/768/1024 and 1k/5k/10k+ where practical. Consider isolated immutable-snapshot worker search only if measured need; deterministic bounded result admission and revision checks. Owner decides default backend and whether to retire legacy code. |
+| NAV-QT5 | Shared routes & dynamic state | Complete optimization migration: compatible route suffixes/portal paths, node/edge clearance reuse, corridor and waypoint reuse, stale-entry skipping, bounded independent scheduling and selective invalidation using NAV-PERF2A/B. Preserve forest crushing, construction/destruction, reinforcements and exact dynamic collision. Optional localized flow fields only after evidence. |
+| NAV-QT6 | Natural slope representation migration | After planner acceptance, migrate natural slope occupancy, then water/rock/dense forest and other natural movement blockers in separate accepted subpasses into native terrain masks/clearance and adaptive navigation. Remove their rectangle compilation and caps from the active backend after equivalent exact movement/placement/overlay queries pass validation. Keep rectangular physical structure shapes where appropriate for collision only; no structure corners as primary route nodes. |
+| NAV-QT7 | Scale, optional workers, acceptance | Profile 256/512/768/1024 and 1k/5k/10k+ where practical. Consider isolated immutable-snapshot worker search only if measured need; deterministic bounded result admission and revision checks. Owner approves quadtree as default, then retire the legacy rectangle-derived navigation graph, queue, refinement and obsolete terrain rectangle compiler/controls in a separate cleanup pass once compatibility and performance are accepted. |
 
-Each phase must be independently approved, playable, reversible and documented. If a simpler canonical grid/hierarchical solution wins the A/B, stop the quadtree branch rather than forcing it.
+Each phase must be independently approved, playable, reversible and documented. Quadtree is the intended final backend; if it fails A/B acceptance, keep legacy available, investigate and return to the owner before changing direction.
 
 ## 6. Relationship to current Claude optimization
 
-[claude-optimize.md](../claude-optimize.md) remains the authoritative master performance roadmap. This file is a future architecture investigation, not a second active implementation sequence or an authorization to alter current order.
+[claude-optimize.md](../claude-optimize.md) remains the authoritative master performance roadmap. This file is the intended future architecture migration, not a second active implementation sequence or an authorization to alter current order.
 
-- Retain PERF-CAPTURE2, completed NAV-PERF-REFINEMENT1B and planned 1C where useful; they improve existing baseline/fallback and diagnose search costs.
+- Retain PERF-CAPTURE2, completed NAV-PERF-REFINEMENT1B and planned 1C; carry their useful optimization principles (clearance reuse, stale-entry filtering, hot-loop reduction and profiling) into the quadtree backend. Legacy-specific implementations remain only during transition.
 - NAV-QT1 is a possible extension of NAV-CACHE1, not a duplicate cache. BATTLE-LOAD1/2 owns staged preparation and timings.
 - NAV-QT2/3/4 are a candidate realization of conditional NAV-REGIONS1/NAV-TERRAIN1D; do not implement both independently.
 - NAV-PERF2A/B owns static/dynamic lifecycle, NAV-ENGAGEMENT owns firing positions and target recovery. Keep current targeting and separation optimization independent.
