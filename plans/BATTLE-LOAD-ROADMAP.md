@@ -1,5 +1,7 @@
 # BATTLE-LOAD ROADMAP — Responsive Fight startup and scalable battlefield activity
 
+> **Master performance sequencing:** [claude-optimize.md](../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current priorities. Its static-preflight extension belongs to NAV-CACHE1 and BATTLE-LOAD1/2 below; NAV-PERF2A/B remains the live dynamic-overlay scope. Do not implement a separate NAV-PREFLIGHT or REFINE2 cache.
+
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
 **Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1/2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.

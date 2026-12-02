@@ -1,5 +1,7 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
+> **Master performance sequencing:** [claude-optimize.md](../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current performance priorities, including NAV-PERF-REFINEMENT1 and the static-preflight extension of NAV-CACHE1. Sections below remain detailed specifications and historical status; do not implement competing caches or repeat completed passes.
+
 **Status:** 1A, 1B and same-type 1D source implemented, including exact finish-check optimization in `5f80f99`. Owner baseline and gameplay validation pending. Section 8 consolidates new NAV-TARGET1A/B and NAV-PERF1A–3 follow-ups with NAV-CACHE1.
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Source reviewed:** `34cbd6e495d004986ba3f415ddffc8221d61278c` (2026-12-02). Reinspect current main before coding.  
