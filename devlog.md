@@ -1395,3 +1395,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — BROADLEAF-PALETTE3: Restored original oak/birch seasonal RGB pigments while retaining darker neutral crown materials, reduced brightness caps and softened birch bark. Pine and lighting unchanged; owner visual review pending.
 
 - 2026-12-02 — NAV-RESPONSIVENESS1 follow-up: Restore the original route scheduler default after a reported river-battle regression. Independent scheduling remains available for comparison.
+
+- 2026-12-02 — Raised the natural slope occupancy limit from 512 to 1,024 exact rectangles per profile after a 256×256 generated map exceeded it. The shared rectangle cap and route graph budgets still apply.

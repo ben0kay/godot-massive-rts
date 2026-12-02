@@ -10,7 +10,7 @@ internal static class NaturalSlopeOccupancy
 {
     internal const float CellSize = 1f;
     internal const int MaxCells = 65_536;
-    internal const int MaxRectangles = 512;
+    internal const int MaxRectangles = 1024;
 
     // Overflow reports the first count known to exceed the limit and returns no field.
     internal sealed record Result(ObstacleRectangle[] Rectangles, int NativeCells, int NativeTriangles,
