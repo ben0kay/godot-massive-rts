@@ -256,7 +256,8 @@ public partial class CommandSandbox : Node3D
             Wrecks = WreckField.Create(this, catalog, terrain)
         };
         useBoundedTerrainNavigation = settings.EnableBoundedTerrainNavigation || slopeBlockers.Length != 0 || paint?.RequiresBoundedTerrainRouting == true;
-        movement = new CommandMovement(units, halfWidth, useBoundedTerrainNavigation, settings.EnableIndependentRouteScheduling);
+        movement = new CommandMovement(units, halfWidth, useBoundedTerrainNavigation,
+            settings.EnableIndependentRouteScheduling, settings.EnableSharedRouteReuse);
         units.Forest = paint?.Forest;
         units.ForestCrushing = ForestCrushing.Create(units.Forest, settings, halfWidth);
         units.MarshCells = paint?.MarshCells;

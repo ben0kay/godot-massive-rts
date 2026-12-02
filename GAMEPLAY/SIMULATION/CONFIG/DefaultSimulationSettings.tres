@@ -12,4 +12,5 @@ MinimumForestCrushTier = 4.0
 EnableBoundedTerrainNavigation = true
 EnableNaturalSlopeMovement = true
 EnableIndependentRouteScheduling = false
+EnableSharedRouteReuse = true
 ExactTerrainRectangleLimit = 192

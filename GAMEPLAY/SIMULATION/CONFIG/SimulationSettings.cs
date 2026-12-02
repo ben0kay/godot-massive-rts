@@ -34,6 +34,7 @@ public partial class SimulationSettings : Resource
 
     // Sampled at battle initialization. Off uses the original bounded route queue.
     [Export] public bool EnableIndependentRouteScheduling { get; set; }
+    [Export] public bool EnableSharedRouteReuse { get; set; } = true;
 
     internal const int LegacyTerrainRectangleLimit = 128;
     internal const int MaxExactTerrainRectangles = 256;

@@ -1,6 +1,6 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
-**Status:** 1A and 1B source implemented. Owner baseline and gameplay validation pending.
+**Status:** 1A, 1B and same-type 1D source implemented. Owner baseline and gameplay validation pending.
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
 **Source reviewed:** `34cbd6e495d004986ba3f415ddffc8221d61278c` (2026-12-02). Reinspect current main before coding.  
 **Engine:** Godot 4 .NET / C#
@@ -80,7 +80,7 @@ Natural slope movement now has a global enabled setting and a map-level opt-in. 
 | NAV-RESPONSIVENESS1A | Diagnose queue and selected-unit wait age | Source implemented |
 | NAV-RESPONSIVENESS1B | Independent ordinary/refinement scheduling | Source implemented |
 | NAV-RESPONSIVENESS1C | Safe bounded progress while awaiting a route | Planned |
-| NAV-RESPONSIVENESS1D | Improve reuse, request lifetime and fairness | Planned |
+| NAV-RESPONSIVENESS1D | Same-type route reuse and unused-request expiry | Source implemented |
 | NAV-REGIONS1 / NAV-TERRAIN1D | Conditional shared regional/bridge routing if required | Conditional; separate authorization |
 
 ### 1A — Measure the failure
@@ -110,6 +110,8 @@ Important: moving while waiting can churn source-sector keys, strand requests or
 Acceptance: rear troops can make safe progress where possible instead of freezing in open space; no collision leakage, oscillating banks, accidental order completion, or FPS regression. Truly blocked units may remain stationary.
 
 ### 1D — Shared routing and request lifetime
+
+Implementation: index the latest successful cached route per source sector and unit type. A blocked unit may join a validated suffix if its own entry and final approach pass exact clearance. Probe the current and nearest adjacent source sector on a staggered eight-update cadence. Live steering renews shared requests by key and preserves representative endpoints. After 120 unused updates the scheduler can drop a request when it reaches service, including an active refinement. Structure probes retain their lifetime semantics. The existing FIFO and capacity remain the admission policy. Cross-type sharing and regional route discovery require separate evidence. The original scheduler remains the default.
 
 Measure why cache reuse fails before adding infrastructure. First improve reuse for same type/profile: retain a valid route through small target changes, allow a bounded search for a usable entry farther along an existing route (exact validation), keep stable representative goals while pending where semantically correct, and avoid repeatedly issuing equivalent or stale coarse/fine/individual requests. Coalesce interest by source/destination sectors or shared corridor where valid; don't treat every moving enemy as a separate long-distance planning problem.
 

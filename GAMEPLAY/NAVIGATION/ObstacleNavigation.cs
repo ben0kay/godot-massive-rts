@@ -10,6 +10,9 @@ public sealed partial class ObstacleNavigation
     private const int MaxRouteCandidates = 256;
     private const int MaxCandidateRectangles = 2048;
     private const int DetailedTerrainThreshold = 32;
+    private const int SharedEntryChecks = 6;
+    private const int SharedProbeInterval = 8;
+    private const int UnusedRequestUpdates = 120;
     private const int MaxOrdinarySlots = 8;
     private const int RefinementRetryFrames = 120;
     private const float CornerClearance = 0.35f;
@@ -30,7 +33,8 @@ public sealed partial class ObstacleNavigation
     private readonly record struct GraphResult(Vector2[] Points, bool GoalBlocked,
         bool HasReachableCorner, bool EndsAtAttackPoint, int ValidAttackPoints);
     private readonly record struct RefinementWork(Request Request, GraphResult Initial);
-    private readonly record struct PendingRequest(int Frame, bool Deferred);
+    private readonly record struct PendingRequest(int Frame, int LastDemand, bool Deferred);
+    private readonly record struct SharedSource(Vector2I Sector, byte Type);
     private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates);
     private struct Follower
     {
@@ -47,6 +51,10 @@ public sealed partial class ObstacleNavigation
     private readonly RuntimeUnitCatalog catalog;
     private readonly Follower[] followers;
     private readonly ApproachMemo[] approachMemos;
+    private readonly int[] lastSharedProbe;
+    private readonly Dictionary<SharedSource, RouteKey> sharedRoutes = new();
+    private int sharedRouteHits, expiredRequests;
+    public bool ReuseSharedRoutes { get; }
     public bool ReuseCorridors { get; set; } = true;
     public bool ReuseWaypoints { get; set; }
     public int WaypointReuses { get; private set; }
@@ -94,6 +102,7 @@ public sealed partial class ObstacleNavigation
         int deferred = deferredRefinements?.Count ?? 0;
         return $"Queue {QueueDepth:N0}/{capacity:N0} · ordinary {QueueDepth - active - deferred:N0} · deferred {deferred:N0} · active {active} · oldest {OldestPendingUpdates:N0} updates\n" +
             $"Admissions / duplicates / overflow {queueAdmissions:N0} / {queueDuplicates:N0} / {QueueFullWaits:N0}\n" +
+            $"Shared route hits / expired requests {sharedRouteHits:N0} / {expiredRequests:N0}\n" +
             $"Completed wait last / max {lastWaitUpdates:N0} / {MaxWaitFrames:N0} updates\n" +
             $"Live graphs {graphBuilds:N0} · {graphBuildMs:F3} ms total · last {lastGraph}\n" +
             $"Refinement starts / solved / inconclusive {RefinementsStarted:N0} / {RefinementsResolved:N0} / {RefinementsLimited:N0} · pops {refinementPops:N0}";
@@ -167,9 +176,15 @@ public sealed partial class ObstacleNavigation
 
     public ObstacleNavigation(ObstacleField field, RuntimeUnitCatalog catalog, int soldiers,
         float sectorSize, int capacity, int budget, bool deferGraphs = false, bool boundedTerrain = false,
-        bool independentRouteScheduling = false)
+        bool independentRouteScheduling = false, bool reuseSharedRoutes = true)
     {
         this.catalog = catalog;
+        ReuseSharedRoutes = reuseSharedRoutes;
+        if (ReuseSharedRoutes)
+        {
+            lastSharedProbe = new int[soldiers];
+            Array.Fill(lastSharedProbe, -1);
+        }
         this.boundedTerrain = boundedTerrain || field.HasNaturalSlopes;
         if (this.boundedTerrain && independentRouteScheduling) deferredRefinements = new();
         fields = new ObstacleField[catalog.Count];
@@ -201,6 +216,7 @@ public sealed partial class ObstacleNavigation
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
         RouteWaits = CachedRouteStalls = QueueFullWaits = 0;
         RefinementsStarted = RefinementsResolved = RefinementsLimited = 0;
+        sharedRouteHits = expiredRequests = 0;
         queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
         graphBuildMs = 0;
         lastGraphType = -1;
@@ -255,7 +271,7 @@ public sealed partial class ObstacleNavigation
     private void BuildIndependentRoutes()
     {
         bool hasOrdinary = requests.TryPeek(out var head);
-        if (hasOrdinary && graphs[head.Key.Type] == null)
+        if (hasOrdinary && !IsExpired(head) && graphs[head.Key.Type] == null)
         {
             BuildGraph(head.Key.Type);
             return;
@@ -283,21 +299,34 @@ public sealed partial class ObstacleNavigation
         // available immediately, with the same completion-order cache eviction.
         if (hasRefinement && refinementPopsPerUpdate > 0)
         {
-            if (refinement == null) StartRefinement(deferredRefinements.Dequeue());
-            var work = activeRefinement;
-            if (StepRefinement(refinementPopsPerUpdate, out var points))
-                CompleteRoute(work.Request, work.Initial with { Points = points }, inconclusive: points == null);
+            var work = refinement == null ? deferredRefinements.Dequeue() : activeRefinement;
+            if (DropExpired(work.Request))
+            {
+                refinement = null;
+                activeRefinement = default;
+            }
+            else
+            {
+                if (refinement == null) StartRefinement(work);
+                if (StepRefinement(refinementPopsPerUpdate, out var points))
+                    CompleteRoute(work.Request, work.Initial with { Points = points }, inconclusive: points == null);
+            }
         }
 
         for (int i = 0; i < ordinarySlots && requests.TryPeek(out var request); i++)
         {
+            if (DropExpired(request))
+            {
+                requests.Dequeue();
+                continue;
+            }
             if (graphs[request.Key.Type] == null) break;
             requests.Dequeue();
             var result = SearchGraph(request);
             if (NeedsRefinement(result))
             {
                 deferredRefinements.Enqueue(new RefinementWork(request, result));
-                pending[request.Key] = new PendingRequest(request.Frame, Deferred: true);
+                pending[request.Key] = pending[request.Key] with { Deferred = true };
             }
             else CompleteRoute(request, result, inconclusive: false);
         }
@@ -310,6 +339,13 @@ public sealed partial class ObstacleNavigation
         bool builtGraph = false;
         for (int i = 0; i < budget && requests.TryPeek(out var request); i++)
         {
+            if (DropExpired(request))
+            {
+                requests.Dequeue();
+                refinement = null;
+                activeRefinement = default;
+                continue;
+            }
             byte type = request.Key.Type;
             if (graphs[type] == null)
             {
@@ -332,6 +368,20 @@ public sealed partial class ObstacleNavigation
             CompleteRoute(request, result, inconclusive: usedRefinement && result.Points == null);
             if (usedRefinement) break;
         }
+    }
+
+    // Each consumer renews its shared key through normal steering. Expiry is
+    // checked only for work already selected by the existing queue budgets.
+    private bool IsExpired(Request request) =>
+        ReuseSharedRoutes && request.Key.Detail != 3 &&
+        frame - pending[request.Key].LastDemand > UnusedRequestUpdates;
+
+    private bool DropExpired(Request request)
+    {
+        if (!IsExpired(request)) return false;
+        pending.Remove(request.Key);
+        expiredRequests++;
+        return true;
     }
 
     private void BuildGraph(byte type)
@@ -399,12 +449,23 @@ public sealed partial class ObstacleNavigation
         }
         if (!routes.ContainsKey(request.Key))
         {
-            if (routes.Count == capacity) routes.Remove(cacheOrder.Dequeue());
+            if (routes.Count == capacity)
+            {
+                var evicted = cacheOrder.Dequeue();
+                if (ReuseSharedRoutes) ForgetSharedRoute(evicted);
+                routes.Remove(evicted);
+            }
             cacheOrder.Enqueue(request.Key);
         }
         lastWaitUpdates = frame - request.Frame;
         routes[request.Key] = new Route(result.Points, request.Start, request.Goal, request.Stop, frame,
             result.EndsAtAttackPoint, inconclusive, result.GoalBlocked, lastWaitUpdates);
+        if (ReuseSharedRoutes && request.Key.Detail != 3)
+        {
+            if (result.Points?.Length > 0)
+                sharedRoutes[SourceFor(request.Key)] = request.Key;
+            else ForgetSharedRoute(request.Key);
+        }
         if (result.Points == null && !inconclusive) FailedRoutes++;
         RoutesBuilt++;
         MaxWaitFrames = Math.Max(MaxWaitFrames, lastWaitUpdates);
@@ -441,6 +502,7 @@ public sealed partial class ObstacleNavigation
         detouring = true;
         Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
+        Vector2I sourceSector = Sector(start, sectorSize);
         if (follower.Route != null && (follower.Route.EndsAtAttackPoint
             ? CanFinish(field, follower.Route, goal, radius, stop)
             : follower.GoalSector == goalSector || CanFinish(field, follower.Route, goal, radius, stop)))
@@ -478,6 +540,27 @@ public sealed partial class ObstacleNavigation
             }
         }
         follower = default;
+
+        // Probe the existing cache at most once per unit in a staggered window.
+        // Share only same-type routes, and validate both attachment and finish.
+        if (ReuseSharedRoutes && sharedRoutes.Count != 0 && (frame & (SharedProbeInterval - 1)) == (id & (SharedProbeInterval - 1)) &&
+            lastSharedProbe[id] != frame)
+        {
+            lastSharedProbe[id] = frame;
+            if (TrySharedRoute(sourceSector, type, field, start, goal, radius, stop,
+                out var shared, out int entry) ||
+                TrySharedRoute(AdjacentSource(start, sourceSector), type, field, start, goal, radius, stop,
+                    out shared, out entry))
+            {
+                CacheHits++;
+                sharedRouteHits++;
+                Record("Following shared route");
+                follower = new Follower { Route = shared, Next = entry, GoalSector = goalSector };
+                RememberWaypoint(field, ref follower, entry, start, shared.Points[entry], radius);
+                routeCorner = true;
+                return shared.Points[entry];
+            }
+        }
 
         for (int detail = 0; detail < 3; detail++)
         {
@@ -531,7 +614,7 @@ public sealed partial class ObstacleNavigation
                     return start;
                 }
 
-                // Keep the existing key in the FIFO. Its representative endpoints can be refreshed.
+                // Keep the existing key and its representative endpoints stable while pending.
                 RequestRoute(key, route.Inconclusive);
                 break;
             }
@@ -583,6 +666,55 @@ public sealed partial class ObstacleNavigation
         }
         inconclusive = true;
         return null;
+    }
+
+    private SharedSource SourceFor(RouteKey key) => new(key.Detail == 0 ? key.From :
+        Sector(new Vector2(key.From.X + .5f, key.From.Y + .5f) * .5f, sectorSize), key.Type);
+
+    private void ForgetSharedRoute(RouteKey key)
+    {
+        if (key.Detail == 3) return;
+        var source = SourceFor(key);
+        if (sharedRoutes.TryGetValue(source, out var indexed) && indexed == key)
+            sharedRoutes.Remove(source);
+    }
+
+    private Vector2I AdjacentSource(Vector2 start, Vector2I source)
+    {
+        Vector2 offset = start - ((Vector2)source + Vector2.One * .5f) * sectorSize;
+        return source + (Mathf.Abs(offset.X) >= Mathf.Abs(offset.Y)
+            ? new Vector2I(offset.X < 0 ? -1 : 1, 0)
+            : new Vector2I(0, offset.Y < 0 ? -1 : 1));
+    }
+
+    private bool TrySharedRoute(Vector2I source, byte type, ObstacleField field,
+        Vector2 start, Vector2 goal, float radius, float stop, out Route route, out int entry)
+    {
+        entry = -1;
+        route = null;
+        if (!sharedRoutes.TryGetValue(new SharedSource(source, type), out var key) ||
+            !routes.TryGetValue(key, out route) || !InsideBoundary(field, start, radius) ||
+            !CanFinish(field, route, goal, radius, stop))
+            return false;
+
+        // Check forward entries first. For long routes sample the end and
+        // midpoint, then try the first four waypoints.
+        var points = route.Points;
+        for (int check = Math.Min(points.Length, SharedEntryChecks) - 1; check >= 0; check--)
+        {
+            int index = check;
+            if (points.Length > SharedEntryChecks)
+            {
+                if (check == SharedEntryChecks - 1) index = points.Length - 1;
+                else if (check == SharedEntryChecks - 2) index = points.Length / 2;
+            }
+            Vector2 point = points[index];
+            if (start.DistanceSquaredTo(point) <= ArrivalDistance * ArrivalDistance ||
+                field.BlocksCorridor(start, point, radius)) continue;
+            entry = index;
+            return true;
+        }
+        return false;
     }
 
     private bool CanFinish(ObstacleField field, Route route, Vector2 goal, float radius, float stop)
@@ -651,8 +783,10 @@ public sealed partial class ObstacleNavigation
 
     private void QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
     {
-        if (pending.ContainsKey(key))
+        if (pending.TryGetValue(key, out var existing))
         {
+            if (ReuseSharedRoutes && existing.LastDemand != frame)
+                pending[key] = existing with { LastDemand = frame };
             queueDuplicates++;
             return;
         }
@@ -661,7 +795,7 @@ public sealed partial class ObstacleNavigation
             QueueFullWaits++;
             return;
         }
-        pending.Add(key, new PendingRequest(frame, Deferred: false));
+        pending.Add(key, new PendingRequest(frame, frame, Deferred: false));
         queueAdmissions++;
         requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
     }

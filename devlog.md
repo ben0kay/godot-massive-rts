@@ -1397,3 +1397,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-RESPONSIVENESS1 follow-up: Restore the original route scheduler default after a reported river-battle regression. Independent scheduling remains available for comparison.
 
 - 2026-12-02 — Raised the natural slope occupancy limit from 512 to 1,024 exact rectangles per profile after a 256×256 generated map exceeded it. The shared rectangle cap and route graph budgets still apply.
+
+- 2026-12-02 — NAV-RESPONSIVENESS1D: Added bounded same-type reuse of solved route suffixes and expiry of unused movement route requests. Existing scheduler and target/order behavior remain the default. River and hillside acceptance pending.

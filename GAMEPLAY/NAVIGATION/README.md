@@ -82,3 +82,19 @@ backoff still apply. The existing update cadence and exact clearance rules
 still apply in tactical and Fortress battles.
 
 Independent scheduling defaults off after the owner observed fewer units moving in a river battle. Mixed updates can extend a full refinement from eight to sixteen router updates. For an A/B capture, enable **Enable Independent Route Scheduling** in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` and restart the battle.
+
+## NAV-RESPONSIVENESS1D — Shared route reuse
+
+A blocked unit with a movement goal can join an existing same-type detour
+from its source sector or the nearest adjacent source sector. It checks
+the exact entry and its own final approach. The index holds one key per
+source sector and type and follows existing cache eviction and router
+refresh. Probes are staggered and check up to six waypoint entries per
+candidate route. Requests with no steering demand for more than 120
+router updates expire when selected for service. Structure probes keep
+their existing lifetime.
+
+**Enable Shared Route Reuse** in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` defaults
+on and is read at battle setup. Toggle it and restart to compare shared
+hits, expired requests, queue age and route CPU using Shift+F4.
