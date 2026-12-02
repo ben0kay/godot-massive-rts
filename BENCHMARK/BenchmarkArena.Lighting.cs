@@ -46,6 +46,7 @@ public partial class BenchmarkArena
     {
         var section = BenchmarkPanel.Section(parent, "Autonomous Engagement", false, out _);
         System.Action refreshToggles = null;
+        var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
         var state = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         state.AddThemeFontSizeOverride("font_size", 12);
         AddToggle(section, "Enable Autonomous Engagement", () => forestSettings.EnableAutonomousEngagement,
@@ -72,7 +73,6 @@ public partial class BenchmarkArena
             value => forestSettings.EnableEngagementCurrentShotPrediction = value);
         AddToggle(advanced, "Predict indirect projectile arcs", () => forestSettings.EnableEngagementIndirectArcPrediction,
             value => forestSettings.EnableEngagementIndirectArcPrediction = value);
-        var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
         foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Planning {hz} Hz", hz);
         frequency.ItemSelected += index =>
         {
