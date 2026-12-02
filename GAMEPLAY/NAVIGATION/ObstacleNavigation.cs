@@ -535,13 +535,6 @@ public sealed partial class ObstacleNavigation
         MaxWaitFrames = Math.Max(MaxWaitFrames, lastWaitUpdates);
     }
 
-    internal bool HasBlockedApproach(int id, byte type, Vector3 from, Vector3 goal, float stop)
-    {
-        var field = fields[type];
-        return field.RectangleCount != 0 &&
-            !CanApproachSoldier(field, id, ObstacleField.Xz(from), ObstacleField.Xz(goal), catalog[type].Footprint, stop);
-    }
-
     // Hold for a verified route when the direct corridor is blocked.
     public Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
         out bool detouring, out bool routeCorner) =>

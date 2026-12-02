@@ -42,35 +42,83 @@ public partial class BenchmarkArena
         if (debugTimeOfDay != null) debugTimeOfDay.Value = percent;
     }
 
-    private void AddEngagementOptions(VBoxContainer section)
+    private void AddEngagementOptions(VBoxContainer parent)
     {
-        var note = new Label { Text = "Engagement performance (reload battle to apply)" };
-        note.AddThemeFontSizeOverride("font_size", 12);
-        section.AddChild(note);
-        AddToggle("Schedule engagement decisions", forestSettings.EnableEngagementDecisionScheduling,
-            enabled => forestSettings.EnableEngagementDecisionScheduling = enabled);
-        AddToggle("Cache firing positions", forestSettings.EnableFiringPositionCaching,
-            enabled => forestSettings.EnableFiringPositionCaching = enabled);
-        AddToggle("Stagger scheduled decisions", forestSettings.EnableStaggeredEngagementDecisions,
-            enabled => forestSettings.EnableStaggeredEngagementDecisions = enabled);
-        AddToggle("Ordinary-combat fast paths", forestSettings.EnableEngagementFastPaths,
-            enabled => forestSettings.EnableEngagementFastPaths = enabled);
-        AddToggle("Predict current-position shots", forestSettings.EnableEngagementCurrentShotPrediction,
-            enabled => forestSettings.EnableEngagementCurrentShotPrediction = enabled);
-        AddToggle("Predict indirect projectile arcs", forestSettings.EnableEngagementIndirectArcPrediction,
-            enabled => forestSettings.EnableEngagementIndirectArcPrediction = enabled);
-        var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
-        foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Engagement planning {hz} Hz", hz);
-        frequency.Select(frequency.GetItemIndex(forestSettings.EffectiveEngagementDecisionFrequency));
-        frequency.ItemSelected += index => forestSettings.EngagementDecisionFrequency = frequency.GetItemId((int)index);
-        section.AddChild(frequency);
+        var section = BenchmarkPanel.Section(parent, "Autonomous Engagement", false, out _);
+        System.Action refreshToggles = null;
+        var state = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        state.AddThemeFontSizeOverride("font_size", 12);
+        AddToggle(section, "Enable Autonomous Engagement", () => forestSettings.EnableAutonomousEngagement,
+            value => forestSettings.EnableAutonomousEngagement = value);
+        var presets = new HBoxContainer();
+        section.AddChild(presets);
+        AddPreset("Legacy", false);
+        AddPreset("Optimized 2 Hz", true);
+        AddToggle(section, "Engagement diagnostics", () => forestSettings.EnableEngagementDiagnostics,
+            value => forestSettings.EnableEngagementDiagnostics = value);
 
-        void AddToggle(string title, bool value, System.Action<bool> apply)
+        var advanced = BenchmarkPanel.Section(section, "Advanced", false, out _);
+        AddToggle(advanced, "Weapon-aware approaches", () => forestSettings.EnableWeaponAwareApproaches,
+            value => forestSettings.EnableWeaponAwareApproaches = value);
+        AddToggle(advanced, "Schedule engagement decisions", () => forestSettings.EnableEngagementDecisionScheduling,
+            value => forestSettings.EnableEngagementDecisionScheduling = value);
+        AddToggle(advanced, "Cache firing positions", () => forestSettings.EnableFiringPositionCaching,
+            value => forestSettings.EnableFiringPositionCaching = value);
+        AddToggle(advanced, "Stagger scheduled decisions", () => forestSettings.EnableStaggeredEngagementDecisions,
+            value => forestSettings.EnableStaggeredEngagementDecisions = value);
+        AddToggle(advanced, "Ordinary-combat fast paths", () => forestSettings.EnableEngagementFastPaths,
+            value => forestSettings.EnableEngagementFastPaths = value);
+        AddToggle(advanced, "Predict current-position shots", () => forestSettings.EnableEngagementCurrentShotPrediction,
+            value => forestSettings.EnableEngagementCurrentShotPrediction = value);
+        AddToggle(advanced, "Predict indirect projectile arcs", () => forestSettings.EnableEngagementIndirectArcPrediction,
+            value => forestSettings.EnableEngagementIndirectArcPrediction = value);
+        var frequency = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+        foreach (int hz in new[] { 1, 2, 4, 10, 60 }) frequency.AddItem($"Planning {hz} Hz", hz);
+        frequency.ItemSelected += index =>
         {
-            var toggle = new CheckButton { Text = title, ButtonPressed = value, FocusMode = Control.FocusModeEnum.None };
+            forestSettings.EngagementDecisionFrequency = frequency.GetItemId((int)index);
+            Refresh();
+        };
+        advanced.AddChild(frequency);
+        section.AddChild(state);
+        engagementSettingsChanged += Refresh;
+        Refresh();
+
+        void AddPreset(string title, bool optimized)
+        {
+            var button = new Button { Text = title, FocusMode = Control.FocusModeEnum.None };
+            button.Pressed += () =>
+            {
+                forestSettings.EnableAutonomousEngagement = optimized;
+                forestSettings.EnableWeaponAwareApproaches = optimized;
+                forestSettings.EnableEngagementDecisionScheduling = optimized;
+                forestSettings.EnableFiringPositionCaching = optimized;
+                forestSettings.EnableStaggeredEngagementDecisions = optimized;
+                forestSettings.EnableEngagementFastPaths = optimized;
+                forestSettings.EnableEngagementCurrentShotPrediction = false;
+                forestSettings.EnableEngagementIndirectArcPrediction = false;
+                forestSettings.EngagementDecisionFrequency = 2;
+                Refresh();
+            };
+            presets.AddChild(button);
+        }
+
+        void AddToggle(VBoxContainer owner, string title, System.Func<bool> read, System.Action<bool> apply)
+        {
+            var toggle = new CheckButton { Text = title, FocusMode = Control.FocusModeEnum.None };
             toggle.AddThemeFontSizeOverride("font_size", 13);
-            toggle.Toggled += enabled => apply(enabled);
-            section.AddChild(toggle);
+            toggle.Toggled += enabled => { apply(enabled); Refresh(); };
+            refreshToggles += () => toggle.SetPressedNoSignal(read());
+            owner.AddChild(toggle);
+        }
+
+        void Refresh()
+        {
+            refreshToggles?.Invoke();
+            // Update all controls after presets or a battle restart.
+            state.Text = $"Active · {engagementSettings.DescribeEngagement()}\n" +
+                $"Next battle · {forestSettings.DescribeEngagement()}\nRestart the battle to apply.";
+            frequency.Select(frequency.GetItemIndex(forestSettings.EffectiveEngagementDecisionFrequency));
         }
     }
 

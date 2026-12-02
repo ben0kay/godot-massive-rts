@@ -141,7 +141,7 @@ public static class MovementSystem
                 if (engagement != null)
                 {
                     bool trouble = blockedInRange || terrainBlocked ||
-                        (!hasClearShot && navigation?.HasBlockedApproach(i, units.Type[i], units.Position[i], destination, stop) == true);
+                        (!hasClearShot && engagement.RouteObstructed(i, target));
                     var intent = engagement.StraightApproach(units, i, target, type, movementField, sight,
                         reach - Mathf.Min(RangedStandOffBuffer, reach * .15f), obstacleHeight,
                         hasClearShot, trouble, out var point);
@@ -179,6 +179,8 @@ public static class MovementSystem
                 Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
                     ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f,
                     out detouring, out routeCorner, out var routeStatus, firingPoint);
+                if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
+                    units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
                 if (firingPoint && routeStatus.Outcome == RouteOutcome.ExactGoalBlocked) units.Engagement?.Invalidate(i);
                 if (detouring)
                 {

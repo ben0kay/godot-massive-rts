@@ -1421,3 +1421,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1B.3/1B.4: Preserved ranged standoff on rejected proposals, typed endpoint and route outcomes, and gated speculative planning behind shared admissions and independent prediction switches. Awaiting owner gameplay and performance validation.
 
 - 2026-12-02 — Fixed engagement build errors in the tactical toggle delegate and Fortress wave approach variable. Verified Fortress goal calls supply both arguments.
+
+- 2026-12-02 — NAV-ENGAGEMENT1B.5 / PERF-CAPTURE1: Decoupled planning cadence from army capacity, bounded predictive work, added Legacy and Optimized 2 Hz debug presets and added Shift+F6 tactical interval capture. Awaiting owner gameplay and performance validation.

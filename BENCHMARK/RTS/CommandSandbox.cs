@@ -254,7 +254,7 @@ public partial class CommandSandbox : Node3D
             EngagementFastPaths = settings.UseEngagementFastPaths,
             EngagementCurrentShotPrediction = settings.UseWeaponAwareEngagement && settings.EnableEngagementCurrentShotPrediction,
             EngagementIndirectArcPrediction = settings.UseWeaponAwareEngagement && settings.EnableEngagementIndirectArcPrediction,
-            Engagement = EngagementPlanner.Create(settings, capacity, 1f / Engine.PhysicsTicksPerSecond),
+            Engagement = EngagementPlanner.Create(settings, 1f / Engine.PhysicsTicksPerSecond),
             CircleUsesFacing = unitVisuals.UseCircleRobotMesh,
             DeathFeedback = deathFeedback,
             Wrecks = WreckField.Create(this, catalog, terrain)

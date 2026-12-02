@@ -121,6 +121,10 @@ public sealed class ProjectileSystem
         return !TerrainBlocksShot(terrain, muzzle, UnitAim(units, shooter, target, projectile) - muzzle);
     }
 
+    internal static bool UsesIndirectPrediction(UnitState units, int shooter, in UnitStats type) =>
+        !type.PrismBeam.Enabled &&
+        units.Catalog.Projectiles.Flight(PrimaryProjectile(units, shooter, type)).ObstacleFire == ObstacleFireMode.IndirectFire;
+
     // Predict a stationary shot from a terrain-grounded position. Launch still
     // validates the real pose, trajectory and combat state when the shot fires.
     internal static bool CanFireFrom(UnitState units, int shooter, int target, in UnitStats type,
@@ -191,7 +195,12 @@ public sealed class ProjectileSystem
         Vector3 coverAim = to + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
         if (turretMounted && sight?.BlocksSight(muzzle, coverAim) == true) return false;
         Vector3 coverStart = turretMounted ? muzzle : from + Vector3.Up * (type.Height * .5f);
-        if (units.Trenches?.BlocksFire(coverStart, coverAim) == true) return false;
+        if (units.Trenches is { } trenches)
+        {
+            bool blocked = trenches.BlocksFire(coverStart, coverAim, out bool queriedTerrain);
+            if (queriedTerrain) units.Engagement?.CountTerrain();
+            if (blocked) return false;
+        }
         if (units.Grounding?.Field is not { HasElevation: true } terrain) return true;
         units.Engagement?.CountTerrain();
         return !TerrainBlocksShot(terrain, muzzle, aim - muzzle);

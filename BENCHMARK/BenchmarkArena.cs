@@ -75,6 +75,7 @@ public partial class BenchmarkArena : Node3D
     private int autoAttackCount;
     private GuardGroup[] guards;
     private SimulationSettings forestSettings, engagementSettings;
+    private Action engagementSettingsChanged;
     private bool boundedTerrainNavigationOptIn, weaponAwareApproaches, engagementDiagnostics;
     private int[] autoAttackIds;
     private DeploymentPainter painter;
@@ -114,6 +115,13 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     public override void _UnhandledKeyInput(InputEvent input)
     {
+        if (panel != null && input is InputEventKey
+            { PhysicalKeycode: Key.F6, ShiftPressed: true, Pressed: true, Echo: false })
+        {
+            TogglePerformanceRecording();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (input is InputEventKey { PhysicalKeycode: Key.F5, ShiftPressed: true, Pressed: true, Echo: false } &&
             ToggleUnitDebug())
         {
@@ -351,6 +359,7 @@ public partial class BenchmarkArena : Node3D
 
     private void Clear(bool keepBattleLoading)
     {
+        StopPerformanceRecording();
         if (!keepBattleLoading) ResetBattleLoading();
         weather?.Lightning.ClearStrike();
         AudioManager.Instance?.StopOwnedBy(this);
@@ -468,6 +477,10 @@ public partial class BenchmarkArena : Node3D
 
     private UnitState CreateUnitState(uint? seed = null)
     {
+        engagementSettings = (SimulationSettings)forestSettings.Duplicate();
+        weaponAwareApproaches = engagementSettings.UseWeaponAwareEngagement;
+        engagementDiagnostics = engagementSettings.EnableEngagementDiagnostics;
+        engagementSettingsChanged?.Invoke();
         int capacity = targetCount + ReserveCapacity;
         if (capacity == 0 && BlueAircraftCount + RedAircraftCount > 0) capacity = 1;
         battleSeed = seed ?? (uint)panel.Seed.Value;
@@ -484,7 +497,7 @@ public partial class BenchmarkArena : Node3D
             EngagementFastPaths = engagementSettings.UseEngagementFastPaths,
             EngagementCurrentShotPrediction = engagementSettings.UseWeaponAwareEngagement && engagementSettings.EnableEngagementCurrentShotPrediction,
             EngagementIndirectArcPrediction = engagementSettings.UseWeaponAwareEngagement && engagementSettings.EnableEngagementIndirectArcPrediction,
-            Engagement = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? EngagementPlanner.Create(engagementSettings, capacity, Config.TickSeconds) : null,
+            Engagement = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? EngagementPlanner.Create(engagementSettings, Config.TickSeconds) : null,
             ArmyStatistics = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new UnitState.ArmyTotals[Factions.Count] : null,
             Morale = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged ? new BattleMorale(battleSeed) : null,
             VeterancyEnabled = mode is BenchmarkMode.Melee or BenchmarkMode.Ranged,
@@ -909,6 +922,7 @@ public partial class BenchmarkArena : Node3D
         {
             if (navigation != null)
             {
+                SampleCaptureQueue();
                 if (navigation.QueueDepth == 0) navigation.AdvanceFrame();
                 else
                 {
@@ -926,6 +940,8 @@ public partial class BenchmarkArena : Node3D
             int steps = 0;
             while (!offenseBattleEnded && accumulator >= Config.TickSeconds && steps < Config.MaxStepsPerFrame * Mathf.CeilToInt(BattleSpeed))
             {
+                var capture = recording;
+                long captureTickStart = capture == null ? 0 : Stamp();
                 if (autoBattlerPlaytestMap != null) autoBattlerElapsedTicks++;
                 if (ReservesPending) ReleaseReserves(Config.TickSeconds);
                 if (smooth)
@@ -946,6 +962,13 @@ public partial class BenchmarkArena : Node3D
                         2f * (units.MaximumTravelSpeed * Config.TickSeconds + separationPushPerStep), supportDamageType, supportDamageExtras);
                 accumulator -= Config.TickSeconds;
                 steps++;
+                if (capture != null)
+                {
+                    double cost = Elapsed(captureTickStart);
+                    capture.Steps++;
+                    capture.TickMs += cost;
+                    capture.WorstTickMs = Math.Max(capture.WorstTickMs, cost);
+                }
                 if (offenseBattleEnded) { accumulator = 0; break; }
             }
             if (accumulator >= Config.TickSeconds)
@@ -1007,6 +1030,7 @@ public partial class BenchmarkArena : Node3D
             ? Config.SeparationGap : 0f, panel.ShowAttackRanges && !spawning);
         shockwaves.Sync(units);
         deathRenderer.Sync(deathFeedback);
+        SampleCaptureFrame();
         measuredFrames++; hudClock += delta;
         if (hudClock >= 0.3)
         {
@@ -1557,6 +1581,7 @@ public partial class BenchmarkArena : Node3D
 
     private void ResetTimings()
     {
+        AccumulateCaptureCosts();
         movementProfile = default;
         groundSamples = 0;
         groundingMs = 0;

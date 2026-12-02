@@ -62,8 +62,25 @@ public partial class SimulationSettings : Resource
 
     internal bool UseWeaponAwareEngagement => EnableAutonomousEngagement && EnableWeaponAwareApproaches;
 
+    internal bool RetainEngagementIntentions => EnableFiringPositionCaching || EnableEngagementDecisionScheduling;
+
     internal bool UseEngagementFastPaths =>
         EnableAutonomousEngagement && EnableWeaponAwareApproaches && EnableEngagementFastPaths;
+
+    internal string DescribeEngagement()
+    {
+        string diagnostic = EnableEngagementDiagnostics ? " · diagnostics on" : " · diagnostics off";
+        if (!UseWeaponAwareEngagement)
+            return (EnableAutonomousEngagement ? "master on · weapon-aware off" : "master off · legacy") + diagnostic;
+        string scheduling = EnableEngagementDecisionScheduling
+            ? $"{EffectiveEngagementDecisionFrequency} Hz{(EnableStaggeredEngagementDecisions ? " staggered" : " grouped")}"
+            : "on demand";
+        string cache = RetainEngagementIntentions ? (EnableFiringPositionCaching ? "on" : "required by scheduler") : "off";
+        return $"master on · weapon-aware on · {scheduling} · cache {cache} · fast paths {Flag(EnableEngagementFastPaths)} · " +
+            $"current-shot prediction {Flag(EnableEngagementCurrentShotPrediction)} · arc prediction {Flag(EnableEngagementIndirectArcPrediction)}{diagnostic}";
+
+        static string Flag(bool enabled) => enabled ? "on" : "off";
+    }
 
     internal int EffectiveExactTerrainRectangleLimit =>
         Mathf.Clamp(ExactTerrainRectangleLimit, LegacyTerrainRectangleLimit, MaxExactTerrainRectangles);

@@ -1,0 +1,174 @@
+// Records a bounded frame-time distribution and interval CPU counters for a live battle.
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Godot;
+
+namespace MassiveRts;
+
+public partial class BenchmarkArena
+{
+    private readonly record struct CaptureCosts(double Movement, double Separation, double Targeting, double Routing, double Projectiles);
+    private sealed class BattleRecording
+    {
+        internal const int BinsPerMs = 4;
+        internal readonly int[] FrameTimes = new int[4096];
+        internal readonly double[] FrameSums = new double[4096];
+        internal CaptureCosts Baseline, Total;
+        internal readonly long Started = Stamp();
+        internal long PreviousFrame;
+        internal long Frames, Steps, SkippedAtStart;
+        internal int QueuePeak, OldestPeak;
+        internal double TickMs, WorstTickMs;
+        internal string StartingArmy, StartingCamera;
+        internal (long Candidates, long Visibility, long Terrain, long Reuse, long Invalidations, long Decisions, long Deferred, long Cpu) EngagementStart;
+    }
+
+    private BattleRecording recording;
+    private CanvasLayer recordingLayer;
+
+    private CaptureCosts ReadCaptureCosts() => new(movementMs, separationMs, targetingMs, routeBuildMs, projectileMs);
+
+    private string CaptureCamera() =>
+        $"zoom {camera.Size:F1} · {(camera.StrategicIcons ? "strategic icons" : camera.StrategicOverhead ? "overhead 3D" : "3D")} · speed {BattleSpeed:F2}×";
+
+    private string CaptureArmy()
+    {
+        var counts = new Dictionary<(byte Faction, string Type), int>();
+        for (int id = 0; id < units.Count; id++)
+        {
+            if (units.Health[id] <= 0f) continue;
+            var key = (units.Faction[id], catalog[units.Type[id]].Name);
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        airSquadron?.AddPerformanceComposition(counts);
+        var result = new StringBuilder();
+        for (byte faction = 0; faction < Factions.Count; faction++)
+        {
+            int total = 0;
+            var line = new StringBuilder();
+            foreach (var (key, count) in counts)
+            {
+                if (key.Faction != faction) continue;
+                if (line.Length != 0) line.Append(", ");
+                line.Append(key.Type).Append(' ').Append(count);
+                total += count;
+            }
+            result.AppendLine($"{Factions.Name(faction)} {total:N0} · {(total == 0 ? "empty" : line.ToString())}");
+        }
+        return result.ToString().TrimEnd();
+    }
+
+    private void TogglePerformanceRecording()
+    {
+        if (recording != null)
+        {
+            StopPerformanceRecording();
+            return;
+        }
+        if (units == null || spawning || mode == BenchmarkMode.RenderingOnly)
+        {
+            panel.Status.Text = "Start a battle before recording performance.";
+            return;
+        }
+
+        var startArmy = CaptureArmy();
+        recording = new BattleRecording
+        {
+            Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
+            StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
+            EngagementStart = units.Engagement?.CaptureCounters() ?? default
+        };
+        recording.PreviousFrame = recording.Started;
+        if (units.Engagement != null) units.Engagement.Recording = true;
+        recordingLayer = new CanvasLayer { Layer = 25 };
+        AddChild(recordingLayer);
+        var indicator = new Label { Text = "● REC  Shift+F6", Position = new Vector2(12, 12),
+            MouseFilter = Control.MouseFilterEnum.Ignore };
+        indicator.AddThemeColorOverride("font_color", new Color(1f, .45f, .42f));
+        recordingLayer.AddChild(indicator);
+        SampleCaptureQueue();
+    }
+
+    private void SampleCaptureFrame()
+    {
+        if (recording is not { } capture) return;
+        long now = Stamp();
+        double ms = (now - capture.PreviousFrame) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        capture.PreviousFrame = now;
+        int bin = (int)Math.Min(capture.FrameTimes.Length - 1, ms * BattleRecording.BinsPerMs);
+        capture.Frames++;
+        capture.FrameTimes[bin]++;
+        capture.FrameSums[bin] += ms;
+        SampleCaptureQueue();
+    }
+
+    private void SampleCaptureQueue()
+    {
+        if (recording is not { } capture || navigation == null) return;
+        capture.QueuePeak = Math.Max(capture.QueuePeak, navigation.QueueDepth);
+        capture.OldestPeak = Math.Max(capture.OldestPeak, navigation.OldestPendingUpdates);
+    }
+
+    private void AccumulateCaptureCosts()
+    {
+        if (recording is not { } capture) return;
+        var end = ReadCaptureCosts();
+        var start = capture.Baseline;
+        var total = capture.Total;
+        capture.Total = new(total.Movement + end.Movement - start.Movement,
+            total.Separation + end.Separation - start.Separation, total.Targeting + end.Targeting - start.Targeting,
+            total.Routing + end.Routing - start.Routing, total.Projectiles + end.Projectiles - start.Projectiles);
+        capture.Baseline = default;
+    }
+
+    private void StopPerformanceRecording()
+    {
+        if (recording is not { } capture) return;
+        double elapsed = Elapsed(capture.Started) / 1000.0;
+        AccumulateCaptureCosts();
+        SampleCaptureQueue();
+        recording = null;
+        recordingLayer?.QueueFree();
+        recordingLayer = null;
+
+        var end = units.Engagement?.CaptureCounters() ?? default;
+        if (units.Engagement != null) units.Engagement.Recording = false;
+        var start = capture.EngagementStart;
+        long tail = (long)Math.Ceiling(capture.Frames * .01);
+        long left = tail;
+        double tailMs = 0;
+        for (int bin = capture.FrameTimes.Length - 1; bin >= 0 && left > 0; bin--)
+        {
+            int count = capture.FrameTimes[bin];
+            if (count == 0) continue;
+            long take = Math.Min(left, count);
+            tailMs += capture.FrameSums[bin] * take / count;
+            left -= take;
+        }
+        string lowFps = tailMs > 0 ? $"{tail * 1000.0 / tailMs:F1}" : "n/a";
+        var costs = capture.Total;
+        double frameCount = Math.Max(1, capture.Frames);
+        double tickCount = Math.Max(1, capture.Steps);
+        string report = $"PERF-CAPTURE1 · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
+            $"Start army\n{capture.StartingArmy}\nEnd army\n{CaptureArmy()}\n" +
+            $"Start camera · {capture.StartingCamera}\nEnd camera · {CaptureCamera()}\n" +
+            $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · frames {capture.Frames:N0}\n" +
+            $"Simulation {capture.Steps / Math.Max(.001, elapsed):F1} Hz achieved · {1 / Config.TickSeconds:F0} Hz base · " +
+            $"{capture.Steps:N0} steps · {skippedSteps - capture.SkippedAtStart:N0} skipped\n" +
+            $"Tick CPU average {capture.TickMs / tickCount:F3} ms · worst {capture.WorstTickMs:F3} ms\n" +
+            $"CPU ms/frame · movement (includes steering) {costs.Movement / frameCount:F3} · separation {costs.Separation / frameCount:F3} · " +
+            $"targeting {costs.Targeting / frameCount:F3} · navigation route builds {costs.Routing / frameCount:F3} · projectiles {costs.Projectiles / frameCount:F3}\n" +
+            $"Engagement planning CPU {(end.Cpu - start.Cpu) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frameCount:F3} ms/frame (within movement) · " +
+            $"decisions {end.Decisions - start.Decisions:N0} · deferred {end.Deferred - start.Deferred:N0} · decisions/sim sec {(end.Decisions - start.Decisions) / Math.Max(.001, capture.Steps * Config.TickSeconds):F1}\n" +
+            $"Candidates {end.Candidates - start.Candidates:N0} · visibility {end.Visibility - start.Visibility:N0} · terrain {end.Terrain - start.Terrain:N0} · " +
+            $"reuse {end.Reuse - start.Reuse:N0} · invalidations {end.Invalidations - start.Invalidations:N0}\n" +
+            $"Route queue final {navigation?.QueueDepth ?? 0}/{navigation?.QueueCapacity ?? 0} · peak {capture.QueuePeak:N0} · " +
+            $"oldest request peak {capture.OldestPeak:N0} router updates\n" +
+            $"Engagement · {engagementSettings.DescribeEngagement()}";
+        DisplayServer.ClipboardSet(report);
+        const string copied = "Performance recording copied.";
+        if (campaignHud != null) campaignHud.Report(copied);
+        else panel.Status.Text = copied;
+    }
+}

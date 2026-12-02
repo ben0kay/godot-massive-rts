@@ -535,7 +535,8 @@ internal sealed class FortressWaves
         Vector2 endpoint = defender + direction * standOff;
         Vector3 fallback = clear ? from : Ground(endpoint);
         var field = buildings.MovementField?.ForUnit(type);
-        bool trouble = !clear && (inRange || field?.BlocksCorridor(ObstacleField.Xz(from), endpoint, type.Footprint) == true);
+        bool trouble = !clear && (inRange || (engagement.IsDecisionTick(id) && field is { RectangleCount: > 0 } &&
+            field.BlocksCorridor(ObstacleField.Xz(from), endpoint, type.Footprint)));
         bool predictCurrent = clear && units.EngagementCurrentShotPrediction;
         if (field == null || (!trouble && !predictCurrent && !engagement.HasFiringPoint(id)))
         {
@@ -544,6 +545,14 @@ internal sealed class FortressWaves
         }
         if (engagement.TryBegin(units, id, target, reach, clear, out var intent, out var goal, out long started))
         {
+            var retainedIntent = intent;
+            Vector3 retainedGoal = goal;
+            if (predictCurrent && !engagement.ReservePrediction(units, id, type))
+            {
+                engagement.Defer(id, started);
+                movement.SetEngagementGoal(id, retainedIntent == EngagementIntent.FiringPoint ? retainedGoal : fallback);
+                return;
+            }
             intent = EngagementIntent.Pursue;
             if (predictCurrent && ProjectileSystem.CanFireFrom(units, id, target, type, from, sight, combat.ObstacleHeight))
                 intent = EngagementIntent.Hold;
@@ -554,8 +563,15 @@ internal sealed class FortressWaves
                 {
                     int turn = (sample + 1) / 2 * (sample % 2 == 0 ? -1 : 1);
                     Vector2 candidate = defender + direction.Rotated(turn * Mathf.Pi / 4f) * standOff;
-                    if (engagement.ValidateFiringPoint(units, id, target, type, field, sight, candidate,
-                            combat.ObstacleHeight, out goal) != FiringPointResult.Accepted) continue;
+                    var result = engagement.ValidateFiringPoint(units, id, target, type, field, sight, candidate,
+                        combat.ObstacleHeight, out goal);
+                    if (result == FiringPointResult.Deferred)
+                    {
+                        engagement.Defer(id, started);
+                        movement.SetEngagementGoal(id, retainedIntent == EngagementIntent.FiringPoint ? retainedGoal : fallback);
+                        return;
+                    }
+                    if (result != FiringPointResult.Accepted) continue;
                     intent = EngagementIntent.FiringPoint;
                     break;
                 }

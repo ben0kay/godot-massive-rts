@@ -63,6 +63,18 @@ public partial class AirSquadron : Node3D
     internal bool HasCrashes => crashingCount > 0;
     internal bool HasCrashAftermath => crashAftermath > 0f;
     internal bool DogfightActive => blueAlive > 0 && redAlive > 0;
+    internal void AddPerformanceComposition(System.Collections.Generic.Dictionary<(byte Faction, string Type), int> counts)
+    {
+        if (fighters == null) return;
+        foreach (var fighter in fighters)
+        {
+            if (fighter.Health <= 0f) continue;
+            var key = (fighter.Faction, fighter.Unit.DisplayName);
+            counts.TryGetValue(key, out int count);
+            counts[key] = count + 1;
+        }
+    }
+
     internal int Alive(byte faction) => faction == Factions.Blue ? blueAlive : faction == Factions.Red ? redAlive : 0;
 
     internal void Initialize(Flight[] flights, float mapHalfWidth, TerrainHeightField heightField,

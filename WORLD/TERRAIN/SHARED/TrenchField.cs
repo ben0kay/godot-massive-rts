@@ -54,6 +54,11 @@ internal sealed class TrenchField
     }
 
     internal bool BlocksFire(Vector3 from, Vector3 to) =>
-        MayCross(from, to)
-        && terrain.SurfaceHit(from, to - from, 1f) < 0.999f;
+        BlocksFire(from, to, out _);
+
+    internal bool BlocksFire(Vector3 from, Vector3 to, out bool queriedTerrain)
+    {
+        queriedTerrain = MayCross(from, to);
+        return queriedTerrain && terrain.SurfaceHit(from, to - from, 1f) < 0.999f;
+    }
 }

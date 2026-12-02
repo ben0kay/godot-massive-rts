@@ -139,7 +139,7 @@ public sealed class GuardGroup
                     if (weaponApproach && units.Engagement is { } engagement)
                     {
                         bool trouble = !clear || (!inRange &&
-                            navigation?.HasBlockedApproach(id, units.Type[id], position, units.Position[target], stop) == true);
+                            engagement.RouteObstructed(id, target));
                         var intent = engagement.StraightApproach(units, id, target, type, movementField, sight,
                             Mathf.Max(0f, reach - .02f), obstacleHeight, inRange && clear, trouble, out var point);
                         firingPoint = intent == EngagementIntent.FiringPoint;
@@ -155,6 +155,8 @@ public sealed class GuardGroup
             if (navigation != null)
             {
                 Vector2 waypoint = navigation.Steer(id, units.Type[id], from, destination, stop, out bool detouring, out _, out var routeStatus, firingPoint);
+                if (!firingPoint && weaponAwareApproaches && type.Ranged && engaging && !leaveForest && !units.IsAirborne(target))
+                    units.Engagement?.ObservePursuit(id, target, routeStatus.Outcome);
                 if (firingPoint && routeStatus.Outcome == RouteOutcome.ExactGoalBlocked) units.Engagement?.Invalidate(id);
                 if (detouring) { destination = waypoint; stop = 0f; }
             }

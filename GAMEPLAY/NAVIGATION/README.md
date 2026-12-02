@@ -153,11 +153,11 @@ trial enables all three switches at 2 Hz with Autonomous Engagement and
 Weapon Aware Approaches enabled. Tactical debug controls stage the same
 settings for the next battle scene reload.
 
-The planner admits up to 128 decisions per simulation tick. If the configured
-unit capacity exceeds what that cap can service at the selected frequency,
-the decision period grows. With staggering off, admissions are grouped at
-the start of each period and still respect the cap. Cache-only cold admissions
-also rotate across unit IDs when a single tick cannot service the capacity.
+The planner admits up to 128 decisions per simulation tick. The configured
+period is independent of allocated capacity. Only eligible requests enter
+planning. With staggering off, requests become due together and overflow
+spills across ticks. Scheduling always retains intentions, even if the
+standalone cache switch is off.
 Cached decisions keep
 their point or exact pursuit between updates. Affected entries are discarded
 on target, weapon, order, material position or geometry changes. An
@@ -226,3 +226,36 @@ hidden crest targets, artillery over terrain, river shots and crossings,
 dense forest, guard limits, and Fortress reinforcements. Repeat with the
 prediction switches separately and capture Shift+F4 plus FPS on identical
 large battles.
+
+
+## NAV-ENGAGEMENT1B.5 and PERF-CAPTURE1
+
+Open **Debug → Simulation & Combat → Autonomous Engagement** in a tactical
+battle. **Legacy** turns the master off. **Optimized 2 Hz** stages the master,
+weapon-aware approaches, scheduling, retained firing points, staggering and
+ordinary-combat fast paths. Diagnostics are independent. The Advanced section
+contains the frequency and individual switches, including both experimental
+predictions. The menu shows active and staged values. Restart the battle
+to apply staged settings.
+
+The planner keeps per-tick limits of 128 admissions, 128 candidate validations
+and 128 reserved predictive terrain queries. A sampled indirect arc reserves
+up to eight terrain queries. Blocked pursuit outcomes prompt tactical and
+guard planning without a duplicate corridor probe. Fortress corridor checks
+run only when a decision is due. A budget-deferred refresh leaves its previous
+valid firing point available. The master off creates no planner or firing-point
+cache. Movement and real weapons retain their existing cadence and collision.
+
+In tactical battles or the benchmark arena, press **Shift+F6** to start.
+Press it again to stop and copy the report. Shift+F4 remains the instant
+diagnostic snapshot. The recorder samples elapsed frame times with a fixed
+histogram. The 1% low is the inverse mean of the slowest 1% of frame times,
+estimated with quarter-millisecond buckets. Ground and aircraft composition
+is read at the start and end. Navigation time tracks route construction.
+Steering and engagement planning are included in movement CPU time. Route
+queue peaks are sampled at rendered-frame boundaries. Keep camera, speed
+and seed fixed for the comparison.
+
+Compare a melee-heavy open field, a mixed ranged-infantry battle and a
+dedicated armored battle on the same seeds in both presets. Use the mountain
+and river maps to verify standoff, firing-point retention and collision.
