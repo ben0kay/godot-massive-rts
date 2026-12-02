@@ -13,6 +13,7 @@ public sealed class TerrainHeightField
     private const float ChunkSize = ChunkCells * Spacing;
 
     internal readonly record struct Plateau(Vector2[] Outline, Rect2 Bounds, float Height);
+    internal ReadOnlySpan<Plateau> Plateaus => plateaus;
     private Plateau[] plateaus = Array.Empty<Plateau>();
 
     private readonly bool hasNonzeroSamples;

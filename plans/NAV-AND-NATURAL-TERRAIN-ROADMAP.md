@@ -16,7 +16,7 @@
 | 4a | TERRAIN-SLOPE1A.1 | On-demand natural slope math and triangle mask | 1C source | Source Implemented / Awaiting Owner Validation |
 | 4b | TERRAIN-SLOPE1A.2 | Generator toggle and threshold; invoke analysis after height generation | A.1 | Source Implemented / Awaiting Owner Validation |
 | 4c | TERRAIN-SLOPE1A.3 | Traversability preview and proposed blocked-area diagnostics | A.2 | Source Implemented / Awaiting Owner Validation |
-| 4d | TERRAIN-SLOPE1B.1 | Compile natural slope masks into bounded movement-only occupancy | A.3 | Planned |
+| 4d | TERRAIN-SLOPE1B.1 | Compile natural slope masks into bounded movement-only occupancy | A.3 | Source Implemented / Awaiting Owner Validation |
 | 4e | TERRAIN-SLOPE1B.2 | Shared navigation/field integration with safe activation gate | B.1 + navigation acceptance | Planned |
 | 4f | TERRAIN-SLOPE1C | Map persistence, editor invalidation, placement checks and complete activation | B.2 | Planned |
 | 5 | TERRAIN-RUGGED1 | Separate terrain ruggedness from elevation | SLOPE1 | Planned |

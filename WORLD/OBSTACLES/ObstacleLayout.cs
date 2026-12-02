@@ -6,7 +6,7 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum ObstacleSource : byte { Other, Rock, Water, DenseForest, Wall, Cliff, Trench, Wreck, Rubble, Structure, Deposit }
+internal enum ObstacleSource : byte { Other, Rock, Water, DenseForest, Wall, Cliff, Trench, Wreck, Rubble, Structure, Deposit, NaturalSlope }
 
 public readonly record struct ObstacleRectangle(
     [property: JsonRequired] int X, [property: JsonRequired] int Z,
