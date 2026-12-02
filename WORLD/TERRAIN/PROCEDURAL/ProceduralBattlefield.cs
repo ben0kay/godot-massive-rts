@@ -1,6 +1,7 @@
 // Builds a seeded battlefield using the editor's existing elevation and world-paint formats.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Samples = Godot.Collections.Dictionary<Godot.Vector2I, float>;
 

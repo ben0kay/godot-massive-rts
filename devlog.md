@@ -1382,3 +1382,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — BROADLEAF-PALETTE1: Muted and darkened oak and birch green/autumn canopy palettes and reduced their maximum seeded brightness factors. Pine, bark, shared lighting and gameplay unchanged; source reviewed, owner visual validation pending.
 
 - **2026-12-02 | Unit terrain lean | Source implemented.** Ground vehicles follow slopes up to 35 degrees visually, larger infantry use a gentler lean, and tier 1 stays upright. Reuses the existing gradient sample and skips hull tilt in strategic view. Owner visual validation pending.
+
+- **2026-12-02 | Dense forest compile fix | Source implemented.** Imported LINQ for the two ordered dense-core candidate selections. Placement behavior is preserved.
