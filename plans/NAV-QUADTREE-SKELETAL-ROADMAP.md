@@ -5,6 +5,20 @@
 **Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  
 **Scope:** Plan a BAR-inspired adaptive traversability graph as the intended long-term replacement for rectangle-based terrain navigation, carrying forward existing navigation and combat optimizations. Keep existing gameplay and collision semantics. Final migration remains gated on owner acceptance.
 
+## 0. Design distinction — BAR reference, Massive RTS auto-battle workload
+
+Owner direction: imitate BAR's useful terrain/navigation architecture, but design for Massive RTS's own predominantly autonomous mass-battle workload and potentially much larger simultaneous armies. BAR is a conventional command-driven RTS with autonomous unit behavior too; Massive RTS must not assume that BAR's usual route-demand patterns, search budgets, update rates, memory choices or performance targets transfer directly.
+
+- **Scale target:** design for approximately 10,000–25,000 total active soldiers as the long-term project goal, subject to hardware and measured performance. This is an aspiration, not a proven capacity or a claim about BAR's maximum unit count. Preserve SIM60 and the existing data-oriented, batched simulation/rendering architecture.
+- **Autonomous routing demand:** many soldiers independently choose and replace moving enemy targets, advance at battle start and re-engage after kills. A single player-issued route or shared group destination cannot be assumed. Simultaneous initial requests, target churn, route retry storms and rapidly changing firing positions must be explicitly benchmarked.
+- **Shared work first:** reuse terrain samples, equivalent movement-profile layers, regional/portal paths, local clearance proofs and validated compatible route segments. Investigate shared route/engagement regions or local flow fields only where actual destinations and movement permissions align. Do not impose one target or formation per army or sacrifice autonomous combat behavior. Preserve per-unit targeting and local steering.
+- **Bounded responsive service:** prefer useful legal progress, fair scheduling, request coalescing and throttling of redundant repaths over per-unit full pathfinding. Keep one global workload/memory budget, prevent infantry swarms from starving heavy specialists and prevent a few expensive specialists from monopolizing the queue. Never resolve overload by allowing illegal movement or silently discarding valid orders.
+- **Terrain-heavy and water-heavy scenarios:** include rivers, lakes, islands, bridges and steep approaches that concentrate autonomous armies into narrow crossings. Distinguish genuinely unreachable destinations from temporarily congested routes and reachable firing positions. This is a stress-test requirement for existing ground/water mechanics, not an authorization to add naval units or change water traversability.
+- **Crowd scale:** avoid rebuilding terrain navigation from moving soldiers. Keep existing optimized separation, bounded neighbor processing and combat scheduling; consider the deferred NAV-QT-SEP experiments only on evidence. Any optional worker pools must share a controlled CPU budget with the rest of the simulation.
+- **Acceptance:** compare identical army-heavy battles at progressively increasing counts (1k, 5k, 10k and toward 25k where practical), including mass battle-start movement, repeated target loss, mixed-footprint bottlenecks, and sustained fights. Track total simulation cost, FPS/1% lows, route latency and starvation, time to useful movement, memory, load time, path legality and skipped ticks. Do not prioritize an isolated pathfinder microbenchmark over real battle performance.
+
+BAR is the architectural reference, not the game design specification. Adopt its principles only where they deliver measurable benefit for Massive RTS; preserve all compatible existing optimization switches and gameplay semantics.
+
 ## 1. Motivation and current architecture
 
 The current system works but increasingly relies on bounded refinement for irregular terrain. Source references:
