@@ -14,6 +14,10 @@ If any of the three files cannot be accessed, report which file is unavailable a
 
 Apply the relevant guidance from all three documents. Read any additional feature documentation required by the task and check the current source before making implementation decisions.
 
+## Lessons learned reference
+
+Consult [lessons-learned.md](lessons-learned.md) for relevant past regressions and their resolutions before modifying related systems. Use it as a reference during source review and add concise entries when requested by the owner. The existing mandatory reading and minimal validation policy remain unchanged.
+
 ## Sci-fi UI cosmetics
 
 For glowing frames, buttons and sliders, read [UI/SciFi/README.md](UI/SciFi/README.md) and reuse the shared components and styling API.
