@@ -166,7 +166,7 @@ internal static class ProceduralBattlefield
         // Water has priority over all scenery. Preserve the preset river and keep additional
         // bodies outside cliffs and the fortress build area.
         int riverCells = water.Count;
-        if (riverCells > WorldPaint.MaxPaintedCells)
+        if (riverCells > WorldPaint.RockWaterCellLimit(edge))
             throw new InvalidOperationException("River width exceeds the terrain paint cell limit. Narrow it or reduce map size.");
         var liquidCounts = BuildLiquidBodies(settings, edge, water, rectangleLimit,
             cell => !Protected(Center(cell)) && !OnCliff(Center(cell)));
@@ -644,7 +644,7 @@ internal static class ProceduralBattlefield
                     for (int z = a; z < b; z++) cells.Add(new Vector2I(x - edge, z));
                     priorLow = a; priorHigh = b; lastBand = band;
                 }
-                bool cellsFit = cells.Count <= WorldPaint.MaxPaintedCells;
+                bool cellsFit = cells.Count <= WorldPaint.RockWaterCellLimit(edge);
                 if (cellsFit && ObstacleCellCompiler.Merge(cells, Cell, budget) != null)
                     return (lower, upper, bands == columns ? null : limitingFactor);
                 if (bands == columns)
@@ -658,7 +658,7 @@ internal static class ProceduralBattlefield
         // is the final bounded fallback, with explicit preview feedback.
         int start = Mathf.Clamp(center - halfWidth, minBank, edge - 2);
         int end = Mathf.Clamp(center + halfWidth, start + 2, edge);
-        if ((long)(end - start) * columns > WorldPaint.MaxPaintedCells)
+        if ((long)(end - start) * columns > WorldPaint.RockWaterCellLimit(edge))
             throw new InvalidOperationException("River width exceeds the terrain paint budget. Narrow it or reduce map size.");
         Array.Fill(lower, start);
         Array.Fill(upper, end);
@@ -671,7 +671,7 @@ internal static class ProceduralBattlefield
     {
         int requested = Mathf.RoundToInt(4f * edge * edge * Mathf.Clamp(settings.LiquidCoverage, 0f, .25f));
         if (requested <= 0) return default;
-        int target = Math.Min(requested, Math.Max(0, WorldPaint.MaxPaintedCells - water.Count));
+        int target = Math.Min(requested, Math.Max(0, WorldPaint.RockWaterCellLimit(edge) - water.Count));
         int waterRectangles = ObstacleCellCompiler.Merge(water, Cell, rectangleLimit)?.Length
             ?? throw new InvalidOperationException($"Preset river exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
         // Leave some room for the requested rocks without changing the shared hard cap.
@@ -803,7 +803,7 @@ internal static class ProceduralBattlefield
                 }
             }
             if (patch.Count < length * depth * 0.4f) continue;
-            if (rocks.Count + patch.Count + waterCount > WorldPaint.MaxPaintedCells)
+            if (rocks.Count + patch.Count + waterCount > WorldPaint.RockWaterCellLimit(edge))
             {
                 cellLimited = true;
                 continue;
@@ -844,7 +844,7 @@ internal static class ProceduralBattlefield
         bool TryDetail(Vector2I start, int width, int depth)
         {
             if (remaining <= 0) return false;
-            if (rocks.Count + width * depth + waterCount > WorldPaint.MaxPaintedCells)
+            if (rocks.Count + width * depth + waterCount > WorldPaint.RockWaterCellLimit(edge))
             {
                 cellLimited = true;
                 return false;

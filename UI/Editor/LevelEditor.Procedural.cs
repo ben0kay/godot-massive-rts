@@ -1221,6 +1221,8 @@ public partial class LevelEditor
                     message.Text += $"\nAbove {result.MaximumSlopeDegrees:0}° · {slopeMask.Count:N0} native cells · " +
                         $"{result.ProposedSteepArea:N1} square units ({result.ProposedSteepArea / (result.Size * (double)result.Size):P2} of map)";
                 message.Text += $"\nGenerated cells · rock {result.Paint.RockCells.Count:N0} · water {result.Paint.WaterCells.Count:N0} · dense forest {denseCount:N0}";
+                int rockWaterLimit = WorldPaint.RockWaterCellLimit(Mathf.FloorToInt(result.Size / (2f * WorldPaint.CellSize)));
+                message.Text += $"\nRock + water cell budget · {result.Paint.RockCells.Count + result.Paint.WaterCells.Count:N0} / {rockWaterLimit:N0}";
                 message.Text += $"\nExact terrain rectangles before bridges · {result.ExactTerrainRectangles:N0} / {result.ExactTerrainRectangleLimit:N0}";
                 var liquids = result.Liquids;
                 message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";

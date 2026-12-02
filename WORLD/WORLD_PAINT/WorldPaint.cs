@@ -12,6 +12,12 @@ public partial class WorldPaint : Node3D
 {
     internal const float CellSize = DeploymentLayout.CellSize;
     internal const int MaxPaintedCells = 16384;
+    internal const int RockWaterCellCeiling = 131072;
+
+    // Preserve the original small-map capacity; scale only rock/water to half of
+    // the available map cells on larger maps, with a bounded absolute ceiling.
+    internal static int RockWaterCellLimit(int edge) =>
+        (int)Math.Clamp(2L * edge * edge, (long)MaxPaintedCells, (long)RockWaterCellCeiling);
     internal static int ReadExactTerrainRectangleLimit() =>
         (GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings()).EffectiveExactTerrainRectangleLimit;
 
@@ -162,8 +168,9 @@ public partial class WorldPaint : Node3D
         rocks.RemoveWhere(cell => !Contains(cell));
         water.RemoveWhere(cell => !Contains(cell));
         water.ExceptWith(rocks);
-        if (rocks.Count + water.Count > MaxPaintedCells)
-            return $"Rock and water exceed the {MaxPaintedCells:N0}-cell paint limit. Reduce the painted area.";
+        int cellLimit = RockWaterCellLimit(GridEdge);
+        if (rocks.Count + water.Count > cellLimit)
+            return $"Rock and water exceed the {cellLimit:N0}-cell paint limit for this map size. Reduce the painted area.";
         string limitHint = rectangleLimit < SimulationSettings.MaxExactTerrainRectangles
             ? " You can also raise Exact Terrain Rectangle Limit under Terrain Navigation." : "";
         rockAreas = ObstacleCellCompiler.Merge(rocks, CellSize, rectangleLimit);

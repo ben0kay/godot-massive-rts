@@ -102,7 +102,7 @@ public partial class CommandTerrain : Node3D
         var water = paint?.Data?.UsesNaturalLakeBasins == true ? paint.Data.WaterCells : null;
         HashSet<Vector2I> protectedCells = null;
         List<Rect2> lakeExclusions = null;
-        if (water != null && water.Count > 0 && water.Count <= WorldPaint.MaxPaintedCells)
+        if (water != null && water.Count > 0 && water.Count <= WorldPaint.RockWaterCellLimit(paint.GridEdge))
         {
             protectedCells = new HashSet<Vector2I>();
             lakeExclusions = new List<Rect2>();

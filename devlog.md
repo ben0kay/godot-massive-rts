@@ -1415,3 +1415,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-ENGAGEMENT1B.2: Added opt-in clear-shot holds, exact sight reuse and flat-arc planning shortcuts. Extended the engagement capture with terrain checks and fast-path hits. Awaiting owner validation.
 
 - 2026-12-02 — Added compact procedural elevation input and live per-value descriptions for 0–24; generation, preview invalidation and randomization remain unchanged. Source reviewed; owner UI validation pending.
+
+- 2026-12-02 — TERRAIN-BUDGET-SCALING1: Scaled the shared rock/water paint capacity by map area up to 131,072 cells, including validation and natural lake basin handling; preview reports combined usage. Density controls and exact rectangle limits unchanged. Awaiting owner validation.

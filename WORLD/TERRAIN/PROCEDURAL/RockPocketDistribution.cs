@@ -120,7 +120,7 @@ internal static class RockPocketDistribution
             foreach (var cell in patch)
                 if (!canPlace(cell)) { open = false; break; }
             if (!open || !Connected(patch)) continue;
-            if (rocks.Count + patch.Count + waterCount > WorldPaint.MaxPaintedCells)
+            if (rocks.Count + patch.Count + waterCount > WorldPaint.RockWaterCellLimit(edge))
             { cellLimited = true; continue; }
             rocks.UnionWith(patch);
             var merged = ObstacleCellCompiler.Merge(rocks, Cell, coreBudget);
@@ -151,7 +151,7 @@ internal static class RockPocketDistribution
         bool TryDetail(Vector2I start, Vector2I direction, int count, int clearance)
         {
             if (used >= budget) { rectangleLimited = true; return false; }
-            if (rocks.Count + count + waterCount > WorldPaint.MaxPaintedCells)
+            if (rocks.Count + count + waterCount > WorldPaint.RockWaterCellLimit(edge))
             { cellLimited = true; return false; }
             for (int n = 0; n < count; n++)
             {
