@@ -97,7 +97,9 @@ their existing lifetime.
 **Enable Shared Route Reuse** in
 `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` defaults
 on and is read at battle setup. Toggle it and restart to compare shared
-hits, expired requests, queue age and route CPU using Shift+F4.
+hits, expired requests, queue age and route CPU using Shift+F4. Route-end
+checks reuse their last result only for the same field, goal, footprint
+and stopping range. The capture counts these reused checks separately.
 
 ### Selected unit debug visuals
 

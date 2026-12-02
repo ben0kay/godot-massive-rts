@@ -35,7 +35,15 @@ public sealed partial class ObstacleNavigation
     private readonly record struct RefinementWork(Request Request, GraphResult Initial);
     private readonly record struct PendingRequest(int Frame, int LastDemand, bool Deferred);
     private readonly record struct SharedSource(Vector2I Sector, byte Type);
-    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates);
+    private sealed record Route(Vector2[] Points, Vector2 Start, Vector2 Goal, float Stop, int Frame,
+        bool EndsAtAttackPoint, bool Inconclusive, bool GoalBlocked, int WaitUpdates)
+    {
+        // Nearby followers often ask the same route about the same target.
+        public ObstacleField FinishField;
+        public Vector2 FinishGoal;
+        public float FinishRadius, FinishStop;
+        public bool FinishClear;
+    }
     private struct Follower
     {
         public Route Route;
@@ -53,7 +61,7 @@ public sealed partial class ObstacleNavigation
     private readonly ApproachMemo[] approachMemos;
     private readonly int[] lastSharedProbe;
     private readonly Dictionary<SharedSource, RouteKey> sharedRoutes = new();
-    private int sharedRouteHits, expiredRequests;
+    private int sharedRouteHits, expiredRequests, finishReuses;
     public bool ReuseSharedRoutes { get; }
     public bool ReuseCorridors { get; set; } = true;
     public bool ReuseWaypoints { get; set; }
@@ -103,6 +111,7 @@ public sealed partial class ObstacleNavigation
         return $"Queue {QueueDepth:N0}/{capacity:N0} · ordinary {QueueDepth - active - deferred:N0} · deferred {deferred:N0} · active {active} · oldest {OldestPendingUpdates:N0} updates\n" +
             $"Admissions / duplicates / overflow {queueAdmissions:N0} / {queueDuplicates:N0} / {QueueFullWaits:N0}\n" +
             $"Shared route hits / expired requests {sharedRouteHits:N0} / {expiredRequests:N0}\n" +
+            $"Repeated route-end checks reused {finishReuses:N0}\n" +
             $"Completed wait last / max {lastWaitUpdates:N0} / {MaxWaitFrames:N0} updates\n" +
             $"Live graphs {graphBuilds:N0} · {graphBuildMs:F3} ms total · last {lastGraph}\n" +
             $"Refinement starts / solved / inconclusive {RefinementsStarted:N0} / {RefinementsResolved:N0} / {RefinementsLimited:N0} · pops {refinementPops:N0}";
@@ -216,7 +225,7 @@ public sealed partial class ObstacleNavigation
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
         RouteWaits = CachedRouteStalls = QueueFullWaits = 0;
         RefinementsStarted = RefinementsResolved = RefinementsLimited = 0;
-        sharedRouteHits = expiredRequests = 0;
+        sharedRouteHits = expiredRequests = finishReuses = 0;
         queueAdmissions = queueDuplicates = refinementPops = lastWaitUpdates = graphBuilds = 0;
         graphBuildMs = 0;
         lastGraphType = -1;
@@ -502,7 +511,6 @@ public sealed partial class ObstacleNavigation
         detouring = true;
         Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
-        Vector2I sourceSector = Sector(start, sectorSize);
         if (follower.Route != null && (follower.Route.EndsAtAttackPoint
             ? CanFinish(field, follower.Route, goal, radius, stop)
             : follower.GoalSector == goalSector || CanFinish(field, follower.Route, goal, radius, stop)))
@@ -541,6 +549,7 @@ public sealed partial class ObstacleNavigation
         }
         follower = default;
 
+        Vector2I sourceSector = Sector(start, sectorSize);
         // Probe the existing cache at most once per unit in a staggered window.
         // Share only same-type routes, and validate both attachment and finish.
         if (ReuseSharedRoutes && sharedRoutes.Count != 0 && (frame & (SharedProbeInterval - 1)) == (id & (SharedProbeInterval - 1)) &&
@@ -565,8 +574,8 @@ public sealed partial class ObstacleNavigation
         for (int detail = 0; detail < 3; detail++)
         {
             bool individual = detail == 2;
-            float cell = detail == 0 ? sectorSize : 0.5f;
-            var key = new RouteKey(Sector(start, cell), Sector(goal, cell), type, detail, individual ? id : -1);
+            var key = detail == 0 ? new RouteKey(sourceSector, goalSector, type, detail, -1) :
+                new RouteKey(Sector(start, .5f), Sector(goal, .5f), type, detail, individual ? id : -1);
             if (routes.TryGetValue(key, out Route route))
             {
                 Vector2[] points = route.Points;
@@ -579,7 +588,7 @@ public sealed partial class ObstacleNavigation
                     if (next < points.Length && !field.BlocksCorridor(start, points[next], radius))
                     {
                         CacheHits++;
-                        Record($"Following {DetailName(detail)} cached route");
+                        if (observe) Record($"Following {DetailName(detail)} cached route");
                         follower = new Follower { Route = route, Next = next, GoalSector = goalSector };
                         RememberWaypoint(field, ref follower, next, start, points[next], radius);
                         routeCorner = true;
@@ -719,10 +728,24 @@ public sealed partial class ObstacleNavigation
 
     private bool CanFinish(ObstacleField field, Route route, Vector2 goal, float radius, float stop)
     {
+        if (ReferenceEquals(route.FinishField, field) && route.FinishGoal == goal &&
+            route.FinishRadius == radius && route.FinishStop == stop)
+        {
+            finishReuses++;
+            return route.FinishClear;
+        }
+
         Vector2 last = route.Points[^1];
-        if (!route.EndsAtAttackPoint) return CanApproach(field, last, goal, radius, stop, boundedTerrain);
-        if (stop <= 0f || last.DistanceSquaredTo(goal) > stop * stop) return false;
-        return goal == route.Goal || !field.BlocksCorridor(last, goal, 0f);
+        bool clear = route.EndsAtAttackPoint
+            ? stop > 0f && last.DistanceSquaredTo(goal) <= stop * stop &&
+                (goal == route.Goal || !field.BlocksCorridor(last, goal, 0f))
+            : CanApproach(field, last, goal, radius, stop, boundedTerrain);
+        route.FinishField = field;
+        route.FinishGoal = goal;
+        route.FinishRadius = radius;
+        route.FinishStop = stop;
+        route.FinishClear = clear;
+        return clear;
     }
 
     private static bool CanReuseWaypoint(Follower follower, Vector2 start, Vector2 waypoint)

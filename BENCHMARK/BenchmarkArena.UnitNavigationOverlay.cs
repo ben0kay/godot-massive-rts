@@ -109,6 +109,7 @@ public partial class BenchmarkArena
 
     private void ClearUnitClearance()
     {
+        if (unitClearanceSource == null) return;
         if (unitClearanceView != null) unitClearanceView.Mesh = null;
         unitClearanceSurface?.Dispose();
         unitClearanceSurface = null;
