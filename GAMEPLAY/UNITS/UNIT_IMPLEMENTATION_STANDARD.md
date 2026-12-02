@@ -18,7 +18,7 @@ Use this document as the single entry point for creating a unit. Read the mandat
 | 02 | [Unit classification and tags](#02-unit-classification-and-tags) | Required |
 | 03 | [Physical size and tier](#03-physical-size-and-tier) | Required |
 | 04 | [Health armour and resistances](#04-health-armour-and-resistances) | Required |
-| 05 | [Movement speed and turning](#05-movement-speed-and-turning) | Required |
+| 05 | [Movement speed, turning and slope limit](#05-movement-speed-and-turning) | Required (explicit ground slope limit) |
 | 06 | [Attack damage range and cadence](#06-attack-damage-range-and-cadence) | Required decision |
 | 07 | [Target eligibility and priorities](#07-target-eligibility-and-priorities) | Required |
 | 08 | [Battle Rating and Credit price](#08-battle-rating-and-credit-price) | Required |
@@ -100,9 +100,9 @@ Choose Health, ArmourClass, Armour and relevant resistances (for example ChargeR
 
 **Requirement:** Required.
 
-Specify Speed, acceleration and turn rate (including inherited defaults), and review the compiled movement multiplier, terrain access and separation. For aircraft inspect the separate flight/turn/altitude behavior instead of copying ground settings. Compare mobility against its class and price. No individual movement nodes, timers or path searches.
+Specify Speed, acceleration and turn rate (including inherited defaults), and review the compiled movement multiplier, terrain access and separation. For every new ground unit, explicitly author `MaximumSlopeDegrees` in its definition resource, compare its climbing ability with nearby units, and justify the selected angle. Do not accidentally inherit 90° (unrestricted natural slope movement). Prefer an existing slope profile unless a new one is justified. For aircraft inspect the separate flight/turn/altitude behavior instead of copying ground settings; natural slope occupancy does not apply to flight. Compare mobility against its class and price. No individual movement nodes, timers or path searches.
 
-**Implementation references:** [Physical size, movement and collision](#4-physical-size-movement-and-collision), [navigation](../NAVIGATION/README.md).
+**Implementation references:** [Physical size, movement and collision](#4-physical-size-movement-and-collision), [Natural slope movement limits](#natural-slope-movement-limits), [navigation](../NAVIGATION/README.md).
 
 ### 06. Attack damage range and cadence
 
@@ -188,7 +188,7 @@ Reuse existing typed mount resources and authored pivots, muzzle/casing port, fa
 
 **Requirement:** Where applicable.
 
-Select existing applicable walking/gait, melee attack, turret aim, barrel recoil, chassis motion and flight feedback. Preserve visual/simulation separation and use accepted attack events, shared shaders, cached meshes and instance data. Do not create per-unit animation nodes/timers. Reuse shared animation rate LOD once actually implemented; until then do not claim ANIMLOD1 support or introduce a separate scheduler. Assess hidden/strategic cosmetic work and report unsupported cases.
+Select existing applicable walking/gait, melee attack, turret aim, barrel recoil, chassis motion and flight feedback. Assess terrain-aligned visual tilt using the shared renderer (see [Natural slope movement limits](#natural-slope-movement-limits)); visual tilt is not the permitted climbing angle. Preserve visual/simulation separation and use accepted attack events, shared shaders, cached meshes and instance data. Do not create per-unit animation nodes/timers. Reuse shared animation rate LOD once actually implemented; until then do not claim ANIMLOD1 support or introduce a separate scheduler. Assess hidden/strategic cosmetic work and report unsupported cases.
 
 **Implementation references:** [Visual feature checklist](#6-visual-authoring-and-optional-feature-checklist), [feedback](../../VISUALS/FEEDBACK/README.md).
 
@@ -424,6 +424,34 @@ Use the Aircraft array in DefaultUnitCatalog.tres, not the ground OrderedIds lis
 
 Read [navigation](../NAVIGATION/README.md), [simulation](../SIMULATION/README.md), [deployment](../DEPLOYMENT/README.md), and [UNIT1](UNIT1_SIZE_SCALING_PLAN.md) for context; use live implementation for current contracts.
 
+### Natural slope movement limits
+
+**Required for newly authored ground units.** Set `MaximumSlopeDegrees` explicitly in the unit's `.tres` resource. It is exported by `DEFINITIONS/UnitDefinition.cs` with a 0–90° range and 1° Inspector step; `RuntimeUnitCatalog` clamps the compiled value to 0–90° (fallback 90°). Angles measure terrain inclination from horizontal, not percentage grade, turn rate, chassis pitch or maximum map elevation. The 90° default deliberately imposes no natural slope restriction; it does not bypass other obstacles. A slope strictly above the limit is a potential movement blocker, subject to conservative occupancy and footprint clearance.
+
+**Existing authored ground reference values — checked 2026-12-02, main at `c665526`:**
+
+| Maximum slope | Current units | Authoring reference |
+| ---: | --- | --- |
+| 50° | Circle Infantry, Square Infantry, Triangle Archer, Pikeman | Light, agile Tier 1 infantry |
+| 45° | Pentagon Elite, H Breacher, Long Triangle Marksman, Obliterator | More substantial infantry |
+| 40° | Diamond Cavalry, Worker, Interceptor, Rally Commander | Mounted/mobile and utility roles |
+| 35° | Hexagon Siege, Twin Rocket Launcher, Prism Lance, Mobile Generator, Light Tank | Heavier equipment and light armor |
+| 30° | Chevron Light Artillery, Siege Ram, Standard Tank | Heavy or less agile ground platforms |
+| 25° | Dreadnaught, Tank Destroyer | Heaviest tracked/armored roles |
+
+These are existing authored values, not a universal tier formula or authorization to rebalance them. Choose the closest role/locomotion reference and account for mass, footprint and tactical purpose. Keep the six existing angle profiles where reasonable to avoid unnecessary occupancy and navigation-profile compilation. Both deployable aircraft (V-wing, Heavy Bomber) omit the field and retain the inherited 90°; it is not used by their flight simulation.
+
+**Activation and runtime contract**
+
+- Both gates must be true: shared simulation `EnableNaturalSlopeMovement` and level metadata `EnableNaturalSlopeMovement`. The checked-in `GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` currently explicitly enables the master; the C# setting's fallback and existing/blank level metadata default off. Use **Map Settings → Map → Use unit slope limits on this map** to opt in. The generator's natural-cliff/traversability preview angle is not a unit stat or a saved global movement threshold. Generated-map opt-in follows its existing review/finalize/save flow. Reopen the editor or battle after changing the shared setting or unit definitions.
+- `WORLD/TERRAIN/SHARED/NaturalSlopeMovement.cs` compiles occupancy from finalized terrain once per distinct restricted ground angle and reuses it in the shared movement field. `WORLD/OBSTACLES/ObstacleField.cs` selects movement occupancy via `ForUnit` / `ForMovementProfile` using the compiled angle and tier. Preserve the existing bounded router, footprint clearance, exact contact, bridge/deck and trench crossing overrides and other terrain obstacles. Do not reuse slope-only blockers as line-of-sight, cover or projectile blockers.
+- Compilation is bounded (including a shared 4,096 slope-rectangle ceiling); overflow fails explicitly rather than silently dropping restrictions. Prefer reusing profiles over unique arbitrary angles for every unit. No per-soldier heightfield slope scan or extra pathfinding system. Check both legal and too-steep terrain, approach clearance, authored placement, reserve entry and reinforcements. The generator's raw slope preview is not proof of legal placement or connectivity.
+- Author the value in the resource/Inspector and verify the compiled stat. The runtime Entity Editor does not yet list it explicitly in General → Movement; its field grouping has an Advanced fallback. The legacy addon Movement panel also lacks a dedicated slope control. Do not claim a dedicated movement slider exists until wired and tested.
+
+**Separate visual terrain alignment:** `ArmyRenderer.TryTerrainTilt` is a cosmetic response to the terrain height gradient, independent of the movement limit and activation gates. It skips tier ≤ 1, airborne ground units and terrain without elevation. For other units the visual tilt cap is 35° for Vehicle-tagged units; other units use a damped gradient (0.45 multiplier) capped at 15°. Strategic icons do not use this chassis tilt. Use the shared path rather than individual per-unit tilt code; a tank's visual cap does not grant permission to climb a steeper slope. Preserve the existing terrain/trench grounding and weapon-mount visual alignment.
+
+**Source references:** [Terrain runtime and authoring notes](../../WORLD/TERRAIN/README.md), [terrain navigation roadmap](../../plans/NAV-AND-NATURAL-TERRAIN-ROADMAP.md), `CATALOG/UnitCatalog.cs`, `../../WORLD/TERRAIN/SHARED/NaturalSlopeMovement.cs`, `../../WORLD/OBSTACLES/ObstacleField.cs`, `../../VISUALS/RENDERING/ArmyRenderer.cs`. Live resource values and master settings take precedence over earlier roadmap notes describing the dormant/default-off development phase. Source reviewed; runtime navigation and visual acceptance remain owner checks.
+
 ## 5. Combat and weapon selection
 
 | Desired behavior | Reuse |
@@ -512,7 +540,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - Use shared spatial grid queries and local candidates, never all-pairs scans or new per-soldier path searches. Preserve movement/targeting cadence and route budgets. Keep cosmetic scatter independent of simulation RNG.
 - State must initialize correctly on spawn, append on reinforcements, stop on death, and clear on reset/scene exit. Reuse existing allocation and compact-pool lifecycle; do not reset all existing units when reinforcements arrive.
 - For visuals, validate preview/battle parity, all faction colors, grounded pose, real muzzle and recoil, casing port, shield shell size and damage feedback. Visual-only changes should not alter gameplay except where the owner explicitly requests physical size or collision.
-- For gameplay, check target restrictions, damage/armour/shields, range/minimum range, movement/turning, blocked terrain, bridge clearance, crowd separation, structure attacks and relevant special abilities.
+- For gameplay, check target restrictions, damage/armour/shields, range/minimum range, movement/turning, blocked terrain, bridge clearance, crowd separation, structure attacks and relevant special abilities. For ground units, verify the explicit slope angle, compiled profile and both activation gates; check legal/illegal ramps, bridge/trench exceptions, placement/reserve entry and routing around restricted terrain. Check appropriate visual tilt separately.
 - For integration, check catalogue compile, placement/save/load, Entity Editor, reinforcements and only the authorized recruitment/production modes.
 - AI validation: small source/diff review and at most one practical basic build for C# changes per CodePreferences. Owner does extensive Godot visual/gameplay/FPS testing. No claim of verified performance without measurement.
 
@@ -524,6 +552,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 - [ ] Use the shared rating calculator, review specialist assumptions, round and save the final BattleRating; report the comparison with nearby units.
 - [ ] Author a positive individual Credit price for every new unit, verify rating/credit and review any separately authorized Carbon recipe, and check Skirmish availability and estimator impact; do not automatically rewrite existing prices or level budgets.
 - [ ] Reuse existing combat, targeting, movement and visual paths; add only missing approved behavior.
+- [ ] Explicitly author and justify the ground unit's `MaximumSlopeDegrees` against existing slope profiles; verify runtime compilation, both activation gates, terrain/bridge/trench rules and applicable shared visual tilt. Aircraft: record ground slope restrictions as not applicable.
 - [ ] Verify canonical LOD0, registered LOD1/LOD2 where supported, strategic artwork, menu thumbnails, faction palette and mesh/outline/vertical hitbox alignment.
 - [ ] Verify weapon/mount/animation feedback, reusable typed VFX assignments and applicable cosmetic effect LOD registrations. Report the style, owner, parameters, event, inherited defaults and unsupported paths; do not create duplicate providers for cosmetic variants.
 - [ ] Account for all 26 creation requirements as implemented/existing reuse, not applicable with reason, or blocked/not verified with reason; distinguish source implementation from owner acceptance.
@@ -534,7 +563,7 @@ Follow CodePreferences and the shared simulation budgets. The goal is mass battl
 
 ### Example instruction to a future AI
 
-> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md, VISUALS/authoring.md and VISUALS/VFX_AUTHORING.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare individual Credit price and rating per Credit; inspect independent Carbon recipes only where authorized, and report provisional choices. Fulfill all 26 numbered creation requirements, including canonical LOD0, registered reduced/minimal meshes where supported, an appropriate strategic icon, explicit tags, thumbnails, cosmetic effect LOD assessment and hitbox alignment. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
+> Read UNIT_IMPLEMENTATION_STANDARD.md, CodePreferences.md, root README, endgoal.md, VISUALS/authoring.md and VISUALS/VFX_AUTHORING.md. Inspect the latest main source and closest existing unit. Implement the requested unit using existing authored resources, catalogue, combat/mount systems and cached meshes. Explain which existing opt-ins apply and enable only those appropriate to the requested design. Use section 3D to calculate and round BattleRating, compare individual Credit price and rating per Credit; inspect independent Carbon recipes only where authorized, and report provisional choices. Fulfill all 26 numbered creation requirements, including an explicit justified MaximumSlopeDegrees for ground units, appropriate visual terrain tilt assessment, canonical LOD0, registered reduced/minimal meshes where supported, an appropriate strategic icon, explicit tags, thumbnails, cosmetic effect LOD assessment and hitbox alignment. Ensure Entity Editor and deployment support; add recruitment/production only within the authorized scope. Preserve all existing IDs, units and gameplay, keep simulation/visual budgets intact, update docs/devlog and push one focused commit. Report unverified behavior and owner validation steps.
 
 ### AIRFRAME-VISUALS1 / AIR-LOD2B — Six-channel palette and stricter aircraft LOD budgets
 
