@@ -16,6 +16,7 @@ Width = 0.64
 Height = 0.3
 SizeMultiplier = 1.485
 SizeTier = 1.5
+MaximumSlopeDegrees = 40.0
 FootprintRadius = 0.63
 Speed = 10.8
 AccelerationSecondsOverride = 3.0

@@ -16,6 +16,7 @@ Width = 1.5
 Height = 0.95
 SizeMultiplier = 1.08
 SizeTier = 3.0
+MaximumSlopeDegrees = 30.0
 LeavesTreadMarks = true
 Speed = 1.54
 AccelerationSecondsOverride = 1.0

@@ -65,6 +65,7 @@ TurretShotInterval = 0.1128
 Height = 3.3
 SizeMultiplier = 0.585
 SizeTier = 5.0
+MaximumSlopeDegrees = 25.0
 BattleRating = 14900
 Health = 3000.0
 Speed = 0.9

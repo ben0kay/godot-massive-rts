@@ -16,6 +16,7 @@ Width = 1.6
 Height = 0.825
 SizeMultiplier = 1.58886
 SizeTier = 3.0
+MaximumSlopeDegrees = 35.0
 LeavesNavigationWreck = true
 BurningWreckEnabled = true
 Speed = 2.2

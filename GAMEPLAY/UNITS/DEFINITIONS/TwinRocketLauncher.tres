@@ -33,6 +33,7 @@ Width = 1.7
 Height = 0.54
 SizeMultiplier = 0.91125
 SizeTier = 2.0
+MaximumSlopeDegrees = 35.0
 Speed = 3.2
 TurnDegreesPerSecond = 140.0
 Health = 90.0

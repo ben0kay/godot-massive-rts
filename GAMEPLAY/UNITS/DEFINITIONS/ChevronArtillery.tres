@@ -18,6 +18,7 @@ Width = 1.92
 Height = 0.99
 SizeMultiplier = 0.9
 SizeTier = 3.0
+MaximumSlopeDegrees = 30.0
 ArtilleryBarrelLengthMultiplier = 2.0
 ArtilleryBarrelElevationDegrees = 30.0
 Speed = 1.2

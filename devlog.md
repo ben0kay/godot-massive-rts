@@ -1374,3 +1374,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — Navigation diagnostics: Added a selected-unit readout for target, order, actual displacement, and the router decision, with a Shift+F5 toggle. Source reviewed; in-game validation pending.
 
 - 2026-12-02 — Dense forest generation: Stabilized core growth across slider values and stopped at a verified prefix when the existing obstacle budget is exhausted. Source reviewed; editor validation pending.
+
+- 2026-12-02 — Unit slope limits: Authored owner-approved maximum natural slope angles for all 22 ground units using six shared profiles (25°, 30°, 35°, 40°, 45°, 50°); aircraft, existing uphill speed penalties and the global default-off activation gate remain unchanged. Resource diff checked; owner gameplay and navigation performance validation pending.

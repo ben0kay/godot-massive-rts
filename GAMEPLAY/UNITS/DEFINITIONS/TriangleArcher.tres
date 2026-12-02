@@ -17,6 +17,7 @@ Role = "Fragile ranged infantry"
 Shape = 2
 Height = 0.4125
 SizeTier = 1.0
+MaximumSlopeDegrees = 50.0
 Speed = 4.5
 TurnDegreesPerSecond = 300.0
 Health = 25.0

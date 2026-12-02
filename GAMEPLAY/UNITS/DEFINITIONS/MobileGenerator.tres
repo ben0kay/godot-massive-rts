@@ -15,6 +15,7 @@ Shape = 5
 Width = 1.65
 Height = 0.55
 SizeTier = 2.0
+MaximumSlopeDegrees = 35.0
 UseGroundAura = true
 GroundAuraScale = 1.4
 GroundAuraOpacity = 0.16
