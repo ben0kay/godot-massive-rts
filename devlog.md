@@ -1431,3 +1431,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — GEOTHERMAL2A: Replaced the fixed square vent with cached asymmetric natural-stone formations and terrain-sampled mineral staining; radius scales rock, plume and editor picking, with shared scenery LOD and unchanged launch mechanics. Source implemented; owner visual/build validation pending.
 
 - 2026-12-02 — NAV-ENGAGEMENT1D: Added opt-in partial progress from failed firing-position refinement with bounded predecessor reconstruction, separate route semantics and capture diagnostics. Awaiting owner validation.
+
+- 2026-12-02 — SLOPE-DEFAULT: New blank levels opt into existing unit-specific natural slope restrictions by default; existing saved map settings and procedural generator choices remain unchanged. Updated authoring documentation; owner runtime validation pending.

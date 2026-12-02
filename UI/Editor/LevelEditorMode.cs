@@ -33,7 +33,7 @@ internal sealed record LevelEditorMode(string CampaignId, string Folder, bool Is
     public CommandSandbox Open(LevelDefinition existing, out LevelDefinition settings)
     {
         settings = existing == null
-            ? new LevelDefinition { MapSize = 256 }
+            ? new LevelDefinition { MapSize = 256, EnableNaturalSlopeMovement = true }
             : (LevelDefinition)existing.Duplicate();
         var source = existing == null ? null : ResourceLoader.Load<PackedScene>(existing.ScenePath, cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
         if (existing != null && source == null) throw new InvalidOperationException("The registered scene could not be read.");
