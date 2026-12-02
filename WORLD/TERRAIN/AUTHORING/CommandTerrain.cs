@@ -40,6 +40,7 @@ public partial class CommandTerrain : Node3D
     private double previewDelay;
     public event Action SurfaceChanged;
     public TerrainHeightField Field { get; private set; }
+    internal NaturalLakeBasins LakeBasins { get; private set; }
 
     public override void _Ready()
     {
@@ -96,7 +97,50 @@ public partial class CommandTerrain : Node3D
             hash.Add(hill);
         }
 
-        var marsh = GetParent()?.GetNodeOrNull<WorldPaint>("WorldPaint")?.CollectMarshCells();
+        var paint = GetParent()?.GetNodeOrNull<WorldPaint>("WorldPaint");
+        var marsh = paint?.CollectMarshCells();
+        var water = paint?.Data?.UsesNaturalLakeBasins == true ? paint.Data.WaterCells : null;
+        HashSet<Vector2I> protectedCells = null;
+        List<Rect2> lakeExclusions = null;
+        if (water != null && water.Count > 0 && water.Count <= WorldPaint.MaxPaintedCells)
+        {
+            protectedCells = new HashSet<Vector2I>();
+            lakeExclusions = new List<Rect2>();
+            hash.Add(paint.Data.LakeBasinDepth);
+            foreach (var cell in water) hash.Add(cell);
+            foreach (var cell in paint.Data.RockCells) hash.Add(cell);
+            foreach (var bridge in paint.Data.Bridges)
+                lakeExclusions.Add(new Rect2((Vector2)bridge.Position * WorldPaint.CellSize,
+                    (Vector2)bridge.Size * WorldPaint.CellSize));
+            foreach (var trench in trenches) lakeExclusions.Add(trench.Bounds);
+            foreach (var cliff in cliffs)
+            {
+                if (!cliff.TryCompile(half, out var outline, out _)) continue;
+                var bounds = new Rect2(outline[0], Vector2.Zero);
+                foreach (var point in outline) bounds = bounds.Expand(point);
+                lakeExclusions.Add(bounds);
+            }
+            if (GetParent() is CommandSandbox mapRoot)
+            {
+                if (mapRoot.AutoBattlerRules is AutoBattlerRules rules)
+                {
+                    protectedCells.UnionWith(rules.BlueDeploymentCells);
+                    foreach (var zone in rules.EnemyDeploymentCells.Values)
+                        if (zone != null) protectedCells.UnionWith(zone);
+                }
+                foreach (string path in new[] { "Citadel", "HostileFabricator" })
+                    if (mapRoot.GetNodeOrNull<Node3D>(path) is Node3D marker)
+                        lakeExclusions.Add(new Rect2(ObstacleField.Xz(marker.GlobalPosition), Vector2.Zero).Grow(5f));
+                foreach (string path in new[] { "StartingFabricators", "StartingDefenses" })
+                    if (mapRoot.GetNodeOrNull<Node3D>(path) is Node3D container)
+                        foreach (Node child in container.GetChildren())
+                            if (child is Node3D marker)
+                                lakeExclusions.Add(new Rect2(ObstacleField.Xz(marker.GlobalPosition), Vector2.Zero).Grow(5f));
+            }
+            foreach (var cell in protectedCells) hash.Add(cell);
+            foreach (var bounds in lakeExclusions) hash.Add(bounds);
+        }
+        else water = null;
         if (marsh != null)
         {
             hash.Add(marsh.Count);
@@ -120,9 +164,10 @@ public partial class CommandTerrain : Node3D
         }
         CliffObstacles = Array.Empty<ObstacleRectangle>();
         Field = null;
+        LakeBasins = null;
         Trenches = null;
         TrenchBlockers = Array.Empty<ObstacleRectangle>();
-        if (hills.Count == 0 && elevation.Count == 0 && marsh == null && trenches.Count == 0)
+        if (hills.Count == 0 && elevation.Count == 0 && marsh == null && trenches.Count == 0 && water == null)
         {
             Ground?.SetInstanceShaderParameter("terrain_replaces_ground", false);
             BuildCliffs(cliffs, half);
@@ -165,9 +210,6 @@ public partial class CommandTerrain : Node3D
                     IncludeSample(new Vector2I(x, z));
             }
         }
-        foreach (var chunk in editedChunks)
-            regions.Add(new Rect2(((Vector2)chunk + Vector2.One * 0.5f) * (chunkSize * TerrainHeightField.Spacing), Vector2.Zero));
-
         float BaseHeight(Vector2 point)
         {
             float height = 0f;
@@ -181,6 +223,25 @@ public partial class CommandTerrain : Node3D
             var key = (Vector2I)(point / TerrainHeightField.Spacing).Round();
             return height + (elevation.TryGetValue(key, out float change) ? change : 0f) - MarshDepth(point, marsh);
         }
+        if (water != null)
+        {
+            var validWater = new HashSet<Vector2I>(water);
+            validWater.RemoveWhere(cell => !paint.Contains(cell));
+            validWater.ExceptWith(paint.Data.RockCells);
+            LakeBasins = NaturalLakeBasins.Build(validWater, paint.Data.LakeBasinDepth, BaseHeight,
+                protectedCells, lakeExclusions);
+            foreach (var sample in LakeBasins.BedSamples.Keys) IncludeSample(sample);
+        }
+        foreach (var chunk in editedChunks)
+            regions.Add(new Rect2(((Vector2)chunk + Vector2.One * 0.5f) * (chunkSize * TerrainHeightField.Spacing), Vector2.Zero));
+
+        if (regions.Count == 0 && trenches.Count == 0)
+        {
+            Ground?.SetInstanceShaderParameter("terrain_replaces_ground", false);
+            BuildCliffs(cliffs, half);
+            SurfaceChanged?.Invoke();
+            return;
+        }
         var blockers = new List<ObstacleRectangle>(trenches.Count * 3);
         foreach (var trench in trenches)
         {
@@ -190,9 +251,11 @@ public partial class CommandTerrain : Node3D
             trench.AddMovementBlockers(blockers);
         }
         TrenchBlockers = blockers.ToArray();
+        var bedSamples = LakeBasins?.BedSamples;
         Field = new TerrainHeightField(regions, point =>
         {
-            float height = BaseHeight(point);
+            float height = bedSamples?.Count > 0 && bedSamples.TryGetValue((Vector2I)(point / spacing).Round(), out float bed)
+                ? bed : BaseHeight(point);
             foreach (var trench in trenches)
             {
                 if (!trench.Bounds.HasPoint(point)) continue;

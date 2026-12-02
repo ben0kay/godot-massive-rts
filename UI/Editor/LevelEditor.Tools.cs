@@ -100,9 +100,45 @@ public partial class LevelEditor
 
     private void UpdateEditorGround() => map?.UpdateGroundBounds(showGrid.ButtonPressed && !previewing);
 
+    private void LakeBasinControls()
+    {
+        var bank = new OptionButton();
+        bank.AddItem("Industrial bank", (int)WorldPaintData.WaterBankStyle.Industrial);
+        bank.AddItem("Natural sandy bank", (int)WorldPaintData.WaterBankStyle.NaturalSandy);
+        context.AddChild(bank);
+        bank.Select(bank.GetItemIndex((int)paint.Data.BankStyle));
+        SciFiUI.StyleButton(bank, SciFiButtonStyle.Compact);
+        var recessed = new CheckBox { Text = "Recess natural lakes", ButtonPressed = paint.Data.RecessedNaturalLakes };
+        context.AddChild(recessed);
+        var depth = Number(context, "Lake depth", paint.Data.LakeBasinDepth, 0.5, 4, 0.1);
+        void UpdateControls()
+        {
+            recessed.Disabled = paint.Data.BankStyle != WorldPaintData.WaterBankStyle.NaturalSandy;
+            depth.Editable = paint.Data.UsesNaturalLakeBasins;
+            recessed.TooltipText = "Broad inland water bodies can form recessed lakes. Narrow channels and bridge crossings retain their existing surface.";
+        }
+        bank.ItemSelected += index =>
+        {
+            EndPaint();
+            SetValue(paint.Data.BankStyle, (WorldPaintData.WaterBankStyle)bank.GetItemId((int)index),
+                value => paint.Data.BankStyle = value, true);
+            UpdateControls();
+        };
+        recessed.Toggled += enabled =>
+        {
+            EndPaint();
+            SetValue(paint.Data.RecessedNaturalLakes, enabled, value => paint.Data.RecessedNaturalLakes = value, true);
+            UpdateControls();
+        };
+        depth.ValueChanged += value =>
+            SetValue(paint.Data.LakeBasinDepth, (float)value, amount => paint.Data.LakeBasinDepth = amount, true);
+        UpdateControls();
+    }
+
     private void RefreshMap(bool terrainChanged = false)
     {
-        if (terrainChanged) map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: true);
+        if (terrainChanged || paint?.Data?.UsesNaturalLakeBasins == true)
+            map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: terrainChanged);
         var terrain = map.GetNodeOrNull<CommandTerrain>("Terrain");
         if (terrain != null)
             foreach (Node child in terrain.GetChildren())
@@ -239,6 +275,7 @@ public partial class LevelEditor
             case Tool.Rubble:
             case Tool.Deployment:
             case Tool.Erase:
+                if (tool == Tool.Water) LakeBasinControls();
                 if (tool == Tool.Rubble) RubbleControls();
                 if (tool == Tool.Undergrowth) UndergrowthControls();
                 if (ForestBrush)
@@ -975,8 +1012,8 @@ public partial class LevelEditor
         bool rubbleChanged = paint.Data.RubbleCells.Count != cells.Rubble.Count ||
             cells.Rubble.Any(entry => !paint.Data.RubbleCells.TryGetValue(entry.Key, out int variant) || variant != entry.Value);
         paint.Data.RubbleCells = cells.Rubble;
-        map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: false);
         if (refreshLayout) map.AutoBattlerRules?.SetZoneCells(faction, cells.Zone);
+        map.GetNodeOrNull<CommandTerrain>("Terrain")?.Rebuild(force: false);
         if (refreshLayout || previewReserveEntry || rubbleChanged) RefreshMap();
         else paint.Compile();
     }

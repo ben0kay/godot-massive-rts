@@ -206,6 +206,8 @@ public partial class WorldPaint : Node3D
             $"Compiled rock / water cells before bridge openings: {rocks.Count:N0} / {water.Count:N0}\n" +
             $"Exact rock / water before bridges / water after bridges: {rockAreas.Length:N0} / {waterAreas.Length:N0} / {movementWater.Length:N0} · hard load limit {rectangleLimit:N0}" +
             (RequiresBoundedTerrainRouting ? "\nTerrain exceeds legacy rectangle capacity and uses bounded routing." : "");
+        if (terrain?.LakeBasins is NaturalLakeBasins basins)
+            NavigationPaintReport += $"\nNatural water bodies: {basins.RecessedBodies:N0} recessed / {basins.LegacyBodies:N0} terrain-following.";
         if (!ReferenceEquals(waterAreas, movementWater))
             for (int i = 0; i < waterAreas.Length; i++)
                 waterAreas[i] = waterAreas[i] with { Source = ObstacleSource.Water };
@@ -405,7 +407,7 @@ public partial class WorldPaint : Node3D
             bridgeView.Mesh = BridgeDeck.Build(FittingBridges(), Surface);
         }
         waterView.Mesh = PaintedWaterMesh.Build(water, Surface, data, fullWater,
-            cell => Contains(cell) && !rocks.Contains(cell));
+            cell => Contains(cell) && !rocks.Contains(cell), terrain?.LakeBasins?.Levels);
     }
 
     internal string SceneryStats =>

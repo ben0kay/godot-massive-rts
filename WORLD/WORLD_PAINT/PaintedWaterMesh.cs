@@ -13,7 +13,7 @@ internal static class PaintedWaterMesh
     private const string ShaderPath = "res://WORLD/WORLD_PAINT/PaintedWater.gdshader";
 
     public static Mesh Build(HashSet<Vector2I> cells, TerrainHeightField terrain, WorldPaintData data,
-        HashSet<Vector2I> fullWater, System.Func<Vector2I, bool> shoreLand)
+        HashSet<Vector2I> fullWater, System.Func<Vector2I, bool> shoreLand, IReadOnlyDictionary<Vector2I, float> basinLevels = null)
     {
         if (cells.Count == 0) return null;
 
@@ -33,9 +33,10 @@ internal static class PaintedWaterMesh
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
-        var vertices = new Dictionary<Vector2I, int>();
+        var vertices = new Dictionary<(Vector2I Point, float? LakeLevel), int>();
         foreach (var cell in cells)
         {
+            float? level = basinLevels != null && basinLevels.TryGetValue(cell, out float lakeLevel) ? lakeLevel : null;
             Vector2I corner = cell * 2;
             for (int row = 0; row < 2; row++)
             for (int col = 0; col < 2; col++)
@@ -44,7 +45,7 @@ internal static class PaintedWaterMesh
                 var b = a + Vector2I.Right;
                 var c = a + Vector2I.Down;
                 var d = c + Vector2I.Right;
-                int ai = Vertex(a), bi = Vertex(b), ci = Vertex(c), di = Vertex(d);
+                int ai = Vertex(a, level), bi = Vertex(b, level), ci = Vertex(c, level), di = Vertex(d, level);
                 // Use the inward diagonal on convex corners to keep shore-distance shading continuous.
                 if (Distance(a) + Distance(d) > Distance(b) + Distance(c))
                 {
@@ -142,16 +143,17 @@ internal static class PaintedWaterMesh
         float Distance(Vector2I point) => shoreline.TryGetValue(point, out float squared)
             ? Mathf.Sqrt(squared) * Step : DepthFadeDistance;
 
-        int Vertex(Vector2I point)
+        int Vertex(Vector2I point, float? lakeLevel)
         {
-            if (vertices.TryGetValue(point, out int index)) return index;
+            var key = (point, lakeLevel);
+            if (vertices.TryGetValue(key, out int index)) return index;
             float distance = Distance(point);
             float x = point.X * Step, z = point.Y * Step;
-            float y = (terrain?.At(x, z) ?? 0f) + SurfaceOffset;
+            float y = lakeLevel ?? ((terrain?.At(x, z) ?? 0f) + SurfaceOffset);
             surface.SetUV(new Vector2(distance, 0f));
             surface.AddVertex(new Vector3(x, y, z));
             index = vertices.Count;
-            vertices.Add(point, index);
+            vertices.Add(key, index);
             return index;
         }
 

@@ -21,7 +21,7 @@ This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-T
 | 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Source implemented / Awaiting owner validation |
 | 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Source implemented / Awaiting owner validation |
-| 5 | LIQUID-BASIN1B | Actual terrain recess, horizontal lake surface, authoring/preview integration | Codex recommended | Planned |
+| 5 | LIQUID-BASIN1B | Actual terrain recess, horizontal lake surface, authoring/preview integration | Codex recommended | Source implemented / Awaiting owner validation |
 | 6 | LIQUID-SURFACE1 | Depth-aware lake material and restrained reflections | Codex or focused shader pass | Planned |
 | 7 | LIQUID-CATALOG1 | Reusable liquid definitions and existing water migration | Depends on basin implementation | Planned |
 | 8 | MARSH-GEN1 | Procedural marsh generation and controls | Regular ChatGPT or Codex | Planned |
@@ -90,6 +90,8 @@ Design explicit per-body surface elevation, basin depth, bank slope/transition a
 The saved settings are `WorldPaintData.RecessedNaturalLakes` (off by default) and `LakeBasinDepth` (1.5 world units, range 0.5–4). Only Natural Sandy water uses them. Existing water cells remain authoritative. A body is a four-neighbour connected component of valid water paint after rock and map-bound filtering. Its level, bank transition and geometry are derived at rebuild time from the final authored height samples, so merges, splits, undo, resize and elevation edits need no persistent body IDs or mesh data. Narrow, overlapping or unsuitable bodies retain the current surface path. The depth setting targets the interior of an eligible body.
 
 ### B — Geometry and integration
+
+Source implemented. The Water tool exposes Natural Sandy, Recess natural lakes and Lake depth. Eligible components lower only native samples whose adjacent triangles fit inside the paint, and use a horizontal surface slightly below the lowest affected original sample. Bridges, authored cliffs, trenches, painted deployment zones and fortress locations retain the existing path. Procedural generation defaults remain legacy; generated maps can opt in after opening in the Level Editor. See the world-paint guide for setup and validation.
 
 Start with still natural lakes/ponds, not flowing sloped rivers. For each eligible body, derive a recessed terrain basin with shallow banks and deeper interior, plus a separate approximately horizontal liquid surface at its authored level. Generate deterministic terrain data and shared render mesh at map build or paint commit. Avoid clipping, leaks, disconnected geometry, false shores, unsupported spill simulation and steep terrain discontinuities; reject invalid combinations rather than flooding arbitrary land. River bodies may keep legacy terrain-following path until a separately approved stepped/flowing-water design.
 
