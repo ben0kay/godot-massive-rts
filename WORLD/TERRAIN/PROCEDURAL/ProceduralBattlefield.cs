@@ -1006,15 +1006,13 @@ internal static class ProceduralBattlefield
         {
             Seed = unchecked(settings.Seed ^ 0x37F04E21), Frequency = .18f
         } : null;
-        int[] quotas = AllocateDenseCoreQuotas(components, requested, settings.CoreDistribution);
         var ordered = new List<Vector2I>(requested);
         bool distributed = settings.CoreDistribution != DenseCoreDistribution.LargestFirst;
-        var selections = distributed ? new List<List<Vector2I>>() : null;
-        for (int patch = 0; patch < components.Count; patch++)
+        var selections = distributed ? new List<(List<Vector2I> Cells, int Size)>() : null;
+        foreach (var component in components)
         {
-            int quota = quotas[patch];
-            if (quota == 0) continue;
-            var component = components[patch];
+            int quota = Math.Min(component.Count, distributed ? requested : requested - ordered.Count);
+            if (quota == 0) break;
             var selected = distributed ? new List<Vector2I>(quota) : ordered;
             int target = selected.Count + quota;
             var cells = new HashSet<Vector2I>(component);
@@ -1098,92 +1096,49 @@ internal static class ProceduralBattlefield
                     foreach (var offset in ForestNeighbours) Enqueue(cell + offset);
                 }
             }
-            if (distributed) selections.Add(selected);
+            if (distributed) selections.Add((selected, component.Count));
         }
 
-        // Interleave distributed patches so a budget-limited prefix still retains
-        // roughly the requested balance instead of deleting the last patches first.
+        // Build the same growth order at every slider setting. Use full woodland
+        // sizes for the shares, even if only the first few cells are needed.
         if (distributed)
         {
             var merge = new PriorityQueue<(int Patch, int Index), (double Fraction, int Patch)>();
+            bool seedEvery = settings.CoreDistribution == DenseCoreDistribution.EveryWoodland;
+            // Seed one cell in each sizable woodland before widening any cores.
+            for (int i = 0; seedEvery && i < selections.Count && ordered.Count < requested; i++)
+                if (selections[i].Size >= 9) ordered.Add(selections[i].Cells[0]);
+
             for (int i = 0; i < selections.Count; i++)
-                if (selections[i].Count > 0) merge.Enqueue((i, 0), (0d, i));
-            while (merge.TryDequeue(out var next, out _))
+            {
+                var patch = selections[i];
+                int index = seedEvery && patch.Size >= 9 ? 1 : 0;
+                if (index < patch.Cells.Count) merge.Enqueue((i, index), ((index + 1d) / patch.Size, i));
+            }
+            while (ordered.Count < requested && merge.TryDequeue(out var next, out _))
             {
                 var patch = selections[next.Patch];
-                ordered.Add(patch[next.Index]);
+                ordered.Add(patch.Cells[next.Index]);
                 int index = next.Index + 1;
-                if (index < patch.Count)
-                    merge.Enqueue((next.Patch, index), (index / (double)patch.Count, next.Patch));
+                if (index < patch.Cells.Count)
+                    merge.Enqueue((next.Patch, index), ((index + 1d) / patch.Size, next.Patch));
             }
         }
 
-        // Keep a valid prefix of the same deterministic selection order if the existing
-        // dense-forest obstacle rectangle budget prevents the requested coverage.
-        HashSet<Vector2I> Prefix(int count) => new(ordered.GetRange(0, count));
-        requested = ordered.Count;
-        var dense = Prefix(requested);
-        if (WorldPaint.ValidDenseForest(dense)) return dense;
-
-        // Merge counts need not be monotonic. Keep the best tested valid prefix,
-        // not a presumed exact maximum; the preview reports any shortfall.
-        int low = 0, high = requested;
-        dense.Clear();
-        while (high - low > 1)
+        // Up to the rectangle cap, even one rectangle per cell fits. Above it,
+        // test fixed growth checkpoints independent of the requested slider value.
+        // Exact merging is not monotonic, so seal the last verified prefix at the
+        // first failure. Intermediate slider positions use the last checkpoint.
+        int verified = Math.Min(ordered.Count, WorldPaint.MaxDenseForestRectangles);
+        var dense = new HashSet<Vector2I>(ordered.Take(verified));
+        for (int count = verified + DenseGrowthStep(verified); count <= ordered.Count; count += DenseGrowthStep(count))
         {
-            int count = low + (high - low) / 2;
-            var trial = Prefix(count);
-            if (WorldPaint.ValidDenseForest(trial))
-            {
-                low = count;
-                dense = trial;
-            }
-            else high = count;
+            var trial = new HashSet<Vector2I>(ordered.Take(count));
+            if (!WorldPaint.ValidDenseForest(trial)) break;
+            dense = trial;
         }
         return dense;
-    }
 
-    // =========================================================
-    // Allocate the requested area without exceeding any connected patch's capacity.
-    private static int[] AllocateDenseCoreQuotas(List<List<Vector2I>> components, int requested, DenseCoreDistribution mode)
-    {
-        var quotas = new int[components.Count];
-        if (mode == DenseCoreDistribution.LargestFirst)
-        {
-            for (int i = 0; i < quotas.Length && requested > 0; i++)
-            {
-                quotas[i] = Math.Min(requested, components[i].Count);
-                requested -= quotas[i];
-            }
-            return quotas;
-        }
-        if (mode == DenseCoreDistribution.EveryWoodland)
-        {
-            // Tiny fragments do not require a core. Seed larger patches first,
-            // using four cells each when affordable, otherwise one each.
-            int eligible = 0;
-            foreach (var component in components)
-                if (component.Count >= 9) eligible++;
-            int minimum = requested >= (long)eligible * 4 ? 4 : 1;
-            for (int i = 0; i < quotas.Length && requested > 0; i++)
-            {
-                if (components[i].Count < 9) continue;
-                quotas[i] = Math.Min(minimum, requested);
-                requested -= quotas[i];
-            }
-        }
-        long capacity = 0;
-        for (int i = 0; i < quotas.Length; i++) capacity += components[i].Count - quotas[i];
-        if (capacity == 0 || requested == 0) return quotas;
-        long cumulative = 0, assigned = 0;
-        for (int i = 0; i < quotas.Length; i++)
-        {
-            cumulative += components[i].Count - quotas[i];
-            long target = cumulative * requested / capacity;
-            quotas[i] += (int)(target - assigned);
-            assigned = target;
-        }
-        return quotas;
+        static int DenseGrowthStep(int count) => Math.Max(16, count / 16);
     }
-
 }

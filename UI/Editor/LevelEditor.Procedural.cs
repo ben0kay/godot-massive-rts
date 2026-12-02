@@ -1228,7 +1228,7 @@ public partial class LevelEditor
                         ? "\nForest request exceeds Maximum Forest Cells in ForestBatchSettings.tres."
                         : "\nForest coverage limited by available land.";
                 if (denseCount < Mathf.RoundToInt(forestCount * settings.DenseForest))
-                    message.Text += "\nDense forest share limited by its obstacle budget.";
+                    message.Text += $"\nDense forest placed {denseCount:N0} / {Mathf.RoundToInt(forestCount * settings.DenseForest):N0} requested cells within the {WorldPaint.MaxDenseForestRectangles:N0}-rectangle budget.";
             }
             catch (Exception error)
             {

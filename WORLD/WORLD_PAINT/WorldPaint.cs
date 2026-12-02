@@ -17,7 +17,7 @@ public partial class WorldPaint : Node3D
 
     internal bool RequiresBoundedTerrainRouting { get; private set; }
     internal const int MaxWallRectangles = 128;
-    private const int MaxDenseForestRectangles = 512;
+    internal const int MaxDenseForestRectangles = 512;
 
     internal string NavigationPaintReport { get; private set; } = "";
 
