@@ -862,6 +862,7 @@ public partial class LevelEditor
         }
 
         ProceduralBattlefield.Candidate candidate = null;
+        bool showingTraversability = false;
         var footer = ProceduralPanel(content, new Color("10283b"), ProceduralAccent.Darkened(.42f), 6, 8, SciFiFrameStyle.Header);
         var buttons = new HBoxContainer();
         buttons.AddThemeConstantOverride("separation", 8);
@@ -1025,6 +1026,8 @@ public partial class LevelEditor
         void Invalidate()
         {
             if (randomizing) return;
+            if (showingTraversability) image.Texture = null;
+            showingTraversability = false;
             candidate = null;
             generateButton.Disabled = true;
             RefreshHabitatLegend(HabitatPreview.None);
@@ -1081,6 +1084,7 @@ public partial class LevelEditor
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
+                showingTraversability = settings.PreviewTraversability;
                 UpdateMapTransform();
                 candidate = result;
                 RefreshWoodlandLegend(result.WoodlandSpecies);
