@@ -111,6 +111,12 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     public override void _UnhandledKeyInput(InputEvent input)
     {
+        if (input is InputEventKey { PhysicalKeycode: Key.F5, ShiftPressed: true, Pressed: true, Echo: false } &&
+            ToggleUnitDebug())
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (panel == null || input is not InputEventKey
             { PhysicalKeycode: Key.F4, ShiftPressed: true, Pressed: true, Echo: false })
         {
@@ -840,7 +846,7 @@ public partial class BenchmarkArena : Node3D
                 panel.ProjectileDamageNumbers.ButtonPressed, paused, !spawning && projectileRenderer != null);
             if (projectiles != null) projectiles.DamageNumbers = accept ? damageNumberSink : null;
         }
-        AdvanceLiveCommandUi();
+        AdvanceLiveCommandUi(delta);
         if (!paused && !spawning && units?.Wrecks?.ConsumeObstacleChange((float)delta) == true)
         {
             obstacles = units.Wrecks.Combine(baseMovementObstacles, BattleBoundary);

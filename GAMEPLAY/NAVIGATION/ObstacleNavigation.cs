@@ -55,10 +55,41 @@ public sealed partial class ObstacleNavigation
     private readonly bool boundedTerrain;
     private RouteRefinement refinement;
     private int frame;
+    private int observedUnit = -1, observedFrame = -1;
+    private string observedDecision;
+    private RouteKey? observedRequest;
+
+    internal void ObserveUnit(int id)
+    {
+        if (observedUnit == id) return;
+        observedUnit = id;
+        observedFrame = -1;
+        observedRequest = null;
+        observedDecision = null;
+    }
+
+    internal string ObservedRouteState
+    {
+        get
+        {
+            if (observedFrame < 0 || frame - observedFrame > 2) return "No recent route request";
+            if (observedRequest is RouteKey key)
+            {
+                if (refinement != null && requests.TryPeek(out var active) && active.Key == key)
+                    return "Refining route";
+                if (pending.Contains(key)) return "Waiting for route";
+                if (observedDecision == "Waiting for route" && routes.TryGetValue(key, out var result))
+                    return result.Inconclusive ? "Refinement inconclusive" :
+                        result.Points == null ? "Route search failed" : "Route ready · awaiting steering";
+            }
+            return observedDecision;
+        }
+    }
     public int RefinementsStarted { get; private set; }
     public int RefinementsResolved { get; private set; }
     public int RefinementsLimited { get; private set; }
     public int QueueDepth => requests.Count;
+    internal int QueueCapacity => capacity;
     public int CacheHits { get; private set; }
     public int CacheMisses { get; private set; }
     public int FailedRoutes { get; private set; }
@@ -218,12 +249,14 @@ public sealed partial class ObstacleNavigation
         var field = fields[type];
         float radius = catalog[type].Footprint;
         ref Follower follower = ref followers[id];
+        bool observe = observedUnit == id;
         routeCorner = false;
         if (follower.ClearanceExit is Vector2 exit)
         {
             if (field.HasClearanceContact(start, radius) && field.CanExitClearance(start, exit, radius))
             {
                 detouring = routeCorner = true;
+                Record("Leaving obstacle clearance");
                 return exit;
             }
             follower = default;
@@ -232,10 +265,12 @@ public sealed partial class ObstacleNavigation
         {
             follower = default;
             detouring = false;
+            Record("Direct route clear");
             return goal;
         }
 
         detouring = true;
+        Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
         if (follower.Route != null && (follower.Route.EndsAtAttackPoint
             ? CanFinish(field, follower.Route, goal, radius, stop)
@@ -307,7 +342,8 @@ public sealed partial class ObstacleNavigation
                         goal.DistanceSquaredTo(route.Goal) < 0.0064f && Mathf.Abs(stop - route.Stop) < 0.08f)
                     {
                         if (frame - route.Frame >= RefinementRetryFrames)
-                            QueueRoute(key, start, goal, stop, fineGrid: true);
+                            RequestRoute(key, fineGrid: true);
+                        else Record("Refinement inconclusive · retry cooldown", key);
                         break;
                     }
                     continue;
@@ -318,19 +354,36 @@ public sealed partial class ObstacleNavigation
                 {
                     CacheMisses++;
                     CachedRouteStalls++;
+                    Record(route.Inconclusive ? "Refinement inconclusive · retry cooldown" :
+                        points == null ? "Cached route search failed" : "Cached route unusable · retry cooldown", key);
                     return start;
                 }
 
                 // Keep the existing key in the FIFO. Its representative endpoints can be refreshed.
-                QueueRoute(key, start, goal, stop, route.Inconclusive);
+                RequestRoute(key, route.Inconclusive);
                 break;
             }
-            QueueRoute(key, start, goal, stop);
+            RequestRoute(key);
             break;
         }
         CacheMisses++;
         RouteWaits++;
         return start;
+
+        void RequestRoute(RouteKey key, bool fineGrid = false)
+        {
+            QueueRoute(key, start, goal, stop, fineGrid);
+            if (observe)
+                Record(pending.Contains(key) ? "Waiting for route" : "Route queue full", key);
+        }
+
+        void Record(string decision, RouteKey? key = null)
+        {
+            if (!observe) return;
+            observedFrame = frame;
+            observedDecision = decision;
+            observedRequest = key;
+        }
     }
 
     // Towers can try another face after an inconclusive search. A pending answer

@@ -13,6 +13,12 @@ public partial class BenchmarkArena
     private Control liveBar;
     private TacticalSelectionDock liveSelectionDock;
     private Label liveStatus, liveCount;
+    private Control unitDebugBox;
+    private Label unitDebugText;
+    private bool showUnitDebug;
+    private int unitDebugId = -1;
+    private double unitDebugSampleClock;
+    private Vector2 unitDebugLastPosition;
     private readonly Dictionary<LiveOrder, Button> liveButtons = new();
     private LiveOrder? liveTool;
     private bool movementCommandsEnabled;
@@ -96,6 +102,7 @@ public partial class BenchmarkArena
         panel.AddChild(liveStatus);
         dock.Hide();
 
+        showUnitDebug = IsEditorClashTest;
         liveOverlay = new LiveCommandOverlay(units, camera, Config, liveSelection,
             () => (liveDrag, livePreviewRoutes, campaignBattleRunning));
         tacticalHud.AddChild(liveOverlay);
@@ -127,6 +134,11 @@ public partial class BenchmarkArena
     private void ClearLiveCommands()
     {
         CancelRightGesture();
+        navigation?.ObserveUnit(-1);
+        unitDebugBox?.QueueFree();
+        unitDebugBox = null;
+        unitDebugText = null;
+        unitDebugId = -1;
         liveBar?.QueueFree();
         tacticalHud?.RemoveSelectionDock();
         liveSelectionDock = null;
@@ -140,9 +152,10 @@ public partial class BenchmarkArena
         if (units != null) units.LiveOrders = null;
     }
 
-    private void AdvanceLiveCommandUi()
+    private void AdvanceLiveCommandUi(double delta)
     {
         if (liveBar == null) return;
+        AdvanceUnitDebug(delta);
         AdvanceRightGesture();
         if (liveDrag.HasValue && !Input.IsMouseButtonPressed(MouseButton.Left)) liveDrag = null;
         if (liveSelection.Count == 0 || Engine.GetProcessFrames() % 24 != 0) return;
@@ -150,6 +163,81 @@ public partial class BenchmarkArena
         liveSelection.RemoveWhere(id => !units.LiveOrders.Controls(id));
         if (before != liveSelection.Count) RefreshLiveSelection();
         else if (tacticalHud?.Visible == true) liveSelectionDock?.Refresh(units, liveSelection);
+    }
+
+    private bool ToggleUnitDebug()
+    {
+        if (liveBar == null) return false;
+        showUnitDebug = !showUnitDebug;
+        AdvanceUnitDebug(0);
+        return true;
+    }
+
+    private void AdvanceUnitDebug(double delta)
+    {
+        int id = -1;
+        if (showUnitDebug && campaignBattleRunning && tacticalHud?.Visible == true && liveSelection.Count == 1)
+        {
+            foreach (int selected in liveSelection) id = selected;
+            if ((uint)id >= (uint)units.Count || !units.IsCombatant(id)) id = -1;
+        }
+        navigation?.ObserveUnit(id);
+        if (id < 0)
+        {
+            unitDebugBox?.Hide();
+            unitDebugId = -1;
+            return;
+        }
+
+        Vector2 screen = ProjectSoldier(id);
+        Rect2 viewport = GetViewport().GetVisibleRect();
+        if (camera.IsPositionBehind(units.Position[id]) || !viewport.HasPoint(screen))
+        {
+            unitDebugBox?.Hide();
+            unitDebugId = -1;
+            return;
+        }
+
+        if (unitDebugBox == null)
+        {
+            var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            box.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color(.04f, .08f, .13f, .94f),
+                TacticalHudStyle.Silver.Darkened(.4f), 5));
+            unitDebugBox = box;
+            unitDebugText = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text);
+            box.AddChild(unitDebugText);
+            tacticalHud.AddChild(box);
+        }
+
+        bool changed = unitDebugId != id;
+        unitDebugSampleClock += delta;
+        if (changed || unitDebugSampleClock >= .25)
+        {
+            int target = units.Target[id];
+            string targetText = (uint)target < (uint)units.Count && units.IsCombatant(target)
+                ? $"Enemy acquired · #{target} {catalog[units.Type[target]].Name}"
+                : HasDefenseAttackers && defenseCombat?.Target(id) != null ? "Structure acquired" : "No enemy acquired";
+            Vector2 position = ObstacleField.Xz(units.Position[id]);
+            string moved = changed ? "—" : position.DistanceTo(unitDebugLastPosition).ToString("0.00");
+            string route = navigation?.ObservedRouteState ?? "No obstacle router";
+            string queue = navigation == null ? "" : $" · queue {navigation.QueueDepth:N0}/{navigation.QueueCapacity:N0}";
+            unitDebugText.Text = $"DEBUG · #{id} {catalog[units.Type[id]].Name}\n{targetText}\n" +
+                $"Order · {units.LiveOrders?.Kind(id)?.ToString() ?? "Auto"}\n{route}{queue}\n" +
+                $"Speed {units.MoveSpeed[id]:0.00} · moved {moved} u / sample";
+            unitDebugLastPosition = position;
+            unitDebugId = id;
+            unitDebugSampleClock = 0;
+            unitDebugBox.ResetSize();
+        }
+
+        Vector2 offset = screen + new Vector2(16, -10);
+        if (offset.X + unitDebugBox.Size.X > viewport.End.X - 8)
+            offset.X = screen.X - unitDebugBox.Size.X - 16;
+        offset.X = Mathf.Max(viewport.Position.X + 8, offset.X);
+        offset.Y = Mathf.Clamp(offset.Y, viewport.Position.Y + 8,
+            Mathf.Max(viewport.Position.Y + 8, viewport.End.Y - unitDebugBox.Size.Y - 8));
+        unitDebugBox.Position = offset;
+        unitDebugBox.Show();
     }
 
     private void CancelLivePreview()
