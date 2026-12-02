@@ -69,7 +69,7 @@ public partial class BenchmarkArena
         {
             var toggle = new CheckButton { Text = title, ButtonPressed = value, FocusMode = Control.FocusModeEnum.None };
             toggle.AddThemeFontSizeOverride("font_size", 13);
-            toggle.Toggled += apply;
+            toggle.Toggled += enabled => apply(enabled);
             section.AddChild(toggle);
         }
     }

@@ -471,9 +471,9 @@ internal sealed class FortressWaves
                 return;
             }
 
-            if (TryWaveFiringPoint(target, type, offset, distance, range, out var approach))
+            if (TryWaveFiringPoint(target, type, offset, distance, range, out var unitApproach))
             {
-                movement.SetGoal(id, approach);
+                movement.SetGoal(id, unitApproach);
                 return;
             }
             units.Target[id] = -1;
