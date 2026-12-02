@@ -1391,3 +1391,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-RESPONSIVENESS1A: Added selected-unit route age and stage diagnostics and queue, graph, refinement and refresh telemetry to debug captures. Owner river-battle baseline pending.
 
 - 2026-12-02 — NAV-RESPONSIVENESS1B: Split bounded route graph and refinement scheduling under one admission cap and shared update allowance. Added a shared comparison toggle. River-battle and performance validation pending.
+
+- 2026-12-02 — BROADLEAF-PALETTE3: Restored original oak/birch seasonal RGB pigments while retaining darker neutral crown materials, reduced brightness caps and softened birch bark. Pine and lighting unchanged; owner visual review pending.

@@ -242,3 +242,7 @@ Oak and birch use muted, darker green and autumn canopy pigments authored in `Fo
 ### BROADLEAF-PALETTE2 — Neutral crown material
 
 After the owner's day/night comparison, retain the PALETTE1 seasonal pigments but replace the pure white crown material with neutral `#b0b0b0` for oak and `#a8a8a8` for birch. The existing source-color material multiplies the same instance tint in all seasons and LODs. Birch's baked silver bark is now `#b5b1a4` (dark markings unchanged), and branch material `#aaa597`. No time-of-day multiplier, shared shader/finish changes, pine changes, geometry or simulation changes. These are provisional visual values; compare on the same map and lighting settings after reopening. Source implemented; owner visual acceptance pending.
+
+### BROADLEAF-PALETTE3 — Restore seasonal colour richness
+
+Owner preferred the darker crown materials from PALETTE2 but requested the original green and autumn RGB palette values. Restore those values for oak and birch while retaining PALETTE1's reduced maximum brightness factors (1.06 and 1.02), PALETTE2's neutral crown materials and softer birch bark/branches. Pine, shared lighting, sampling, geometry and gameplay remain unchanged. Rebuild/reopen for visual review. This supersedes PALETTE1's muted pigments only.
