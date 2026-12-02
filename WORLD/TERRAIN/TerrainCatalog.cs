@@ -116,7 +116,7 @@ internal static class TerrainCatalog
     internal static FunctionalTerrainDefinition Marsh { get; } = new("marsh", "Marsh",
         "Paint passable wet ground that slows ground units by tier.",
         FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Marsh,
-        PaintedTerrainProfiles.FloorMaterial, OverlayAppearance: PaintedTerrainProfiles.MarshAppearance);
+        PaintedTerrainProfiles.MarshMaterial, OverlayAppearance: PaintedTerrainProfiles.MarshAppearance);
     internal static FunctionalTerrainDefinition Road { get; } = new("road", "Road",
         "Paint a road that boosts ground unit speed.",
         FunctionalTerrainCategory.PaintedSurface, typeof(ForestFloor), TerrainMechanicsIdentity.Road,

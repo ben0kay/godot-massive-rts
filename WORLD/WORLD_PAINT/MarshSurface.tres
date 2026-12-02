@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://WORLD/WORLD_PAINT/MarshSurface.gdshader" id="1"]
+
+[resource]
+render_priority = -13
+shader = ExtResource("1")
+shader_parameter/mud_color = Color(0.39, 0.34, 0.25, 1)
+shader_parameter/moss_color = Color(0.40, 0.46, 0.27, 1)
+shader_parameter/shallow_color = Color(0.29, 0.37, 0.32, 1)
+shader_parameter/pool_color = Color(0.19, 0.27, 0.25, 1)
+shader_parameter/pool_scale = 0.22
+shader_parameter/pool_threshold = 0.54
+shader_parameter/moss_strength = 0.55
+shader_parameter/edge_width = 0.43
+shader_parameter/corner_rounding = 0.37
+shader_parameter/edge_irregularity = 0.55
+shader_parameter/ripple_strength = 0.018
+shader_parameter/ripple_speed = 0.20
+shader_parameter/wet_glint = 0.055

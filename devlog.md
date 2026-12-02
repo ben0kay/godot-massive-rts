@@ -1343,3 +1343,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-01 — TERRAIN-SLOPE1B.1: Added dormant exact slope occupancy compilation, authored overrides, independent safety limits and overflow diagnostics. Source implemented, awaiting owner validation.
 - 2026-12-01 — TERRAIN-CATALOG2A: Registered marsh, road, forest floor and water with typed functional metadata and shared discovery while retaining base selectors and saved paint. Source reviewed; owner validation pending.
 - 2026-12-01 — TERRAIN-CATALOG2B: Bound marsh and road to independent typed appearance and mechanics profiles, preserving their material setup, movement rules, marsh height sampling and road map overrides. Source reviewed; owner validation pending.
+
+- 2026-12-01 — MARSH-VISUAL1: Dedicated marsh material with stationary irregular puddles, damp soil/moss, subtle shared-light wet glints and organic boundaries; preserved paint, mechanics, mesh budget and weather order. Source reviewed; shader import/owner visual validation pending.

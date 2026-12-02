@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts  
 **Branch:** main  
 **Planning date:** 2026-12-01  
-**Status:** TERRAIN-CATALOG2A and 2B source implemented, awaiting owner validation. Later phases are listed below.
+**Status:** TERRAIN-CATALOG2A, 2B and MARSH-VISUAL1 source implemented, awaiting owner validation. Later phases are listed below.
 
 ## 1. Objective
 
@@ -19,7 +19,7 @@ This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-T
 | --- | --- | --- | --- | --- |
 | 1 | TERRAIN-CATALOG2A | Shared functional/specialized terrain registry, compatibility adapters | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
 | 2 | TERRAIN-CATALOG2B | Independent appearance and gameplay bindings for existing marsh/road | Regular ChatGPT, focused pass | Source implemented / Awaiting owner validation |
-| 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Planned |
+| 3 | MARSH-VISUAL1 | Dedicated marsh material, organic boundaries, wet soil and pools | Regular ChatGPT or Codex | Source implemented / Awaiting owner validation |
 | 4 | LIQUID-BASIN1A | Basin geometry contract and opt-in saved settings | Codex recommended | Planned |
 | 5 | LIQUID-BASIN1B | Actual terrain recess, horizontal lake surface, authoring/preview integration | Codex recommended | Planned |
 | 6 | LIQUID-SURFACE1 | Depth-aware lake material and restrained reflections | Codex or focused shader pass | Planned |
@@ -72,6 +72,8 @@ Goal: distinct reusable appearance and mechanics references, with real consumers
 Acceptance: exact parity for tier-speed endpoints/interpolation, overlap order, four-sample marsh depression and road override; unchanged paint visuals and old maps. Document actual profile APIs and authoring steps. If inspection shows a broad simulation migration is needed, stop and split a separately approved 2B follow-up. Regular ChatGPT can handle the bounded version independently of 2A; no requirement to migrate every terrain mechanic at once.
 
 ## 6. MARSH-VISUAL1 — Wetland appearance
+
+**Implementation:** Dedicated MarshSurface material/profile, shared organic boundary helper and geometry, stationary irregular pools, mud/moss and restrained directional wet glints. Existing weather ordering, paint masks and mechanics retained. See terrain authoring for provisional tuning. Awaiting owner shader import and visual acceptance; do not begin procedural marsh until accepted.
 
 After catalogue bindings, replace the marsh-specific appearance with an independently authorable material/finish while reusing batched terrain-following overlay geometry. Target saturated ground rather than a green striped river: irregular shallow puddles, dark damp earth, muted olive moss, small subtle glints, gently varied wetness, natural soft perimeter. Avoid strong repetitive directional channels, conspicuous animation and bright shiny patches.
 

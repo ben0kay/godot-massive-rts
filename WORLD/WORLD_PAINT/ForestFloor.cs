@@ -44,7 +44,7 @@ internal static class ForestFloor
                         !cells.Contains(cell + Neighbors[corner] + Neighbors[previous]))
                         boundary |= 1 << (corner + 4);
                 }
-                // Keep the existing eight terrain-following triangles. Shared
+                // Shared organic floor path (forest and marsh). Keep eight terrain-following triangles. Shared
                 // vertices stay on the exact cell edges; no overlapping fringes
                 // or height seams between chunks. Only boundary fragments fade.
                 Vector2 origin = (Vector2)cell * size;
@@ -118,7 +118,7 @@ internal static class ForestFloor
         (float Height, int Plateau) Sample(Vector2 point) => terrain?.SampleGroundCover(point) ?? (0f, -1);
 
         // UV.x retains the old full-coverage lane. UV.y is a constant bitmask
-        // per forest cell; UV2 holds its local position only for boundary cells.
+        // per organic overlay cell; UV2 holds its local position only for boundary cells.
         void ForestVertex(Vector2 point, float height, Vector2 origin, int boundary)
         {
             surface.SetUV(new Vector2(1f, boundary));
