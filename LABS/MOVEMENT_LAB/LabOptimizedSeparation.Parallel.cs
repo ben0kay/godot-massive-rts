@@ -31,7 +31,7 @@ internal sealed partial class LabOptimizedSeparation
     private void InitializeWorkers(int capacity, int requested)
     {
         requestedWorkers = requested;
-        int cpuCount = Environment.ProcessorCount;
+        int cpuCount = System.Environment.ProcessorCount;
         int limit = requested == 0 ? Math.Clamp(cpuCount - 2, 1, 4)
             : Math.Clamp(requested, 1, Math.Min(cpuCount, 8));
         if (capacity < MinimumParallelUnits) limit = 1;

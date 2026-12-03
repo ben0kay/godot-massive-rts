@@ -24,7 +24,7 @@ public partial class MovementLabController
     private string comparisonA, signatureA, algorithmsA;
     private bool writingAttributes;
     private int? comparisonWorkersA;
-    private static readonly int[] WorkerChoices = Environment.ProcessorCount >= 8
+    private static readonly int[] WorkerChoices = System.Environment.ProcessorCount >= 8
         ? new[] { 0, 1, 2, 4, 8 } : new[] { 0, 1, 2, 4 };
 
     private OptionButton Choose(Container parent, string title, params string[] options) =>
