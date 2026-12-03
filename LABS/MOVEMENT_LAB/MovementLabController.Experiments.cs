@@ -11,7 +11,7 @@ public partial class MovementLabController
 {
     private OptionButton targeting, planning, separationChoice, navigation, avoidance, terrainChoice, attributeType, debugOverlay;
     private SpinBox targetInterval, passes, budget, gap, strength, cap, columns, spacing, density, distance, terrainPenalty, fixedTicks;
-    private CheckBox profileEnabled, debugEnabled;
+    private CheckBox profileEnabled, debugEnabled, overlapQuality;
     private LineEdit configName;
     private float[][] attributeValues;
     private SpinBox[] attributeFields;
@@ -110,6 +110,9 @@ public partial class MovementLabController
         profileEnabled = new CheckBox { Text = "Detailed profiling (captures)", ButtonPressed = true };
         settings.AddChild(profileEnabled);
         profileEnabled.Toggled += _ => configurationChanged = true;
+        overlapQuality = new CheckBox { Text = "Sample final overlaps (captures)" };
+        settings.AddChild(overlapQuality);
+        overlapQuality.Toggled += _ => configurationChanged = true;
         debugEnabled = new CheckBox { Text = "Debug visualization" };
         settings.AddChild(debugEnabled);
         debugOverlay = Choose(settings, "Global overlay",
@@ -165,7 +168,7 @@ public partial class MovementLabController
         EngagementId = LabAlgorithms.Engagement[movement.Selected].Id, MovementId = LabAlgorithms.Movement[planning.Selected].Id,
         NavigationId = LabAlgorithms.Navigation[navigation.Selected].Id, AvoidanceId = LabAlgorithms.Avoidance[avoidance.Selected].Id,
         Speed = speed.Selected, RunTicks = (int)fixedTicks.Value,
-        Profile = profileEnabled.ButtonPressed
+        Profile = profileEnabled.ButtonPressed, OverlapQuality = overlapQuality.ButtonPressed
     };
 
     // Start with the owner's repeatable dense-melee benchmark, leaving separation Off.
@@ -273,6 +276,7 @@ public partial class MovementLabController
         columns.Value = run.Deployment.Columns; spacing.Value = run.Deployment.Spacing;
         density.Value = run.Deployment.Density; distance.Value = run.Deployment.Distance;
         fixedTicks.Value = run.RunTicks; profileEnabled.ButtonPressed = run.Profile;
+        overlapQuality.ButtonPressed = run.OverlapQuality;
         FinishCapture();
         speed.Select(Math.Clamp(run.Speed, 0, Speeds.Length - 1));
         configurationChanged = true;
@@ -296,7 +300,7 @@ public partial class MovementLabController
         LabUnits tested;
         try { tested = new LabUnits(run, run.BuildCatalogue()); }
         catch (InvalidOperationException error) { captureStatus.Text = error.Message; return; }
-        string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.Speed}/" +
+        string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.OverlapQuality}/{run.Speed}/" +
             $"{run.TargetInterval}/{run.Separation}/{run.Scenario}/{run.TerrainPenalty:R}";
         if (second && (comparisonA == null || signature != signatureA ||
             run.AlgorithmChoices.Split('/').Zip(algorithmsA.Split('/')).Count(pair => pair.First != pair.Second) != 1))
@@ -312,7 +316,7 @@ public partial class MovementLabController
         }
         benchmark = tested;
         benchmarkRun = run;
-        benchmarkCapture = new LabCapture(Describe(run, tested), tested, 0, run.Profile, simOnly: true);
+        benchmarkCapture = new LabCapture(Describe(run, tested), tested, 0, run.Profile, simOnly: true, overlapQuality: run.OverlapQuality);
         captureStatus.Text = second ? "Running B" : "Running A";
     }
 

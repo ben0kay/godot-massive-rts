@@ -196,17 +196,23 @@ internal sealed class LabUnits
         phase = capture?.Stamp(LabPhase.Avoid, phase) ?? phase;
         Movement.Plan(Units, Catalogue, goals, proposals, Dt);
         phase = capture?.Stamp(LabPhase.Move, phase) ?? phase;
-        ApplyMovement();
+        var movementSolver = Solver as ILabMovementSeparation;
+        ApplyMovement(movementSolver == null);
         phase = capture?.Stamp(LabPhase.Clearance, phase) ?? phase;
         if (Separation is { } separation) separation.Profile = capture?.Detailed == true;
+        if (movementSolver != null)
+        {
+            movementSolver.Move(Units, Terrain, Catalogue, settings.Combat);
+            phase = capture?.Stamp(LabPhase.SeparateMovement, phase) ?? phase;
+        }
         Solver.Step(Units, Terrain, Catalogue);
         phase = capture?.Stamp(LabPhase.Separate, phase) ?? phase;
         if (capture != null && Separation is { } solver) capture.Contact(solver);
-        ResolveCombatAndProgress(capture?.Detailed == true);
+        ResolveCombatAndProgress(capture?.Detailed == true, movementSolver != null);
         capture?.Stamp(LabPhase.CombatAndProgress, phase);
     }
 
-    private void ApplyMovement()
+    private void ApplyMovement(bool applyProposal)
     {
         for (int i = 0; i < Units.Length; i++)
         {
@@ -215,13 +221,13 @@ internal sealed class LabUnits
             unit.PreviousPosition = unit.Position;
             unit.Proposed = proposals[i];
             unit.SeparationDisplacement = Vector2.Zero;
-            unit.Accepted = unit.Proposed == Vector2.Zero ? Vector2.Zero :
+            unit.Accepted = !applyProposal || unit.Proposed == Vector2.Zero ? Vector2.Zero :
                 Terrain.Accept(unit.Position, unit.Proposed, Catalogue[unit.Type]);
             unit.Position += unit.Accepted;
         }
     }
 
-    private void ResolveCombatAndProgress(bool profile)
+    private void ResolveCombatAndProgress(bool profile, bool canYieldInRange)
     {
         float time = Ticks * Dt;
         for (int i = 0; i < Units.Length; i++)
@@ -268,7 +274,8 @@ internal sealed class LabUnits
                     if (unit.InWeaponRange)
                     {
                         // Hold-position units and stationary engagement plans may attack after the final range check.
-                        if (!wantsMove)
+                        if (!wantsMove || (canYieldInRange && !unit.HasDestination &&
+                            unit.Accepted.LengthSquared() < .000001f))
                         {
                             unit.Engagement = LabEngagement.InRange;
                             if (time >= unit.ReadyAt)

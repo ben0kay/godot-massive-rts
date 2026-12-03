@@ -12,6 +12,12 @@ internal interface ILabSeparation
     void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue);
 }
 
+// Optional pre-correction phase for a solver that owns legal movement reservations.
+internal interface ILabMovementSeparation
+{
+    void Move(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue, bool combat);
+}
+
 internal interface ILabSeparationMetrics
 {
     bool Profile { get; set; }

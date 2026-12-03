@@ -361,7 +361,7 @@ public partial class MovementLabController : SubViewport
         if (benchmark != null) return;
         if (!running && (configurationChanged || simulation == null || simulation.Finished) && !ResetSimulation()) return;
         capture = new LabCapture(Describe(activeRun, simulation) + $" · {Speeds[speed.Selected]:g}×",
-            simulation, skipped, activeRun.Profile);
+            simulation, skipped, activeRun.Profile, overlapQuality: activeRun.OverlapQuality);
         if (running) capture.StartRendered();
         captureButton.Text = "Stop & copy · Shift+F6";
         captureStatus.Text = running ? "Recording" : "Recording armed. Press Start.";

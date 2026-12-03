@@ -1464,3 +1464,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 · Scenery fields — Qualified the ruin type in procedural placement so ruin cells remain excluded and the generator resolves the nested enum.
 
 - 2026-12-03 — **SCENERY-FIELDS1C:** Wired registered scenery fields into seeded procedural generation, climate-aware amount/size controls, preview and Map Intelligence, and an independent reversible Level Editor square stamp brush. Existing save data, shared batching and non-blocking behavior retained; runtime acceptance pending.
+
+- 2026-12-03 · LAB-SEP-B — Added isolated swept directional occupancy, movement reservations, weighted contact relief and optional shared overlap diagnostics. Recorded the owner’s SEP-A benchmark; matched SEP-B Godot runs remain pending.

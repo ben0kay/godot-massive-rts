@@ -6,9 +6,9 @@ using System.Text;
 
 namespace MassiveRts.MovementLab;
 
-internal enum LabPhase { Grid, Target, Engage, Navigate, Avoid, Move, Clearance, Separate, CombatAndProgress, Render, Count }
+internal enum LabPhase { Grid, Target, Engage, Navigate, Avoid, Move, Clearance, Separate, CombatAndProgress, SeparateMovement, Render, Count }
 
-internal sealed class LabCapture(string settings, LabUnits simulation, long skippedAtStart, bool detailed, bool simOnly = false)
+internal sealed class LabCapture(string settings, LabUnits simulation, long skippedAtStart, bool detailed, bool simOnly = false, bool overlapQuality = false)
 {
     private readonly long startTick = simulation.Ticks;
     private readonly int startAlive = simulation.Alive;
@@ -18,7 +18,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private readonly long[] frameBins = new long[1001]; // 0.25 ms bins, last bin also holds frames >=250 ms.
     private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance;
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
-    private long renderedStamp;
+    private long renderedStamp, probes, blockedForward, steered;
     private readonly long captureStarted = Stopwatch.GetTimestamp();
 
     public long Stamp(LabPhase phase, long start)
@@ -82,6 +82,12 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         sepGrid += solver.GridMs;
         sepClearance += solver.ClearanceMs;
         peakPenetration = Math.Max(peakPenetration, solver.PeakPenetration);
+        if (solver is LabDirectionalSeparation directional)
+        {
+            probes += directional.Probes;
+            blockedForward += directional.BlockedForward;
+            steered += directional.Steered;
+        }
     }
     private float peakPenetration;
     public bool Detailed => detailed;
@@ -122,10 +128,18 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             output.AppendLine($"  Unattributed sim time: {Math.Max(0, cpuMs - assigned) / divisor:F3}");
             if (!simOnly) output.AppendLine($"Render sync CPU {phases[(int)LabPhase.Render] / Math.Max(1, frames):F3} ms/frame (outside simulation)");
             if (end.Separation != null)
-                output.AppendLine($"Separation nested grid / clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick\n" +
-                    $"Candidates {candidates:N0} · overlaps observed {overlaps:N0} · budget hits {budgetHits:N0}\n" +
-                    $"Mean / max penetration {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3} · " +
-                    $"correction applied {correction:F2} world units · clipped corrections {blockedCorrections:N0}");
+            {
+                double total = phases[(int)LabPhase.Separate] + phases[(int)LabPhase.SeparateMovement];
+                output.AppendLine($"Total separation {total / divisor:F3} ms/tick · " +
+                    $"nested occupancy/grid / terrain clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick");
+                if (end.Separation is LabDirectionalSeparation)
+                    output.AppendLine($"Directional probes {probes:N0} · occupant checks {candidates:N0} · " +
+                        $"probe budget hits {budgetHits:N0} · blocked forward {blockedForward:N0} · steering adjustments {steered:N0}");
+                else
+                    output.AppendLine($"Collision pair candidates {candidates:N0} · overlaps observed {overlaps:N0} · budget hits {budgetHits:N0}\n" +
+                        $"Mean / max observed penetration {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3}");
+                output.AppendLine($"Correction applied {correction:F2} world units · terrain-clipped corrections {blockedCorrections:N0}");
+            }
         }
 
         int moving = 0, stationary = 0, holding = 0, attacking = 0, inRange = 0, obstructed = 0, waiting = 0, stuck = 0, reached = 0;
@@ -157,6 +171,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             output.AppendLine($"Centre-line crossings {crossed:N0} ({crossed / simulationSeconds:F2}/sim s) · " +
                 $"mean distance per initial unit {(accumulatedDistance - startDistance) / end.Units.Length:F2}");
         }
+        if (overlapQuality) output.AppendLine(LabOverlapQuality.Measure(end));
         return output.ToString().TrimEnd();
     }
 }

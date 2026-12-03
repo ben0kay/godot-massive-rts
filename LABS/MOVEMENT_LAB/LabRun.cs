@@ -27,6 +27,7 @@ internal sealed class LabRun
     public int Speed { get; set; } = 1;
     public int RunTicks { get; set; } = 600;
     public bool Profile { get; set; } = true;
+    public bool OverlapQuality { get; set; }
 
     [JsonIgnore]
     public string AlgorithmChoices => $"{TargetId}/{EngagementId}/{MovementId}/{SolverId}/{NavigationId}/{AvoidanceId}";

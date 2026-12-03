@@ -53,12 +53,12 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 
 ## 7. MOVEMENT-LAB1C — Separation and avoidance
 
-**Off, Weighted Grid and SEP-A source implemented.** Keep optional avoidance independent from physical separation, with at most one physical solver active. This sequence supersedes the earlier LAB-SEP and LAB-EXP experiment lists.
+**Off, Weighted Grid, SEP-A and SEP-B source implemented.** Keep optional avoidance independent from physical separation, with at most one physical solver active. This sequence supersedes the earlier LAB-SEP and LAB-EXP experiment lists.
 
 | Experiment | Scope |
 | --- | --- |
-| SEP-A · Optimized physical separation | Lab-only footprint-sized grid and contiguous pair scanning. Compare against Weighted Grid. Source implemented, awaiting owner runtime validation. |
-| SEP-B · UEBS-inspired directional cell probing | Evaluate directional cell probes as a separate CPU experiment. Planned. |
+| SEP-A · Optimized physical separation | Lab-only footprint-sized grid and contiguous pair scanning. Owner observed 5,000-unit SIM60 in a short rendered run. |
+| SEP-B · UEBS-inspired directional cell probing | Swept directional probes and limited overlap relief. Source implemented, awaiting owner runtime comparison. |
 | SEP-C · Unity ECS-inspired soft repulsion | Compare bounded repulsion off, alone and alongside physical separation. Planned. |
 | SEP-D · BAR-inspired predictive avoidance and physical pushing | Compare predictive steering and push response with explicit collision and movement-quality checks. Planned. |
 | GPU-EXP1 · Isolated GPU compute simulation investigation | Evaluate transfer, synchronization, authoritative state and end-to-end cost in a separate sandbox. Deferred. |
@@ -68,6 +68,31 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 Use Dense melee at **1,000, 2,500 and 5,000** total soldiers. Run **Fixed-tick A** with Weighted Grid and **Fixed-tick B** with Optimized Physical Separation (A). Keep seed, attributes, combat, solver settings, and tick duration fixed. Compare total simulation CPU, separation and nested grid cost, candidates, budget hits, observed penetration, and actual progress. Repeat with rendered **Timed run** captures at 1× to check achieved SIM60 and visually assess movement. Pair-observed penetration varies with candidate coverage, so check final overlap visually as well.
 
 The SEP-A grid width uses the largest deployed radius and configured gap. Far-separated formations may coarsen the grid to stay within its allocated cell budget. Both solvers can leave contacts unresolved when the candidate cap is reached. Targeting still queries its original index at the original radius. No production changes or follow-up experiments are part of SEP-A.
+
+### SEP-A owner measurements
+
+Dense melee, flat, seed 12345, all Circle infantry, spacing 0.8, initial distance 10, combat enabled.
+
+| Metric | 1,000 | 2,500 | 5,000 |
+| --- | ---: | ---: | ---: |
+| Average FPS | 60.1 | 60.1 | 60.1 |
+| Simulation CPU/tick | 2.991 ms | 7.628 ms | 10.005 ms |
+| Separation CPU/tick | 1.868 ms | 5.053 ms | 6.591 ms |
+| Mean observed penetration | 0.143 | 0.169 | 0.190 |
+| Budget hits | 0 | 0 | 0 |
+| Skipped ticks | 0 | 0 | 0 |
+
+These are owner-rendered SEP-A runs with differing lengths and surviving unit counts. The 5,000-unit result establishes observed SIM60 for that short run. It does not establish an A/B win.
+
+### SEP-B acceptance and transfer
+
+Use SEP-A as fixed-tick A and **Directional Cell Probing (B)** as fixed-tick B. Run Dense melee at 1,000, 2,500 and 5,000, then Mixed infantry and tanks, Stationary armies, Tank through allied infantry and Narrow passage. Enable **Sample final overlaps (captures)** on both arms. Keep profiles, deployment and duration matched. Check natural attack movement, congestion and terrain first. Compare total simulation time, shared final overlap depth, blocked units and progress. Repeat rendered at 1× for FPS, 1% lows and achieved SIM60. Probe checks and collision pairs measure different work.
+
+SEP-A is `LabOptimizedSeparation.cs` / `sep.optimized-a`. It needs position, alive state, effective radii, mass/resistance and terrain acceptance. It is a post-movement pair solver with a contiguous grid. Adapt it independently at the production separation stage with production correction limits, clearance and mixed-footprint validation.
+
+SEP-B is `LabDirectionalSeparation.cs` / `sep.directional-b`, with `LabOccupancy.cs`. It needs the proposed step, alive state, positions, effective radii, mass/resistance, weapon reach and terrain acceptance. It sweeps actual footprints through a mutable centre grid, commits legal motion in deterministic order and uses the updated grid for limited contact relief. Its query budget can stop movement conservatively in dense traffic, and sequential reservations can introduce order bias. A production trial would need a movement reservation stage compatible with production motion, fixed SIM60, hold/attack behavior and the same authoritative terrain/obstacle validation for moves and pushes. It can be evaluated independently of SEP-A; production transfer needs separate approval and matched measurements.
+
+The public architectural reference is Brave Games' [SimpleArmy.cs](https://github.com/brilliantgames/BG-C-Software-Renderer/blob/main/Raster%20Engine/Scripts/AiStuff/SimpleArmy.cs). It illustrates directional grid lookups, slowdown, steering, small pushes and smoothed motion. The lab uses independently implemented multi-occupant buckets, swept clearance and reservations.
 
 ## 8. MOVEMENT-LAB1D — Repeatable scenarios
 
@@ -157,4 +182,4 @@ Check the launch and return path with unsaved Level Editor work. Confirm a fixed
 
 The registry isolates algorithm decisions from scheduling, UI and rendering. The production equivalents are target acquisition, engagement-position selection, steering proposals, authoritative terrain clipping and pair correction. Adapt a measured winner against the production data and legal-movement interfaces, and retain SIM60, the existing diagnostics and rollout switches. Any route proposal should stay independent of the backend where possible so rectangle and future quadtree routers can be compared.
 
-Record the problem, matched CPU and quality measurements at 5,000 units, failure cases, query/data requirements, and compatibility with production unit attributes, terrain, SIM60, debug switches and future quadtree. No candidate has owner acceptance yet. SEP-B, SEP-C, SEP-D and GPU-EXP1 each require separate authorization.
+Record the problem, matched CPU and quality measurements at 5,000 units, failure cases, query/data requirements, and compatibility with production unit attributes, terrain, SIM60, debug switches and future quadtree. SEP-A has limited owner runtime evidence as recorded above. SEP-B runtime comparison is pending. SEP-C, SEP-D and GPU-EXP1 each require separate authorization.
