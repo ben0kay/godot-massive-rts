@@ -1,6 +1,6 @@
 # BATTLE-LOAD ROADMAP — Responsive Fight startup and scalable battlefield activity
 
-> **Master performance sequencing:** [claude-optimize.md](../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current priorities. Its static-preflight extension belongs to NAV-CACHE1 and BATTLE-LOAD1/2 below; NAV-PERF2A/B remains the live dynamic-overlay scope. Do not implement a separate NAV-PREFLIGHT or REFINE2 cache.
+> **Master performance sequencing:** [claude-optimize.md](../../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current priorities. Its static-preflight extension belongs to NAV-CACHE1 and BATTLE-LOAD1/2 below; NAV-PERF2A/B remains the live dynamic-overlay scope. Do not implement a separate NAV-PREFLIGHT or REFINE2 cache.
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
@@ -23,7 +23,7 @@ Owner reports approximately 60 seconds between pressing Fight and battle start o
 | 5 | NAV-REGIONS1 | Conditional; same scope as existing NAV-TERRAIN1D, not a second system |
 | 6 | WORLD-ACTIVITY1 | Conditional distance-based environmental processing |
 
-NAV-TERRAIN1A is already source implemented; do not repeat it. BATTLE-LOAD1 extends startup timing, not its obstacle diagnostics. Integrate with [NAV-TERRAIN1.md](NAV-TERRAIN1.md) and [combined terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Preserve the existing dependencies for SLOPE1, RUGGED1 and SLOPE2; regional routing and world activity are optional evidence-driven follow-ups, not blanket prerequisites. BATTLE-LOAD0 is intentionally small and can be implemented separately by the assistant before Codex handles later phases.
+NAV-TERRAIN1A is already source implemented; do not repeat it. BATTLE-LOAD1 extends startup timing, not its obstacle diagnostics. Integrate with [NAV-TERRAIN1.md](../Navigation/NAV-TERRAIN1.md) and [combined terrain roadmap](../Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Preserve the existing dependencies for SLOPE1, RUGGED1 and SLOPE2; regional routing and world activity are optional evidence-driven follow-ups, not blanket prerequisites. BATTLE-LOAD0 is intentionally small and can be implemented separately by the assistant before Codex handles later phases.
 
 ## Mandatory preparation and source anchors
 
@@ -103,7 +103,7 @@ Acceptance: unused types never eagerly build; clear corridor workloads start wit
 
 # NAV-CACHE1 — Reusable static navigation data
 
-**Dependency:** LOAD2 architecture stable for startup/retry caching; coordinate with NAV-TERRAIN1B. The live obstacle-index separation and selective route/queue invalidation subpasses are specified in [NAV-RESPONSIVENESS1 section 8](NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) as NAV-PERF2A/B, part of this NAV-CACHE1 scope. Implement once; retain this section for startup/retry cache identity and lifecycle. Other live optimizations and the mountain target-lock follow-up are also ordered there.
+**Dependency:** LOAD2 architecture stable for startup/retry caching; coordinate with NAV-TERRAIN1B. The live obstacle-index separation and selective route/queue invalidation subpasses are specified in [NAV-RESPONSIVENESS1 section 8](../Navigation/NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) as NAV-PERF2A/B, part of this NAV-CACHE1 scope. Implement once; retain this section for startup/retry cache identity and lifecycle. Other live optimizations and the mountain target-lock follow-up are also ordered there.
 
 Separate immutable authored/static terrain and exact blocker data from battle-local dynamic state (defenses, destroyed structures, dense forest crushing, wrecks and temporary changes). Reuse compiled static terrain, paint rectangles, bridge portals and safe graph topology across deployment, same-map battle and retry only where identity/version/clearance/capability match. Preserve exact authored blocker provenance and field composition. Share read-only data rather than carrying route followers, queues, solver scratch arrays, runtime counters or damaged state into a new battle.
 
@@ -115,7 +115,7 @@ Reuse existing diagnostics to show cold/warm cost, hits, misses, invalidations, 
 
 **Status:** Completed (source implemented) — awaiting owner validation.
 
-Use the existing [NAV-TERRAIN1.md](NAV-TERRAIN1.md) full plan, not duplicate implementation. 1A is already source implemented. Complete 1B's candidate simplification, exact collision/clearance, safe local refinement and bounded work before 1C increases authoring limits. Integrate LOAD2 scheduler/cache rather than introducing independent jobs or keys. Keep exact collision on all cells, including distant ones. Preserve river and bridge connectivity, tier-specific movement, both factions, attack ranges and saved maps. Then proceed with the existing natural slope roadmap as authorized.
+Use the existing [NAV-TERRAIN1.md](../Navigation/NAV-TERRAIN1.md) full plan, not duplicate implementation. 1A is already source implemented. Complete 1B's candidate simplification, exact collision/clearance, safe local refinement and bounded work before 1C increases authoring limits. Integrate LOAD2 scheduler/cache rather than introducing independent jobs or keys. Keep exact collision on all cells, including distant ones. Preserve river and bridge connectivity, tier-specific movement, both factions, attack ranges and saved maps. Then proceed with the existing natural slope roadmap as authorized.
 
 # NAV-REGIONS1 — Conditional regional navigation
 

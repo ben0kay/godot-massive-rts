@@ -54,7 +54,7 @@ Darkness ranges from 0% (daylight) to 100% (deep night). **Camera → Darkness**
 
 `BattlefieldSurfaceLighting.gdshaderinc` shares diffuse, ambient and satin calculations. The lit unit shader retains its 0.50/PI diffuse gain, 0.58 ambient gain and gated exponent-18 satin highlight. Trees and the matte scenery wrapper use 0.72/PI diffuse, with the original pine diffuse tint kept on its existing branch. `MoonlightTint.gdshaderinc` remains the shared moonlight contribution. Decorative props and rocks support natural finishes. Bridges retain the original matte callback and their distinct rail emission.
 
-The [lighting audit](../../plans/LIGHTING-AUDIT1-REPORT.md) documents material inputs, preview behavior and the reference scene for visual validation. CORE1 preserves existing color encodings pending that comparison.
+The [lighting audit](../../plans/Visuals/LIGHTING-AUDIT1-REPORT.md) documents material inputs, preview behavior and the reference scene for visual validation. CORE1 preserves existing color encodings pending that comparison.
 
 ### Surface finishes
 

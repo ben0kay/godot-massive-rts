@@ -176,6 +176,8 @@ Keep shared systems with their owning feature rather than duplicating them by mo
 
 ## Development direction
 
+See the [organized plans index](plans/README.md) for roadmaps by feature and the [unit ideas backlog](plans/Unit%20ideas/README.md) for proposed roster additions.
+
 The current foundation is the shared simulation and authoring tools. The next stages should build upon that foundation without assuming every roadmap feature is authorized or complete.
 
 - Continue tuning mass-battle performance, navigation, separation, targeting, unit balance and visual readability.

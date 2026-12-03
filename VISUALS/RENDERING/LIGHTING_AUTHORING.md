@@ -107,4 +107,4 @@ Source review is not shader compilation or visual acceptance. For an approved fu
 
 Owner comparison: fixed map/seed/camera, current preferred controls, day/dusk/night; rotate camera and key direction independently. Compare units, pine and broadleaf foliage/bark, decorative props, stone, tower/wall/bridge and terrain/water. Verify Full/Reduced/Minimal/Strategic behavior as applicable and preview return/reset. Record actual hardware/measurements only if measured. The existing unit glint and pine reference are not permission for unverified profile changes. If a visual regression remains, address the affected shared finish in a separate approved fix, not a new per-asset lighting system.
 
-See [lighting roadmap](../../plans/LIGHTING-ROADMAP.md) and [baseline audit](../../plans/LIGHTING-AUDIT1-REPORT.md).
+See [lighting roadmap](../../plans/Visuals/LIGHTING-ROADMAP.md) and [baseline audit](../../plans/Visuals/LIGHTING-AUDIT1-REPORT.md).

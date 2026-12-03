@@ -7,7 +7,7 @@
 ## 1. Objective and source context
 SCENERY-BATCH1 already selects map-wide/128/64/32 world-unit forest groups from actual tree count and provides a debug override. Reuse its conventions without treating rocks as identical instances. WorldPaint.RebuildViews currently assigns one mesh from WorldPaintMeshBuilder.BuildRocks to RockPreview. BuildRocks generates irregular boulders, globally selected non-overlapping 2×2 broad boulders, loose stones and a separate contact-shadow surface. It is a static combined mesh, not a MultiMesh. The entire mesh may be submitted when its bounds intersect the camera.
 
-Read AGENTS.md and its referenced documents, plans/SCENERY-BATCH1.md, WORLD/WORLD_PAINT/README.md, VISUALS/authoring.md, ForestBatchSettings.cs/.tres, ForestCover.cs, WorldPaint.cs, WorldPaintMeshBuilder.cs, RockSurface.gdshader, terrain grounding, Level Editor refresh paths, BenchmarkPanel and performance capture integration. Verify the current source, including any intervening scenery changes.
+Read AGENTS.md and its referenced documents, plans/Scenery/SCENERY-BATCH1.md, WORLD/WORLD_PAINT/README.md, VISUALS/authoring.md, ForestBatchSettings.cs/.tres, ForestCover.cs, WorldPaint.cs, WorldPaintMeshBuilder.cs, RockSurface.gdshader, terrain grounding, Level Editor refresh paths, BenchmarkPanel and performance capture integration. Verify the current source, including any intervening scenery changes.
 
 ## 2. Automatic batching policy
 Count actual eligible painted rock cells after existing map bounds/overlap filtering, not map area or obstacle rectangles. Use separate rock settings, not the forest thresholds. Starting proposals (not benchmarked):

@@ -4,7 +4,7 @@
 **Owner scope:** Codex builds the reusable infrastructure and authors reduced meshes for the standard Tier 4 Tank (stable ID `tank`, Tank.tres) ONLY. Regular ChatGPT will author other units in separate, individually approved visual passes. Do not convert the full roster. This is not permission to implement UNIT-LOD2, UNIT-BATCH1 or strategic icons.
 
 ## 1. Mandatory reading and integration points
-Read AGENTS.md and its mandatory root documents, GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md, VISUALS/authoring.md, relevant unit/visual READMEs, plans/SCENERY-LOD1.md and the strategic-view section of plans/SCENERY-BATCH1.md.
+Read AGENTS.md and its mandatory root documents, GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md, VISUALS/authoring.md, relevant unit/visual READMEs, plans/Scenery/SCENERY-LOD1.md and the strategic-view section of plans/Scenery/SCENERY-BATCH1.md.
 Inspect VISUALS/RENDERING/ArmyRenderer.cs, FacetedSoldierMeshes.cs, the current mesh factory/catalog compilation, UnitDefinition, GAMEPLAY/UNITS/UnitVisualConfig.cs/.tres, GAMEPLAY/UNITS/DEFINITIONS/Tank.tres, lit/unlit armor shaders and independent weapon mount visuals, IsometricCamera.cs, existing debug and SHIFT+F4 paths, battle setup and deployment previews. Inspect AirSquadronVisuals for the future integration boundary; aircraft migration is out of scope.
 ArmyRenderer currently uses packed type/faction MultiMeshes, dense/sparse uploads and swap removal. Preserve that architecture. The Tank has independent turret/barrel aim and recoil and a roof minigun; read the current asset and mount contracts rather than assuming old dimensions or weapon positions.
 

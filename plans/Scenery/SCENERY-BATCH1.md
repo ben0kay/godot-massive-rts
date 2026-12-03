@@ -15,7 +15,7 @@ This is a rendering architecture optimization, not a reduction in graphical qual
 
 ## 2. Mandatory reading
 
-Read [AGENTS.md](../AGENTS.md) and all mandatory referenced documents.
+Read [AGENTS.md](../../AGENTS.md) and all mandatory referenced documents.
 
 Inspect:
 
@@ -275,9 +275,9 @@ Commit and push to main.
 | SCENERY-BATCH1 | Completed — adaptive forest batching and debug comparisons (this plan). |
 | [SCENERY-BATCH2](SCENERY-BATCH2.md) | Completed — adaptive painted-rock batching; other scenery types remain future work. |
 | [SCENERY-LOD1](SCENERY-LOD1.md) | Completed — automatic tree/rock LOD, including winter appearance, debug controls and strategic-view compatibility. |
-| [UNIT-LOD1](UNIT-LOD1.md) | Completed — shared automatic unit mesh LOD; Standard Tank-only example, other meshes authored in separate passes. |
-| [UNIT-LOD2](UNIT-LOD2.md) | Completed — shared cosmetic quality policy; Standard Tank casing example only. |
-| [UNIT-BATCH1](UNIT-BATCH1.md) | Planned — experimental opt-in spatial unit batching; Tank pilot, default disabled pending profiling. |
+| [UNIT-LOD1](../Units/UNIT-LOD1.md) | Completed — shared automatic unit mesh LOD; Standard Tank-only example, other meshes authored in separate passes. |
+| [UNIT-LOD2](../Units/UNIT-LOD2.md) | Completed — shared cosmetic quality policy; Standard Tank casing example only. |
+| [UNIT-BATCH1](../Units/UNIT-BATCH1.md) | Planned — experimental opt-in spatial unit batching; Tank pilot, default disabled pending profiling. |
 
 | STRATEGIC-VIEW1 | Completed — automatically transition the orthographic camera to a vertical strategic overhead view at extreme zoom, reversing on zoom in. Camera-only pass. |
 | STRATEGIC-VIEW2 | Completed — replace expensive 3D rendering at strategic zoom with batched moving unit icons and flat scenery/structure representations. |

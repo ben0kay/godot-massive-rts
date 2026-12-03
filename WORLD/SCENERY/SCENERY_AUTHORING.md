@@ -290,7 +290,7 @@ LOD thresholds, and hide fields in distant and strategic views.
 `WORLD/WORLD_PAINT/SceneryLodSettings.tres` exposes `EnableSceneryFields`
 (default true) and `SceneryFieldInstanceLimit` (default 8,192). Reopen the
 map or restart battle after changing the settings. Each type also has its
-own instance cap. See the [scenery fields roadmap](../../plans/SCENERY-FIELDS-ROADMAP.md)
+own instance cap. See the [scenery fields roadmap](../../plans/Scenery/SCENERY-FIELDS-ROADMAP.md)
 for the asset and tool milestones.
 
 ### SCENERY-FIELDS1B — Wildflower Bed

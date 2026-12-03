@@ -1,0 +1,56 @@
+# Plans index
+
+Roadmaps, experiments and design proposals, organized by owning feature. Original filenames and milestone IDs remain unchanged. Read the relevant current source and [AGENTS.md](../AGENTS.md) before implementing any approved milestone. A plan is not implementation authorization; existing source and owner acceptance take precedence over historical status notes.
+
+## Battle
+
+- [BATTLE-LOAD-ROADMAP.md](Battle/BATTLE-LOAD-ROADMAP.md)
+- [BATTLE-PACING1-SKELETAL-ROADMAP.md](Battle/BATTLE-PACING1-SKELETAL-ROADMAP.md)
+
+## Navigation
+
+- [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
+- [NAV-AND-NATURAL-TERRAIN-ROADMAP.md](Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md)
+- [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md)
+- [NAV-RESPONSIVENESS1.md](Navigation/NAV-RESPONSIVENESS1.md)
+- [NAV-TERRAIN1.md](Navigation/NAV-TERRAIN1.md)
+- [STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md](Navigation/STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md)
+
+## Terrain
+
+- [COASTLINE1-SKELETAL-ROADMAP.md](Terrain/COASTLINE1-SKELETAL-ROADMAP.md)
+- [TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md](Terrain/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md)
+
+## Scenery
+
+- [SCENERY-BATCH1.md](Scenery/SCENERY-BATCH1.md)
+- [SCENERY-BATCH2.md](Scenery/SCENERY-BATCH2.md)
+- [SCENERY-FIELDS-ROADMAP.md](Scenery/SCENERY-FIELDS-ROADMAP.md)
+- [SCENERY-LOD1.md](Scenery/SCENERY-LOD1.md)
+- [SCENERY-ROADMAP.md](Scenery/SCENERY-ROADMAP.md)
+
+## Units
+
+- [UNIT-BATCH1.md](Units/UNIT-BATCH1.md)
+- [UNIT-CATALOG-AIRCRAFT-ROADMAP.md](Units/UNIT-CATALOG-AIRCRAFT-ROADMAP.md)
+- [UNIT-LOD1.md](Units/UNIT-LOD1.md)
+- [UNIT-LOD2.md](Units/UNIT-LOD2.md)
+
+## Visuals
+
+- [LIGHTING-AUDIT1-REPORT.md](Visuals/LIGHTING-AUDIT1-REPORT.md)
+- [LIGHTING-ROADMAP.md](Visuals/LIGHTING-ROADMAP.md)
+- [VFX-MODULAR1.md](Visuals/VFX-MODULAR1.md)
+
+## Unit ideas
+
+- [Proposed unit concepts — 17 candidates](Unit%20ideas/README.md). Brainstorming backlog, not an implementation roadmap.
+
+## Related documents outside plans
+
+- [Master optimization roadmap](../claude-optimize.md)
+- [Movement Lab separation roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md)
+- [Unit Creation Standard](../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md)
+- [Long-term design](../endgoal.md)
+
+New roadmaps should go into the appropriate feature subfolder; link to them here. Keep feature-local plans in their established locations unless explicitly reorganizing them.

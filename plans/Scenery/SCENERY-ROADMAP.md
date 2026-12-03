@@ -26,7 +26,7 @@ Inspect live source and feature documentation, especially:
 - `WORLD/TERRAIN/PROCEDURAL/ProceduralBattlefield.cs`.
 - `UI/Editor/LevelEditor.Procedural.cs`, `UI/Editor/RuntimeEntityEditor.Scenery.cs`.
 - World paint data, appearance resolution, serialization, editor brushes, dense species selection, rock and undergrowth providers.
-- `plans/SCENERY-BATCH1.md`, `plans/SCENERY-BATCH2.md`, `plans/SCENERY-LOD1.md`.
+- `plans/Scenery/SCENERY-BATCH1.md`, `plans/Scenery/SCENERY-BATCH2.md`, `plans/Scenery/SCENERY-LOD1.md`.
 - `UI/SciFi/README.md` before modifying the procedural UI.
 
 Historical plans may not match current source. Follow existing ownership conventions and prefer extending working systems over introducing parallel ones. Follow the owner's minimal validation policy: focused source/diff review and one basic C# build per implemented milestone where practical; no extensive simulations, visual tests or performance benchmarks by default. Report unavailable checks honestly. Append one concise entry to `devlog.md` per completed implementation, update relevant documentation, and prefer one focused commit per milestone on the authorized branch. Report changed files, commit SHA, authoring interfaces, migration decisions, actual checks and owner-side acceptance work. No measured FPS claims without measurements.
@@ -480,7 +480,7 @@ Milestones 5–7 require separate owner authorization and detailed plans when im
 
 **Dependency:** SCENERY-REGIONS1 and applicable SCENERY-LAYERS1 placement providers; A–C may proceed for existing layers without LAYERS1C.
 
-- HABITAT1A: overlapping generation-only habitat analysis, catalogue metadata and diagnostic preview (implemented; see [habitat guide](../WORLD/HABITAT/README.md)). Normal preview bypasses analysis when habitat scatter is inactive.
+- HABITAT1A: overlapping generation-only habitat analysis, catalogue metadata and diagnostic preview (implemented; see [habitat guide](../../WORLD/HABITAT/README.md)). Normal preview bypasses analysis when habitat scatter is inactive.
 - HABITAT1B: source implemented — opt-in habitat eligibility/weighted asset selection and placement ranking in existing decorative scatter, with zero/off retaining the original path. Existing coverage, clustering, clearance and caps remain in use.
 - HABITAT1C: source implemented — adjustable woodland/water/rock proximity distances, reset to defaults, isolated habitat views, read-only Entity Editor suitability and updated authoring guidance.
 - HABITAT1D: completed — fallen wood uses the shared habitat metadata and weighting in LAYERS1C (`08a57fae`); owner validation pending.

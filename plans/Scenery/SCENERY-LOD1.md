@@ -7,7 +7,7 @@
 ## 1. Objective
 Adaptive batching removes off-camera submission cost. LOD reduces visible geometry and shading cost, especially when thousands of trees and rocks occupy only a few pixels at full zoom. Keep the original close-up appearance and all gameplay unchanged. Reuse existing deterministic layout and chunk ownership. Use a single reversible presentation pipeline, not separate scenes or altered paint data.
 
-Read AGENTS.md and mandatory documents, plans/SCENERY-BATCH1.md (including strategic view), plans/SCENERY-BATCH2.md, WORLD/WORLD_PAINT/README.md, ForestCover.cs, ForestFloor.cs, ForestCrushing.cs, ForestTree.gdshader, WorldPaint.cs, WorldPaintMeshBuilder.cs, RockSurface.gdshader, ForestBatchSettings, VISUALS/authoring.md, IsometricCamera.cs, current winter appearance/material path, debug/perf and editor/playable initialization. Inspect live state before editing.
+Read AGENTS.md and mandatory documents, plans/Scenery/SCENERY-BATCH1.md (including strategic view), plans/Scenery/SCENERY-BATCH2.md, WORLD/WORLD_PAINT/README.md, ForestCover.cs, ForestFloor.cs, ForestCrushing.cs, ForestTree.gdshader, WorldPaint.cs, WorldPaintMeshBuilder.cs, RockSurface.gdshader, ForestBatchSettings, VISUALS/authoring.md, IsometricCamera.cs, current winter appearance/material path, debug/perf and editor/playable initialization. Inspect live state before editing.
 
 ## 2. Visual tiers
 | Tier | Trees | Rocks |

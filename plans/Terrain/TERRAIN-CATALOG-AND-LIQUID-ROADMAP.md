@@ -11,7 +11,7 @@ Extend the existing terrain catalogue to include functional painted surfaces and
 
 The owner wants natural-looking terrain for a mass-army auto-battler, not fluid physics or expensive interaction. Preserve current performance, saved maps, industrial water, shared lighting, existing game balance and recent procedural generation improvements.
 
-This roadmap is separate from [navigation and natural terrain](NAV-AND-NATURAL-TERRAIN-ROADMAP.md) and [lighting](LIGHTING-ROADMAP.md). Read their current statuses and do not redo completed milestones. Reconcile actual source on main before implementing; this planning snapshot is c9f84cd.
+This roadmap is separate from [navigation and natural terrain](../Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md) and [lighting](../Visuals/LIGHTING-ROADMAP.md). Read their current statuses and do not redo completed milestones. Reconcile actual source on main before implementing; this planning snapshot is c9f84cd.
 
 ## 2. Sequence and execution boundaries
 

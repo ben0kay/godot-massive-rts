@@ -55,7 +55,7 @@ One focused commit per authorized milestone, on main unless otherwise instructed
 
 ## 4. Audit deliverables
 
-Produce a compact audit report in `plans/LIGHTING-AUDIT1-REPORT.md` (or a clearly labeled section here), with exact live file references and:
+Produce a compact audit report in `plans/Visuals/LIGHTING-AUDIT1-REPORT.md` (or a clearly labeled section here), with exact live file references and:
 
 ### A. Lighting ownership and lifecycle
 Map settings/resources and debug UI -> environment controller -> Godot light and globals -> shaders. Identify all writers, reset and scene transitions, separate gameplay darkness usage, preview lighting and renderer backend. Identify actual stored settings versus fallback values; do not silently normalize them.
@@ -470,7 +470,7 @@ Report exact shader paths, preserved routes, intentional visual changes, compati
 
 **Status:** Complete — documentation and source consistency review. Runtime visual acceptance of previous migrations remains with the owner.
 
-The permanent [Lighting and Material Authoring Standard](../VISUALS/RENDERING/LIGHTING_AUTHORING.md) documents the actual shared helper signatures, natural finish bindings, unit/structure satin coefficients, colour/data boundaries, normals, emission, preview/LOD contracts and deliberate exceptions. AGENTS.md and the visual, rendering, unit, building and scenery standards link to it.
+The permanent [Lighting and Material Authoring Standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md) documents the actual shared helper signatures, natural finish bindings, unit/structure satin coefficients, colour/data boundaries, normals, emission, preview/LOD contracts and deliberate exceptions. AGENTS.md and the visual, rendering, unit, building and scenery standards link to it.
 
 The final review checked the 13 custom light callback paths surfaced by repository search, the environment writer, natural providers and shared helper/include consumers. The baked vertex material has a live TerrainRenderer caller; pine/default trunk/snow, bridge, cliffs, shadow receivers, wreck and specialized baked/FX paths remain intentional compatibility routes. No obsolete code was proven safe to delete. No runtime source, settings or visuals were changed. The renderer swatch comparison, shader import and owner visual/FPS acceptance remain unverified.
 

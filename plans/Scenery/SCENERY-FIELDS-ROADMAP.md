@@ -22,7 +22,7 @@ placement and visual infrastructure across species.
 Wildflower Bed is the first registered field. Amount controls patch
 placement. Plant density, height, edge falloff and density variation
 control appearance within the occupied cells. Field assets use shared
-placement, persistence and batching. See the [scenery authoring standard](../WORLD/SCENERY/SCENERY_AUTHORING.md)
+placement, persistence and batching. See the [scenery authoring standard](../../WORLD/SCENERY/SCENERY_AUTHORING.md)
 for growth profile authoring and mesh limits.
 
 Owner checks: compare the same seed at low and high density and height,

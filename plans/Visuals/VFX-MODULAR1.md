@@ -77,7 +77,7 @@ Create VISUALS/VFX_AUTHORING.md and link from the relevant visual authoring guid
 
 ## 6. Deferred follow-up milestones (not authorized by this first pass)
 
-**Status:** Later source work implemented typed explosion burst, muzzle flash, trail, smoke and contact styles. See [live VFX authoring guide](../VISUALS/VFX_AUTHORING.md) for actual supported consumers; do not infer every deferred feature or emitter is complete.
+**Status:** Later source work implemented typed explosion burst, muzzle flash, trail, smoke and contact styles. See [live VFX authoring guide](../../VISUALS/VFX_AUTHORING.md) for actual supported consumers; do not infer every deferred feature or emitter is complete.
 
 Migrate other providers individually after audit, only where a concrete content-authoring need exists: muzzle flashes, explosion bursts, smoke/trails, sparks, ground glows, scorch marks, casings, debris, beams, melee and scenery feedback. Use typed provider-specific parameters and compatibility defaults. Prefer existing shared materials and instance tint. Keep projectile-owned impact settings on projectile definitions; use unit/building overrides only where logically appropriate. Consider lightweight battle-local shared access or optional presets only if repeated integrations justify them.
 

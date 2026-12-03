@@ -1,6 +1,6 @@
 # MOVEMENT-LAB1 — Isolated Movement and Separation Laboratory
 
-> The [lab-local SEP-A optimization roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) tracks the active separation versions. Earlier experiments are documented below for research.
+> The [lab-local SEP-A optimization roadmap](../../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) tracks the active separation versions. Earlier experiments are documented below for research.
 
 **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Engine:** Godot 4 .NET / C#
 **Primary performance target:** 5,000 simultaneously active units.
@@ -134,7 +134,7 @@ A.1 caches ordered type-pair contact radii, squared radii and normalized mobilit
 
 To transfer an approved improvement, derive the cache from production effective radii, weight, resistance and gap. Tie it to their lifetimes, including any runtime modifiers and roster changes. Carry over the constants and cap check independently at the production pair-response stage. Retain production traversal, stationary participation, correction limits and authoritative terrain/obstacle clearance. Mixed-path lookups and the uniform specialization need matched profiling in the production pipeline before adoption.
 
-A.2 retains Original’s collision mathematics and rejects provably clear forward-neighbor cell groups within the original candidate budget. The [dedicated roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) records the validity rules, costs and A.2 acceptance matrix.
+A.2 retains Original’s collision mathematics and rejects provably clear forward-neighbor cell groups within the original candidate budget. The [dedicated roadmap](../../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) records the validity rules, costs and A.2 acceptance matrix.
 
 #### Matched A.1 acceptance
 
@@ -150,7 +150,7 @@ Use Original for Fixed-tick A and A.1 for Fixed-tick B. Match seed, settings, at
 
 Use per-unit displacement for the small correction cases. Compare total simulation and separation CPU, nested scan/response, grid and correction/clearance CPU, candidate and budget counts, penetration, final overlap sample and incomplete queries, progress and stalls. Compare achieved SIM60 and skipped ticks in rendered captures.
 
-The [SEP-A roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) records the latest owner benchmark, including the deployment fingerprint and power profile. Compare fresh matched captures for direct scan timing.
+The [SEP-A roadmap](../../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) records the latest owner benchmark, including the deployment fingerprint and power profile. Compare fresh matched captures for direct scan timing.
 
 ## 8. MOVEMENT-LAB1D — Repeatable scenarios
 

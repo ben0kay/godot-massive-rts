@@ -67,7 +67,7 @@ Ground movement uses the marsh tier curve (85%, 75%, 60% at tiers 1, 2 and 3+, i
 
 ## Planned functional terrain and liquids
 
-See [Functional Terrain, Marsh and Liquids roadmap](../../plans/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md) for the marsh redesign and opt-in recessed natural lake geometry. These are planned milestones, not currently available terrain features. Existing base and composition contracts remain authoritative until the relevant implementation is approved.
+See [Functional Terrain, Marsh and Liquids roadmap](../../plans/Terrain/TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md) for the marsh redesign and opt-in recessed natural lake geometry. These are planned milestones, not currently available terrain features. Existing base and composition contracts remain authoritative until the relevant implementation is approved.
 
 ## MARSH-VISUAL1 — Saturated ground
 

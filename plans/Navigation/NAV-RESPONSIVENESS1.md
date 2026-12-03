@@ -1,6 +1,6 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
-> **Master performance sequencing:** [claude-optimize.md](../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current performance priorities, including NAV-PERF-REFINEMENT1 and the static-preflight extension of NAV-CACHE1. Sections below remain detailed specifications and historical status; do not implement competing caches or repeat completed passes.
+> **Master performance sequencing:** [claude-optimize.md](../../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current performance priorities, including NAV-PERF-REFINEMENT1 and the static-preflight extension of NAV-CACHE1. Sections below remain detailed specifications and historical status; do not implement competing caches or repeat completed passes.
 
 **Status:** 1A, 1B and same-type 1D source implemented, including exact finish-check optimization in `5f80f99`. Owner baseline and gameplay validation pending. Section 8 consolidates new NAV-TARGET1A/B and NAV-PERF1A–3 follow-ups with NAV-CACHE1.
 **Repository:** ben0kay/godot-massive-rts · **Branch:** main  
@@ -17,7 +17,7 @@ No runtime trace of the reported battle was supplied; the source mechanisms belo
 
 ## 2. Mandatory preparation
 
-Read AGENTS.md and its required root documents in full, lessons-learned.md, GAMEPLAY/NAVIGATION/README.md, WORLD/OBSTACLES/README.md, WORLD/TERRAIN/README.md and relevant benchmark/simulation documentation. Review [NAV-TERRAIN1](NAV-TERRAIN1.md), [natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md) and [BATTLE-LOAD roadmap](BATTLE-LOAD-ROADMAP.md). NAV-TERRAIN1A–C already exist; do not repeat them. NAV-REGIONS1 is the same conditional regional-routing scope as NAV-TERRAIN1D, not another parallel system. BATTLE-LOAD2 already owns incremental graph preparation; coordinate rather than duplicating it.
+Read AGENTS.md and its required root documents in full, lessons-learned.md, GAMEPLAY/NAVIGATION/README.md, WORLD/OBSTACLES/README.md, WORLD/TERRAIN/README.md and relevant benchmark/simulation documentation. Review [NAV-TERRAIN1](NAV-TERRAIN1.md), [natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md) and [BATTLE-LOAD roadmap](../Battle/BATTLE-LOAD-ROADMAP.md). NAV-TERRAIN1A–C already exist; do not repeat them. NAV-REGIONS1 is the same conditional regional-routing scope as NAV-TERRAIN1D, not another parallel system. BATTLE-LOAD2 already owns incremental graph preparation; coordinate rather than duplicating it.
 
 Inspect these live source owners and actual callers:
 - GAMEPLAY/NAVIGATION/ObstacleNavigation.cs and ObstacleNavigation.Refinement.cs.
@@ -150,7 +150,7 @@ This is the more direct architectural remedy for hundreds of soldiers needing th
 
 ## Codex handoff prompt
 
-Read AGENTS.md and plans/NAV-RESPONSIVENESS1.md in full. Verify current main. Do not repeat source-complete 1A, 1B or same-type 1D. Follow the ordered section 8 follow-up when authorized: NAV-TARGET1A/B first for the mountain target-lock report, then measured gameplay-preserving optimizations. Preserve exact movement permissions and bounded CPU budgets; retain the river platoon acceptance scenario. Finish remaining 1C/1D extensions only when evidence and separate authorization warrant them. Do not automatically implement NAV-REGIONS1 or change terrain balance. Follow minimal validation, update documentation and milestone status, and commit/push each authorized pass to main. Report measured vs unverified findings and blockers.
+Read AGENTS.md and plans/Navigation/NAV-RESPONSIVENESS1.md in full. Verify current main. Do not repeat source-complete 1A, 1B or same-type 1D. Follow the ordered section 8 follow-up when authorized: NAV-TARGET1A/B first for the mountain target-lock report, then measured gameplay-preserving optimizations. Preserve exact movement permissions and bounded CPU budgets; retain the river platoon acceptance scenario. Finish remaining 1C/1D extensions only when evidence and separate authorization warrant them. Do not automatically implement NAV-REGIONS1 or change terrain balance. Follow minimal validation, update documentation and milestone status, and commit/push each authorized pass to main. Report measured vs unverified findings and blockers.
 
 ## 8. Unified navigation follow-up — reachable combat targets and gameplay-preserving performance
 

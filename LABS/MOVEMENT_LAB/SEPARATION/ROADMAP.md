@@ -3,7 +3,7 @@
 **Decision date:** 2026-12-03 · **Scope:** Movement Lab only · **Target:** 5,000 simultaneously active units at SIM60.
 **Status:** SEP-A is the owner-preferred reference; A.1 has inconclusive performance results. A.2 had an unfavorable preliminary dense-melee result. A.3 is source implemented and awaits owner runtime validation. No production adoption authorized.
 
-Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
+Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/Navigation/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
 
 ## 1. Research findings and direction
 

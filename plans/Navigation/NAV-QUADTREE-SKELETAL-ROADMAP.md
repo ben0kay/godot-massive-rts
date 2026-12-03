@@ -27,7 +27,7 @@ The current system works but increasingly relies on bounded refinement for irreg
 - `WORLD/OBSTACLES/ObstacleField.cs`: exact circle/swept rounded-rectangle queries using a BVH; movement fields filtered by tier and angle. This remains valuable collision infrastructure.
 - `GAMEPLAY/NAVIGATION/ObstacleNavigation.cs`: direct approaches, shared routes, footprint-aware visibility/corner graph (256 candidate budget, 2,048 candidate-rectangle limit), bridge portals; over-budget graphs can discard ordinary corners and rely on refinement.
 - `GAMEPLAY/NAVIGATION/ObstacleNavigation.Refinement.cs`: request-start-relative 1/0.5-unit lattice, bounded A* (4,096 pops per search, base 512 per update), repeated exact node/edge checks, request-local node memo (1B), optional partial progress.
-- [Master performance roadmap](../claude-optimize.md) owns existing optimization ordering and evidence.
+- [Master performance roadmap](../../claude-optimize.md) owns existing optimization ordering and evidence.
 
 Owner capture: 256 map, 745 initial soldiers, 29.19 s, 136.4 average FPS, SIM60 with zero skipped ticks; 11,838.074 ms cumulative refinement CPU, 1,620,004 pops, 5,238,125 corridor and 2,042,656 overlap queries. Just 13 specialist units account for approximately 98.6% of refinement CPU. A prior 679-unit capture attributed 92.3% of measured search CPU to refinement. Earlier owner reports include route queue saturation, platoons waiting near rivers and tanks pursuing inaccessible mountain infantry. These are signals, not proof that rectangles alone cause stalls; target choice, footprint, goal semantics and congestion matter.
 
@@ -190,7 +190,7 @@ Each phase must be independently approved, playable, reversible and documented. 
 
 ## 6. Relationship to current Claude optimization
 
-[claude-optimize.md](../claude-optimize.md) remains the authoritative master performance roadmap. This file is the intended future architecture migration, not a second active implementation sequence or an authorization to alter current order.
+[claude-optimize.md](../../claude-optimize.md) remains the authoritative master performance roadmap. This file is the intended future architecture migration, not a second active implementation sequence or an authorization to alter current order.
 
 - Retain PERF-CAPTURE2, completed NAV-PERF-REFINEMENT1B and planned 1C; carry their useful optimization principles (clearance reuse, stale-entry filtering, hot-loop reduction and profiling) into the quadtree backend. Legacy-specific implementations remain only during transition.
 - NAV-QT1 is a possible extension of NAV-CACHE1, not a duplicate cache. BATTLE-LOAD1/2 owns staged preparation and timings.

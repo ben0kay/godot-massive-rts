@@ -85,7 +85,7 @@ Before implementation, read AGENTS.md and mandatory root docs in full, terrain/s
 - `WORLD/WORLD_PAINT/WorldPaint.cs`, `WorldPaintData.cs`, `PaintedWaterMesh.cs` (same folder)
 - `WORLD/TERRAIN/AUTHORING/CommandTerrain.cs`, `NaturalLakeBasins.cs`
 - `WORLD/OBSTACLES/ObstacleCellCompiler.cs`, `WORLD/TERRAIN/SHARED/NaturalSlopeOccupancy.cs`, `NaturalSlopeMovement.cs` (same folder)
-- [Terrain/liquid roadmap](TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md), [Navigation/natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md), [NAV-TERRAIN1](NAV-TERRAIN1.md) and [NAV-RESPONSIVENESS1](NAV-RESPONSIVENESS1.md).
+- [Terrain/liquid roadmap](TERRAIN-CATALOG-AND-LIQUID-ROADMAP.md), [Navigation/natural terrain roadmap](../Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md), [NAV-TERRAIN1](../Navigation/NAV-TERRAIN1.md) and [NAV-RESPONSIVENESS1](../Navigation/NAV-RESPONSIVENESS1.md).
 
 Recheck actual source and current roadmap statuses when resuming. Suggested owner acceptance: deterministic 256/512/1024 maps with each edge configuration, low/high relief and irregularity, river mouths, inland lakes, forests/scenery, legal deployment, narrow/wide corridors and mixed ground units. Confirm water remains horizontal, no land scenery underwater, no ground units enter ocean, bridges remain correct, landlocked generation and old saves remain unchanged, Preview/Back/Finalize and save/reopen match. Measure water triangle count, compile/load time, obstacle counts, memory and FPS against comparable baselines. Follow minimal validation policy and report actual results only.
 

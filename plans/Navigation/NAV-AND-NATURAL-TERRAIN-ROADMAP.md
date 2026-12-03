@@ -6,7 +6,7 @@
 
 ## 1. Required sequence
 
-**Separate performance roadmap:** [BATTLE-LOAD-ROADMAP.md](BATTLE-LOAD-ROADMAP.md) owns startup/retry work and is independent, not a prerequisite for terrain milestones. [NAV-RESPONSIVENESS1 section 8](NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) consolidates live navigation performance and terrain-aware alternate targeting, including the NAV-CACHE1 live subpasses. Do not implement duplicate caches or regional planners. NAV-TERRAIN1A–C are source implemented; do not repeat them. NAV-REGIONS1 is the conditional NAV-TERRAIN1D follow-up; WORLD-ACTIVITY1 is separately conditional. Owner validation of bounded routing remains a gate before introducing slope movement blockers.
+**Separate performance roadmap:** [BATTLE-LOAD-ROADMAP.md](../Battle/BATTLE-LOAD-ROADMAP.md) owns startup/retry work and is independent, not a prerequisite for terrain milestones. [NAV-RESPONSIVENESS1 section 8](NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) consolidates live navigation performance and terrain-aware alternate targeting, including the NAV-CACHE1 live subpasses. Do not implement duplicate caches or regional planners. NAV-TERRAIN1A–C are source implemented; do not repeat them. NAV-REGIONS1 is the conditional NAV-TERRAIN1D follow-up; WORLD-ACTIVITY1 is separately conditional. Owner validation of bounded routing remains a gate before introducing slope movement blockers.
 
 | Order | Milestone | Scope | Dependency | Status |
 | --- | --- | --- | --- | --- |

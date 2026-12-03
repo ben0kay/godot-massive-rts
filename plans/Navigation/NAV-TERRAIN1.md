@@ -1,6 +1,6 @@
 # NAV-TERRAIN1 — Detailed Terrain, Bounded Shared Navigation
 
-**Status:** Core NAV-TERRAIN1A–C completed (source implemented) — awaiting owner validation. See the [navigation audit](../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a). NAV-TERRAIN1D remains conditional and unimplemented.
+**Status:** Core NAV-TERRAIN1A–C completed (source implemented) — awaiting owner validation. See the [navigation audit](../../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a). NAV-TERRAIN1D remains conditional and unimplemented.
 **Execution order:** See [combined navigation and natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Complete NAV-TERRAIN1A, 1B and 1C before TERRAIN-SLOPE1. NAV-TERRAIN1D is conditional, not a mandatory dependency unless the initial navigation architecture cannot safely support slope blockers.
 **Repository:** ben0kay/godot-massive-rts, main
 **Source baseline:** b12360ee9fc184fd7a15dab7daca6a53debb143f
