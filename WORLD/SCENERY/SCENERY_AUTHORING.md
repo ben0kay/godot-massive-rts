@@ -352,3 +352,21 @@ with slightly larger heads and a conservative .95 clearance radius. One
 cached cluster per cell, two LODs, existing type/global caps, shader and
 saved IDs are unchanged. Existing stamps adopt denser visuals; regenerate
 for new footprints. Owner visual/compile/performance acceptance pending.
+
+### SCENERY-FIELDS1C.2 — Wildflower readability and LOD
+
+Wildflowers retain 10–12 blooms in full detail and the existing field
+coverage, saved cells and instance budgets. Twenty-four cached variants
+use seeded irregular square-filling layouts with bounded minimum stem
+spacing, loose group and side biases, independent height and yaw, and
+quarter-turn cell transforms. The .90 clearance and .09 jitter preserve
+the former .99 generation clearance. Both tiers share root positions;
+simplified selects four spatially separated blooms, each with a three-sided
+stem and a four-triangle hexagonal head (40 triangles per cluster, versus
+230–276 in the prior simplified meshes). No leaves or separate centre in
+simplified detail. Shared matte foliage, vertex pigments and strategic
+culling are unchanged. A separate field tier retains the original full
+thresholds but uses FieldFlatEnterPixels = 2.25 and FieldFlatExitPixels = 2.8
+in SceneryLodSettings, leaving grass, shrubs and rocks unchanged. The Entity
+Editor exposes all variants. More variants may increase chunk draw calls;
+owner visual, compilation and GPU validation pending.

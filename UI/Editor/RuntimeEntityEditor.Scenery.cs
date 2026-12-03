@@ -153,7 +153,7 @@ public partial class RuntimeEntityEditor
         {
             fields.AddChild(MenuLayout.Label("Cluster variant"));
             fieldVariant = new OptionButton();
-            for (int i = 0; i < Mathf.Clamp(fieldVisual.Variants, 1, 8); i++)
+            for (int i = 0; i < fieldVisual.VariantCount; i++)
                 fieldVariant.AddItem($"Variant {i + 1}");
             fieldVariant.Select(0);
             fields.AddChild(fieldVariant);

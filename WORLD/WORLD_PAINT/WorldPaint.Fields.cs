@@ -76,9 +76,12 @@ public partial class WorldPaint
 
                 float width = Mathf.Lerp(visual.MinScale, visual.MaxScale, Random(seed, channel + 2));
                 float vertical = width * Mathf.Lerp(visual.MinHeightScale, visual.MaxHeightScale, Random(seed, channel + 3));
-                var basis = new Basis(Vector3.Up, Random(seed, channel + 4) * Mathf.Tau)
-                    .Scaled(new Vector3(width, vertical, width));
-                int variant = (int)(Random(seed, channel + 5) * Mathf.Clamp(visual.Variants, 1, 8));
+                float turn = Random(seed, channel + 4);
+                // Square-filling layouts stay within the authored cell clearance
+                // when rotated in quarter turns; other field types keep free yaw.
+                float yaw = visual.QuarterTurnRotation ? (int)(turn * 4f) * Mathf.Pi * .5f : turn * Mathf.Tau;
+                var basis = new Basis(Vector3.Up, yaw).Scaled(new Vector3(width, vertical, width));
+                int variant = (int)(Random(seed, channel + 5) * visual.VariantCount);
                 var key = (asset, variant);
                 if (!batches.TryGetValue(key, out var entries)) batches.Add(key, entries = new());
                 // Palette variants bake selective pigments into vertex colours. White leaves those colours intact.
