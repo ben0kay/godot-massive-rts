@@ -1455,3 +1455,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — SCENERY-FIELDS1A: Added catalogue profiles, independent saved cells, bounded deterministic patch generation and shared plant-chunk rendering with field-specific budgets. Source implemented, awaiting Godot validation with the first field asset.
 
 - 2026-12-03 · LAB-BENCHMARK-DEFAULTS — Start the Movement Lab with the owner's repeatable Dense melee configuration, including combat and the selected targeting, engagement and movement algorithms. Separation remains Off by default; source reviewed, editor validation pending.
+
+- 2026-12-03 — **SCENERY-FIELDS1B:** Registered decorative Wildflower Bed with cached two/three-stem cluster meshes, eight muted variants, full/simplified tiers, shared MatteFoliage and Entity Editor inspection. No generator or gameplay integration; owner visual acceptance pending.

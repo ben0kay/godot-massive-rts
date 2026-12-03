@@ -292,3 +292,23 @@ LOD thresholds, and hide fields in distant and strategic views.
 map or restart battle after changing the settings. Each type also has its
 own instance cap. See the [scenery fields roadmap](../../plans/SCENERY-FIELDS-ROADMAP.md)
 for the asset and tool milestones.
+
+### SCENERY-FIELDS1B — Wildflower Bed
+
+The stable field ID `field-wildflowers` uses `WildflowerMesh.Get(lod, variant)`
+for eight cached variants across two mesh tiers. Each ground-pivoted cluster
+contains two or three individual tapered stems, folded leaves, muted petal
+heads and golden centres. Full detail uses six folded petals; simplified uses
+five flatter petals and one leaf while preserving the stem, bloom positions
+and palette. A single shared matte foliage surface carries baked selective
+pigments; white instance tint preserves green stems. The field profile uses
+one cluster per cell, bounded seeded jitter/scale and a 2,048-instance type
+cap, with the existing independent scenery-field master toggle and global cap.
+The initial generation profile is sparse and temperate/boreal; it is not
+invoked by the production generator until 1C.
+
+Entity Editor > Scenery > Fields > Wildflower Bed exposes the actual production
+cluster variants and both mesh tiers, including rotation, scale and habitat
+inspection. Variants are selected per cell by 1A; whole-field dominant palette
+selection is not yet implemented. No painting, generation UI, collision,
+cover, navigation or global lighting changes. Owner visual acceptance pending.

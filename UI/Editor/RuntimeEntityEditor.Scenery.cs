@@ -105,7 +105,7 @@ public partial class RuntimeEntityEditor
     {
         var category = (SceneryCategory)sceneryCategory.GetSelectedId();
         sceneryItems = SceneryCatalog.All.Where(item => item.Category == category &&
-            (item.MeshProvider != null || item.LegacyTreeVariant >= 0)).ToArray();
+            (item.MeshProvider != null || item.LegacyTreeVariant >= 0 || item.Field?.Visual?.ClusterProvider != null)).ToArray();
         sceneryChoice.Clear();
         foreach (var item in sceneryItems) sceneryChoice.AddItem(item.Name);
         sceneryChoice.Disabled = sceneryItems.Length == 0;
@@ -147,6 +147,20 @@ public partial class RuntimeEntityEditor
         fields.AddChild(lod);
         SciFiUI.StyleButton(lod, SciFiButtonStyle.Compact);
 
+        var fieldVisual = item.Field?.Visual;
+        OptionButton fieldVariant = null;
+        if (fieldVisual?.ClusterProvider != null)
+        {
+            fields.AddChild(MenuLayout.Label("Cluster variant"));
+            fieldVariant = new OptionButton();
+            for (int i = 0; i < Mathf.Clamp(fieldVisual.Variants, 1, 8); i++)
+                fieldVariant.AddItem($"Variant {i + 1}");
+            fieldVariant.Select(0);
+            fields.AddChild(fieldVariant);
+            SciFiUI.StyleButton(fieldVariant, SciFiButtonStyle.Compact);
+            fieldVariant.ItemSelected += _ => RefreshGeometry();
+        }
+
         CheckButton snow = null;
         if (item.Tree?.SnowVariant != null || item.UnsnowedId != null)
         {
@@ -183,9 +197,11 @@ public partial class RuntimeEntityEditor
             lean?.SetValueNoSignal(0);
             seed?.SetValueNoSignal(0);
             foliage?.Select(0);
+            fieldVariant?.Select(0);
             RefreshGeometry();
         }, SciFiButtonStyle.Compact));
         if (item.Decoration != null) AddHabitatDetails(item.Decoration.Habitat);
+        else if (item.Field != null) AddHabitatDetails(item.Field.Habitat);
         lod.ItemSelected += _ => RefreshGeometry();
         if (snow != null) snow.Toggled += _ => RefreshGeometry();
         rotation.ValueChanged += _ => ApplyPose();
@@ -210,7 +226,9 @@ public partial class RuntimeEntityEditor
             if (snow != null && snow.ButtonPressed != item.Snow)
                 previewId = snow.ButtonPressed ? item.Tree.SnowVariant : item.UnsnowedId;
             previewVariant = SceneryCatalog.Variant(previewId);
-            Mesh mesh = tree ? ForestCover.VariantMesh(previewVariant, lod.Selected) : item.MeshProvider(lod.Selected);
+            Mesh mesh = tree ? ForestCover.VariantMesh(previewVariant, lod.Selected)
+                : fieldVisual?.ClusterProvider != null ? fieldVisual.ClusterProvider(lod.Selected, fieldVariant?.Selected ?? 0)
+                : item.MeshProvider(lod.Selected);
             sceneryMesh.Multimesh = MakeInstance(mesh);
             var trunk = tree ? ForestCover.VariantTrunk(previewVariant, lod.Selected) : null;
             sceneryTrunk.Multimesh = trunk != null ? MakeInstance(trunk) : null;
@@ -236,9 +254,10 @@ public partial class RuntimeEntityEditor
                 SceneryPlacement.ForestCell => "Forest cell",
                 SceneryPlacement.RockCell => "Rock cell",
                 SceneryPlacement.DecorativeCell => "Single decorative prop",
+                SceneryPlacement.FieldCell => "Decorative field cluster",
                 _ => "Undergrowth cell"
             };
-            info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? "Full / simplified / distant" : "Full")}\n" +
+            info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? item.LodCount == 2 ? "Full / simplified" : "Full / simplified / distant" : "Full")}\n" +
                 $"{surfaces} surfaces · {materials.Count} materials · {triangles:N0} triangles\nBatched in battle";
             ApplyPose();
         }
