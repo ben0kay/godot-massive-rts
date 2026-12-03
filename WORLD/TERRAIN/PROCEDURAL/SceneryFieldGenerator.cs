@@ -56,7 +56,7 @@ internal static class SceneryFieldGenerator
         blocked.UnionWith(paint.BlueBarricadeCells);
         blocked.UnionWith(paint.RedBarricadeCells);
         foreach (var item in paint.RubbleCells)
-            if (item.Value == (int)RubbleKind.Ruin) blocked.Add(item.Key);
+            if (item.Value == (int)WorldPaint.RubbleKind.Ruin) blocked.Add(item.Key);
         var patch = new List<Vector2I>(max * max);
         var random = new Random(unchecked(seed ^ (int)SceneryFieldDefinition.IdSeed(fieldId) ^ 0x52370F42));
         int attemptBudget = Math.Clamp(profile.AttemptBudget, 0, 512);

@@ -1460,3 +1460,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — Moved the Geothermal Vent card from Terrain to Scenery in the Level Editor, reusing its cached formation mesh for the thumbnail. Existing tool, legacy Fortress picker, save and hazard behavior and deferred palette initialization unchanged. Source reviewed; editor acceptance pending.
 
 - 2026-12-03 · Scenery preview — Deferred the field variant signal hookup until the geometry refresh controls are initialized, resolving the definite-assignment errors.
+
+- 2026-12-03 · Scenery fields — Qualified the ruin type in procedural placement so ruin cells remain excluded and the generator resolves the nested enum.
