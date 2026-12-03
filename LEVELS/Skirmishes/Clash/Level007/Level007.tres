@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDefinition" format=3]
+
+[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_di4r3"]
+
+[resource]
+script = ExtResource("1_di4r3")
+Id = "Level007"
+DisplayName = "testing separation"
+Order = 7
+ScenePath = "res://LEVELS/Skirmishes/Clash/Level007/Level007.tscn"
+EnableNaturalSlopeMovement = true
+MapSize = 256.0

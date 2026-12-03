@@ -12,4 +12,9 @@ uHR9bKyofhWTJ8eT4XKe
 tower defense -https://perchance.org/bjq3fhz8vm#edit
 75SpnYDueoCmqlZoTBvF
 
-https://perchance.org/pcty0v8fos#edit:new
+idle clicker - new
+ajqJxGH0nK2d1iB7EyUJ
+
+scrolling-shooter - https://perchance.org/ekf90lpzsv#edit:new
+IPwuzTOSYbh1DWhBqM9M
+

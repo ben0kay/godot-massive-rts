@@ -54,18 +54,15 @@ battlefield_ambient_fill={
 "type": "float",
 "value": 0.4
 }
-
 battlefield_surface_light={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
-
 battlefield_darkness={
 "type": "float",
 "value": 0.0
 }
-
 battlefield_light_direction={
 "type": "vec3",
-"value": Vector3(-0.48, 0.70, 0.53)
+"value": Vector3(-0.48, 0.7, 0.53)
 }
