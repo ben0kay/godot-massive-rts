@@ -1,6 +1,6 @@
-# Locomotion and Walker Foundation — Revision 3 (static separation exemptions)
+# Locomotion and Walker Foundation — Revision 4 (static separation exemptions)
 
-**Date:** 2026-12-03 · **Status:** Proposed / awaiting milestone authorization · **Repository:** ben0kay/godot-massive-rts
+**Date:** 2026-12-03 · **Status:** LOCOMOTION1 source implemented / later milestones planned · **Repository:** ben0kay/godot-massive-rts
 
 This revision supersedes the dynamic height-aware clearance design in revisions 1–2. It follows the owner's clarification: only the tall unit should author the pass-over behavior, but the smaller unit must also ignore the tall unit for physical crowd movement. The interaction is mutual; its authoring is one-sided. Prefer the cheapest sufficient abstraction for a massive RTS, even if legs occasionally visually intersect infantry or the body clips smaller units on uneven terrain.
 
@@ -46,7 +46,7 @@ Proposed name (adapt to repository conventions): `PassOverMaximumTier`, fraction
 
 Example: a Tier 5 Strider may set PassOverMaximumTier = 2.0, allowing basic and specialist infantry of tier 2 or below to share its footprint. A later Tier 7 machine might allow up to Tier 3. These are illustrative, not approved unit settings. A short Tier 3 Mantis can leave the field disabled.
 
-Validate finite nonnegative values, support existing half tiers, and require a positive cap to be strictly below the owner's own SizeTier. Invalid values fail solid with clear authoring diagnostics; do not silently broaden eligibility. Do not add tag masks, arbitrary exception lists or multiple collision layers in the first pass. Consider those only if actual future units demonstrate the need.
+Validate finite nonnegative values, support existing half tiers, and require a positive cap to be strictly below the owner's own SizeTier. Invalid values emit an authoring diagnostic and make the type ineligible on both sides of an exempt pair. An invalid cap must never turn an opted-in type into an ordinary pass-under partner. Do not add tag masks, arbitrary exception lists or multiple collision layers in the first pass. Consider those only if actual future units demonstrate the need.
 
 ### 3.2 Mutual pair eligibility, one-sided authoring
 
@@ -55,6 +55,7 @@ Proposed first rule, evaluated at catalogue compilation (not in a per-pair terra
 ```text
 CanPassOver(a, b) =
     a and b are ground types
+    AND both types have valid cap authoring
     AND a.PassOverMaximumTier > 0
     AND b.PassOverMaximumTier == 0
     AND b.SizeTier <= a.PassOverMaximumTier
@@ -105,9 +106,11 @@ Distinguish an actual attack, attack pursuit and mere physical avoidance: units 
 
 ## 5. Staged roadmap
 
-All milestones are **Planned / not authorized** except CLEARANCE1B, which is retired as unnecessary for the static design. Retain existing identifiers to avoid confusing historical conversations.
+LOCOMOTION1 is **Source Implemented**. Later milestones are **Planned** and CLEARANCE1B is retired. Retain existing identifiers to avoid confusing historical conversations.
 
 ### LOCOMOTION1 — Minimal pass-over authoring foundation
+
+Implemented in the Godot Inspector under Movement and compiled into a dormant runtime catalogue lookup. Invalid caps fail solid on both sides. The catalogue keeps the lookup unallocated when no pairs qualify.
 
 Add optional PassOverMaximumTier or equivalent in the existing ground definition/compiled catalogue. Validate caps and domain; preserve default zero and existing authored units/maps. Expose in existing Entity Editor/Inspector paths as appropriate, with clear wording such as "Ignore crowd separation with ordinary ground units up to Tier X (mutual; combat unaffected)." Show effective cap/type-pair result in authoring tools only if cheap. Prepare the symmetric table/helper once, using synthetic examples; no active gameplay change or new production unit. No new locomotion profile resource, physical-height override, dynamic clearance state or terrain system.
 
@@ -117,7 +120,7 @@ Acceptance: old data behaves identically; type table handles disabled, fractiona
 
 Depends on LOCOMOTION1. Add an independent clearance toggle, default off, to the lab, with test-only ordinary short units, a short walker proxy and a tall walker proxy. Extend only the necessary lab definition/editor/snapshot/fingerprint fields. No real walker or production behavior. Test Original and A.3 with the same rule and existing solver choices, including the uniform path when radii/mobility match but exemptions differ; don't invalidate ordinary uniform fast paths. One shared pair decision, no new solver. Keep existing worker counts and deterministic bounded candidate windows.
 
-Prove mutual passage on flat ground first, then repeat on existing slope/uneven/obstacle test cases **without adding a different algorithm**. Both factions, stationary and advancing, either scan order, coincident centers, solid blockers nearby and ordinary/ordinary contacts. Maintain independent overlap diagnostics, counting permitted overlap separately from actual penetration.
+Prove mutual passage on flat ground first, then repeat on existing slope/uneven/obstacle test cases **without adding a different algorithm**. Both factions, stationary and advancing, either scan order, coincident centers, solid blockers nearby and ordinary/ordinary contacts. In this first lab pass, place a solid tank beside a tall walker surrounded by exempt infantry and confirm the existing candidate window still catches the tank contact. Measure any starvation before proposing a budget change. Maintain independent overlap diagnostics, counting permitted overlap separately from actual penetration.
 
 ### CLEARANCE1B — Retired: dynamic uneven-terrain clearance
 
@@ -133,11 +136,11 @@ Owner runs larger benchmarks under minimal validation policy. Document results b
 
 ### LOCOMOTION2 — Optional per-unit uphill slowdown (independent)
 
-Depends on LOCOMOTION1 only; separate approval. Preserve existing slope permissions and existing directional-grade curve. Add optional per-type maximum uphill speed-loss override (inherit sentinel, explicit zero = no uphill loss). Use existing UnitState.SlopeSpeedFactor and validated bounded fractional values; retain the 20° saturation, dead zone, downhill bonus and legacy tier-derived cap unless explicitly changed. At a 45° traversability limit a proposed 25% slowdown cap already saturates at 20° uphill; no new dynamic clearance, no new route field solely for speed cap. Preserve normal surface penalty combinations, navigation permissions, generator and cliff conversion. Test flat, up/down, contour, maximum legal slope and legacy defaults.
+Independent milestone with separate approval. Preserve existing slope permissions and existing directional-grade curve. Add optional per-type maximum uphill speed-loss override (inherit sentinel, explicit zero = no uphill loss). Use existing UnitState.SlopeSpeedFactor and validated bounded fractional values; retain the 20° saturation, dead zone, downhill bonus and legacy tier-derived cap unless explicitly changed. At a 45° traversability limit a proposed 25% slowdown cap already saturates at 20° uphill; no new dynamic clearance, no new route field solely for speed cap. Preserve normal surface penalty combinations, navigation permissions, generator and cliff conversion. Test flat, up/down, contour, maximum legal slope and legacy defaults.
 
 ### WALKER1 — Shared cosmetic gait foundation (independent)
 
-Depends on LOCOMOTION1 only; separate approval. Reusable authoring for 2/4/6 legs, joint pivots, phase offsets, stride length, lift, body sway and idle posture; single lab proxy/reference asset first. Use existing MultiMesh/material/instance data and movement-driven cheap procedural animation. Avoid individual leg nodes, collision, IK, per-leg pathfinding, per-unit lights or expensive terrain sampling. Use actual movement to avoid moonwalking; plausible feet, not exact foot placement. Simplify gait in reduced LOD and static/simple far LOD; strategic representation and canonical editor preview. Shared faction palette, lighting, damage/death visuals. Physical tier, footprint, exemption and weapon origins never change from animation or LOD. No real roster asset unless separately authorized.
+Independent milestone with separate approval. Reusable authoring for 2/4/6 legs, joint pivots, phase offsets, stride length, lift, body sway and idle posture; single lab proxy/reference asset first. Use existing MultiMesh/material/instance data and movement-driven cheap procedural animation. Avoid individual leg nodes, collision, IK, per-leg pathfinding, per-unit lights or expensive terrain sampling. Use actual movement to avoid moonwalking; plausible feet, not exact foot placement. Simplify gait in reduced LOD and static/simple far LOD; strategic representation and canonical editor preview. Shared faction palette, lighting, damage/death visuals. Physical tier, footprint, exemption and weapon origins never change from animation or LOD. No real roster asset unless separately authorized.
 
 ### WALKER2A — Pre-production combat/contact audit
 
@@ -193,10 +196,10 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 ## 8. Recommended order and open decisions
 
-**First authorized task recommendation:** LOCOMOTION1 only, small data/compile change; no live movement change.
+**Current status:** LOCOMOTION1 is source implemented. CLEARANCE1A is the next proposed integration.
 
 **Core:** LOCOMOTION1 → CLEARANCE1A (static lab, including slope scenarios) → CLEARANCE2 (validation) + WALKER2A (contact/combat audit) → owner approval → CLEARANCE3A (guarded normal-mode production). CLEARANCE3B is conditional. **CLEARANCE1B retired.**
 
-**Independent:** LOCOMOTION2 and WALKER1 may follow LOCOMOTION1 separately. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
+**Independent:** LOCOMOTION2 and WALKER1 have no pass-over prerequisite. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
 
 Owner's confirmed direction: only tall units author the rule, both participants ignore crowd occupancy, and no dynamic height-aware calculation is needed for the initial design. Proposed details still open for review: tier cap versus future explicit type/category exceptions; cap default/validation convention; keeping all opted-in walkers solid against one another; applying to both factions; preserving explicit charge attacks; first normal-mode-only activation and whether hard-mode support is required later. Numeric values and measured overhead not yet established. No implementation authorized by this revision.

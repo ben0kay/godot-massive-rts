@@ -106,6 +106,8 @@ public partial class UnitDefinition : Resource
 
     [ExportGroup("Movement")]
     [Export] public float Speed { get; set; } = 5f;
+    // Zero is ordinary separation. A positive cap opts into mutual crowd exemption only.
+    [Export(PropertyHint.Range, "0,8,0.5,or_greater")] public float PassOverMaximumTier { get; set; }
     [Export(PropertyHint.Range, "0,5,0.05,suffix:s")] public float AccelerationSecondsOverride { get; set; }
 
     [Export(PropertyHint.Range, "0,720,1,degrees")] public float TurnDegreesPerSecond { get; set; }

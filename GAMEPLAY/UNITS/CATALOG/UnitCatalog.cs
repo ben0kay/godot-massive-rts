@@ -288,6 +288,13 @@ public sealed class RuntimeUnitCatalog
     internal UnitDefinition Definition(int type) => definitionsByType[type];
     internal (int Projectile, Vector4 Min, Vector4 Max, float Interval, float Damage) DreadnaughtGuns { get; }
 
+    private readonly bool[] passOverPairs;
+
+    // Ground type indices only. This authoring lookup is dormant until a solver opts in.
+    internal bool IgnoresCrowdPair(int first, int second) =>
+        passOverPairs != null && (uint)first < (uint)GroundCount && (uint)second < (uint)GroundCount
+        && passOverPairs[first * GroundCount + second];
+
     public int Count => GroundCount;
     public int GroundCount => stats.Length;
     public int AirCount => airStats.Length;
@@ -584,6 +591,8 @@ public sealed class RuntimeUnitCatalog
         {
             var unit = roster.Air[i];
             int tagType = GroundCount + i;
+            if (unit.PassOverMaximumTier != 0f)
+                GD.PushWarning($"Unit '{unit.Id}': PassOverMaximumTier must be zero for aircraft.");
             var compiled = airStats[i] = AirUnitStats.Compile(unit, DamageRules, magazinesEnabled);
             var entry = new RuntimeUnitEntry(unit, UnitDomain.Air, tagType,
                 string.IsNullOrWhiteSpace(unit.DisplayName) ? unit.Id : unit.DisplayName, unit.Tags,
@@ -600,8 +609,42 @@ public sealed class RuntimeUnitCatalog
         All = roster.All.Select(unit => entriesById[unit.Id])
             .Concat(groundEntries.Where(entry => !roster.TryGetUnit(entry.Id, out _))).ToList().AsReadOnly();
 
+        passOverPairs = CompilePassOverPairs();
         HasRangedRecoil = hasRangedRecoil;
         if (Array.TrueForAll(stats, type => type.Ranged)) throw new ArgumentException("The catalogue needs a melee unit.");
+    }
+
+    private bool[] CompilePassOverPairs()
+    {
+        if (Array.TrueForAll(definitionsByType, unit => unit.PassOverMaximumTier == 0f))
+            return null;
+
+        var caps = new float[GroundCount];
+        for (int i = 0; i < GroundCount; i++)
+        {
+            var definition = definitionsByType[i];
+            float cap = definition.PassOverMaximumTier;
+            if (cap != 0f && (!float.IsFinite(cap) || cap < 0f || cap >= stats[i].SizeTier
+                || !float.IsFinite(definition.SizeTier) || cap >= definition.SizeTier))
+            {
+                GD.PushWarning($"Unit '{definition.Id}': PassOverMaximumTier must be zero or finite, positive and below its size tier. Crowd exemption is disabled for this unit.");
+                cap = -1f; // Invalid units are ineligible on both sides of the rule.
+            }
+            caps[i] = cap;
+        }
+
+        bool[] pairs = null;
+        for (int i = 0; i < GroundCount; i++)
+        {
+            if (caps[i] <= 0f) continue;
+            for (int j = 0; j < GroundCount; j++)
+            {
+                if (caps[j] != 0f || stats[j].SizeTier > caps[i]) continue;
+                pairs ??= new bool[GroundCount * GroundCount];
+                pairs[i * GroundCount + j] = pairs[j * GroundCount + i] = true;
+            }
+        }
+        return pairs;
     }
 
     private MountedRocket CompileMount(RocketMount mount, UnitDefinition unit, float size)

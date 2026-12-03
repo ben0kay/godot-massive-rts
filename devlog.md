@@ -1496,3 +1496,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — SEP-PRODUCTION1. Added an optional A.3 worker backend for the shared production pair solver, live debug controls and capture diagnostics. Original remains the default. Owner gameplay and performance validation is pending.
 
 - 2026-12-03 — SEP-PRODUCTION1 UI fix. Exposed the existing backend and worker controls in Test Clash's Debug → Simulation & Combat → Physical Separation, synchronized with BenchmarkPanel and existing status/capture state. Original remains the default; solver unchanged. Awaiting Godot UI validation.
+
+- 2026-12-03 — LOCOMOTION1. Added optional Inspector pass-over tier authoring and a dormant symmetric catalogue lookup. Invalid caps fail solid. Source implemented.
