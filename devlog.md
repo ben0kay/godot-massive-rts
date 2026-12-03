@@ -1482,3 +1482,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — Optional weapon magazines: added per-unit shot counts and reload timing for ground projectile primaries and fighter guns, with editor authoring and cadence-aware Battle Rating estimates. Source implemented, awaiting Godot validation.
 
 - 2026-12-03 — LAB-SEP-A.2. Added Original-based conservative cell group rejection with unchanged candidate budgets and dedicated capture counters and timings. Source implemented and awaiting owner runtime validation.
+
+- 2026-12-03 — LAB-SEP-A.3. Added Original-based parallel pair scanning, bounded worker-local correction buffers, worker selection and elapsed profiling in the Movement Lab. Source implemented and awaiting Godot runtime validation.

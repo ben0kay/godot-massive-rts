@@ -9,7 +9,7 @@ namespace MassiveRts.MovementLab;
 
 public partial class MovementLabController
 {
-    private OptionButton targeting, planning, separationChoice, navigation, avoidance, terrainChoice, attributeType, debugOverlay;
+    private OptionButton targeting, planning, separationChoice, navigation, avoidance, terrainChoice, attributeType, debugOverlay, separationWorkers;
     private SpinBox targetInterval, passes, budget, gap, strength, cap, columns, spacing, density, distance, terrainPenalty, fixedTicks;
     private VBoxContainer contactSettings;
     private LabPredictiveSettings legacyPredictiveSettings = LabPredictiveSettings.Default;
@@ -23,6 +23,9 @@ public partial class MovementLabController
     private LabCapture benchmarkCapture;
     private string comparisonA, signatureA, algorithmsA;
     private bool writingAttributes;
+    private int? comparisonWorkersA;
+    private static readonly int[] WorkerChoices = Environment.ProcessorCount >= 8
+        ? new[] { 0, 1, 2, 4, 8 } : new[] { 0, 1, 2, 4 };
 
     private OptionButton Choose(Container parent, string title, params string[] options) =>
         Choose(parent, title, options, true);
@@ -62,13 +65,21 @@ public partial class MovementLabController
         gap = DecimalNumber(contactSettings, "Desired gap", 0, 1, 0, .01);
         strength = DecimalNumber(contactSettings, "Push strength", .05, 1, .8, .05);
         cap = DecimalNumber(contactSettings, "Tick correction cap", .01, 1, .30, .01);
+        separationWorkers = Choose(contactSettings, "A.3 workers (includes sim thread)",
+            WorkerChoices.Select(count => count == 0 ? "Automatic" : count.ToString()).ToArray());
+        separationWorkers.GetParent<Control>().Hide();
         columns = Number(settings, "Formation width (0 auto)", 0, 300, 0);
         spacing = DecimalNumber(settings, "Unit spacing", .3, 8, 3, .1);
         density = DecimalNumber(settings, "Deployment density", .25, 4, 1, .05);
         distance = DecimalNumber(settings, "Initial army distance", 2, 160, 36, 1);
     }
 
-    private void UpdateSeparationSettings() => contactSettings.Visible = separationChoice.Selected != 0;
+    private void UpdateSeparationSettings()
+    {
+        contactSettings.Visible = separationChoice.Selected != 0;
+        separationWorkers.GetParent<Control>().Visible =
+            LabAlgorithms.Separation[separationChoice.Selected].Id == LabOptimizedSeparation.A3Id;
+    }
 
     private SpinBox DecimalNumber(VBoxContainer parent, string label, double min, double max, double value, double step)
     {
@@ -168,6 +179,7 @@ public partial class MovementLabController
         Scenario = (LabScenario)scenario.Selected, Terrain = (LabTerrainKind)terrainChoice.Selected, TerrainPenalty = (float)terrainPenalty.Value,
         Deployment = new((int)columns.Value, (float)spacing.Value, (float)density.Value, (float)distance.Value),
         Separation = new((int)passes.Value, (int)budget.Value, (float)gap.Value, (float)strength.Value, (float)cap.Value),
+        SeparationWorkers = WorkerChoices[separationWorkers.Selected],
         PredictiveAvoidance = legacyPredictiveSettings, SoftRepulsion = legacyRepulsionSettings,
         SolverId = LabAlgorithms.Separation[separationChoice.Selected].Id, Combat = combat.ButtonPressed,
         TargetId = LabAlgorithms.Targeting[targeting.Selected].Id, TargetInterval = (int)targetInterval.Value,
@@ -283,6 +295,8 @@ public partial class MovementLabController
             LabAlgorithms.IndexOf(LabAlgorithms.Separation, LabOptimizedSeparation.OriginalId));
         navigation.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Navigation, run.NavigationId)));
         avoidance.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Avoidance, run.AvoidanceId)));
+        int workerIndex = Array.IndexOf(WorkerChoices, run.SeparationWorkers);
+        separationWorkers.Select(workerIndex >= 0 ? workerIndex : 0);
         UpdateSeparationSettings();
         legacyPredictiveSettings = run.PredictiveAvoidance;
         legacyRepulsionSettings = run.SoftRepulsion;
@@ -319,13 +333,15 @@ public partial class MovementLabController
         catch (InvalidOperationException error) { captureStatus.Text = error.Message; return; }
         string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.OverlapQuality}/{run.Speed}/" +
             $"{run.TargetInterval}/{run.Separation}/{run.Scenario}/{run.TerrainPenalty:R}";
+        int? workers = run.SolverId == LabOptimizedSeparation.A3Id ? run.SeparationWorkers : null;
         if (second)
         {
             int changes = algorithmsA == null ? 0 :
                 run.AlgorithmChoices.Split('/').Zip(algorithmsA.Split('/')).Count(pair => pair.First != pair.Second);
-            if (comparisonA == null || signature != signatureA || changes != 1)
+            bool workerChange = workers.HasValue && comparisonWorkersA.HasValue && workers != comparisonWorkersA;
+            if (comparisonA == null || signature != signatureA || changes + (workerChange ? 1 : 0) != 1)
             {
-                captureStatus.Text = "Run A first. For B, change one algorithm and keep other settings matched.";
+                captureStatus.Text = "Run A first. For B, change one algorithm or the A.3 worker count.";
                 return;
             }
         }
@@ -334,6 +350,7 @@ public partial class MovementLabController
             comparisonA = null;
             signatureA = signature;
             algorithmsA = run.AlgorithmChoices;
+            comparisonWorkersA = workers;
         }
         benchmark = tested;
         benchmarkRun = run;
@@ -350,7 +367,7 @@ public partial class MovementLabController
         if (comparisonA == null)
         {
             comparisonA = report;
-            captureStatus.Text = "A complete · change one algorithm for B";
+            captureStatus.Text = "A complete · change one algorithm or the A.3 worker count for B";
         }
         else
         {

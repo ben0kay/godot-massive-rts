@@ -6,22 +6,24 @@ using Godot;
 
 namespace MassiveRts.MovementLab;
 
-internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMetrics
+internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSeparationMetrics
 {
     public const string OriginalId = "sep.optimized-a";
     public const string A1Id = "sep.optimized-a.1";
     public const string A2Id = "sep.optimized-a.2";
 
-    internal enum Version { Original, A1, A2 }
+    public const string A3Id = "sep.optimized-a.3";
+    internal enum Version { Original, A1, A2, A3 }
     private readonly struct OriginalScan { }
     private readonly struct CullScan { }
+    private readonly struct ParallelScan { }
     private readonly struct UniformScan { }
     private readonly struct MixedScan { }
     private readonly record struct PairMath(float Contact, float ContactSquared, float OwnWeight, float OtherWeight);
 
     private readonly record struct CellBounds(Vector2 Min, Vector2 Max, float Radius);
 
-    public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, _ => OriginalId };
+    public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, Version.A3 => A3Id, _ => OriginalId };
     private readonly Version version;
     private readonly PairMath uniformPair;
     private readonly PairMath[] pairs;
@@ -53,7 +55,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
     public float PeakPenetration { get; private set; }
 
     public LabOptimizedSeparation(LabUnit[] units, LabUnitDefinition[] catalogue, LabSeparationSettings settings,
-        Version version = Version.Original)
+        Version version = Version.Original, int workerCount = 0)
     {
         this.version = version;
         this.settings = settings;
@@ -88,6 +90,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             maxRadius = Mathf.Max(maxRadius, definition.Radius);
         }
         minimumWidth = 2 * maxRadius + settings.Gap;
+        if (version == Version.A3) InitializeWorkers(count, workerCount);
         if (version != Version.A1 || count == 0) return;
 
         passCapSquared = passCap * passCap;
@@ -138,6 +141,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
     {
         if (version == Version.Original) Step<OriginalScan>(units, terrain, catalogue);
         else if (version == Version.A2) Step<CullScan>(units, terrain, catalogue);
+        else if (version == Version.A3) Step<ParallelScan>(units, terrain, catalogue);
         else if (pairs == null) Step<UniformScan>(units, terrain, catalogue);
         else Step<MixedScan>(units, terrain, catalogue);
     }
@@ -147,6 +151,11 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
         Candidates = Overlaps = BudgetHits = Blocked = 0;
         GridMs = ScanMs = ClearanceMs = Correction = PenetrationSum = 0;
         PeakPenetration = 0;
+        if (typeof(T) == typeof(ParallelScan) && Profile)
+        {
+            ParallelStats = default;
+            Array.Clear(workerCandidateCounts);
+        }
         if (typeof(T) == typeof(CullScan))
         {
             BoundsMs = 0;
@@ -158,24 +167,26 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             int alive = Build<T>(units);
             if (Profile) GridMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (alive < 2) break;
-            Array.Clear(corrections, 0, alive);
+            if (typeof(T) != typeof(ParallelScan)) Array.Clear(corrections, 0, alive);
             if (typeof(T) == typeof(CullScan))
             {
                 if (Profile) start = Stopwatch.GetTimestamp();
                 BuildClearNeighborMasks();
                 if (Profile) BoundsMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
-            if (Profile) start = Stopwatch.GetTimestamp();
-            Scan<T>();
-            if (Profile)
+            if (typeof(T) == typeof(ParallelScan)) ScanParallel(alive);
+            else
             {
-                ScanMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                start = Stopwatch.GetTimestamp();
+                if (Profile) start = Stopwatch.GetTimestamp();
+                Scan<T>();
+                if (Profile) ScanMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
+            if (Profile) start = Stopwatch.GetTimestamp();
             for (int slot = 0; slot < alive; slot++)
             {
                 var push = corrections[slot];
-                if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan) || push.LengthSquared() >= passCapSquared)
+                if ((typeof(T) != typeof(UniformScan) && typeof(T) != typeof(MixedScan)) ||
+                    push.LengthSquared() >= passCapSquared)
                     push = push.LimitLength(passCap);
                 if (push == Vector2.Zero) continue;
                 ref var unit = ref units[idBySlot[slot]];
@@ -249,7 +260,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             int slot = --starts[cellById[id]];
             idBySlot[slot] = id;
             positions[slot] = units[id].Position;
-            if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan))
+            if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan) || typeof(T) == typeof(ParallelScan))
             {
                 slotRadius[slot] = radiusById[id];
                 slotMobility[slot] = mobilityById[id];
@@ -309,42 +320,55 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
 
     // =========================================================
     // Own-cell successors and the four forward neighbours form two contiguous ranges.
-    private void Scan<T>() where T : struct
+    private void Scan<T>(ScanWorker worker = null) where T : struct
     {
-        for (int cell = 0; cell < cellCount; cell++)
+        int firstCell = typeof(T) == typeof(ParallelScan) ? cellById[idBySlot[worker.First]] : 0;
+        int endSlot = typeof(T) == typeof(ParallelScan) ? worker.End : starts[cellCount];
+        var output = typeof(T) == typeof(ParallelScan) ? worker.Corrections : corrections;
+        for (int cell = firstCell; cell < cellCount; cell++)
         {
             int first = starts[cell], last = starts[cell + 1];
             if (last == first) continue;
+            if (typeof(T) == typeof(ParallelScan) && first >= endSlot) break;
             int nextEnd = starts[cell + 2];
             int nextRow = cell + width - 1;
             int rowStart = starts[nextRow], rowEnd = starts[nextRow + 3];
             byte clearMask = typeof(T) == typeof(CullScan) ? clearNeighborMasks[cell] : (byte)0;
-            for (int slot = first; slot < last; slot++)
+            int slotStart = typeof(T) == typeof(ParallelScan) ? Math.Max(first, worker.First) : first;
+            int slotEnd = typeof(T) == typeof(ParallelScan) ? Math.Min(last, endSlot) : last;
+            for (int slot = slotStart; slot < slotEnd; slot++)
             {
                 int ownStart = slot + 1;
-                int count = nextEnd - ownStart + rowEnd - rowStart;
-                int checkedCount = Math.Min(count, settings.Budget);
+                int checkedCount = CandidateCount(ownStart, nextEnd, rowEnd - rowStart);
                 int firstEnd = Math.Min(nextEnd, ownStart + checkedCount);
                 if (Profile)
                 {
-                    Candidates += checkedCount;
-                    if (checkedCount == settings.Budget) BudgetHits++;
+                    if (typeof(T) == typeof(ParallelScan))
+                    {
+                        worker.Candidates += checkedCount;
+                        if (checkedCount == settings.Budget) worker.BudgetHits++;
+                    }
+                    else
+                    {
+                        Candidates += checkedCount;
+                        if (checkedCount == settings.Budget) BudgetHits++;
+                    }
                 }
-                Vector2 correction = corrections[slot];
+                Vector2 correction = output[slot];
                 int secondEnd = rowStart + checkedCount - (firstEnd - ownStart);
                 if (typeof(T) == typeof(CullScan) && clearMask != 0)
                     ScanCulled(slot, last, firstEnd, nextRow, secondEnd, clearMask, ref correction);
-                else if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan))
+                else if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan) || typeof(T) == typeof(ParallelScan))
                 {
-                    ScanRange(slot, ownStart, firstEnd, ref correction);
-                    ScanRange(slot, rowStart, secondEnd, ref correction);
+                    ScanRange<T>(slot, ownStart, firstEnd, ref correction, output, worker);
+                    ScanRange<T>(slot, rowStart, secondEnd, ref correction, output, worker);
                 }
                 else
                 {
                     ScanOptimizedRange<T>(slot, ownStart, firstEnd, ref correction);
                     ScanOptimizedRange<T>(slot, rowStart, secondEnd, ref correction);
                 }
-                corrections[slot] = correction;
+                output[slot] = correction;
             }
         }
     }
@@ -378,7 +402,15 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
         }
     }
 
-    private void ScanRange(int slot, int first, int end, ref Vector2 ownCorrection)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int CandidateCount(int ownStart, int nextEnd, int nextRowCount) =>
+        Math.Min(nextEnd - ownStart + nextRowCount, settings.Budget);
+
+    private void ScanRange(int slot, int first, int end, ref Vector2 ownCorrection) =>
+        ScanRange<OriginalScan>(slot, first, end, ref ownCorrection, corrections, null);
+
+    private void ScanRange<T>(int slot, int first, int end, ref Vector2 ownCorrection,
+        Vector2[] output, ScanWorker worker) where T : struct
     {
         var position = positions[slot];
         float radius = slotRadius[slot];
@@ -391,13 +423,17 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             if (distanceSquared >= contact * contact) continue;
             float distance = Mathf.Sqrt(distanceSquared);
             float penetration = contact - distance;
-            if (Profile) RecordOverlap(penetration);
+            if (Profile)
+            {
+                if (typeof(T) == typeof(ParallelScan)) worker.RecordOverlap(penetration);
+                else RecordOverlap(penetration);
+            }
             Vector2 axis = distance > .00001f ? delta / distance :
                 ((idBySlot[slot] ^ idBySlot[other]) & 1) == 0 ? Vector2.Right : Vector2.Down;
             var push = axis * (penetration * settings.Strength);
             float sum = mobility + slotMobility[other];
             ownCorrection -= push * (mobility / sum);
-            corrections[other] += push * (slotMobility[other] / sum);
+            output[other] += push * (slotMobility[other] / sum);
         }
     }
 

@@ -44,7 +44,10 @@ internal static class LabAlgorithms
         new(LabOptimizedSeparation.A1Id, "SEP-A.1 — Optimized Collision Mathematics",
             c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A1)),
         new(LabOptimizedSeparation.A2Id, "SEP-A.2 — Redundant Collision Elimination",
-            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A2))
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A2)),
+        new(LabOptimizedSeparation.A3Id, "SEP-A.3 — Multithreaded Physical Separation",
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation,
+                LabOptimizedSeparation.Version.A3, c.Run.SeparationWorkers))
     };
 
     // Historical IDs still resolve for direct research runs.

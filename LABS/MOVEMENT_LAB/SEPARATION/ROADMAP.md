@@ -1,7 +1,7 @@
 # Movement Lab — SEP-A Incremental Optimization Roadmap
 
 **Decision date:** 2026-12-03 · **Scope:** Movement Lab only · **Target:** 5,000 simultaneously active units at SIM60.
-**Status:** SEP-A is the owner-preferred reference; A.1 has inconclusive performance results. A.2 is source implemented and awaits owner runtime validation. Subsequent milestones are deferred. No production adoption authorized.
+**Status:** SEP-A is the owner-preferred reference; A.1 has inconclusive performance results. A.2 had an unfavorable preliminary dense-melee result. A.3 is source implemented and awaits owner runtime validation. No production adoption authorized.
 
 Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
 
@@ -36,7 +36,7 @@ Earlier A at 18.827 ms/tick and D at 24.058 ms/tick were measured under an incor
 
 ## 2. Versioning and acceptance contract
 
-The Physical separation dropdown offers Off, SEP-A — Original (default), SEP-A.1 — Optimized Collision Mathematics, and SEP-A.2 — Redundant Collision Elimination. The other benchmark defaults carry over. Loading a snapshot with a retired solver stages Original and displays the substituted ID in the load notice. The original file remains intact until explicitly saved over.
+The Physical separation dropdown offers Off, SEP-A — Original (default), SEP-A.1 — Optimized Collision Mathematics, SEP-A.2 — Redundant Collision Elimination, and SEP-A.3 — Multithreaded Physical Separation. The other benchmark defaults carry over. Loading a snapshot with a retired solver stages Original and displays the substituted ID in the load notice. The original file remains intact until explicitly saved over.
 
 Preserve original A and its stable ID permanently as the benchmark. Assign each new variant a stable ID, explicit version label and separate selected profile/path. Share unchanged code and buffers where practical, but select optimization paths outside hot loops. Original A must not acquire extra allocations, calculations or significant overhead. No inactive solver work, no duplicate live physical solver. A variant builds on the last owner-approved version, not automatically on rejected experiments. Preserve prior accepted versions and support direct comparisons with original A. Retain archived algorithm IDs for compatibility; explicitly report or handle legacy snapshots without silently changing their meaning.
 
@@ -88,20 +88,53 @@ Check that candidates and budget hits match, overlaps and penetration agree, and
 
 If the experiment is approved for transfer, compute conservative bounds from the production solver's actual per-pass position and footprint snapshot. Preserve production pair budgets and order, and keep candidate rejection separate from allied yielding, terrain clipping and displacement. Independently profile the prep and filtering cost in production.
 
-## 5. Later milestones
+### Preliminary owner comparison
+
+Dense melee, flat terrain, seed 12345, fingerprint `20110D6C4EC974E5`, 5,000 Circle infantry, combat on, spacing 0.8, density 1, distance 10, target refresh 12, two passes, budget 64, gap 0, strength 0.8 and cap 0.3.
+
+| Metric | Original A | A.2 |
+| --- | ---: | ---: |
+| Average FPS | 465.4 | 342.8 |
+| Approx. 1% low FPS | 75.0 | 63.1 |
+| Simulation ms/tick | 8.724 | 10.081 |
+| Separation ms/tick | 5.692 | 6.823 |
+| Scan and response ms/tick | 4.182 | 4.276 |
+| Grid ms/tick | 0.665 | 0.832 |
+| Correction application ms/tick | 0.840 | 1.004 |
+| Mean / max observed penetration | 0.190 / 0.699 | 0.190 / 0.699 |
+| Skipped ticks | 0 | 0 |
+
+A.2 rejected 429,027 of 44,159,951 potential candidates (0.97%) and spent 0.704 ms/tick preparing bounds and masks. Bookkeeping outweighed the savings in this capture. Durations and surviving populations differed, so the result is preliminary. Original remains the preferred reference.
+
+## 5. LAB-SEP-A.3 — Multithreaded Physical Separation
+
+**Source implemented · Awaiting owner validation.** A.3 (`sep.optimized-a.3`) derives directly from Original SEP-A. The simulation thread builds the same contiguous grid and holds its packed positions, IDs, radii and mobilities read-only during each worker batch. Every worker owns a contiguous range of source slots, including ranges that start inside a busy cell. The partition uses a reusable prefix sum of the original budget-limited pair count plus one unit of overhead per owner slot. Candidate order within each slot, pair coverage and mobility math are Original's.
+
+**A.3 workers** stages the next Reset. Automatic selects up to four execution lanes and leaves two logical processors free where possible. Manual settings offer 1, 2 and 4, with 8 on processors where at least eight logical CPUs are available. Counts include the simulation thread and are capped by the logical CPU count. Fewer than 512 live units run serially. For larger passes the effective count also scales with budgeted work at roughly one lane per 4,000 candidates, capped at the run's worker limit. One worker follows the same A.3 scanner with the Original accumulation order.
+
+The simulation thread scans its own range while reusable work items run on the .NET thread pool. Each worker accumulates both sides of each pair in its own correction array. Completion is synchronized before buffers are read, corrections are reduced in range order, and the simulation thread clamps and checks terrain before the next pass. Workers touch no scene nodes, renderer, terrain, or live unit state. Passes join synchronously, so pause, reset, benchmark cancel and scene exit leave no outstanding jobs or solver-owned threads.
+
+Extra storage is one eight-byte correction vector per deployed slot per additional lane, plus an eight-byte work prefix per slot for multi-lane runs and small worker records. Each pass clears only the active lanes' live prefixes and reduces only active lanes. Parallel grouping changes floating-point summation order. Identical snapshots with the same partition have a stable reduction order, while long runs can diverge from Original or from other worker counts. Partition, clear, dispatch, waiting and reduction can dominate at low pair counts. Candidate balance measures pair counts, which approximate work because actual overlaps cost more.
+
+Detailed captures report configured, available and peak effective workers, serial and parallel pass counts, per-lane candidates and the worst pass's busiest-to-mean candidate ratio. Partition, clear and reduction timings are elapsed on the simulation thread. Scan elapsed includes queue dispatch, the simulation lane and join. Longest worker scan is a wall-time observation per pass. Total separation includes all stages and is comparable against Original with identical profiling.
+
+Use Original for Fixed-tick A and A.3 for Fixed-tick B. Repeat for 1, 2, 4 and Automatic. A.3 can also occupy both arms when only worker count changes. Match seeds, fingerprint, catalogue, terrain, tick count, profiling and independent overlap sampling. Test 100 soldiers, 1,000/2,500/5,000 infantry, 5,000 mixed footprints, stationary armies, allied tank passage, narrow passage and continuous movement with combat off. Compare total separation and simulation elapsed, overlap sampling, penetration, progress and crowd stalls. Use matched rendered runs for FPS and SIM60. Recheck coincident pairs, stationary blockers, terrain clipping, repeatability for each worker count and lifecycle transitions in Godot.
+
+A standalone float32 model compared 40 snapshot and worker-count combinations. Candidate order, coverage and overlap counts matched Original. Single-lane corrections matched exactly and the largest parallel correction component difference was 0.00000155 world units before clipping. The .NET SDK was unavailable, so the model does not validate the C# threading lifecycle or Godot results.
+
+A potential production trial would require an immutable snapshot of production collision inputs, bounded worker memory and measured contention with other phases. It would keep terrain, trample, yielding and authoritative position changes on the simulation thread and require separate approval and rollout controls.
+
+## 6. Later milestones
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| LAB-SEP-A.3 | Parallel physical separation | Planned |
 | LAB-SEP-A.4 | Mixed-footprint spatial indexing if profiling justifies it | Deferred / low priority |
 | LAB-SEP-A.5 | Experimental GPU compute | Deferred |
-
-**A.3:** Parallelize immutable snapshot pair work with bounded reusable worker-local corrections or another race-free deterministic reduction. Preserve pair coverage, budgets and correction quality; include scheduling/reduction/synchronization in timings. Keep scene/terrain thread-safety constraints and reset lifecycle. No new work when original A is selected.
 
 **A.4:** Large deployed footprints set the current grid width. Investigate finer or multi-size indexing only if mixed-army profiling proves significant wasted candidates. Owner already reports 60 FPS for mixed 5k, so this is lower priority. Preserve cross-size pair coverage and bounded memory.
 
 **A.5:** Separate research on GPU-resident data and compute collision response, transfers, readback/synchronization, terrain acceptance and determinism. Measure end-to-end simulation and renderer impact, not kernel-only speed. No GPU migration until separately approved.
 
-## 6. Production transfer
+## 7. Production transfer
 
 The lab is an independent experimental harness. Maintain a clear mapping from each accepted variant's data, grid, pair processing and correction stages into production GAMEPLAY/SIMULATION/SEPARATION/SeparationSystem.cs. Production integration must preserve terrain clearance, slope and tier limits, trample, allied yielding, stationary blockers, existing diagnostics and SIM60. Do not replace production solver or assume lab performance transfers directly. Require a separate owner-approved integration milestone with an independent selectable baseline and matched production benchmarks.

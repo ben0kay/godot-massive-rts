@@ -55,7 +55,7 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 
 ## 7. MOVEMENT-LAB1C — Separation and avoidance
 
-**Off, SEP-A Original, SEP-A.1 and SEP-A.2 are selectable.** Original is the startup default and permanent reference. Weighted Grid and SEP-B through SEP-D are retired from the dropdown. Their source and IDs remain available for research, and older snapshots stage Original with a load notice.
+**Off, SEP-A Original, SEP-A.1, SEP-A.2 and SEP-A.3 are selectable.** Original is the startup default and permanent reference. Weighted Grid and SEP-B through SEP-D are retired from the dropdown. Their source and IDs remain available for research, and older snapshots stage Original with a load notice.
 
 | Experiment | Scope |
 | --- | --- |
@@ -124,7 +124,7 @@ Reference: Recoil's [GroundMoveType.cpp](https://github.com/beyond-all-reason/Re
 | SEP-A — Original | Stable reference (`sep.optimized-a`) | Owner validated at 5,000 infantry and mixed footprints |
 | SEP-A.1 | Optimized collision mathematics (`sep.optimized-a.1`) | Preliminary performance results inconclusive |
 | SEP-A.2 | Safe elimination of redundant collision checks from Original (`sep.optimized-a.2`) | Source implemented · Awaiting owner runtime validation |
-| SEP-A.3 | Parallel physical separation | Planned |
+| SEP-A.3 | Parallel physical separation from Original (`sep.optimized-a.3`) | Source implemented · Awaiting owner runtime validation |
 | SEP-A.4 | Mixed-footprint spatial indexing if profiling justifies it | Conditional |
 | SEP-A.5 | Experimental GPU compute | Requires separate approval |
 

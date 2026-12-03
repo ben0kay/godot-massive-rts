@@ -22,6 +22,10 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private int crowdStallTicks, longestCrowdStall;
     private double predictiveGrid, physicalGrid;
     private long rejectedCandidates;
+    private readonly long[] workerCandidates =
+        simulation.Separation is LabOptimizedSeparation { Id: LabOptimizedSeparation.A3Id } parallel && detailed
+            ? new long[parallel.WorkerLimit] : null;
+    private LabOptimizedSeparation.ParallelTimings parallelTimings;
     private long avoidanceCandidates, predictions, cachedReuse, avoidanceBudgetHits;
     private readonly long captureStarted = Stopwatch.GetTimestamp();
 
@@ -99,6 +103,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             sepScan += optimized.ScanMs;
             sepBounds += optimized.BoundsMs;
             rejectedCandidates += optimized.RejectedCandidates;
+            if (workerCandidates != null) RecordParallel(optimized);
         }
         if (solver is LabDirectionalSeparation directional)
         {
@@ -116,6 +121,37 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             avoidanceBudgetHits += predictive.AvoidanceBudgetHits;
         }
     }
+    private void RecordParallel(LabOptimizedSeparation solver)
+    {
+        var stats = solver.ParallelStats;
+        parallelTimings.PartitionMs += stats.PartitionMs;
+        parallelTimings.ClearMs += stats.ClearMs;
+        parallelTimings.DispatchMs += stats.DispatchMs;
+        parallelTimings.JoinMs += stats.JoinMs;
+        parallelTimings.ReductionMs += stats.ReductionMs;
+        parallelTimings.LongestScanMs += stats.LongestScanMs;
+        parallelTimings.ParallelPasses += stats.ParallelPasses;
+        parallelTimings.SerialPasses += stats.SerialPasses;
+        parallelTimings.PeakWorkers = Math.Max(parallelTimings.PeakWorkers, stats.PeakWorkers);
+        parallelTimings.PeakImbalance = Math.Max(parallelTimings.PeakImbalance, stats.PeakImbalance);
+        var counts = solver.WorkerCandidates;
+        for (int i = 0; i < counts.Length; i++) workerCandidates[i] += counts[i];
+    }
+
+    private void ReportParallel(StringBuilder output, LabOptimizedSeparation solver, double ticks)
+    {
+        string configured = solver.ConfiguredWorkers == 0 ? "Automatic" : solver.ConfiguredWorkers.ToString();
+        output.AppendLine($"A.3 workers {configured} configured · {solver.WorkerLimit} available for this run (includes sim thread)");
+        if (workerCandidates == null) return;
+        var s = parallelTimings;
+        output.AppendLine($"A.3 effective workers: peak {s.PeakWorkers} · serial passes {s.SerialPasses:N0} · parallel passes {s.ParallelPasses:N0}");
+        output.AppendLine($"A.3 worker candidates (worker 1 is sim thread): {string.Join(" / ", workerCandidates.Select(count => count.ToString("N0")))}");
+        output.AppendLine($"A.3 peak workload imbalance (busiest / mean candidates in a pass) {s.PeakImbalance:F2}×");
+        output.AppendLine($"A.3 partition / buffer clear / reduction {s.PartitionMs / ticks:F3} / {s.ClearMs / ticks:F3} / {s.ReductionMs / ticks:F3} ms/tick");
+        output.AppendLine($"A.3 dispatch / join {s.DispatchMs / ticks:F3} / {s.JoinMs / ticks:F3} ms/tick (inside scan elapsed)");
+        output.AppendLine($"A.3 longest worker scan per pass, summed over passes {s.LongestScanMs / ticks:F3} ms/tick (worker wall time)");
+    }
+
     private float peakPenetration;
     public bool Detailed => detailed;
 
@@ -142,10 +178,12 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             output.AppendLine($"FPS avg {frames / seconds:F1} · approx 1% low {1000 * tail / Math.Max(.001, sum):F1} · worst frame {worstFrame * 1000:F2} ms");
             output.AppendLine($"Achieved {ticks / seconds:F1} Hz · {skipped - skippedAtStart:N0} skipped");
         }
-        output.AppendLine($"Simulation CPU (elapsed on sim thread) {cpuMs / divisor:F3} ms/tick");
+        output.AppendLine($"Simulation elapsed on sim thread {cpuMs / divisor:F3} ms/tick");
+        if (end.Separation is LabOptimizedSeparation { Id: LabOptimizedSeparation.A3Id } parallel)
+            ReportParallel(output, parallel, divisor);
         if (detailed)
         {
-            output.AppendLine($"Max measured simulation tick {peakTick:F3} ms · phase CPU ms/tick:");
+            output.AppendLine($"Max measured simulation tick {peakTick:F3} ms · phase elapsed ms/tick:");
             double assigned = 0;
             for (int i = 0; i < (int)LabPhase.Render; i++)
             {
@@ -157,11 +195,11 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             if (end.Separation != null)
             {
                 double total = phases[(int)LabPhase.Separate] + phases[(int)LabPhase.SeparateMovement];
-                output.AppendLine($"Total separation {total / divisor:F3} ms/tick · " +
+                output.AppendLine($"Total separation elapsed {total / divisor:F3} ms/tick · " +
                     $"nested occupancy/grid / terrain clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick");
                 if (end.Separation is LabOptimizedSeparation optimized)
                 {
-                    output.AppendLine($"Nested collision scan and response CPU {sepScan / divisor:F3} ms/tick");
+                    output.AppendLine($"Nested collision scan and response elapsed {sepScan / divisor:F3} ms/tick");
                     if (optimized.Id == LabOptimizedSeparation.A2Id)
                         output.AppendLine($"Nested cell bounds and rejection-mask CPU {sepBounds / divisor:F3} ms/tick (range filtering included in scan)");
                     output.AppendLine($"Potential candidates (within original budget) {candidates:N0} · group-rejected {rejectedCandidates:N0} · " +
