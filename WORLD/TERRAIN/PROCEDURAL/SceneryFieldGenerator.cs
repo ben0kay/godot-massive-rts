@@ -7,7 +7,7 @@ namespace MassiveRts;
 
 internal static class SceneryFieldGenerator
 {
-    internal sealed record Settings(string AssetId, float Amount, float Size, float EdgeIrregularity = -1f);
+    internal sealed record Settings(string AssetId, float Amount, float Size, float EdgeIrregularity = -1f, Vector4? Appearance = null);
     private enum Shape { Square, Rectangle, Irregular, Composite }
     [Flags]
     internal enum Limit { None = 0, Unavailable = 1, Coverage = 2, Attempts = 4, PatchCount = 8 }
@@ -35,7 +35,8 @@ internal static class SceneryFieldGenerator
 
     // The caller supplies resolved cliff/protected/building clearance and an optional shared habitat analysis.
     internal static Counts Populate(WorldPaintData paint, string fieldId, ClimateDefinition climate,
-        int seed, int edge, TerrainHeightField surface, Func<Rect2, bool> footprintAllowed, HabitatMap habitat = null, FieldGenerationProfile configured = null)
+        int seed, int edge, TerrainHeightField surface, Func<Rect2, bool> footprintAllowed, HabitatMap habitat = null,
+        FieldGenerationProfile configured = null, Vector4? appearance = null)
     {
         var asset = SceneryCatalog.FieldAsset(fieldId);
         var profile = configured ?? asset?.Field.Generation;
@@ -67,6 +68,9 @@ internal static class SceneryFieldGenerator
         if (budget < minimumCells) return new Counts(requested, 0, budget, 0, 0, limits | Limit.Coverage);
 
         var cells = paint.SceneryFieldCells;
+        var growth = asset.Field.Visual.Growth;
+        Vector4? overrideAppearance = growth?.Normalize(appearance);
+        bool saveAppearance = growth != null && overrideAppearance.Value != growth.Defaults;
         int remaining = budget;
         foreach (var item in cells)
             if (item.Value == fieldId && item.Key.X >= -edge && item.Key.X < edge &&
@@ -121,7 +125,12 @@ internal static class SceneryFieldGenerator
             if (!clear || !Eligible(patch)) { rejected++; continue; }
             if (patch.Count > remaining) { limits |= Limit.Coverage; rejected++; continue; }
 
-            foreach (var cell in patch) cells.Add(cell, fieldId);
+            foreach (var cell in patch)
+            {
+                cells.Add(cell, fieldId);
+                if (saveAppearance) paint.SceneryFieldAppearance[cell] = overrideAppearance.Value;
+                else paint.SceneryFieldAppearance.Remove(cell);
+            }
             occupied += patch.Count;
             remaining -= patch.Count;
             placed++;

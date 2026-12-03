@@ -453,7 +453,7 @@ internal static class ProceduralBattlefield
                 if (asset?.Field.Generation == null) continue;
                 var configured = SceneryFieldGenerator.Configure(asset.Field.Generation, option);
                 var counts = SceneryFieldGenerator.Populate(paint, asset.Id, climate, settings.Seed,
-                    edge, surface, AllowedFieldFootprint, habitat, configured);
+                    edge, surface, AllowedFieldFootprint, habitat, configured, option.Appearance);
                 fieldCounts.Add((asset.Id, counts));
             }
         }

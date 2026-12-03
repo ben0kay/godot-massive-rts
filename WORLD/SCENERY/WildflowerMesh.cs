@@ -7,7 +7,9 @@ namespace MassiveRts;
 internal static class WildflowerMesh
 {
     internal const int VariantCount = 24;
-    private static readonly Mesh[,] Cache = new Mesh[2, VariantCount];
+    internal const int DensityTierCount = 5;
+    private const int DefaultTier = 2, SimplifiedBloomLimit = 4;
+    private static readonly Mesh[,] Cache = new Mesh[2, VariantCount + (DensityTierCount - 1) * 4];
     private static ShaderMaterial material;
     private static readonly Color[] Petals =
     {
@@ -17,16 +19,21 @@ internal static class WildflowerMesh
     private static readonly Color Stem = new("#426439"), Leaf = new("#567842"), Centre = new("#ae9450");
 
     // =========================================================
-    internal static Mesh Get(int lod, int variant)
+    internal static Mesh Get(int lod, int variant) => Get(lod, variant, DefaultTier);
+
+    internal static Mesh Get(int lod, int variant, int tier)
     {
         lod = Math.Clamp(lod, 0, 1);
-        variant = Math.Clamp(variant, 0, VariantCount - 1);
-        return Cache[lod, variant] ??= Build(lod, variant);
+        tier = Math.Clamp(tier, 0, DensityTierCount - 1);
+        variant = Math.Clamp(variant, 0, tier == DefaultTier ? VariantCount - 1 : 3);
+        int key = tier == DefaultTier ? variant :
+            VariantCount + (tier < DefaultTier ? tier : tier - 1) * 4 + variant;
+        return Cache[lod, key] ??= Build(lod, variant, tier);
     }
 
     // =========================================================
     // One opaque matte surface: petal pigments vary without tinting the green stems.
-    private static Mesh Build(int lod, int variant)
+    private static Mesh Build(int lod, int variant, int tier)
     {
         material ??= BattlefieldLighting.CreateDecorativeSurface(SurfaceFinish.MatteFoliage);
         using var surface = new SurfaceTool();
@@ -36,7 +43,16 @@ internal static class WildflowerMesh
         int dominant = variant < 6 ? variant : variant < 8 ? 0 : variant % Petals.Length;
         int secondary = (dominant + 1 + variant / 6) % Petals.Length;
         var random = new Random(unchecked(0x56A2B1D3 + variant * 7919));
-        int count = 10 + variant % 3;
+        // Preserve the original tier's seeded positions; each larger tier extends the same prefix.
+        int defaultCount = 10 + variant % 3;
+        int count = tier switch
+        {
+            0 => 2 + variant % 2,
+            1 => 6 + variant % 2,
+            2 => defaultCount,
+            3 => 14 + variant % 2,
+            _ => 18 + variant % 3
+        };
         var positions = new Vector2[count];
         var heights = new float[count];
         var yaws = new float[count];
@@ -50,7 +66,10 @@ internal static class WildflowerMesh
         {
             float bestDistance = -1f;
             Vector2 best = Vector2.Zero;
-            for (int attempt = 0; attempt < 8; attempt++)
+            bool extra = i >= defaultCount;
+            int attempts = extra ? 16 : 8;
+            float spacing = extra ? .23f : .17f;
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
                 var candidate = new Vector2(Range(-extent, extent), Range(-extent, extent));
                 if (pattern == 1 && attempt < 5)
@@ -64,20 +83,20 @@ internal static class WildflowerMesh
                     nearest = Mathf.Min(nearest, candidate.DistanceSquaredTo(positions[j]));
                 if (nearest > bestDistance) { bestDistance = nearest; best = candidate; }
                 // Reject almost coincident stems, but do not evenly space all blooms.
-                if (nearest >= .17f * .17f) break;
+                if (nearest >= spacing * spacing) break;
             }
             positions[i] = best;
             heights[i] = Range(.33f, .47f);
             yaws[i] = Range(0f, Mathf.Tau);
         }
 
-        // Preserve the same layout across LODs. Choose four widely separated
+        // Preserve the same layout across LODs. Choose up to four widely separated
         // existing blooms instead of inventing a new field pattern at distance.
         var selected = new bool[count];
         if (!full)
         {
             selected[0] = true;
-            for (int n = 1; n < 4; n++)
+            for (int n = 1; n < Math.Min(count, SimplifiedBloomLimit); n++)
             {
                 int best = -1;
                 float distance = -1f;
@@ -172,19 +191,11 @@ internal static class WildflowerMesh
                 var left = head + radial * (radius * .66f) - tangent * (radius * .27f);
                 var right = head + radial * (radius * .66f) + tangent * (radius * .27f);
                 var tip = head + radial * radius + axis * .012f;
-                if (full)
-                {
-                    var ridge = head + radial * (radius * .62f) + axis * .012f;
-                    Triangle(inner, left, ridge, pigment.Darkened(.07f), axis);
-                    Triangle(left, tip, ridge, pigment, axis);
-                    Triangle(inner, ridge, right, pigment.Darkened(.04f), axis);
-                    Triangle(ridge, tip, right, pigment, axis);
-                }
-                else
-                {
-                    Triangle(inner, left, tip, pigment.Darkened(.04f), axis);
-                    Triangle(inner, tip, right, pigment, axis);
-                }
+                var ridge = head + radial * (radius * .62f) + axis * .012f;
+                Triangle(inner, left, ridge, pigment.Darkened(.07f), axis);
+                Triangle(left, tip, ridge, pigment, axis);
+                Triangle(inner, ridge, right, pigment.Darkened(.04f), axis);
+                Triangle(ridge, tip, right, pigment, axis);
             }
             // Raised, faceted golden disc. No emissive component.
             const int discSides = 6;
@@ -205,19 +216,11 @@ internal static class WildflowerMesh
                 var middle = leafRoot.Lerp(tip, .52f);
                 var left = middle - lateral * .027f;
                 var right = middle + lateral * .027f;
-                if (full)
-                {
-                    var ridge = middle + Vector3.Up * .014f;
-                    Triangle(leafRoot, left, ridge, Leaf.Darkened(.10f), Vector3.Up);
-                    Triangle(left, tip, ridge, Leaf, Vector3.Up);
-                    Triangle(leafRoot, ridge, right, Leaf.Darkened(.04f), Vector3.Up);
-                    Triangle(ridge, tip, right, Leaf, Vector3.Up);
-                }
-                else
-                {
-                    Triangle(leafRoot, left, tip, Leaf.Darkened(.08f), Vector3.Up);
-                    Triangle(leafRoot, tip, right, Leaf, Vector3.Up);
-                }
+                var ridge = middle + Vector3.Up * .014f;
+                Triangle(leafRoot, left, ridge, Leaf.Darkened(.10f), Vector3.Up);
+                Triangle(left, tip, ridge, Leaf, Vector3.Up);
+                Triangle(leafRoot, ridge, right, Leaf.Darkened(.04f), Vector3.Up);
+                Triangle(ridge, tip, right, Leaf, Vector3.Up);
             }
         }
     }

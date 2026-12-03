@@ -11,7 +11,7 @@ public partial class WorldPaint
 {
     private const int UndergrowthChunkCells = 16;
     private const float PlantClearance = .45f;
-    private sealed record PropBatch(SceneryDefinition Asset, MultiMeshInstance3D View, int Variant = 0);
+    private sealed record PropBatch(SceneryDefinition Asset, MultiMeshInstance3D View, Mesh FullFieldMesh = null, Mesh SimplifiedFieldMesh = null);
     private sealed record PlantChunk(Node3D Root, List<PropBatch> Props, List<(Vector2I Cell, int Stamp)> Cells,
         List<(Vector2I Cell, SceneryDefinition Asset)> PropCells, List<FieldCell> FieldCells,
         List<Rect2> Blockers, TerrainHeightField Surface);
@@ -54,7 +54,7 @@ public partial class WorldPaint
         {
             int lod = tier == SceneryTier.Full ? 0 : 1;
             var mesh = batch.Asset.Field == null ? batch.Asset.MeshProvider(lod) :
-                batch.Asset.Field.Visual.ClusterProvider(lod, batch.Variant);
+                lod == 0 ? batch.FullFieldMesh : batch.SimplifiedFieldMesh;
             if (mesh != null) batch.View.Multimesh.Mesh = mesh;
         }
     }

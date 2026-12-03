@@ -430,11 +430,11 @@ public partial class LevelEditor
         for (int i = 0; i < forestPatternTips.Length; i++)
             trees.GetPopup().SetItemTooltip(i, forestPatternTips[i]);
         treeRow.AddChild(trees);
-        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0, double step = 1)
+        HSlider Percentage(VBoxContainer parent, string title, string suffix, string tooltip, int maximum = 100, int initial = 0, double step = 1, int minimum = 0)
         {
             string hint = suffix.Length == 0 ? tooltip : $"Percentage{suffix}. {tooltip}";
             var row = Field(parent, title, hint);
-            var slider = new HSlider { MinValue = 0, MaxValue = maximum, Step = step, Value = initial,
+            var slider = new HSlider { MinValue = minimum, MaxValue = maximum, Step = step, Value = initial,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Scrollable = false, TooltipText = hint };
             slider.CustomMinimumSize = new Vector2(42, 24);
             row.AddChild(slider);
@@ -669,10 +669,40 @@ public partial class LevelEditor
             var amount = Percentage(section, "Amount", "", "Zero disables this field. Higher values request more separate patches within its sparse coverage ceiling.");
             var patchSize = Percentage(section, "Patch size", "", "Changes patch dimensions; 50% uses the asset's authored sizes.", initial: 50);
             var edge = Percentage(section, "Edge irregularity", "", "Higher values produce more rounded, uneven field outlines.", initial: Mathf.RoundToInt(item.Field.Generation.EdgeIrregularity * 100f));
+            var growth = item.Field.Visual.Growth;
+            HSlider density = null, falloff = null, variation = null, height = null;
+            if (growth?.SupportsDensity == true)
+            {
+                density = GrowthSlider("Plant density", "Changes plant count within each occupied cell. The lowest setting is sparse.",
+                    growth.MinimumDensity, growth.MaximumDensity, growth.Defaults.X);
+                if (growth.SupportsEdgeFalloff)
+                    falloff = GrowthSlider("Edge falloff", "Thins plants over the outer two cells of a patch.", 0f, 1f, 0f);
+                if (growth.SupportsVariation)
+                    variation = GrowthSlider("Density variation", "Adds broad areas of thicker and thinner plants within each patch.", 0f, 1f, 0f);
+            }
+            if (growth?.SupportsHeight == true)
+                height = GrowthSlider("Plant height", "Scales plants vertically within the field.",
+                    growth.MinimumHeight, growth.MaximumHeight, growth.Defaults.Y);
+            var appearanceSliders = new[] { density, height, falloff, variation }.Where(slider => slider != null).ToArray();
+            var sliders = new[] { amount, patchSize, edge }.Concat(appearanceSliders).ToArray();
             var availability = Heading(section, "", 12);
             availability.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             availability.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            return (Asset: item, Amount: amount, Size: patchSize, Edge: edge, Availability: availability);
+            return (Asset: item, Amount: amount, Size: patchSize, Edge: edge, Availability: availability,
+                AppearanceSliders: appearanceSliders, Sliders: sliders, ReadAppearance: (Func<Vector4>)ReadAppearance);
+
+            Vector4 ReadAppearance()
+            {
+                var defaults = growth?.Defaults ?? new Vector4(0f, 1f, 0f, 0f);
+                return new Vector4(Read(density, defaults.X), Read(height, defaults.Y),
+                    Read(falloff, defaults.Z), Read(variation, defaults.W));
+
+                static float Read(HSlider slider, float fallback) => slider == null ? fallback : (float)slider.Value / 100f;
+            }
+
+            HSlider GrowthSlider(string title, string tooltip, float minValue, float maxValue, float initialValue) =>
+                Percentage(section, title, "", tooltip, maximum: Mathf.RoundToInt(maxValue * 100f),
+                    initial: Mathf.RoundToInt(initialValue * 100f), minimum: Mathf.RoundToInt(minValue * 100f));
         }).ToArray();
         var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
         var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
@@ -713,8 +743,9 @@ public partial class LevelEditor
             foreach (var field in fieldControls)
             {
                 bool enabled = ClimateCatalog.Supports(SelectedClimate(), field.Asset) && SceneryLodSettings.Current.FieldBudget > 0;
-                field.Amount.Editable = field.Size.Editable = field.Edge.Editable = enabled;
-                field.Availability.Text = enabled ? "Decorative fields" : "Unavailable for this climate or disabled";
+                foreach (var slider in field.Sliders) slider.Editable = enabled;
+                field.Availability.Visible = !enabled;
+                field.Availability.Text = "Unavailable for this climate or disabled";
             }
         }
         var riverOptions = new VBoxContainer();
@@ -1023,11 +1054,8 @@ public partial class LevelEditor
             layer.Clustering.ValueChanged += _ => Invalidate();
         }
         foreach (var field in fieldControls)
-        {
-            field.Amount.ValueChanged += _ => Invalidate();
-            field.Size.ValueChanged += _ => Invalidate();
-            field.Edge.ValueChanged += _ => Invalidate();
-        }
+            foreach (var slider in field.Sliders)
+                slider.ValueChanged += _ => Invalidate();
         habitatEnabled.Toggled += enabled =>
         {
             habitatInfluence.Editable = enabled;
@@ -1123,6 +1151,8 @@ public partial class LevelEditor
                     excludedSpecies.Clear();
                     PopulateSpeciesPool();
                 }
+                foreach (var field in fieldControls)
+                    foreach (var slider in field.AppearanceSliders) Roll(slider);
                 RefreshCoreControls();
                 RefreshAppearanceControls();
                 void Roll(Godot.Range control)
@@ -1205,7 +1235,8 @@ public partial class LevelEditor
                     WorldScaleTerrain: worldScaleTerrain.ButtonPressed,
                      Fields: fieldControls.Where(field => field.Amount.Editable && field.Amount.Value > 0)
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
-                             (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f)).ToArray());
+                             (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f,
+                             field.ReadAppearance())).ToArray());
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

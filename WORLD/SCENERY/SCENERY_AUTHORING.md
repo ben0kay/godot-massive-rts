@@ -370,3 +370,48 @@ thresholds but uses FieldFlatEnterPixels = 2.25 and FieldFlatExitPixels = 2.8
 in SceneryLodSettings, leaving grass, shrubs and rocks unchanged. The Entity
 Editor exposes all variants. More variants may increase chunk draw calls;
 owner visual, compilation and GPU validation pending.
+
+### SCENERY-FIELDS1D — Field density and growth
+
+Procedural Scenery lists appearance controls from each asset's
+`FieldVisualProfile.Growth`. Amount still controls placement and zero
+Amount disables that field. The footprint stays fixed across changes
+to plant density, height, edge falloff and density variation for the same
+placement seed and settings. The overhead preview maps the footprint.
+Inspect visual changes in 3D review. True Random also rolls the appearance
+sliders and Back retains their values.
+
+`WorldPaintData.SceneryFieldAppearance` saves sparse overrides keyed by
+cell, alongside the existing field ID. The vector stores base density,
+height multiplier, edge falloff and variation in that order. Missing
+overrides use catalogue defaults. The renderer resolves the two outer
+rings of same-type cells, adds smooth seeded variation on a four-cell
+lattice, clamps density, and selects the nearest tier. Adjacent cells of
+the same type share an edge even when their settings differ. The result
+is cached with the paint snapshot and reused when battle blockers change.
+The Level Editor brush sets density and height for new cells and repaints
+those values on existing cells of the selected type, preserving any
+procedural edge and variation settings on those cells. Erase and undo/redo
+update the saved IDs and overrides together.
+
+Wildflower Bed uses 2–3, 6–7, 10–12, 14–15 and 18–20 full-detail blooms at
+0%, 25%, 50%, 75% and 100%. Default density is 50%, height is 100% (range
+50–150%), and both distribution controls start at zero. Each full mesh
+is capped at 920 triangles. Simplified meshes cap blooms at four and
+triangles at 40 per cluster. The default tier retains all 24 variants for
+Entity Editor inspection. Battle batches use up to eight default-tier
+variants and four per other tier, for a maximum of 24 batches per field
+type per chunk. Both LOD meshes are resolved at chunk build time.
+
+To register a future long grass asset, provide the ordinary default
+`ClusterProvider`, then add a `FieldGrowthProfile` with a cached
+`DensityProvider(lod, variant, tier)`, up to five tiers, and its own
+`MinimumDensity`, `MaximumDensity` and `DefaultDensity`. The mesh author
+defines the actual blade count at each tier, including a sparse lowest
+tier, and keeps a separate upper geometry limit for both mesh LODs.
+Enable `SupportsHeight` and set `MinimumHeight`, `MaximumHeight` and
+`DefaultHeight` for the authored proportions. Opt into `SupportsEdgeFalloff`
+and `SupportsVariation` as appropriate. Use the existing matte foliage
+material, instance budgets and terrain clearance. Each LOD should preserve
+the cluster's root positions and fit the horizontal footprint at any
+supported density. Height multiplies only the seeded vertical scale.

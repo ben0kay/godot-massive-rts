@@ -128,6 +128,22 @@ public partial class WorldPaintData : Resource
         set { sceneryFieldCells = value ?? new(); EmitChanged(); }
     }
 
+    // Sparse overrides store density, height, edge falloff and variation for occupied cells.
+    private Godot.Collections.Dictionary<Vector2I, Vector4> sceneryFieldAppearance = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, Vector4> SceneryFieldAppearance
+    {
+        get => sceneryFieldAppearance;
+        set { sceneryFieldAppearance = value ?? new(); EmitChanged(); }
+    }
+
+    // Brush/undo swaps one visual snapshot and rebuilds plant chunks directly.
+    internal void SetSceneryFields(Godot.Collections.Dictionary<Vector2I, string> cells,
+        Godot.Collections.Dictionary<Vector2I, Vector4> appearance)
+    {
+        sceneryFieldCells = cells;
+        sceneryFieldAppearance = appearance;
+    }
+
     internal int DecorativeCount => GroundVegetationCells.Count + ShrubCells.Count + SmallStoneCells.Count + FallenWoodCells.Count;
 
     internal Godot.Collections.Dictionary<Vector2I, string> DecorativeCells(DecorativeLayer layer) => layer switch

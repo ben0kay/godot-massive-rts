@@ -148,16 +148,41 @@ public partial class RuntimeEntityEditor
         SciFiUI.StyleButton(lod, SciFiButtonStyle.Compact);
 
         var fieldVisual = item.Field?.Visual;
-        OptionButton fieldVariant = null;
+        var growth = fieldVisual?.Growth;
+        OptionButton fieldVariant = null, fieldDensity = null;
+        SpinBox fieldHeight = null;
         if (fieldVisual?.ClusterProvider != null)
         {
             fields.AddChild(MenuLayout.Label("Cluster variant"));
             fieldVariant = new OptionButton();
-            for (int i = 0; i < fieldVisual.VariantCount; i++)
-                fieldVariant.AddItem($"Variant {i + 1}");
-            fieldVariant.Select(0);
             fields.AddChild(fieldVariant);
             SciFiUI.StyleButton(fieldVariant, SciFiButtonStyle.Compact);
+            if (growth?.SupportsDensity == true)
+            {
+                fields.AddChild(MenuLayout.Label("Plant density tier"));
+                fieldDensity = new OptionButton();
+                for (int tier = 0; tier < growth.TierCount; tier++)
+                {
+                    float fraction = tier / (float)(growth.TierCount - 1);
+                    float density = Mathf.Lerp(growth.MinimumDensity, growth.MaximumDensity, fraction);
+                    fieldDensity.AddItem($"{density:P0}" + (tier == growth.DefaultTier ? " (default)" : ""));
+                }
+                fieldDensity.Select(growth.DefaultTier);
+                fields.AddChild(fieldDensity);
+                SciFiUI.StyleButton(fieldDensity, SciFiButtonStyle.Compact);
+                fieldDensity.ItemSelected += _ =>
+                {
+                    RefreshFieldVariants();
+                    RefreshGeometry();
+                };
+            }
+            RefreshFieldVariants();
+            if (growth?.SupportsHeight == true)
+            {
+                fields.AddChild(MenuLayout.Label("Plant height (%)"));
+                fieldHeight = Number(fields, growth.Defaults.Y * 100, growth.MinimumHeight * 100, growth.MaximumHeight * 100, 1);
+                fieldHeight.ValueChanged += _ => ApplyPose();
+            }
         }
 
         CheckButton snow = null;
@@ -196,7 +221,9 @@ public partial class RuntimeEntityEditor
             lean?.SetValueNoSignal(0);
             seed?.SetValueNoSignal(0);
             foliage?.Select(0);
-            fieldVariant?.Select(0);
+            fieldDensity?.Select(growth.DefaultTier);
+            fieldHeight?.SetValueNoSignal(growth.Defaults.Y * 100);
+            RefreshFieldVariants(reset: true);
             RefreshGeometry();
         }, SciFiButtonStyle.Compact));
         if (item.Decoration != null) AddHabitatDetails(item.Decoration.Habitat);
@@ -220,6 +247,18 @@ public partial class RuntimeEntityEditor
             return slider;
         }
 
+        int DensityTier() => fieldDensity?.Selected ?? 0;
+
+        void RefreshFieldVariants(bool reset = false)
+        {
+            if (fieldVariant == null) return;
+            int selected = reset ? 0 : Math.Max(0, fieldVariant.Selected);
+            fieldVariant.Clear();
+            for (int i = 0; i < fieldVisual.PreviewVariantCount(DensityTier()); i++)
+                fieldVariant.AddItem($"Variant {i + 1}");
+            fieldVariant.Select(Math.Min(selected, fieldVariant.ItemCount - 1));
+        }
+
         void RefreshGeometry()
         {
             string previewId = item.Id;
@@ -227,7 +266,7 @@ public partial class RuntimeEntityEditor
                 previewId = snow.ButtonPressed ? item.Tree.SnowVariant : item.UnsnowedId;
             previewVariant = SceneryCatalog.Variant(previewId);
             Mesh mesh = tree ? ForestCover.VariantMesh(previewVariant, lod.Selected)
-                : fieldVisual?.ClusterProvider != null ? fieldVisual.ClusterProvider(lod.Selected, fieldVariant?.Selected ?? 0)
+                : fieldVisual?.ClusterProvider != null ? fieldVisual.Cluster(lod.Selected, fieldVariant?.Selected ?? 0, DensityTier())
                 : item.MeshProvider(lod.Selected);
             sceneryMesh.Multimesh = MakeInstance(mesh);
             var trunk = tree ? ForestCover.VariantTrunk(previewVariant, lod.Selected) : null;
@@ -268,7 +307,9 @@ public partial class RuntimeEntityEditor
             uint shape = TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed));
             float size = (float)scale.Value;
             var tilt = new Basis(Vector3.Back, Mathf.DegToRad((float)(lean?.Value ?? 0)));
-            var basis = tilt * new Basis(Vector3.Up, Mathf.DegToRad((float)rotation.Value)) * Basis.FromScale(Vector3.One * size);
+            float vertical = size * (float)((fieldHeight?.Value ?? 100) / 100);
+            var basis = tilt * new Basis(Vector3.Up, Mathf.DegToRad((float)rotation.Value)) *
+                Basis.FromScale(new Vector3(size, vertical, size));
             var crown = new Transform3D(basis, Vector3.Zero);
             Color tint = item.Decoration?.Tint ?? Colors.White;
             if (tree)
@@ -288,7 +329,7 @@ public partial class RuntimeEntityEditor
             var bounds = sceneryMesh.Multimesh.Mesh.GetAabb();
             sceneryTarget = crown * (bounds.Position + bounds.Size * .5f);
             if (tree) sceneryTarget.Y *= .65f;
-            sceneryExtent = Mathf.Max(1f, bounds.Size.Length() * size) + (tree ? size : 0f);
+            sceneryExtent = Mathf.Max(1f, bounds.Size.Length() * Mathf.Max(size, vertical)) + (tree ? size : 0f);
             FramePreview();
         }
     }
