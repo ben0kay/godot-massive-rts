@@ -13,6 +13,27 @@ public partial class WorldPaint
     private bool HasFieldPaint => data?.SceneryFieldCells.Count > 0 && SceneryLodSettings.Current.FieldBudget > 0;
 
     // =========================================================
+    // Manual field painting uses one blocker collection for the whole brush,
+    // and the same conservative visual clearance as generated fields.
+    internal IEnumerable<Vector2I> EligibleFieldBrush(IEnumerable<Vector2I> cells, FieldVisualProfile visual)
+    {
+        var (blocked, solids) = PlantBlockers();
+        blocked.UnionWith(data.ForestCells);
+        blocked.UnionWith(data.DenseForestCells);
+        blocked.UnionWith(data.ScatteredTreeCells.Keys);
+        float radius = SceneryFieldGenerator.FieldClearance(visual);
+        var surface = Surface;
+        foreach (var cell in cells)
+        {
+            if (!Contains(cell) || blocked.Contains(cell)) continue;
+            var center = GroundVegetation.Center(cell);
+            if (IntersectsSolid(center, solids, radius) ||
+                !GroundVegetation.FitsSurface(surface, center, radius, out _)) continue;
+            yield return cell;
+        }
+    }
+
+    // =========================================================
     private void CollectFieldCells(HashSet<Vector2I> blocked, int budget, Action<Vector2I, FieldCell> add)
     {
         var usedByType = new Dictionary<SceneryDefinition, int>();

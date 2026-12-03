@@ -86,7 +86,7 @@ internal static class SceneryCatalog
             Decoration: new(DecorativeLayer.SmallStones, .40f, new Color("#858077"),
                 Habitat: new(OpenGround: .4f, WoodlandEdge: .3f, WoodlandInterior: .2f, WaterEdge: .55f, RockyGround: 1f))),
         new("field-wildflowers", "Wildflower Bed", SceneryCategory.Fields, SceneryPlacement.FieldCell,
-            "Low wildflowers with green stems, faceted leaves and muted petals.",
+            "Low wildflowers with green stems, faceted leaves and muted petals.", "Wildflower Bed",
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#d4d3c5"),
             Field: new(
                 new(MaximumCoverage: .005f, PatchCount: 4, MinimumDimension: 3, MaximumDimension: 7,

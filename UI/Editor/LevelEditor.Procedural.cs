@@ -667,6 +667,15 @@ public partial class LevelEditor
         var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
         var fallenWood = AddScatterControls("Fallen wood", DecorativeLayer.FallenWood);
         var scatterControls = new[] { vegetation, shrubs, stones, fallenWood };
+        var fieldControls = SceneryCatalog.All.Where(item => item.Field?.Visual?.ClusterProvider != null &&
+            item.Field.Generation != null).Select(item =>
+        {
+            var section = Section(sceneryForm, item.Name, expanded: true);
+            var amount = Percentage(section, "Amount", "", "Zero disables this field. Higher values request more separate patches within its sparse coverage ceiling.");
+            var patchSize = Percentage(section, "Patch size", "", "Changes patch dimensions; 50% uses the asset's authored sizes.", initial: 50);
+            var availability = Heading(section, "", 12);
+            return (Asset: item, Amount: amount, Size: patchSize, Availability: availability);
+        }).ToArray();
         (HSlider Coverage, HSlider Clustering, OptionButton Asset, DecorativeLayer Layer, string Name)
             AddScatterControls(string name, DecorativeLayer layer)
         {
@@ -697,6 +706,12 @@ public partial class LevelEditor
                     if (item.Id == previous) selection = index;
                 }
                 asset.Select(selection);
+            }
+            foreach (var field in fieldControls)
+            {
+                bool enabled = ClimateCatalog.Supports(SelectedClimate(), field.Asset) && SceneryLodSettings.Current.FieldBudget > 0;
+                field.Amount.Editable = field.Size.Editable = enabled;
+                field.Availability.Text = enabled ? "Sparse decorative patches" : "Unavailable in this climate or disabled in scenery settings";
             }
         }
         var riverOptions = new VBoxContainer();
@@ -1004,6 +1019,11 @@ public partial class LevelEditor
             layer.Coverage.ValueChanged += _ => Invalidate();
             layer.Clustering.ValueChanged += _ => Invalidate();
         }
+        foreach (var field in fieldControls)
+        {
+            field.Amount.ValueChanged += _ => Invalidate();
+            field.Size.ValueChanged += _ => Invalidate();
+        }
         habitatEnabled.Toggled += enabled =>
         {
             habitatInfluence.Editable = enabled;
@@ -1080,6 +1100,11 @@ public partial class LevelEditor
                 {
                     Roll(layer.Coverage);
                     Roll(layer.Clustering);
+                }
+                foreach (var field in fieldControls)
+                {
+                    Roll(field.Amount);
+                    Roll(field.Size);
                 }
                 foreach (var layer in compositionControls)
                     foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
@@ -1172,7 +1197,10 @@ public partial class LevelEditor
                     Ruggedness: (float)ruggedness.Value / 100f,
                     HeightShape: (ProceduralBattlefield.ElevationShape)heightShape.GetSelectedId(),
                     ElevatedPlateaus: (float)elevatedPlateaus.Value / 100f,
-                    WorldScaleTerrain: worldScaleTerrain.ButtonPressed);
+                    WorldScaleTerrain: worldScaleTerrain.ButtonPressed,
+                     Fields: fieldControls.Where(field => field.Amount.Editable && field.Amount.Value > 0)
+                         .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
+                             (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f)).ToArray());
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
@@ -1211,6 +1239,15 @@ public partial class LevelEditor
                 AppendScatter(shrubs.Name, settings.Shrubs, result.Shrubs);
                 AppendScatter(stones.Name, settings.SmallStones, result.SmallStones);
                 AppendScatter(fallenWood.Name, settings.FallenWood, result.FallenWood);
+                foreach (var field in result.FieldCounts)
+                {
+                    var counts = field.Counts;
+                    string name = SceneryCatalog.FieldAsset(field.AssetId)?.Name ?? field.AssetId;
+                    message.Text += $"\n{name} · {counts.PlacedFields}/{counts.RequestedFields} patches · " +
+                        $"{counts.OccupiedCells:N0}/{counts.MaximumCells:N0} cells";
+                    if (counts.Limits != SceneryFieldGenerator.Limit.None)
+                        message.Text += $" · {counts.Limits}";
+                }
                 void AppendScatter(string name, DecorativeScatter.Settings options, DecorativeScatter.Counts counts)
                 {
                     if (options == null) return;

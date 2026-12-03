@@ -304,11 +304,34 @@ and palette. A single shared matte foliage surface carries baked selective
 pigments; white instance tint preserves green stems. The field profile uses
 one cluster per cell, bounded seeded jitter/scale and a 2,048-instance type
 cap, with the existing independent scenery-field master toggle and global cap.
-The initial generation profile is sparse and temperate/boreal; it is not
-invoked by the production generator until 1C.
+The initial generation profile is sparse and temperate/boreal; production
+placement is opt-in through the 1C controls.
 
 Entity Editor > Scenery > Fields > Wildflower Bed exposes the actual production
 cluster variants and both mesh tiers, including rotation, scale and habitat
 inspection. Variants are selected per cell by 1A; whole-field dominant palette
 selection is not yet implemented. No painting, generation UI, collision,
 cover, navigation or global lighting changes. Owner visual acceptance pending.
+
+### SCENERY-FIELDS1C — Field placement
+
+Procedural Scenery exposes Amount (0% default/off) and Patch size (50% authored
+size) per registered field asset. Amount scales patch count and coverage limits;
+size independently scales patch dimensions. Climate-ineligible types and disabled
+field rendering are not generated. The pass uses shared habitat analysis and
+its independent seed after other scenery, excludes existing forest, scattered
+trees and solid terrain, respects protected areas and cliffs, and reports
+actual patch/cell counts in Map Intelligence. Normal preview marks occupied
+field cells; review and Finalize reuse the same stored WorldPaintData. True
+Random rolls field sliders; Back retains the settings. No changes to other
+procedural random streams or movement/obstacle data.
+
+Level Editor > Scenery > Wildflower Bed stamps a square brush with an adjustable
+cell radius. Right-click erases only field stamps; each click is one undo/redo
+entry. Existing field IDs are retained until erased; grass and other decorative
+layers remain independent. Manual placement uses the shared clearance checks
+and ignores climate as with other authoring tools. The field master toggle and
+instance limits apply to new placement and rendering. Saved stamps remain
+independent. Owner runtime checks: generation with zero/nonzero amount, snow,
+preview/review/Back/Finalize, brush erase/undo/redo, save/reopen, day/night and
+LOD. Field-wide dominant palette selection is not included.

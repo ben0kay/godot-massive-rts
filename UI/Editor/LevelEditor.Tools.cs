@@ -12,7 +12,7 @@ namespace MassiveRts;
 
 public partial class LevelEditor
 {
-    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest, GroundProp }
+    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest, GroundProp, SceneryField }
     private const float Grid = DeploymentLayout.CellSize;
     private Tool tool;
     private Node3D selected, layout;
@@ -64,6 +64,7 @@ public partial class LevelEditor
                 Tool.DeploymentLine => "Set deployment line",
                 Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.DenseForest => "Dense Forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
                 Tool.GroundProp => "Place ground vegetation",
+                Tool.SceneryField => "Paint scenery field",
                 Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Trench => "Trench", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
                 Tool.Deployment => "Paint deployment zone", Tool.Move => "Move selection",
                 Tool.Camera => "Place opening camera", Tool.Carbon => "Place Carbon deposit",
@@ -328,6 +329,9 @@ public partial class LevelEditor
                 break;
             case Tool.GroundProp:
                 GroundPropControls();
+                break;
+            case Tool.SceneryField:
+                FieldBrushControls();
                 break;
             case Tool.Rock:
             case Tool.Water:
@@ -681,6 +685,12 @@ public partial class LevelEditor
             return;
         }
         if (!WorldPoint(mouse.Position, out var hit)) return;
+        if (tool == Tool.SceneryField)
+        {
+            EditFieldBrush(Cell(hit), mouse.ButtonIndex == MouseButton.Right);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (tool == Tool.GroundProp)
         {
             EditGroundProp(Cell(hit), mouse.ButtonIndex == MouseButton.Right);
@@ -770,7 +780,7 @@ public partial class LevelEditor
 
     private void ShowCursor(Vector3 point)
     {
-        bool brush = tool is Tool.Wall or Tool.Rock or Tool.Water or Tool.Forest or Tool.DenseForest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment or Tool.Erase;
+        bool brush = tool is Tool.Wall or Tool.Rock or Tool.Water or Tool.Forest or Tool.DenseForest or Tool.Marsh or Tool.Road or Tool.Rubble or Tool.Undergrowth or Tool.Deployment or Tool.Erase or Tool.SceneryField;
         var position = brush ? new Vector3((Cell(point).X + 0.5f) * Grid, 0, (Cell(point).Y + 0.5f) * Grid) : Snap(point);
         position.Y = Surface(position) + 0.13f;
         cursor.GlobalPosition = position;
@@ -780,6 +790,7 @@ public partial class LevelEditor
             Tool.Vent => new(ventPlacementRadius * 2f, 1f, ventPlacementRadius * 2f),
             Tool.Citadel or Tool.Ruin => new(10, 1, 10),
             Tool.GroundProp => new(Grid, .1f, Grid),
+            Tool.SceneryField => new(Grid * (2 * fieldBrushRadius - 1), .1f, Grid * (2 * fieldBrushRadius - 1)),
             Tool.Defense => TowerCursor(),
             Tool.Carbon or Tool.Fabricator => new(6, 1, 6),
             _ when brush => new(Grid * (brushRadius * 2 - 1), 1, Grid * (brushRadius * 2 - 1)),

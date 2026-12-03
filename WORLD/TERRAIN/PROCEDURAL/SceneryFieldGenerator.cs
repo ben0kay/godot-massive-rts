@@ -7,6 +7,7 @@ namespace MassiveRts;
 
 internal static class SceneryFieldGenerator
 {
+    internal sealed record Settings(string AssetId, float Amount, float Size);
     private enum Shape { Square, Rectangle, Irregular, Composite }
     [Flags]
     internal enum Limit { None = 0, Unavailable = 1, Coverage = 2, Attempts = 4, PatchCount = 8 }
@@ -15,13 +16,29 @@ internal static class SceneryFieldGenerator
         int MaximumCells, int OccupiedCells, int RejectedAttempts, Limit Limits);
 
     // =========================================================
+    // Amount scales count and coverage; size scales dimensions independently.
+    internal static FieldGenerationProfile Configure(FieldGenerationProfile authored, Settings settings)
+    {
+        float amount = Fraction(settings.Amount);
+        float size = .6f + .8f * Fraction(settings.Size);
+        int minimum = Math.Clamp(Mathf.RoundToInt(authored.MinimumDimension * size), 2, 32);
+        int maximum = Math.Clamp(Mathf.RoundToInt(authored.MaximumDimension * size), minimum, 32);
+        float multiplier = .25f + 1.75f * amount;
+        return authored with
+        {
+            PatchCount = amount <= 0f ? 0 : Math.Max(1, Mathf.RoundToInt(authored.PatchCount * multiplier)),
+            MaximumCoverage = amount <= 0f ? 0f : authored.MaximumCoverage * multiplier,
+            MinimumDimension = minimum, MaximumDimension = maximum
+        };
+    }
+
     // The caller supplies resolved cliff/protected/building clearance and an optional shared habitat analysis.
     internal static Counts Populate(WorldPaintData paint, string fieldId, ClimateDefinition climate,
-        int seed, int edge, TerrainHeightField surface, Func<Rect2, bool> footprintAllowed, HabitatMap habitat = null)
+        int seed, int edge, TerrainHeightField surface, Func<Rect2, bool> footprintAllowed, HabitatMap habitat = null, FieldGenerationProfile configured = null)
     {
         var asset = SceneryCatalog.FieldAsset(fieldId);
-        var profile = asset?.Field.Generation;
-        if (profile == null || edge <= 0 || footprintAllowed == null ||
+        var profile = configured ?? asset?.Field.Generation;
+        if (asset?.Field.Visual == null || profile == null || edge <= 0 || footprintAllowed == null ||
             !ClimateCatalog.Supports(climate, asset) ||
             (asset.Field.Habitat != null && habitat == null))
             return new Counts(0, 0, 0, 0, 0, Limit.Unavailable);
@@ -31,6 +48,14 @@ internal static class SceneryFieldGenerator
         int requested = Mathf.CeilToInt(Math.Clamp(profile.PatchCount, 0, 128) * scale);
         int target = Math.Min(requested, Math.Clamp(profile.PatchLimit, 0, 128));
         int budget = Mathf.FloorToInt(width * width * Fraction(profile.MaximumCoverage));
+        int clusters = Math.Clamp(asset.Field.Visual.ClustersPerCell, 1, 4);
+        budget = Math.Min(budget, Math.Max(0, asset.Field.Visual.InstanceBudget) / clusters);
+        int usedInstances = 0;
+        foreach (var stamp in paint.SceneryFieldCells)
+        {
+            var existing = SceneryCatalog.FieldAsset(stamp.Value)?.Field.Visual;
+            if (existing != null) usedInstances += Math.Clamp(existing.ClustersPerCell, 1, 4);
+        }
         int min = Math.Clamp(profile.MinimumDimension, 2, 32);
         int max = Math.Clamp(profile.MaximumDimension, min, 32);
         int gap = Math.Clamp(profile.MinimumGap, 0, 16);
@@ -44,12 +69,14 @@ internal static class SceneryFieldGenerator
         foreach (var item in cells)
             if (item.Value == fieldId && item.Key.X >= -edge && item.Key.X < edge &&
                 item.Key.Y >= -edge && item.Key.Y < edge) remaining--;
+        remaining = Math.Min(remaining, Math.Max(0, SceneryLodSettings.Current.FieldBudget - usedInstances) / clusters);
         int placed = 0, occupied = 0, rejected = 0;
         var blocked = new HashSet<Vector2I>(paint.WaterCells);
         blocked.UnionWith(paint.RockCells);
         blocked.UnionWith(paint.RoadCells);
         blocked.UnionWith(paint.ForestCells);
         blocked.UnionWith(paint.DenseForestCells);
+        blocked.UnionWith(paint.ScatteredTreeCells.Keys);
         blocked.UnionWith(paint.IndustrialWallCells);
         blocked.UnionWith(paint.BlueWallCells);
         blocked.UnionWith(paint.RedWallCells);
@@ -110,7 +137,7 @@ internal static class SceneryFieldGenerator
             {
                 var bounds = new Rect2((Vector2)cell * WorldPaint.CellSize, Vector2.One * WorldPaint.CellSize);
                 if (blocked.Contains(cell) || !footprintAllowed(bounds) ||
-                    !GroundVegetation.FitsSurface(surface, bounds.GetCenter(), .45f, out _)) return false;
+                    !GroundVegetation.FitsSurface(surface, bounds.GetCenter(), FieldClearance(asset.Field.Visual), out _)) return false;
                 foreach (var bridge in paint.Bridges)
                     if (bridge.HasPoint(cell)) return false;
                 if (asset.Field.Habitat == null) continue;
@@ -162,6 +189,12 @@ internal static class SceneryFieldGenerator
             }
             patch.Add(origin + new Vector2I(x, z));
         }
+    }
+
+    internal static float FieldClearance(FieldVisualProfile visual)
+    {
+        float radius = Mathf.Clamp(visual.ClearanceRadius, .05f, .95f);
+        return radius + Mathf.Clamp(visual.PositionJitter, 0f, WorldPaint.CellSize * .5f - radius);
     }
 
     private static float Fraction(float value) => float.IsFinite(value) ? Mathf.Clamp(value, 0f, 1f) : 0f;
