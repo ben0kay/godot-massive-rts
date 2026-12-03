@@ -1,0 +1,109 @@
+# Movement optimization — conversation handoff and benchmark history
+
+**2026-12-03 · Resume here in a new ChatGPT or Codex conversation.**
+Companion: [MOVE-PROD roadmap](MOVEMENT-OPTIMIZATION-ROADMAP.md). This is a condensed factual handoff from owner discussions and supplied captures, not a full transcript or implementation authorization.
+
+## Owner decisions
+
+- Practical production target ~5,000 simultaneously active soldiers; 10k was a successful optional lab stress test, not a production requirement.
+- Keep SEP-A.3 only as the preferred lab separation research variant, with 4 or 8 workers. Keep Original permanently selectable; do not pursue A.3.1 now. Production A.3 is optional and Original remains default.
+- Owner tests extensively in Godot and wants one milestone at a time, independently switchable, without reverting/rebuilding to compare algorithms. Maintain SIM60, exact terrain collision and per-unit slope/footprint permissions.
+- Owner initially asked about moving next to movement research in Movement Lab, then explicitly chose actual levels/Test Clash instead: "this might be better for me jiust to test in my actual level instead. but done so i can hotswap the different movement milestones incase one is worse. etc."
+- Preferred design: actual Test Clash Debug → Simulation & Combat → Experimental Movement, individual compatible optimization toggles, mutually exclusive alternatives where necessary, Original reset, requested/effective state and safe tick-boundary hot switching. Cache-dependent changes may need preparation; restart only if unavoidable and clearly labeled. Keep separation and engagement independent.
+- First recommended task is MOVE-PROD0 (attribution and controls only), then choose the largest evidenced safe optimization. No movement experiment has been implemented by this documentation task.
+
+## Separation research chronology
+
+Independent Movement Lab has modular target/engagement/movement/navigation/terrain/separation stages. Original SEP-A is the stable lab reference. Earlier SEP-B (directional probing) stalled, C (soft repulsion) overlapped excessively, D (predictive avoidance + physical) had similar quality but higher CPU; retired from the main dropdown, source retained. A.1 collision math and A.2 group rejection did not establish improvement. A.2 rejected only ~0.97% of candidates in one run and preparation outweighed benefit.
+
+A.3 parallelized pair scanning with balanced bounded worker ranges, lane-local corrections, synchronous join and stable reduction. It worked well visually in lab. A.3.1 slot-major reduction was tried, preliminarily slower, owner explicitly chose A.3 only. Preserve A.3.1 for historical research, not production integration. Detailed prior benchmarks in [lab-local separation roadmap](../../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md).
+
+Owner rendered dense melee, flat, all Circle, seed 12345, 1x, combat on, two passes, budget 64, gap 0, cap .3, strength .8:
+
+| Starting count | Variant | Separation ms/tick | Sim ms/tick | Avg FPS |
+| --- | --- | ---: | ---: | ---: |
+| 5,000 | Original A | 6.455 | 9.617 | 370.3 |
+| 5,000 | A.3 / 4 | 3.971 | 7.052 | 534.1 |
+| 5,000 | A.3 / 8 | 3.720 | 6.785 | 588.0 |
+| 5,000 | A.3.1 / 8 | 3.990 | 7.148 | 508.2 |
+| 10,000 | Original A | 10.604 | 16.953 | 50.4 |
+| 10,000 | A.3 / 4 | 7.489 | 13.943 | 100.2 |
+| 10,000 | A.3 / 8 | 7.077 | 13.247 | 162.4 |
+
+Populations declined and durations differed. 10k eight workers achieved SIM60 with zero skipped ticks. These are not matched fixed-tick results or production guarantees. No further lab separation optimization requested.
+
+## Production transfer and UI lesson
+
+SEP-PRODUCTION1 source commit `0f84f6b5f089ad61fe6bfde82fc8c3b91182a7b1` added optional parallel backend using actual production pair rules. It preserved original mode/tuning, one pass per production caller, serial authoritative application, strong enemy, weighted footprints, allied yielding, trample and exact terrain acceptance. Original remains default. Config: GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres, DefaultSeparationBackend=0, DefaultSeparationWorkers=0 (Auto).
+
+Initial controls were mistakenly placed only in BenchmarkPanel's Live separation section; owner tests in Level Editor → Test Clash with a different visible Debug menu. Fix commit `d96ef882946ea494b726f84c76e47c15217f2694` synchronized those controls in **Debug → Simulation & Combat → Physical Separation**, via BenchmarkArena.Lighting.cs AddClashLightingDebug and BenchmarkPanel shared requested backend/worker state. Later captures confirm A.3 actually executes. Shift+F6 detailed PERF-CAPTURE2 reports requested and actual backend, worker counts, nested timings and setting changes. Do not repeat the wrong-panel mistake.
+
+Optimized 2 Hz is a different system: Autonomous Engagement preset enables weapon-aware approaches, 2 Hz staggered planning, cached firing positions and ordinary-combat fast paths; it does not change SIM60 movement/combat frequency and requires restart. SEP-A.3 parallelizes pair scanning and can switch live. They can be selected independently. The owner reported similar FPS after reverting Optimized 2 Hz to Legacy on the slow terrain map, but did not supply the second full report; do not infer movement timings or causal equality from FPS alone.
+
+## Actual production flat-map comparison
+
+Owner supplied two 256 map, seed 12345 PERF-CAPTURE2 reports. Both start 4,541 Basic Infantry (Blue 2,291 / Red 2,250), 581 steps, ~9.67 seconds, 1x, engagement master off/legacy, one separation pass, budget 32, gap 0, cap .175, weighted true, allied yield true, strong enemy false, sidestep/hold true. Both no route planner and no obstacle field. Camera differed (79.6 vs 116.8).
+
+| Metric | Original | A.3 / 4 |
+| --- | ---: | ---: |
+| End count | 3,486 | 3,478 |
+| Avg FPS | 167.0 | 150.7 |
+| 1% low FPS | 49.5 | 45.2 |
+| Worst frame ms | 43.18 | 27.21 |
+| Achieved Hz / skipped | 60.1 / 0 | 60.0 / 0 |
+| Total tick CPU ms | 7.415 | 7.341 |
+| Movement ms/tick | 2.389 | 2.558 |
+| Separation ms/tick | 2.227 | 1.762 |
+| Grid within sep | .325 | .348 |
+| Scan within sep | 1.548 | .759 |
+| Reduction within sep | 0 | .220 |
+| Apply/clearance within sep | .342 | .354 |
+| Targeting ms/tick | 1.476 | 1.613 |
+| Combat ms/tick | .920 | .979 |
+| Candidates | 29,099,528 | 29,115,951 |
+| Budget hits | 25,291 | 33,109 |
+| Overlaps | 9,409,975 | 9,409,376 |
+| Penetration mean/max | .204/.765 | .205/.763 |
+| Managed memory avg MiB | 10.56 | 18.67 |
+
+A.3 had four effective workers, all 581 passes parallel; 1.14x peak candidate imbalance. Separation elapsed improved 20.9%, scan 51.0%, but overall tick only ~1%. Other subsystem costs increased. Camera difference and run variability confound FPS; do not claim A.3 caused reduced FPS or established a whole-game win. A.3 at 8 in this exact production workload has not been supplied. Physical quality in these captures is similar, not proof of complete equivalence.
+
+## Terrain-heavy production capture — why focus changed
+
+Owner pasted PERF-CAPTURE2 (20261203-213331), 256 map seed 12345, 27.24 wall seconds, 1x, camera zoom 90.4 → 132.7. Blue start 2,146: 2,005 infantry, 5 tanks, 135 archers, 1 light artillery. Red start 1,893: 1,840 infantry, 3 tanks, 2 tank destroyers, 1 light artillery, 32 archers, 15 cavalry. Total 4,039 → 3,079. A.3 four workers, all 1,294 passes parallel; Optimized 2 Hz on. Same separation settings as flat comparison. Report says 9.5 FPS, 1% low 6.7, worst frame 157.40 ms; 47.5 Hz achieved, 338 skipped, average tick 19.029 ms, worst tick 45.143 ms. GPU ~1.08 ms average HUD snapshot; this points primarily toward CPU simulation pressure in that capture, not proof all other frame cost is negligible.
+
+| CPU attribution | ms/sim tick |
+| --- | ---: |
+| Movement (includes steering/planning) | 11.611 |
+| Separation total | 3.806 |
+| Separation apply/clearance (nested) | 2.738 |
+| Separation scan (nested) | .501 |
+| Separation grid (nested) | .301 |
+| Separation reduction (nested) | .204 |
+| Targeting | 1.404 |
+| Combat | 1.289 |
+| Grounding | .403 |
+| Grid rebuild | .363 |
+| Queued routing | .343 |
+| Refinement search (within routing) | .319 |
+| Projectiles | .089 |
+
+Movement breakdown: sidestep ~.300, hold ~.139, cavalry .007, remaining ~11.165 ms/tick. Engagement planning .016 ms/frame (~.003 ms/tick), 1,012 decisions, 14,449 deferred. No field/router refresh in capture. Route queue final 466/2048 peak 571, oldest request peak 150 router updates; 395,053 cache misses/waits, 703 hits, 487 built, 0 failed. Existing reuse: shared 450, corridor 3,779,079, waypoint 159,442, finish 16,747. Refinement CPU total 412.591 ms, 110 starts, 100 solves, 9 inconclusive, 57,604 pops. Queue responsiveness is still a separate gameplay issue even though measured route-building CPU is small.
+
+| Obstacle query | Total calls | Calls/sim sec | Estimated aggregate sampled ms |
+| --- | ---: | ---: | ---: |
+| Clip | 6,615,459 | 306,745 | 7,855.185 |
+| Corridor | 2,141,344 | 99,290 | 3,698.607 |
+| Sight | 513,975 | 23,832 | 716.365 |
+| Circle | 56,951 | 2,641 | 58.455 |
+| Sweep | 23,025 | 1,068 | 38.330 |
+
+Clip + corridor ~8.76 million calls, estimated ~8.93 ms/tick combined across callers; **nested sample estimates, not additional tick CPU and not attributed solely to MovementSystem**. Capture enabled obstacle sampling 1/64 per kind, movement sampling, and targeting/routing timers; profiling adds overhead. Separation apply/clearance ~72% of separation; the stage includes more than exact queries. Total candidates 134,139,768, budget hits 3,444,030, overlaps 2,437,124, penetration mean/max .094/1.724, peak imbalance 1.00x. The original production terrain-heavy baseline was not provided in this conversation; do not attribute 9.5 FPS to A.3 or compare it as a controlled A/B to flat infantry. Owner said FPS was the same with Legacy engagement; full repeat capture missing.
+
+**Interpretation:** movement is ~61% of measured tick CPU in this capture. Scanning collisions is already comparatively inexpensive. Need better phase/caller attribution of movement/clearance and proof reuse before choosing optimization. Avoid simply throwing more threads at movement or replacing the pathfinder. Historical navigation refinement bottlenecks were real in different workloads (see master roadmap); this capture does not prove all route work solved. The 19.029 ms tick exceeds the 16.667 ms SIM60 budget; halving movement would hypothetically yield 13.224 ms assuming no other changes, not a measured target or FPS promise.
+
+## Resume instructions for new chat
+
+Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md plus claude-optimize.md. Continue production movement optimization. First review MOVE-PROD0 only; preserve existing separation and engagement options." If requesting implementation, explicitly say implement MOVE-PROD0 and push main. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
+
+**Open questions:** precise expensive movement phases/callers; fast-path coverage and exactness; static/dynamic proof reuse and invalidation; performance overhead of profiling; worker contention and whether movement can be safely parallelized without altered sequential semantics. Saved terrain-heavy preset name and exact map terrain composition were not supplied. No full movement dependency audit or runtime validation performed in this documentation update.
