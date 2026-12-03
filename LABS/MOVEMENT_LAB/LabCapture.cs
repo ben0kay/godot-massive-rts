@@ -16,7 +16,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private readonly double startDistance = simulation.Units.Sum(unit => unit.ProfiledDistance);
     private readonly double[] phases = new double[(int)LabPhase.Count];
     private readonly long[] frameBins = new long[1001]; // 0.25 ms bins, last bin also holds frames >=250 ms.
-    private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance;
+    private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance, sepScan;
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
     private long renderedStamp, probes, blockedForward, steered;
     private int crowdStallTicks, longestCrowdStall;
@@ -93,6 +93,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         sepGrid += solver.GridMs;
         sepClearance += solver.ClearanceMs;
         peakPenetration = Math.Max(peakPenetration, solver.PeakPenetration);
+        if (solver is LabOptimizedSeparation optimized) sepScan += optimized.ScanMs;
         if (solver is LabDirectionalSeparation directional)
         {
             probes += directional.Probes;
@@ -152,6 +153,8 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
                 double total = phases[(int)LabPhase.Separate] + phases[(int)LabPhase.SeparateMovement];
                 output.AppendLine($"Total separation {total / divisor:F3} ms/tick · " +
                     $"nested occupancy/grid / terrain clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick");
+                if (end.Separation is LabOptimizedSeparation)
+                    output.AppendLine($"Nested collision scan and response CPU {sepScan / divisor:F3} ms/tick");
                 if (end.Separation is LabDirectionalSeparation)
                     output.AppendLine($"Directional probes {probes:N0} · occupant checks {candidates:N0} · " +
                         $"probe budget hits {budgetHits:N0} · blocked forward {blockedForward:N0} · steering adjustments {steered:N0}");

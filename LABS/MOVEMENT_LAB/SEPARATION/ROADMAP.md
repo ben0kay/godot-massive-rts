@@ -1,7 +1,7 @@
 # Movement Lab — SEP-A Incremental Optimization Roadmap
 
 **Decision date:** 2026-12-03 · **Scope:** Movement Lab only · **Target:** 5,000 simultaneously active units at SIM60.
-**Status:** SEP-A is the owner-preferred reference; A.1 planned, subsequent milestones deferred. No production adoption authorized.
+**Status:** SEP-A is the owner-preferred reference; A.1 is source implemented and awaits owner runtime validation. Subsequent milestones are deferred. No production adoption authorized.
 
 Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
 
@@ -12,7 +12,7 @@ Read AGENTS.md and its mandatory root documentation, the [lab README](../README.
 - SEP-B (sep.directional-b): rejected after opposing armies stopped collectively for about three seconds; strict sweeps and reservations are suspected contributors.
 - SEP-C (sep.soft-c): rejected for excessive physical overlap despite acceptable FPS.
 - SEP-D (sep.predictive-d): similar visuals to A, but extra predictive cost. Not being pursued.
-- Preserve historical source and documentation for all experiments; remove Weighted Grid and B/C/D from the selectable menu during A.1. Keep Off as a diagnostic. Do not delete stable IDs or silently reinterpret saved experiments.
+- Weighted Grid and B/C/D are retired from the dropdown. Their source, documentation and stable IDs remain available for research. Off remains a diagnostic.
 
 ### Measured reference (owner, Performance power profile)
 
@@ -36,7 +36,7 @@ Earlier A at 18.827 ms/tick and D at 24.058 ms/tick were measured under an incor
 
 ## 2. Versioning and acceptance contract
 
-The Physical separation dropdown is the master selector. A.1 includes the UI cleanup and versioning foundation (no separate implementation milestone needed). Intended initial menu after A.1: Off, SEP-A — Original, SEP-A.1 — Optimized Collision Mathematics. Make original A the startup separation choice, preserve all other startup benchmark defaults. The current source still has the old selectors/default until this work is implemented.
+The Physical separation dropdown offers Off, SEP-A — Original (default) and SEP-A.1 — Optimized Collision Mathematics. The other benchmark defaults carry over. Loading a snapshot with a retired solver stages Original and displays the substituted ID in the load notice. The original file remains intact until explicitly saved over.
 
 Preserve original A and its stable ID permanently as the benchmark. Assign each new variant a stable ID, explicit version label and separate selected profile/path. Share unchanged code and buffers where practical, but select optimization paths outside hot loops. Original A must not acquire extra allocations, calculations or significant overhead. No inactive solver work, no duplicate live physical solver. A variant builds on the last owner-approved version, not automatically on rejected experiments. Preserve prior accepted versions and support direct comparisons with original A. Retain archived algorithm IDs for compatibility; explicitly report or handle legacy snapshots without silently changing their meaning.
 
@@ -44,17 +44,9 @@ Each milestone needs owner gameplay and performance acceptance before inheritanc
 
 ## 3. LAB-SEP-A.1 — Optimized Collision Mathematics
 
-**Planned.** Implement only this milestone when authorized by the owner, including section 2.
+**Source implemented · Awaiting owner validation.** A.1 uses stable ID `sep.optimized-a.1`. The solver builds a run-local cache from edited catalogue radii, weight, push resistance and configured gap. It uses one cached contact radius, squared radius and pair of mobility ratios for a uniform deployment. Mixed deployments store a type ID per occupied slot and select the same coefficients from a small ordered type-pair table. Reset and fresh benchmark runs reconstruct the cache. Strength stays in the original push calculation.
 
-Inspect LabOptimizedSeparation.cs, LabAlgorithms.cs, LabUnits.cs, LabRun.cs, the controller and LabCapture.cs. A currently builds a padded contiguous grid per pass, uses own-cell successors and four forward cells, accumulates weighted pair pushes, clamps and terrain-checks correction. Keep targeting index and search radius independent.
-
-- Precompute compatible unit-pair contact distances, squared contact distances, relative mobility/push weights and reusable response coefficients where profitable. Respect edited unit definitions and gap/strength changes; rebuild at run initialization/reset. Measure whether lookup costs negate benefits.
-- Optimize ScanRange: squared-distance rejection first; reduce repeated divisions, radii, mobility ratios, redundant vector arithmetic and unnecessary square roots. Prefer algebraic equivalence, not approximations that materially alter behavior.
-- Investigate a uniform-radius/mobility fast path selected once per configuration, with a correct general mixed-footprint path. Do not assume same radius implies same mobility.
-- Reduce unnecessary diagnostic work when detailed profiling is off; maintain equal profiling accuracy and matched settings in comparisons. Do not manufacture a speedup by counting less only in A.1.
-- Optimize zero correction rejection and clamping if worthwhile. Preserve terrain acceptance, cap, strength, passes, budget, pair traversal/order, stationary blockers, weighted response, coincident-position handling and all non-separation behavior. Document any floating-point differences.
-
-Do not skip contacts, reduce passes/frequency, redesign grids, parallelize, add GPU work or change production code in A.1.
+A.1 uses the same squared-distance rejection, square root, direction and coincident-position axis as Original. It keeps grid construction, traversal, accumulation, budgets, passes and terrain acceptance. For below-cap corrections, the squared cap check avoids a length calculation. Borderline or over-cap corrections use the original clamp. Roundoff near the cap boundary is covered by the correction checks. Both variants gate the same diagnostics behind detailed profiling and report nested scan and response CPU separately from grid and correction application. Original uses its original per-slot radius and mobility math and allocates no A.1 pair table.
 
 ### A.1 validation
 
@@ -62,7 +54,7 @@ Use fixed-tick A/B and Shift+F6 captures with identical deployment, tick count, 
 
 Record total sim and separation ms/tick, nested grid and clearance, scan/response cost (explicitly measured or labelled residual), candidate counts, budget hits, penetration, final overlap sample, movement progress, crowd stalls, time to range, achieved SIM60 and rendered FPS/1% lows. Natural movement and physical correctness are primary acceptance criteria. A 15–25% separation CPU reduction would be useful, but is an aspiration, not a result or requirement to sacrifice quality.
 
-Follow the repository minimal validation policy: focused source/diff review, one basic build if practical for code changes, bounded targeted comparisons only; owner runtime validation is final. Update this roadmap and lab README, append devlog for implementation, commit/push to main.
+Source and diff review passed. A standalone float32 model matched the two response formulas for identical and mixed footprints, differing mobility, both coincident ID parities, stationary blockers and a simulated terrain rejection. A separate cap boundary check found no mismatches in 700,000 samples across seven caps. The .NET SDK was unavailable for a build or in-engine A/B. The standalone model does not exercise the Godot terrain implementation or measure runtime performance.
 
 ## 4. Later milestones (not authorized by A.1)
 

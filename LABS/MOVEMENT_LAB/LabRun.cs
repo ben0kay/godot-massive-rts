@@ -16,7 +16,7 @@ internal sealed class LabRun
     public float TerrainPenalty { get; set; } = .5f;
     public LabDeployment Deployment { get; set; } = new(0, 3, 1, 36);
     public LabSeparationSettings Separation { get; set; } = new(2, 64, 0, .8f, .3f);
-    public string SolverId { get; set; } = "sep.none";
+    public string SolverId { get; set; } = LabOptimizedSeparation.OriginalId;
     public string TargetId { get; set; } = "target.slot";
     public string EngagementId { get; set; } = "engage.direct";
     public string MovementId { get; set; } = "move.half-distance";

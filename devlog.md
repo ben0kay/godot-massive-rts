@@ -1472,3 +1472,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — **SCENERY-FIELDS1C.1:** Moved/wrapped wildflower controls, added shared edge irregularity and optional organic connected terrain-clipped patches, tuned fewer larger fields and 10–12-flower cached clusters. Navigation/gameplay and lighting unchanged; owner validation pending.
 
 - 2026-12-03 · LAB-SEP-D — Added staggered relative-motion avoidance with unchanged SEP-A physical correction, independent settings and capture metrics. Recorded the owner’s SEP-B and SEP-C dense-melee findings. Matched Godot runtime comparisons remain pending.
+
+- 2026-12-03 — LAB-SEP-A.1. Made Original the Movement Lab default, added selectable uniform/mixed cached collision mathematics and matched scan timing, and retired the earlier research choices from the menu. Source implemented and awaiting Godot runtime benchmarks.

@@ -1,19 +1,19 @@
 # Movement Lab
 
-> **Current separation direction (2026-12-03):** See the [SEP-A incremental optimization roadmap](SEPARATION/ROADMAP.md) for the owner decision, corrected benchmarks, versioned dropdown and LAB-SEP-A.1 implementation plan. Existing A–D instructions below describe the historical/current implementation until A.1 is implemented.
+> See the [SEP-A optimization roadmap](SEPARATION/ROADMAP.md) for the owner’s benchmark reference, implementation details and acceptance matrix.
 
 Open **Movement Lab** from the Level Editor or run `MovementLab.tscn` directly with F6. **Return to Editor** restores the suspended session. The lab owns its terrain, unit catalogue and simulation state.
 
 ## Run an experiment
 
-The lab opens paused with the repeatable Dense melee benchmark: 1,000 Circle units (100% Circle on each side), seed 12345, flat terrain, auto formation width, 0.8 spacing, density 1, army distance 10, combat enabled, bounded local nearest targeting (12 ticks), preferred range, clamped approach, direct navigation, avoidance Off, 1× playback and detailed capture profiling. Physical separation still defaults to Off; choose Weighted Grid or SEP-A through SEP-D manually. The separation tuning defaults and saved snapshot behavior are unchanged.
+The lab opens paused with the repeatable Dense melee benchmark: 1,000 Circle units (100% Circle on each side), seed 12345, flat terrain, auto formation width, 0.8 spacing, density 1, army distance 10, combat enabled, bounded local nearest targeting (12 ticks), preferred range, clamped approach, direct navigation, avoidance Off, 1× playback and detailed capture profiling. Physical separation defaults to **SEP-A — Original**. The dropdown also offers **Off** and **SEP-A.1 — Optimized Collision Mathematics**.
 
 1. Pick a scenario, unit count and seed. Edit Blue and Red spawn weights independently. Formation width, spacing, density and initial distance control the deployment. The surround scenario uses one Red heavy vehicle and the remaining units on Blue. The allied push scenario places a designated heavy vehicle behind Blue infantry.
 2. Select targeting, engagement, movement, separation and terrain. The settings show the selected configuration, while the main panel shows the active algorithm IDs. **Reset** applies changes immediately and leaves the simulation paused. **Start** also applies pending changes by resetting first.
 3. Use **Unit attributes** to edit the five experimental definitions. Preferred range is capped at attack range. **Reset unit attributes** restores the catalogue defaults. Profile and slope settings are independent of production.
 4. **+1 tick** and **+10 ticks** advance a paused simulation. **Timed run** resets and records for the requested number of SIM60 ticks, or until combat finishes. Playback changes the real-time pacing only.
 5. Press **Shift+F6** to arm or start a real-time capture and press it again to copy the report. Pause, Reset, a speed change or battle completion also closes an active capture. **Detailed profiling** enables per-phase CPU timing and additional quality counters while recording. Grid and clearance inside separation are explicitly nested. The 1% low is estimated from a bounded histogram, with frames above 250 ms grouped together. Off-mode separation has no pair metrics unless you turn on the independent visual overlap overlay.
-6. Save, load or duplicate snapshots by name in the settings panel. The snapshots include unit attributes, formation, algorithms, terrain, timing and profiling choices. Loading a snapshot stages it for Reset.
+6. Save, load or duplicate snapshots by name in the settings panel. The snapshots include unit attributes, formation, algorithms, terrain, timing and profiling choices. Loading a snapshot stages it for Reset. Snapshots with retired or unrecognized solver IDs display a substitution notice and stage SEP-A Original. The original snapshot stays intact until explicitly saved over. Off and both SEP-A versions round-trip by stable ID.
 
 ## Compare two algorithms
 
@@ -25,7 +25,7 @@ Turn on **Debug visualization** and click a unit for target, footprint, attack a
 
 ## Adding an algorithm
 
-Register a stable ID, display name and run factory in `LabAlgorithms.cs`. The selectors populate from that registry. Keep the implementation in its own source file, reuse its work buffers, and keep all Godot scene and UI dependencies in the controller or renderer.
+Register a stable ID, display name and run factory in `LabAlgorithms.cs`. The selectors populate from the active registry entries. Retired separation IDs resolve for direct research runs. Keep the implementation in its own source file, reuse its work buffers, and keep all Godot scene and UI dependencies in the controller or renderer.
 
 | Category | Contract and scheduling | Cost and transfer boundary |
 | --- | --- | --- |
@@ -41,25 +41,31 @@ Tick order is grid and acquisition, engagement, navigation, avoidance, movement 
 
 The slope baseline uses analytical surfaces and conservative expanded rectangles for obstacles and steep faces. Direct navigation reports obstruction when a legal move is clipped. It has no detours or recovery. Water and walls block movement and separation; they do not implement weapon line of sight. The grid and solver are deterministic but a saturated candidate budget can leave overlaps unresolved. No new production algorithms or advanced lab experiments are adopted as part of the foundation. Transfer measured results and known failures into the roadmap before proposing production changes.
 
-## Optimized Physical Separation (A)
+## Versioned physical separation
 
-In **Physical separation**, the Weighted Grid reference and Off remain available. SEP-A builds an independent padded grid from deployed footprints, rearranges live units into contiguous cell ranges, and scans only own-cell successors and four forward cells. Unit types with zero deployments do not enlarge these cells. Both moving and stationary living units are packed on each pass. The reference push model, correction cap, and terrain query also apply here. Sparse formations can widen the cells to keep memory bounded. Targeting retains its original index and search radius.
+**SEP-A — Original** (`sep.optimized-a`) is the reference. It builds a padded grid from deployed footprints, packs living units into contiguous cell ranges and scans own-cell successors and four forward cells in stable order. Stationary units take part in every pass. Sparse formations can widen the cells to bound memory. Targeting retains its own index.
 
-For SEP-A, use Dense melee at 1,000, 2,500 and 5,000. In each case run Fixed-tick A with Weighted Grid and Fixed-tick B with SEP-A. Compare total simulation ms/tick, separation cost, candidates, budget hits, penetration, stuck units and progress. Then use rendered Timed runs at 1× to check skipped ticks and movement quality. Pair observations may differ as cell layout and budget coverage change, so observed penetration is not a complete census of remaining overlaps.
+**SEP-A.1** (`sep.optimized-a.1`) reuses the grid, traversal, candidate budgets, correction accumulation and terrain query. It caches the contact radius, its square and both normalized mobility weights using the run's edited catalogue and gap. Compatible deployments use one constant pair without slot metadata. Mixed deployments pack the type index into each slot and read a small ordered type-pair table. Reset and fresh A/B runs rebuild these values. A.1 also uses a squared correction-cap check to bypass the length calculation for below-cap pushes. Penetration uses the ordinary square root and normalized direction, including the original coincident-position rule. Both versions collect the same detailed counters and directly time the scan; both skip that instrumentation outside detailed captures.
+
+Use Original for Fixed-tick A and A.1 for Fixed-tick B, with **Detailed profiling** and **Sample final overlaps (captures)** enabled in both. Run Dense melee at 1,000, 2,500 and 5,000, Mixed infantry and tanks at 5,000, then Continuous march at 5,000 with combat off. Repeat at 1× using Timed run or Shift+F6 for rendered FPS and achieved SIM60. Compare total and separation CPU, nested scan, grid and clearance, candidates, budget hits, observed penetration, independent final overlap samples, progress and stalls. See the [roadmap](../../plans/MOVEMENT-LAB-ROADMAP.md) for the validation matrix and future versions.
 
 Average and maximum profiled tick time now use the same stopwatch samples. The phase summary includes any unattributed tick time. Render sync is separate in ms/frame. Rendered elapsed time uses a monotonic clock while the simulation is running. Fixed-tick wall time includes the gaps between UI batches, while its simulation CPU covers only the tick work. Use rendered captures for achieved SIM60 and the simulation CPU line for solver performance comparisons.
 
-## Directional Cell Probing (B)
+## Retired separation research
 
-Choose **Directional Cell Probing (B)** in Physical separation and Reset. Its ID is `sep.directional-b`. `LabDirectionalSeparation.cs` owns a footprint-sized `LabOccupancy.cs` grid and runs after movement planning, then again for local overlap relief. It stores every living unit, including stationary soldiers and tanks. A forward sweep tests the immediate step and a short lookahead; blocked movers can test two diagonals. Speed changes are smoothed and near ties prefer the last successful side, with stable unit-ID parity as the initial choice. A unit in weapon range skips sidesteps to keep its attack position. A physically stopped unit may attack if the final range check succeeds.
+Weighted Grid (`sep.baseline`) and B, C and D are completed experiments. Their implementation and IDs remain available for source-level research. The A/B recipes below record how the experiments were evaluated before the menu cleanup.
+
+### Directional Cell Probing (B)
+
+Its ID is `sep.directional-b`. `LabDirectionalSeparation.cs` owns a footprint-sized `LabOccupancy.cs` grid and runs after movement planning, then again for local overlap relief. It stores every living unit, including stationary soldiers and tanks. A forward sweep tests the immediate step and a short lookahead; blocked movers can test two diagonals. Speed changes are smoothed and near ties prefer the last successful side, with stable unit-ID parity as the initial choice. A unit in weapon range skips sidesteps to keep its attack position. A physically stopped unit may attack if the final range check succeeds.
 
 The swept test uses both footprint radii. Each accepted move is terrain-checked and reserved before the next mover. Existing overlaps can move apart but cannot deepen along the swept segment. The post-movement pass tries a limited push away from the deepest detected overlap. Push displacement is weighted by both units' mass and resistance, capped at half the configured total correction cap, and checked against terrain and neighbouring footprints. Both solver phases use the same grid. The probe candidate budget is capped at 32 per query and treats unexamined occupancy as blocked for movement. The configured pass count applies to overlap relief only. Conservative stops can cause congestion in very dense or narrow setups; the solver does not perform navigation or coordinated multi-agent planning.
 
 Compare **SEP-A as fixed-tick A** and **SEP-B as fixed-tick B**. Use Dense melee at 1,000, 2,500 and 5,000, then mixed units, stationary armies, allied tank passage and narrow passage. Enable **Sample final overlaps (captures)** for both. It samples up to 256 living units after capture, with a per-unit candidate limit of 512. It reports incomplete queries separately and compares actual footprint overlap independent of solver contacts or configured gap. The probe and pair counters describe different operations. Read the combined pre/post solver cost alongside total sim CPU, and compare Shift+F6 rendered captures separately for FPS and SIM60. See the [roadmap](../../plans/MOVEMENT-LAB-ROADMAP.md) for the owner's SEP-A figures and production transfer notes.
 
-## Soft Directional Repulsion (C)
+### Soft Directional Repulsion (C)
 
-Choose **Soft Directional Repulsion (C)** in Physical separation and Reset. Its ID is `sep.soft-c` and its implementation is `LabSoftRepulsion.cs`. SEP-A remains the preferred production candidate based on the owner's 5,000-infantry SIM60 run and natural battlefront. The owner rejected SEP-B's dense-melee behavior after observing a near-total three-second stop at contact.
+Its ID is `sep.soft-c` and its implementation is `LabSoftRepulsion.cs`. SEP-A remains the preferred production candidate based on the owner's 5,000-infantry SIM60 run and natural battlefront. The owner rejected SEP-B's dense-melee behavior after observing a near-total three-second stop at contact.
 
 SEP-C reads the same position snapshot for every unit and reuses the targeting grid when available. Moving units blend their planned direction with bounded footprint-aware pressure. Heavy and push-resistant units turn less. Smoothing and a stable side preference reduce abrupt changes; the forward component stays positive. Stationary units still contribute pressure. Holding units receive no steering and only small corrections for significant overlap.
 
@@ -67,9 +73,9 @@ The SEP-C controls are independent: strength **0.8**, influence beyond contact *
 
 For comparisons, set SEP-C tuning before recording either arm, then run SEP-A as fixed-tick A and SEP-C as fixed-tick B. Enable **Sample final overlaps (captures)** in both. Check longest crowd stall as well as movement, contact depth, progress and time to first attack range. The stall timer counts consecutive ticks with at least 32 and half of the living units intending to move, and fewer than 10% of those units making forward progress. Total separation time includes SEP-C steering and contact correction, plus a grid build when it cannot reuse targeting's index. Shared grid time remains in the main grid phase. Use rendered runs at 1× to verify achieved SIM60 and inspect the front at first contact.
 
-## Predictive Avoidance + Physical Separation (D)
+### Predictive Avoidance + Physical Separation (D)
 
-Select D under **Physical separation** and Reset. ID `sep.predictive-d` lives in `LabPredictiveSeparation.cs`. It uses one position and velocity snapshot for prediction and reuses the targeting grid when available. It skips held units and a pursuer's direct engagement target, filters irrelevant or separating neighbors, and makes a bounded lateral adjustment to the planned step. It has no unit movement blocking or sequential reservations. The cached adjustment resets on significant changes and is refreshed in stable ID groups. The physical stage always runs the configured SEP-A solver, including stationary units and terrain legality. The owner rejected B for collective freezing and C for excessive overlap. A remains the preferred production candidate pending matched D results.
+ID `sep.predictive-d` lives in `LabPredictiveSeparation.cs`. It uses one position and velocity snapshot for prediction and reuses the targeting grid when available. It skips held units and a pursuer's direct engagement target, filters irrelevant or separating neighbors, and makes a bounded lateral adjustment to the planned step. It has no unit movement blocking or sequential reservations. The cached adjustment resets on significant changes and is refreshed in stable ID groups. The physical stage always runs the configured SEP-A solver, including stationary units and terrain legality. The owner rejected B for collective freezing and C for excessive overlap. The owner retired D after observing similar visible separation with approximately 30% higher total simulation CPU in the latest rendered captures.
 
 D defaults to prediction enabled, **0.30 s** horizon, **0.45** strength, an update every **3 ticks**, **20** candidate checks per update and **0.55** smoothing weight for the previous steering. The regular physical settings still apply, including the default two passes. Turn off **Predictive avoidance** to run only the same physical correction. No predictor arrays or dedicated index are created in that mode.
 

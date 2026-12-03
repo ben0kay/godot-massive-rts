@@ -11,10 +11,9 @@ public partial class MovementLabController
 {
     private OptionButton targeting, planning, separationChoice, navigation, avoidance, terrainChoice, attributeType, debugOverlay;
     private SpinBox targetInterval, passes, budget, gap, strength, cap, columns, spacing, density, distance, terrainPenalty, fixedTicks;
-    private VBoxContainer contactSettings, repulsionSettings, predictiveSettings, predictiveTuning;
-    private CheckBox predictiveEnabled;
-    private SpinBox predictionHorizon, predictionStrength, predictionInterval, predictionBudget, predictionSmoothing;
-    private SpinBox repulsionStrength, repulsionInfluence, repulsionSmoothing, repulsionBudget, repulsionContact;
+    private VBoxContainer contactSettings;
+    private LabPredictiveSettings legacyPredictiveSettings = LabPredictiveSettings.Default;
+    private LabSoftRepulsionSettings legacyRepulsionSettings = LabSoftRepulsionSettings.Default;
     private CheckBox profileEnabled, debugEnabled, overlapQuality;
     private LineEdit configName;
     private float[][] attributeValues;
@@ -23,7 +22,7 @@ public partial class MovementLabController
     private LabRun benchmarkRun;
     private LabCapture benchmarkCapture;
     private string comparisonA, signatureA, algorithmsA;
-    private bool writingAttributes, predictiveEnabledA;
+    private bool writingAttributes;
 
     private OptionButton Choose(Container parent, string title, params string[] options) =>
         Choose(parent, title, options, true);
@@ -63,45 +62,13 @@ public partial class MovementLabController
         gap = DecimalNumber(contactSettings, "Desired gap", 0, 1, 0, .01);
         strength = DecimalNumber(contactSettings, "Push strength", .05, 1, .8, .05);
         cap = DecimalNumber(contactSettings, "Tick correction cap", .01, 1, .30, .01);
-        repulsionSettings = new VBoxContainer { Visible = false };
-        settings.AddChild(repulsionSettings);
-        var soft = LabSoftRepulsionSettings.Default;
-        repulsionStrength = DecimalNumber(repulsionSettings, "Repulsion strength", 0, 2, soft.Strength, .05);
-        repulsionInfluence = DecimalNumber(repulsionSettings, "Influence beyond contact", .05, 2, soft.Influence, .05);
-        repulsionSmoothing = DecimalNumber(repulsionSettings, "Direction smoothing", 0, .95, soft.Smoothing, .05);
-        repulsionBudget = Number(repulsionSettings, "Neighbor candidates", 4, 64, soft.Budget);
-        repulsionContact = DecimalNumber(repulsionSettings, "Contact correction", 0, 1, soft.Contact, .05);
-        predictiveSettings = new VBoxContainer { Visible = false };
-        settings.AddChild(predictiveSettings);
-        var predictive = LabPredictiveSettings.Default;
-        predictiveEnabled = new CheckBox { Text = "Predictive avoidance", ButtonPressed = predictive.Enabled };
-        predictiveSettings.AddChild(predictiveEnabled);
-        predictiveTuning = new VBoxContainer { Visible = predictive.Enabled };
-        predictiveSettings.AddChild(predictiveTuning);
-        predictiveEnabled.Toggled += enabled =>
-        {
-            predictiveTuning.Visible = enabled;
-            configurationChanged = true;
-        };
-        predictionHorizon = DecimalNumber(predictiveTuning, "Prediction horizon (seconds)", .05, .75, predictive.Horizon, .05);
-        predictionStrength = DecimalNumber(predictiveTuning, "Avoidance strength", 0, 1, predictive.Strength, .05);
-        predictionInterval = Number(predictiveTuning, "Avoidance update interval (ticks)", 1, 12, predictive.Interval);
-        predictionBudget = Number(predictiveTuning, "Avoidance candidates", 4, 64, predictive.Budget);
-        predictionSmoothing = DecimalNumber(predictiveTuning, "Direction smoothing", 0, .95, predictive.Smoothing, .05);
         columns = Number(settings, "Formation width (0 auto)", 0, 300, 0);
         spacing = DecimalNumber(settings, "Unit spacing", .3, 8, 3, .1);
         density = DecimalNumber(settings, "Deployment density", .25, 4, 1, .05);
         distance = DecimalNumber(settings, "Initial army distance", 2, 160, 36, 1);
     }
 
-    private void UpdateSeparationSettings()
-    {
-        string solver = LabAlgorithms.Separation[separationChoice.Selected].Id;
-        bool soft = solver == LabSoftRepulsion.AlgorithmId;
-        contactSettings.Visible = separationChoice.Selected != 0 && !soft;
-        repulsionSettings.Visible = soft;
-        predictiveSettings.Visible = solver == LabPredictiveSeparation.AlgorithmId;
-    }
+    private void UpdateSeparationSettings() => contactSettings.Visible = separationChoice.Selected != 0;
 
     private SpinBox DecimalNumber(VBoxContainer parent, string label, double min, double max, double value, double step)
     {
@@ -201,11 +168,7 @@ public partial class MovementLabController
         Scenario = (LabScenario)scenario.Selected, Terrain = (LabTerrainKind)terrainChoice.Selected, TerrainPenalty = (float)terrainPenalty.Value,
         Deployment = new((int)columns.Value, (float)spacing.Value, (float)density.Value, (float)distance.Value),
         Separation = new((int)passes.Value, (int)budget.Value, (float)gap.Value, (float)strength.Value, (float)cap.Value),
-        PredictiveAvoidance = new(predictiveEnabled.ButtonPressed, (float)predictionHorizon.Value,
-            (float)predictionStrength.Value, (int)predictionInterval.Value, (int)predictionBudget.Value,
-            (float)predictionSmoothing.Value),
-        SoftRepulsion = new((float)repulsionStrength.Value, (float)repulsionInfluence.Value,
-            (float)repulsionSmoothing.Value, (int)repulsionBudget.Value, (float)repulsionContact.Value),
+        PredictiveAvoidance = legacyPredictiveSettings, SoftRepulsion = legacyRepulsionSettings,
         SolverId = LabAlgorithms.Separation[separationChoice.Selected].Id, Combat = combat.ButtonPressed,
         TargetId = LabAlgorithms.Targeting[targeting.Selected].Id, TargetInterval = (int)targetInterval.Value,
         EngagementId = LabAlgorithms.Engagement[movement.Selected].Id, MovementId = LabAlgorithms.Movement[planning.Selected].Id,
@@ -214,7 +177,7 @@ public partial class MovementLabController
         Profile = profileEnabled.ButtonPressed, OverlapQuality = overlapQuality.ButtonPressed
     };
 
-    // Start with the owner's repeatable dense-melee benchmark, leaving separation Off.
+    // Start with the owner's repeatable dense-melee benchmark.
     private void ApplyBenchmarkDefaults()
     {
         scenario.Select((int)LabScenario.DenseMelee);
@@ -224,6 +187,8 @@ public partial class MovementLabController
         targetInterval.GetParent<Control>().Show();
         movement.Select(LabAlgorithms.IndexOf(LabAlgorithms.Engagement, "engage.preferred"));
         planning.Select(LabAlgorithms.IndexOf(LabAlgorithms.Movement, "move.clamped"));
+        separationChoice.Select(LabAlgorithms.IndexOf(LabAlgorithms.Separation, LabOptimizedSeparation.OriginalId));
+        UpdateSeparationSettings();
     }
 
     private void ApplyPreset(LabScenario preset)
@@ -265,6 +230,9 @@ public partial class MovementLabController
             {
                 var run = JsonSerializer.Deserialize<LabRun>(File.ReadAllText(path));
                 LoadSettings(run ?? throw new InvalidDataException("Empty configuration."));
+                string notice = LabAlgorithms.IndexOf(LabAlgorithms.Separation, run.SolverId) < 0
+                    ? $" · {run.SolverId ?? "Missing solver ID"} → SEP-A Original" : "";
+                captureStatus.Text = $"Loaded {name}{notice} · Reset to apply";
             }
             else
             {
@@ -277,8 +245,8 @@ public partial class MovementLabController
                 }
                 File.WriteAllText(path, JsonSerializer.Serialize(ReadRun(), new JsonSerializerOptions { WriteIndented = true }));
                 configName.Text = name;
+                captureStatus.Text = $"Saved {name}";
             }
-            captureStatus.Text = load ? $"Loaded {name} · Reset to apply" : $"Saved {name}";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
@@ -310,21 +278,14 @@ public partial class MovementLabController
         targetInterval.Value = run.TargetInterval;
         movement.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Engagement, run.EngagementId)));
         planning.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Movement, run.MovementId)));
-        separationChoice.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Separation, run.SolverId)));
+        int solverIndex = LabAlgorithms.IndexOf(LabAlgorithms.Separation, run.SolverId);
+        separationChoice.Select(solverIndex >= 0 ? solverIndex :
+            LabAlgorithms.IndexOf(LabAlgorithms.Separation, LabOptimizedSeparation.OriginalId));
         navigation.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Navigation, run.NavigationId)));
         avoidance.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Avoidance, run.AvoidanceId)));
         UpdateSeparationSettings();
-        predictiveEnabled.ButtonPressed = run.PredictiveAvoidance.Enabled;
-        predictionHorizon.Value = run.PredictiveAvoidance.Horizon;
-        predictionStrength.Value = run.PredictiveAvoidance.Strength;
-        predictionInterval.Value = run.PredictiveAvoidance.Interval;
-        predictionBudget.Value = run.PredictiveAvoidance.Budget;
-        predictionSmoothing.Value = run.PredictiveAvoidance.Smoothing;
-        repulsionStrength.Value = run.SoftRepulsion.Strength;
-        repulsionInfluence.Value = run.SoftRepulsion.Influence;
-        repulsionSmoothing.Value = run.SoftRepulsion.Smoothing;
-        repulsionBudget.Value = run.SoftRepulsion.Budget;
-        repulsionContact.Value = run.SoftRepulsion.Contact;
+        legacyPredictiveSettings = run.PredictiveAvoidance;
+        legacyRepulsionSettings = run.SoftRepulsion;
         passes.Value = run.Separation.Passes; budget.Value = run.Separation.Budget; gap.Value = run.Separation.Gap;
         strength.Value = run.Separation.Strength; cap.Value = run.Separation.Cap;
         columns.Value = run.Deployment.Columns; spacing.Value = run.Deployment.Spacing;
@@ -356,18 +317,15 @@ public partial class MovementLabController
         LabUnits tested;
         try { tested = new LabUnits(run, run.BuildCatalogue()); }
         catch (InvalidOperationException error) { captureStatus.Text = error.Message; return; }
-        var tuning = run.PredictiveAvoidance with { Enabled = true };
         string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.OverlapQuality}/{run.Speed}/" +
-            $"{run.TargetInterval}/{run.Separation}/{run.SoftRepulsion}/{tuning}/{run.Scenario}/{run.TerrainPenalty:R}";
+            $"{run.TargetInterval}/{run.Separation}/{run.Scenario}/{run.TerrainPenalty:R}";
         if (second)
         {
             int changes = algorithmsA == null ? 0 :
                 run.AlgorithmChoices.Split('/').Zip(algorithmsA.Split('/')).Count(pair => pair.First != pair.Second);
-            bool toggledPrediction = predictiveEnabledA != run.PredictiveAvoidance.Enabled;
-            bool diagnostic = changes == 0 && run.SolverId == LabPredictiveSeparation.AlgorithmId && toggledPrediction;
-            if (comparisonA == null || signature != signatureA || !(diagnostic || (changes == 1 && !toggledPrediction)))
+            if (comparisonA == null || signature != signatureA || changes != 1)
             {
-                captureStatus.Text = "Run A first. For B, change one algorithm or toggle SEP-D prediction.";
+                captureStatus.Text = "Run A first. For B, change one algorithm and keep other settings matched.";
                 return;
             }
         }
@@ -376,7 +334,6 @@ public partial class MovementLabController
             comparisonA = null;
             signatureA = signature;
             algorithmsA = run.AlgorithmChoices;
-            predictiveEnabledA = run.PredictiveAvoidance.Enabled;
         }
         benchmark = tested;
         benchmarkRun = run;

@@ -39,9 +39,16 @@ internal static class LabAlgorithms
     public static readonly LabAlgorithm<ILabSeparation>[] Separation =
     {
         new("sep.none", "Off", _ => new LabNoSeparation()),
-        new("sep.baseline", "Weighted grid", c => new LabSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation), true),
-        new("sep.optimized-a", "Optimized Physical Separation (A)",
+        new(LabOptimizedSeparation.OriginalId, "SEP-A — Original",
             c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation)),
+        new(LabOptimizedSeparation.A1Id, "SEP-A.1 — Optimized Collision Mathematics",
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A1))
+    };
+
+    // Historical IDs still resolve for direct research runs.
+    private static readonly LabAlgorithm<ILabSeparation>[] RetiredSeparation =
+    {
+        new("sep.baseline", "Weighted grid", c => new LabSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation), true),
         new("sep.directional-b", "Directional Cell Probing (B)",
             c => new LabDirectionalSeparation(c.Units, c.Catalogue, c.Run.Separation)),
         new(LabSoftRepulsion.AlgorithmId, "Soft Directional Repulsion (C)",
@@ -49,6 +56,12 @@ internal static class LabAlgorithms
         new(LabPredictiveSeparation.AlgorithmId, "Predictive Avoidance + Physical Separation (D)",
             c => new LabPredictiveSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation, c.Run.PredictiveAvoidance))
     };
+
+    public static LabAlgorithm<ILabSeparation> ResolveSeparation(string id)
+    {
+        int index = IndexOf(Separation, id);
+        return index >= 0 ? Separation[index] : Resolve(RetiredSeparation, id);
+    }
 
     public static int IndexOf<T>(LabAlgorithm<T>[] options, string id) => Array.FindIndex(options, x => x.Id == id);
     public static LabAlgorithm<T> Resolve<T>(LabAlgorithm<T>[] options, string id)

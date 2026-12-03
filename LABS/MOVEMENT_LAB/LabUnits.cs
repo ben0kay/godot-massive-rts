@@ -93,7 +93,7 @@ internal sealed class LabUnits
         var navigation = LabAlgorithms.Resolve(LabAlgorithms.Navigation, settings.NavigationId);
         var movement = LabAlgorithms.Resolve(LabAlgorithms.Movement, settings.MovementId);
         var avoidance = LabAlgorithms.Resolve(LabAlgorithms.Avoidance, settings.AvoidanceId);
-        var solver = LabAlgorithms.Resolve(LabAlgorithms.Separation, settings.SolverId);
+        var solver = LabAlgorithms.ResolveSeparation(settings.SolverId);
         buildPreMoveIndex = target.NeedsIndex || avoidance.NeedsIndex;
         bool predictiveIndex = solver.Id == LabPredictiveSeparation.AlgorithmId && settings.PredictiveAvoidance.Active;
         if (buildPreMoveIndex || solver.NeedsIndex || predictiveIndex)
