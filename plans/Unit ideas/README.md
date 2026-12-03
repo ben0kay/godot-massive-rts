@@ -4,6 +4,9 @@
 
 **Design principle:** Tier describes physical scale and weight, not an automatic technology or power ladder. Create distinct roles and counters; small units should remain worthwhile against costly heavy units. Prefer reusable catalogue, combat and visual systems. See the [Unit Creation Standard](../../GAMEPLAY/UNITS/UNIT_IMPLEMENTATION_STANDARD.md), [unit guide](../../GAMEPLAY/UNITS/README.md), [end goal](../../endgoal.md) and [navigation roadmap](../Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md).
 
+
+**Walker foundation update (2026-12-03):** See the [revised locomotion and walker roadmap](../Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md). Elevated walkers may author a static pass-over tier cap; eligible smaller units and the walker mutually ignore crowd separation without dynamic height or slope checks. Existing terrain access and combat remain independent. This is a proposal, not unit implementation authorization.
+
 ## Walkers and heavy machines
 
 ### 1. Strider — Mountain Assault Walker (Tier 5)
