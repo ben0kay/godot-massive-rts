@@ -1,6 +1,6 @@
 # Movement Lab
 
-> See the [SEP-A optimization roadmap](SEPARATION/ROADMAP.md) for the owner’s benchmark reference, implementation details and acceptance matrix.
+> **Owner-preferred lab solver (2026-12-03): SEP-A.3**, manual four or eight workers. Eight was fastest in the owner’s dense-melee captures: 5,000 starting soldiers at 588 FPS / SIM60 and 10,000 starting soldiers at 162.4 FPS / SIM60, both with zero skipped ticks. Combat reduced the populations during capture; these are not full-game or sustained-population guarantees. The production target remains 5,000. Original stays the startup reference and Automatic still caps at four. See the [SEP-A optimization roadmap](SEPARATION/ROADMAP.md) for full benchmarks, caveats, pending validation and the proposed A.3.1 correction-reduction experiment.
 
 Open **Movement Lab** from the Level Editor or run `MovementLab.tscn` directly with F6. **Return to Editor** restores the suspended session. The lab owns its terrain, unit catalogue and simulation state.
 
@@ -71,7 +71,7 @@ Compare **SEP-A as fixed-tick A** and **SEP-B as fixed-tick B**. Use Dense melee
 
 ### Soft Directional Repulsion (C)
 
-Its ID is `sep.soft-c` and its implementation is `LabSoftRepulsion.cs`. SEP-A remains the preferred production candidate based on the owner's 5,000-infantry SIM60 run and natural battlefront. The owner rejected SEP-B's dense-melee behavior after observing a near-total three-second stop at contact.
+Its ID is `sep.soft-c` and its implementation is `LabSoftRepulsion.cs`. Original SEP-A was the preferred production candidate at this stage; A.3 now leads the lab benchmarks. The owner rejected SEP-B's dense-melee behavior after observing a near-total three-second stop at contact.
 
 SEP-C reads the same position snapshot for every unit and reuses the targeting grid when available. Moving units blend their planned direction with bounded footprint-aware pressure. Heavy and push-resistant units turn less. Smoothing and a stable side preference reduce abrupt changes; the forward component stays positive. Stationary units still contribute pressure. Holding units receive no steering and only small corrections for significant overlap.
 

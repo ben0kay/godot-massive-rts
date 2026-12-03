@@ -1,14 +1,14 @@
 # Movement Lab — SEP-A Incremental Optimization Roadmap
 
 **Decision date:** 2026-12-03 · **Scope:** Movement Lab only · **Target:** 5,000 simultaneously active units at SIM60.
-**Status:** SEP-A is the owner-preferred reference; A.1 has inconclusive performance results. A.2 had an unfavorable preliminary dense-melee result. A.3 is source implemented and awaits owner runtime validation. No production adoption authorized.
+**Status (2026-12-03):** Original SEP-A remains the permanent reference. A.3 is the owner-preferred lab solver following successful 5,000- and 10,000-starting-unit rendered benchmarks; use four or eight workers (eight fastest measured, four a useful lower-worker option). A.1/A.2 showed no demonstrated benefit. A.3.1 is proposed; mixed-footprint/terrain and sustained-load acceptance remain open. Production target remains 5,000 simultaneous active units; 10,000 is optional lab stress testing, not a production commitment. No production adoption authorized.
 
 Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/Navigation/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
 
 ## 1. Research findings and direction
 
 - Weighted Grid (sep.baseline): original reference, superseded by A.
-- SEP-A (sep.optimized-a, ../LabOptimizedSeparation.cs): footprint-sized contiguous grid, forward half-stencil, weighted pair corrections and terrain acceptance. Owner reports stable 60 FPS at 5,000 uniform infantry and 5,000 mixed-footprint units. Preferred reference for future production adaptation.
+- SEP-A (sep.optimized-a, ../LabOptimizedSeparation.cs): footprint-sized contiguous grid, forward half-stencil, weighted pair corrections and terrain acceptance. Owner reports stable 60 FPS at 5,000 uniform infantry and 5,000 mixed-footprint units. Permanent comparison reference; A.3 is now preferred for future production evaluation.
 - SEP-B (sep.directional-b): rejected after opposing armies stopped collectively for about three seconds; strict sweeps and reservations are suspected contributors.
 - SEP-C (sep.soft-c): rejected for excessive physical overlap despite acceptable FPS.
 - SEP-D (sep.predictive-d): similar visuals to A, but extra predictive cost. Not being pursued.
@@ -104,11 +104,11 @@ Dense melee, flat terrain, seed 12345, fingerprint `20110D6C4EC974E5`, 5,000 Cir
 | Mean / max observed penetration | 0.190 / 0.699 | 0.190 / 0.699 |
 | Skipped ticks | 0 | 0 |
 
-A.2 rejected 429,027 of 44,159,951 potential candidates (0.97%) and spent 0.704 ms/tick preparing bounds and masks. Bookkeeping outweighed the savings in this capture. Durations and surviving populations differed, so the result is preliminary. Original remains the preferred reference.
+A.2 rejected 429,027 of 44,159,951 potential candidates (0.97%) and spent 0.704 ms/tick preparing bounds and masks. Bookkeeping outweighed the savings in this capture. Durations and surviving populations differed, so the result is preliminary. Original remained the preferred reference at that stage; A.3 now leads the owner benchmarks.
 
 ## 5. LAB-SEP-A.3 — Multithreaded Physical Separation
 
-**Source implemented · Awaiting owner validation.** A.3 (`sep.optimized-a.3`) derives directly from Original SEP-A. The simulation thread builds the same contiguous grid and holds its packed positions, IDs, radii and mobilities read-only during each worker batch. Every worker owns a contiguous range of source slots, including ranges that start inside a busy cell. The partition uses a reusable prefix sum of the original budget-limited pair count plus one unit of overhead per owner slot. Candidate order within each slot, pair coverage and mobility math are Original's.
+**Source implemented · Owner-preferred in tested dense-melee workloads; further terrain/mixed-roster validation pending.** A.3 (`sep.optimized-a.3`) derives directly from Original SEP-A. The simulation thread builds the same contiguous grid and holds its packed positions, IDs, radii and mobilities read-only during each worker batch. Every worker owns a contiguous range of source slots, including ranges that start inside a busy cell. The partition uses a reusable prefix sum of the original budget-limited pair count plus one unit of overhead per owner slot. Candidate order within each slot, pair coverage and mobility math are Original's.
 
 **A.3 workers** stages the next Reset. Automatic selects up to four execution lanes and leaves two logical processors free where possible. Manual settings offer 1, 2 and 4, with 8 on processors where at least eight logical CPUs are available. Counts include the simulation thread and are capped by the logical CPU count. Fewer than 512 live units run serially. For larger passes the effective count also scales with budgeted work at roughly one lane per 4,000 candidates, capped at the run's worker limit. One worker follows the same A.3 scanner with the Original accumulation order.
 
@@ -124,7 +124,72 @@ A standalone float32 model compared 40 snapshot and worker-count combinations. C
 
 A potential production trial would require an immutable snapshot of production collision inputs, bounded worker memory and measured contention with other phases. It would keep terrain, trample, yielding and authoritative position changes on the simulation thread and require separate approval and rollout controls.
 
-## 6. Later milestones
+
+### Owner runtime results — 2026-12-03
+
+All captures use Dense melee, flat, seed 12345, 100% Circle both sides, combat on, auto columns, spacing 0.8, density 1, distance 10, target interval 12, nearest-local/preferred/direct/clamped/avoidance off, slope penalty 0.50, two passes, budget 64, gap 0, strength 0.8, cap 0.3, playback 1x and detailed profiling. Counts are **starting** populations, not sustained populations. These are owner-rendered captures, not matched fixed-tick trials.
+
+**5,000 starting units**, fingerprint `20110D6C4EC974E5`.
+
+| Metric | Original | A.3 / 1 | A.3 / 2 | A.3 / 4 | A.3 / 8 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ticks | 630 | 620 | 626 | 635 | 629 |
+| Final alive | 3,143 | 3,201 | 3,154 | 3,155 | 3,124 |
+| FPS average | 370.3 | 353.8 | 467.5 | 534.1 | 588.0 |
+| Approx. 1% low FPS | 62.3 | 61.1 | 85.3 | 92.6 | 103.8 |
+| Simulation elapsed ms/tick | 9.617 | 9.709 | 7.739 | 7.052 | 6.785 |
+| Separation elapsed ms/tick | 6.455 | 6.453 | 4.567 | 3.971 | 3.720 |
+| Scan elapsed ms/tick | 4.737 | 4.469 | 2.457 | 1.722 | 1.284 |
+| Reduction ms/tick | — | 0.000 | 0.090 | 0.252 | 0.494 |
+| Mean observed penetration | 0.190 | 0.190 | 0.189 | 0.190 | 0.190 |
+| Achieved Hz | 60.0 | 60.0 | 59.9 | 60.0 | 60.0 |
+| Skipped ticks | 0 | 0 | 0 | 0 | 0 |
+
+Eight workers reduced observed separation elapsed by 42.4% and total simulation elapsed by 29.4% relative to the contemporary Original run. Four workers reduced separation by 38.5% and total simulation by 26.7%. All captures reported zero crowd stall and zero candidate budget hits. Eight-worker peak candidate imbalance was 1.13x.
+
+**10,000 starting units**, fingerprint `F97374451D1159C4`.
+
+| Metric | Original | A.3 / 4 | A.3 / 8 |
+| --- | ---: | ---: | ---: |
+| Ticks | 522 | 628 | 633 |
+| Wall seconds | 9.60 | 10.48 | 10.56 |
+| Final alive | 8,085 | 7,125 | 7,115 |
+| FPS average | 50.4 | 100.2 | 162.4 |
+| Approx. 1% low FPS | 5.7 | 28.4 | 54.6 |
+| Worst frame ms | 178.76 | 39.79 | 23.09 |
+| Simulation elapsed ms/tick | 16.953 | 13.943 | 13.247 |
+| Max sim tick ms | 28.040 | 22.371 | 21.734 |
+| Separation elapsed ms/tick | 10.604 | 7.489 | 7.077 |
+| Scan elapsed ms/tick | 7.562 | 2.977 | 2.108 |
+| Grid ms/tick | 1.450 | 1.788 | 1.690 |
+| Correction application ms/tick | 1.584 | 1.803 | 1.678 |
+| Reduction ms/tick | — | 0.547 | 1.223 |
+| Mean observed penetration | 0.191 | 0.194 | 0.194 |
+| Achieved Hz | 54.4 | 59.9 | 60.0 |
+| Skipped ticks | 3 | 0 | 0 |
+
+Eight workers reported 92,844,350 candidate checks, 24,762,720 observed overlaps, zero budget hits, zero crowd stalls, one stuck unit at capture end and peak candidate imbalance 1.14x. Partition/clear/reduction were 0.342/0.030/1.223 ms/tick; dispatch/join 0.011/0.682 ms/tick are nested in scan elapsed. Original's shorter simulated duration and differing casualties limit strict speedup attribution. Mean penetration is observed contact depth, not an independent final-overlap census.
+
+**Owner decision:** A.3 is best so far; prefer manual 4 or 8 workers for lab testing, with 8 the fastest measured. Automatic still caps at four and Original is still the startup selection; this documentation update does not change either. Do not raise the production target to 10,000 or treat lab FPS as production FPS. No need to chase larger stress counts before integration. A.3.1 may be tried next; if it is not beneficial, retain A.3. Before enabling a production trial, check mixed footprints, stationary blockers, narrow passage/terrain and sustained combat-off behavior at 5,000. Full game profiling and owner acceptance remain separate.
+
+## 6. LAB-SEP-A.3.1 — Correction Reduction Optimization
+
+**Proposed / not implemented.** Derive only from A.3; retain A.3, Original, A.1 and A.2 independently. New selectable ID `sep.optimized-a.3.1`, label SEP-A.3.1 — Optimized Correction Reduction. Reuse A.3 worker settings, effective worker rules, lifecycle and fixed-tick comparison support. Preserve startup defaults.
+
+Review `LabOptimizedSeparation.Parallel.cs` and its owning partial, registry, run settings, controller, capture and comparison infrastructure. Today ScanParallel joins all workers, checks failures, then loops over each additional worker's complete correction array and adds every live slot to the simulation-lane correction array. At 5k this reduction costs 0.252 ms/tick (4 workers) or 0.494 (8); at 10k it costs 0.547 or 1.223 respectively. These are measured elapsed costs, not guaranteed recoverable savings.
+
+Scope:
+- Optimize only post-join reduction. Start with a slot-major accumulation or cache-sized slot blocks and local accumulator, preserving each slot's exact worker addition order (lane 0, 1, ... effective count - 1). Compare memory traffic and bounds-check/JIT costs against current worker-major loop; use the simplest measured winner. Consider bounded vectorization over independent slots only if arithmetic/order and compatibility are preserved.
+- No second worker dispatch by default: reduction is relatively short at the 5k production target. Only consider bounded disjoint-slot parallel reduction if measured savings exceed extra dispatch/join; do not add a second pool or modify scan scheduling. Prefer a serial reduction optimization first.
+- Reuse existing worker arrays; no per-tick allocations or per-pair caches. Only active worker lanes and live slots participate. One-lane reduction is a no-op. Inactive A.3.1 incurs no work. Preserve failure handling, synchronous join, reset and scene exit.
+- Preserve original A.3 collision math, candidate coverage, worker partitioning, pass count, per-slot summation order, cap, terrain acceptance, authoritative position writes, stationary blockers and every non-separation system. No terrain calls from workers. Do not combine grid redesign, correction application changes, A.1/A.2 or production transfer into this task.
+- Preserve separate reduction/scan/grid/clearance timings and total elapsed including all overhead. If an optimized path adds any extra dispatch or bookkeeping, time it explicitly without double-counting. No less accurate diagnostics in the candidate.
+- Compare A.3 vs A.3.1 at identical worker settings, seed, catalogue, fingerprint, profiling, tick duration and final-overlap sampling. Primary 5k at four and eight workers (600 fixed ticks); secondary 10k at eight workers. Check one-lane and low-workload serial fallback, reset with different workers, mixed footprints, terrain clipping and stationary units. Verify identical correction vectors for the same worker inputs including negative, zero, mixed and large values; same lane order should preserve rounding. Use repeated rendered captures if owner wants FPS evidence. No prolonged test suite; source/diff review and one basic build if practical per repository rules.
+- Acceptance: lower total separation elapsed, not just reduction timing; unchanged physical quality and SIM60. A useful result could save a fraction of a millisecond at 5k; do not force an optimization if overhead wins. If A.3.1 is inconclusive or slower, keep A.3 as preferred. Record actual design, settings, results and remaining caveats in roadmap/README; append devlog for implementation and commit/push main.
+
+Production integration is a separate future owner authorization. Parallelize production pair work without replacing production-specific collision rules, retain a restart-applied off/legacy toggle with no inactive worker overhead, and measure full-game 5k performance. Other systems may later use bounded snapshot-based parallel work only after profiling their dependencies; avoid independently oversubscribing all CPU lanes.
+
+## 7. Later milestones
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
@@ -135,6 +200,6 @@ A potential production trial would require an immutable snapshot of production c
 
 **A.5:** Separate research on GPU-resident data and compute collision response, transfers, readback/synchronization, terrain acceptance and determinism. Measure end-to-end simulation and renderer impact, not kernel-only speed. No GPU migration until separately approved.
 
-## 7. Production transfer
+## 8. Production transfer
 
 The lab is an independent experimental harness. Maintain a clear mapping from each accepted variant's data, grid, pair processing and correction stages into production GAMEPLAY/SIMULATION/SEPARATION/SeparationSystem.cs. Production integration must preserve terrain clearance, slope and tier limits, trample, allied yielding, stationary blockers, existing diagnostics and SIM60. Do not replace production solver or assume lab performance transfers directly. Require a separate owner-approved integration milestone with an independent selectable baseline and matched production benchmarks.
