@@ -49,6 +49,7 @@ public partial class MovementLabController : SubViewport
         camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Current = true, Far = 1500 };
         AddChild(camera);
         BuildControls();
+        ApplyBenchmarkDefaults();
         ResetSimulation();
     }
 

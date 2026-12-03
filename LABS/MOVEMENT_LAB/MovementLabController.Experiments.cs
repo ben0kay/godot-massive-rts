@@ -168,6 +168,18 @@ public partial class MovementLabController
         Profile = profileEnabled.ButtonPressed
     };
 
+    // Start with the owner's repeatable dense-melee benchmark, leaving separation Off.
+    private void ApplyBenchmarkDefaults()
+    {
+        scenario.Select((int)LabScenario.DenseMelee);
+        ApplyPreset(LabScenario.DenseMelee);
+        combat.ButtonPressed = true;
+        targeting.Select(LabAlgorithms.IndexOf(LabAlgorithms.Targeting, "target.nearest-local"));
+        targetInterval.GetParent<Control>().Show();
+        movement.Select(LabAlgorithms.IndexOf(LabAlgorithms.Engagement, "engage.preferred"));
+        planning.Select(LabAlgorithms.IndexOf(LabAlgorithms.Movement, "move.clamped"));
+    }
+
     private void ApplyPreset(LabScenario preset)
     {
         int[] infantry = { 100, 0, 0, 0, 0 }, ranged = { 0, 0, 100, 0, 0 }, mix = { 45, 15, 15, 15, 10 };
@@ -178,7 +190,7 @@ public partial class MovementLabController
             mixture[0, i].Value = blue[i];
             mixture[1, i].Value = red[i];
         }
-        spacing.Value = preset == LabScenario.DenseMelee ? .6 : 3;
+        spacing.Value = preset == LabScenario.DenseMelee ? .8 : 3;
         distance.Value = preset == LabScenario.DenseMelee ? 10 : 36;
         columns.Value = preset is LabScenario.NarrowPassage or LabScenario.TwoWayPassage ? 2 : 0;
         terrainChoice.Select(preset switch

@@ -4,6 +4,8 @@ Open **Movement Lab** from the Level Editor or run `MovementLab.tscn` directly w
 
 ## Run an experiment
 
+The lab opens paused with the repeatable Dense melee benchmark: 1,000 Circle units (100% Circle on each side), seed 12345, flat terrain, auto formation width, 0.8 spacing, density 1, army distance 10, combat enabled, bounded local nearest targeting (12 ticks), preferred range, clamped approach, direct navigation, avoidance Off, 1× playback and detailed capture profiling. Physical separation still defaults to Off; choose Weighted Grid or SEP-A manually. The separation tuning defaults and saved snapshot behavior are unchanged.
+
 1. Pick a scenario, unit count and seed. Edit Blue and Red spawn weights independently. Formation width, spacing, density and initial distance control the deployment. The surround scenario uses one Red heavy vehicle and the remaining units on Blue. The allied push scenario places a designated heavy vehicle behind Blue infantry.
 2. Select targeting, engagement, movement, separation and terrain. The settings show the selected configuration, while the main panel shows the active algorithm IDs. **Reset** applies changes immediately and leaves the simulation paused. **Start** also applies pending changes by resetting first.
 3. Use **Unit attributes** to edit the five experimental definitions. Preferred range is capped at attack range. **Reset unit attributes** restores the catalogue defaults. Profile and slope settings are independent of production.
