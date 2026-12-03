@@ -78,7 +78,7 @@ public partial class MovementLabController
     {
         contactSettings.Visible = separationChoice.Selected != 0;
         separationWorkers.GetParent<Control>().Visible =
-            LabAlgorithms.Separation[separationChoice.Selected].Id == LabOptimizedSeparation.A3Id;
+            LabOptimizedSeparation.UsesParallelWorkers(LabAlgorithms.Separation[separationChoice.Selected].Id);
     }
 
     private SpinBox DecimalNumber(VBoxContainer parent, string label, double min, double max, double value, double step)
@@ -333,7 +333,7 @@ public partial class MovementLabController
         catch (InvalidOperationException error) { captureStatus.Text = error.Message; return; }
         string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.OverlapQuality}/{run.Speed}/" +
             $"{run.TargetInterval}/{run.Separation}/{run.Scenario}/{run.TerrainPenalty:R}";
-        int? workers = run.SolverId == LabOptimizedSeparation.A3Id ? run.SeparationWorkers : null;
+        int? workers = LabOptimizedSeparation.UsesParallelWorkers(run.SolverId) ? run.SeparationWorkers : null;
         if (second)
         {
             int changes = algorithmsA == null ? 0 :

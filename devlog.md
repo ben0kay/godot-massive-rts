@@ -1490,3 +1490,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — SCENERY-FIELDS1D: Added shared field density, height, edge falloff and variation with saved visual overrides, procedural controls, field-brush undo/redo and cached wildflower density tiers. Source implemented, awaiting Godot validation.
 
 - 2026-12-03 — SCENERY-FIELDS1D: Moved density and height preview subscriptions after scenery preview state initialization to fix C# definite-assignment errors.
+
+- 2026-12-03 — LAB-SEP-A.3.1. Added selectable slot-major correction reduction with A.3 worker controls and summation order. Runtime performance validation is pending.

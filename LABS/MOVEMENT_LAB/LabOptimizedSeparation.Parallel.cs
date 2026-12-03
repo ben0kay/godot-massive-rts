@@ -105,15 +105,36 @@ internal sealed partial class LabOptimizedSeparation
         }
 
         if (Profile) start = Stopwatch.GetTimestamp();
-        // Add complete worker totals in stable range order before clamping or terrain checks.
-        for (int i = 1; i < count; i++)
+        if (count > 1)
         {
-            var source = scanWorkers[i].Corrections;
-            for (int slot = 0; slot < alive; slot++) corrections[slot] += source[slot];
+            if (version == Version.A31) ReduceBySlot(alive, count);
+            else ReduceByWorker(alive, count);
         }
         if (!Profile) return;
         ParallelStats.ReductionMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         RecordWorkerStats(count);
+    }
+
+    // =========================================================
+    private void ReduceByWorker(int alive, int count)
+    {
+        for (int worker = 1; worker < count; worker++)
+        {
+            var source = scanWorkers[worker].Corrections;
+            for (int slot = 0; slot < alive; slot++) corrections[slot] += source[slot];
+        }
+    }
+
+    // Keep the sum local and write once, adding lanes in the same order as A.3.
+    private void ReduceBySlot(int alive, int count)
+    {
+        for (int slot = 0; slot < alive; slot++)
+        {
+            var sum = corrections[slot];
+            for (int worker = 1; worker < count; worker++)
+                sum += scanWorkers[worker].Corrections[slot];
+            corrections[slot] = sum;
+        }
     }
 
     // =========================================================

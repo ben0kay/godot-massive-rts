@@ -13,7 +13,8 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
     public const string A2Id = "sep.optimized-a.2";
 
     public const string A3Id = "sep.optimized-a.3";
-    internal enum Version { Original, A1, A2, A3 }
+    public const string A31Id = "sep.optimized-a.3.1";
+    internal enum Version { Original, A1, A2, A3, A31 }
     private readonly struct OriginalScan { }
     private readonly struct CullScan { }
     private readonly struct ParallelScan { }
@@ -23,7 +24,8 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
 
     private readonly record struct CellBounds(Vector2 Min, Vector2 Max, float Radius);
 
-    public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, Version.A3 => A3Id, _ => OriginalId };
+    public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, Version.A3 => A3Id, Version.A31 => A31Id, _ => OriginalId };
+    internal static bool UsesParallelWorkers(string id) => id is A3Id or A31Id;
     private readonly Version version;
     private readonly PairMath uniformPair;
     private readonly PairMath[] pairs;
@@ -90,7 +92,7 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
             maxRadius = Mathf.Max(maxRadius, definition.Radius);
         }
         minimumWidth = 2 * maxRadius + settings.Gap;
-        if (version == Version.A3) InitializeWorkers(count, workerCount);
+        if (version is Version.A3 or Version.A31) InitializeWorkers(count, workerCount);
         if (version != Version.A1 || count == 0) return;
 
         passCapSquared = passCap * passCap;
@@ -141,7 +143,7 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
     {
         if (version == Version.Original) Step<OriginalScan>(units, terrain, catalogue);
         else if (version == Version.A2) Step<CullScan>(units, terrain, catalogue);
-        else if (version == Version.A3) Step<ParallelScan>(units, terrain, catalogue);
+        else if (version is Version.A3 or Version.A31) Step<ParallelScan>(units, terrain, catalogue);
         else if (pairs == null) Step<UniformScan>(units, terrain, catalogue);
         else Step<MixedScan>(units, terrain, catalogue);
     }

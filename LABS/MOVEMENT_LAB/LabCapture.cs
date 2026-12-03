@@ -23,7 +23,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private double predictiveGrid, physicalGrid;
     private long rejectedCandidates;
     private readonly long[] workerCandidates =
-        simulation.Separation is LabOptimizedSeparation { Id: LabOptimizedSeparation.A3Id } parallel && detailed
+        detailed && simulation.Separation is LabOptimizedSeparation parallel && LabOptimizedSeparation.UsesParallelWorkers(parallel.Id)
             ? new long[parallel.WorkerLimit] : null;
     private LabOptimizedSeparation.ParallelTimings parallelTimings;
     private long avoidanceCandidates, predictions, cachedReuse, avoidanceBudgetHits;
@@ -179,7 +179,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             output.AppendLine($"Achieved {ticks / seconds:F1} Hz · {skipped - skippedAtStart:N0} skipped");
         }
         output.AppendLine($"Simulation elapsed on sim thread {cpuMs / divisor:F3} ms/tick");
-        if (end.Separation is LabOptimizedSeparation { Id: LabOptimizedSeparation.A3Id } parallel)
+        if (end.Separation is LabOptimizedSeparation parallel && LabOptimizedSeparation.UsesParallelWorkers(parallel.Id))
             ReportParallel(output, parallel, divisor);
         if (detailed)
         {
