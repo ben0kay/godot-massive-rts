@@ -170,18 +170,12 @@ public partial class RuntimeEntityEditor
                 fieldDensity.Select(growth.DefaultTier);
                 fields.AddChild(fieldDensity);
                 SciFiUI.StyleButton(fieldDensity, SciFiButtonStyle.Compact);
-                fieldDensity.ItemSelected += _ =>
-                {
-                    RefreshFieldVariants();
-                    RefreshGeometry();
-                };
             }
             RefreshFieldVariants();
             if (growth?.SupportsHeight == true)
             {
                 fields.AddChild(MenuLayout.Label("Plant height (%)"));
                 fieldHeight = Number(fields, growth.Defaults.Y * 100, growth.MinimumHeight * 100, growth.MaximumHeight * 100, 1);
-                fieldHeight.ValueChanged += _ => ApplyPose();
             }
         }
 
@@ -230,6 +224,13 @@ public partial class RuntimeEntityEditor
         else if (item.Field != null) AddHabitatDetails(item.Field.Habitat);
         lod.ItemSelected += _ => RefreshGeometry();
         if (fieldVariant != null) fieldVariant.ItemSelected += _ => RefreshGeometry();
+        if (fieldDensity != null)
+            fieldDensity.ItemSelected += _ =>
+            {
+                RefreshFieldVariants();
+                RefreshGeometry();
+            };
+        if (fieldHeight != null) fieldHeight.ValueChanged += _ => ApplyPose();
         if (snow != null) snow.Toggled += _ => RefreshGeometry();
         rotation.ValueChanged += _ => ApplyPose();
         scale.ValueChanged += _ => ApplyPose();
