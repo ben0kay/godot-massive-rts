@@ -250,6 +250,7 @@ public partial class MovementLabController : SubViewport
     private void SetRunning(bool active)
     {
         if (!active && running) FinishCapture();
+        if (active && !running) capture?.StartRendered();
         running = active;
         accumulator = 0;
         startButton.Disabled = active;
@@ -264,25 +265,23 @@ public partial class MovementLabController : SubViewport
         if (benchmark != null) { PumpBenchmark(); return; }
         if (running)
         {
-            double tickCpu = 0, renderMs = 0;
+            double renderMs = 0;
             accumulator += delta * Speeds[speed.Selected];
             int due = (int)(accumulator / LabUnits.StepSeconds);
             accumulator -= due * LabUnits.StepSeconds;
-            int steps = Math.Min(due, MaxStepsPerFrame);
-            skipped += due - steps;
+            int scheduled = (int)Math.Min(due, stopAtTick - simulation.Ticks);
+            int steps = Math.Min(scheduled, MaxStepsPerFrame);
             if (steps > 0)
             {
-                long start = Stopwatch.GetTimestamp();
-                int completed = 0;
-                for (; completed < steps && !simulation.Finished && simulation.Ticks < stopAtTick; completed++) simulation.Step(capture);
-                tickCpu = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                sampleCpu += tickCpu;
-                sampleTicks += completed;
-                start = Stopwatch.GetTimestamp();
+                var measured = LabCapture.RunTicks(simulation, steps, stopAtTick, stopOnFinish: true, capture: capture);
+                if (!simulation.Finished && simulation.Ticks < stopAtTick) skipped += scheduled - steps;
+                sampleCpu += measured.Ms;
+                sampleTicks += measured.Ticks;
+                long start = capture == null ? 0 : Stopwatch.GetTimestamp();
                 renderer.Sync(simulation, selected, debugEnabled.ButtonPressed, debugOverlay.Selected);
                 if (capture != null) renderMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
-            capture?.Frame(delta, tickCpu, renderMs);
+            capture?.RenderedFrame(renderMs);
             if (simulation.Finished || simulation.Ticks >= stopAtTick)
             {
                 stopAtTick = long.MaxValue;
@@ -362,6 +361,7 @@ public partial class MovementLabController : SubViewport
         if (!running && (configurationChanged || simulation == null || simulation.Finished) && !ResetSimulation()) return;
         capture = new LabCapture(Describe(activeRun, simulation) + $" · {Speeds[speed.Selected]:g}×",
             simulation, skipped, activeRun.Profile);
+        if (running) capture.StartRendered();
         captureButton.Text = "Stop & copy · Shift+F6";
         captureStatus.Text = running ? "Recording" : "Recording armed. Press Start.";
     }

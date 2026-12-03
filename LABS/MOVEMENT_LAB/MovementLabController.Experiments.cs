@@ -1,6 +1,5 @@
 // Builds experiment settings and manages configuration files and matched fixed-tick runs.
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -54,7 +53,7 @@ public partial class MovementLabController
         separationChoice = Choose(settings, "Physical separation", LabAlgorithms.Separation.Select(x => x.Name).ToArray());
         var contactSettings = new VBoxContainer { Visible = false };
         settings.AddChild(contactSettings);
-        separationChoice.ItemSelected += index => contactSettings.Visible = index == 1;
+        separationChoice.ItemSelected += index => contactSettings.Visible = index != 0;
         passes = Number(contactSettings, "Separation passes", 1, 4, 2);
         budget = Number(contactSettings, "Candidate budget", 8, 256, 64);
         gap = DecimalNumber(contactSettings, "Desired gap", 0, 1, 0, .01);
@@ -256,7 +255,7 @@ public partial class MovementLabController
         separationChoice.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Separation, run.SolverId)));
         navigation.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Navigation, run.NavigationId)));
         avoidance.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Avoidance, run.AvoidanceId)));
-        passes.GetParent().GetParent<Control>().Visible = separationChoice.Selected == 1;
+        passes.GetParent().GetParent<Control>().Visible = separationChoice.Selected != 0;
         passes.Value = run.Separation.Passes; budget.Value = run.Separation.Budget; gap.Value = run.Separation.Gap;
         strength.Value = run.Separation.Strength; cap.Value = run.Separation.Cap;
         columns.Value = run.Deployment.Columns; spacing.Value = run.Deployment.Spacing;
@@ -308,12 +307,7 @@ public partial class MovementLabController
     private void PumpBenchmark()
     {
         // Batch a few simulation-only ticks per UI frame so large experiments remain interruptible.
-        long started = Stopwatch.GetTimestamp();
-        int steps = 0;
-        while (steps++ < 8 && benchmark.Ticks < benchmarkRun.RunTicks)
-            benchmark.Step(benchmarkCapture);
-        double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        benchmarkCapture.Frame(ms / 1000, ms, 0);
+        LabCapture.RunTicks(benchmark, 8, benchmarkRun.RunTicks, stopOnFinish: false, capture: benchmarkCapture);
         if (benchmark.Ticks < benchmarkRun.RunTicks) return;
         string report = benchmarkCapture.Report(benchmark, 0);
         if (comparisonA == null)

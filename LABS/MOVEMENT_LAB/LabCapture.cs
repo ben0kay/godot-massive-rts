@@ -18,6 +18,8 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private readonly long[] frameBins = new long[1001]; // 0.25 ms bins, last bin also holds frames >=250 ms.
     private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance;
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
+    private long renderedStamp;
+    private readonly long captureStarted = Stopwatch.GetTimestamp();
 
     public long Stamp(LabPhase phase, long start)
     {
@@ -27,20 +29,48 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         return now;
     }
 
-    public void Tick(double ms) => peakTick = Math.Max(peakTick, ms);
-
-    public void Frame(double seconds, double tickCpuMs, double rendererMs)
+    // Measure each profiled tick with the same boundary for both the average and maximum.
+    public static (int Ticks, double Ms) RunTicks(LabUnits units, int count, long limit, bool stopOnFinish, LabCapture capture)
     {
+        int completed = 0;
+        long batchStart = Stopwatch.GetTimestamp();
+        double totalMs = 0;
+        bool perTick = capture?.Detailed == true;
+        for (; completed < count && units.Ticks < limit && (!stopOnFinish || !units.Finished); completed++)
+        {
+            long start = perTick ? Stopwatch.GetTimestamp() : 0;
+            units.Step(capture);
+            if (perTick)
+            {
+                double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                totalMs += ms;
+                capture.peakTick = Math.Max(capture.peakTick, ms);
+            }
+        }
+        if (!perTick && completed != 0) totalMs = Stopwatch.GetElapsedTime(batchStart).TotalMilliseconds;
+        if (capture != null) capture.cpuMs += totalMs;
+        return (completed, totalMs);
+    }
+
+    public void StartRendered()
+    {
+        renderedStamp = Stopwatch.GetTimestamp();
+    }
+
+    public void RenderedFrame(double rendererMs)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (renderedStamp == 0) renderedStamp = now;
+        double seconds = Stopwatch.GetElapsedTime(renderedStamp, now).TotalSeconds;
+        renderedStamp = now;
         wallSeconds += seconds;
-        cpuMs += tickCpuMs;
         phases[(int)LabPhase.Render] += rendererMs;
-        if (simOnly) return;
         worstFrame = Math.Max(worstFrame, seconds);
         frameBins[Math.Min(frameBins.Length - 1, (int)(seconds * 4000))]++;
         frames++;
     }
 
-    public void Contact(LabSeparation solver)
+    public void Contact(ILabSeparationMetrics solver)
     {
         if (!detailed) return;
         candidates += solver.Candidates;
@@ -60,8 +90,9 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     {
         long ticks = end.Ticks - startTick;
         double divisor = Math.Max(1, ticks);
-        double seconds = Math.Max(.000001, wallSeconds);
-        var output = new StringBuilder($"MOVEMENT LAB · {(simOnly ? "simulation-only" : "rendered")} · {wallSeconds:F2} s wall\n");
+        double elapsed = simOnly ? Stopwatch.GetElapsedTime(captureStarted).TotalSeconds : wallSeconds;
+        double seconds = Math.Max(.000001, elapsed);
+        var output = new StringBuilder($"MOVEMENT LAB · {(simOnly ? "simulation-only" : "rendered")} · {elapsed:F2} s wall\n");
         output.AppendLine(settings).AppendLine($"Deployment {end.Fingerprint} · alive {startAlive:N0} → {end.Alive:N0}");
         output.AppendLine($"Ticks {startTick:N0} → {end.Ticks:N0} · {ticks * LabUnits.StepSeconds:F2} s simulated");
         if (!simOnly)
@@ -78,15 +109,18 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             output.AppendLine($"FPS avg {frames / seconds:F1} · approx 1% low {1000 * tail / Math.Max(.001, sum):F1} · worst frame {worstFrame * 1000:F2} ms");
             output.AppendLine($"Achieved {ticks / seconds:F1} Hz · {skipped - skippedAtStart:N0} skipped");
         }
-        output.AppendLine($"Simulation CPU {cpuMs / divisor:F3} ms/tick");
+        output.AppendLine($"Simulation CPU (elapsed on sim thread) {cpuMs / divisor:F3} ms/tick");
         if (detailed)
         {
             output.AppendLine($"Max measured simulation tick {peakTick:F3} ms · phase CPU ms/tick:");
-            for (int i = 0; i < phases.Length; i++)
+            double assigned = 0;
+            for (int i = 0; i < (int)LabPhase.Render; i++)
             {
-                if (simOnly && i == (int)LabPhase.Render) continue;
+                assigned += phases[i];
                 output.AppendLine($"  {(LabPhase)i}: {phases[i] / divisor:F3}");
             }
+            output.AppendLine($"  Unattributed sim time: {Math.Max(0, cpuMs - assigned) / divisor:F3}");
+            if (!simOnly) output.AppendLine($"Render sync CPU {phases[(int)LabPhase.Render] / Math.Max(1, frames):F3} ms/frame (outside simulation)");
             if (end.Separation != null)
                 output.AppendLine($"Separation nested grid / clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick\n" +
                     $"Candidates {candidates:N0} · overlaps observed {overlaps:N0} · budget hits {budgetHits:N0}\n" +
@@ -119,8 +153,8 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         if (detailed)
         {
             long crossed = crossings - startCrossings;
-            double elapsed = Math.Max(.001, ticks * LabUnits.StepSeconds);
-            output.AppendLine($"Centre-line crossings {crossed:N0} ({crossed / elapsed:F2}/sim s) · " +
+            double simulationSeconds = Math.Max(.001, ticks * LabUnits.StepSeconds);
+            output.AppendLine($"Centre-line crossings {crossed:N0} ({crossed / simulationSeconds:F2}/sim s) · " +
                 $"mean distance per initial unit {(accumulatedDistance - startDistance) / end.Units.Length:F2}");
         }
         return output.ToString().TrimEnd();

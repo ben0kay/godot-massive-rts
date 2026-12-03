@@ -1449,3 +1449,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 · MOVEMENT-LAB1C — Added the optional weighted overlap solver, a dense mixed preset and Shift+F6 clipboard captures for lab comparisons. Source implemented, awaiting owner validation.
 
 - 2026-12-02 · MOVEMENT-LAB-REFINEMENT1 — Added lab-only batch algorithm contracts, configurable scenarios and terrain legality, diagnostics and fixed-tick A/B runs. Source implemented, awaiting owner build and performance validation.
+
+- 2026-12-03 · LAB-SEP-A — Added lab-only contiguous physical separation, preserved the targeting index and aligned capture timing scopes. Source and stencil checks passed. Godot .NET runtime comparison pending.

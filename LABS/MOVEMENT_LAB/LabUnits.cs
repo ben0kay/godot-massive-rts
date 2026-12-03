@@ -48,7 +48,7 @@ internal sealed class LabUnits
     public readonly ILabNavigation Navigation;
     public readonly ILabAvoidance Avoidance;
     public readonly ILabSeparation Solver;
-    public LabSeparation Separation => Solver as LabSeparation;
+    public ILabSeparationMetrics Separation => Solver as ILabSeparationMetrics;
     public string Fingerprint { get; }
     public float HalfExtent => Terrain.Extent;
     private readonly LabRun settings;
@@ -171,8 +171,7 @@ internal sealed class LabUnits
     public void Step(LabCapture capture = null)
     {
         Ticks++;
-        long tickStart = capture?.Detailed != true ? 0 : Stopwatch.GetTimestamp();
-        long phase = tickStart;
+        long phase = capture?.Detailed == true ? Stopwatch.GetTimestamp() : 0;
         if (buildPreMoveIndex)
         {
             Index.Rebuild(Units);
@@ -204,8 +203,7 @@ internal sealed class LabUnits
         phase = capture?.Stamp(LabPhase.Separate, phase) ?? phase;
         if (capture != null && Separation is { } solver) capture.Contact(solver);
         ResolveCombatAndProgress(capture?.Detailed == true);
-        phase = capture?.Stamp(LabPhase.CombatAndProgress, phase) ?? phase;
-        if (capture?.Detailed == true) capture.Tick(Stopwatch.GetElapsedTime(tickStart, phase).TotalMilliseconds);
+        capture?.Stamp(LabPhase.CombatAndProgress, phase);
     }
 
     private void ApplyMovement()

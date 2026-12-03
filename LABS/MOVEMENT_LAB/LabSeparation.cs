@@ -12,13 +12,27 @@ internal interface ILabSeparation
     void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue);
 }
 
+internal interface ILabSeparationMetrics
+{
+    bool Profile { get; set; }
+    double GridMs { get; }
+    double ClearanceMs { get; }
+    double Correction { get; }
+    long Blocked { get; }
+    long Candidates { get; }
+    long Overlaps { get; }
+    long BudgetHits { get; }
+    double PenetrationSum { get; }
+    float PeakPenetration { get; }
+}
+
 internal sealed class LabNoSeparation : ILabSeparation
 {
     public string Id => "sep.none";
     public void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue) { }
 }
 
-internal sealed class LabSeparation : ILabSeparation
+internal sealed class LabSeparation : ILabSeparation, ILabSeparationMetrics
 {
     public string Id => "sep.baseline";
     private readonly LabSpatialIndex index;

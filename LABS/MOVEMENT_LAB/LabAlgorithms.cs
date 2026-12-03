@@ -39,7 +39,9 @@ internal static class LabAlgorithms
     public static readonly LabAlgorithm<ILabSeparation>[] Separation =
     {
         new("sep.none", "Off", _ => new LabNoSeparation()),
-        new("sep.baseline", "Weighted grid", c => new LabSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation), true)
+        new("sep.baseline", "Weighted grid", c => new LabSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation), true),
+        new("sep.optimized-a", "Optimized Physical Separation (A)",
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation))
     };
 
     public static int IndexOf<T>(LabAlgorithm<T>[] options, string id) => Array.FindIndex(options, x => x.Id == id);

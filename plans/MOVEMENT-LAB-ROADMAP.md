@@ -53,22 +53,21 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 
 ## 7. MOVEMENT-LAB1C — Separation and avoidance
 
-**LAB-SEP1 and the initial LAB-SEP2 solver are source implemented · Awaiting owner validation.** The fixed-default, bounded solver and Off baseline are selectable per run. LAB-SEP2 tuning controls and later separation experiments remain planned. Keep optional avoidance independent from physical separation, with at most one physical solver active.
+**Off, Weighted Grid and SEP-A source implemented.** Keep optional avoidance independent from physical separation, with at most one physical solver active. This sequence supersedes the earlier LAB-SEP and LAB-EXP experiment lists.
 
 | Experiment | Scope |
 | --- | --- |
-| LAB-SEP1 · None | Disable separation and avoidance for the movement/targeting baseline. |
-| LAB-SEP2 · Weighted overlap correction | Footprint-aware spatial grid, unordered pair-once checks, different sizes and weights, tunable passes, candidate budget, desired gap, strength, weight influence and tick displacement cap. |
-| LAB-SEP3 · Soft directional avoidance | Compare repulsion alone, alongside physical correction and off. Measure avoided overlaps and total CPU. |
-| LAB-SEP4 · Stationary pairs | Skip only verified clear, unchanged pairs. Recheck overlapping, newly spawned, displaced or geometry-changed units. Preserve moving vs moving and moving vs stationary checks and stationary blocking. Measure idle ranged formations. |
-| LAB-SEP5 · Predictive steering | Bounded relative position, velocity, movement direction, distance, footprint, weight and push resistance. Skip non-movers and expose an independent toggle. |
-| LAB-SEP6 · Stagger and cache | Stable ID phases at 60/30/20/15/10 Hz, reuse directions between updates and invalidate on meaningful changes. Preserve correctness-critical checks. |
-| LAB-SEP7 · Physical cadence | Compare every tick, every second/third tick and adaptive movement/congestion frequency. Keep movement SIM60 and measure penetration, jitter, crowd stability and CPU. |
-| LAB-SEP8 · Mixed footprints | Compare uniform and footprint-aware grid sizing, separate large-body indexes and size-aware layers. Preserve conservative cross-size discovery and deduplication. |
-| LAB-SEP9 · Parallel separation | Immutable snapshot, bounded detection, isolated worker corrections, deterministic merge and safe application. Compare sequential and parallel with identical scenarios. |
-| LAB-SEP10 · Parallel movement | Immutable position/target/spatial snapshots and independent proposals, controlled authoritative application. Profile worker overhead, synchronization and total cost. |
+| SEP-A · Optimized physical separation | Lab-only footprint-sized grid and contiguous pair scanning. Compare against Weighted Grid. Source implemented, awaiting owner runtime validation. |
+| SEP-B · UEBS-inspired directional cell probing | Evaluate directional cell probes as a separate CPU experiment. Planned. |
+| SEP-C · Unity ECS-inspired soft repulsion | Compare bounded repulsion off, alone and alongside physical separation. Planned. |
+| SEP-D · BAR-inspired predictive avoidance and physical pushing | Compare predictive steering and push response with explicit collision and movement-quality checks. Planned. |
+| GPU-EXP1 · Isolated GPU compute simulation investigation | Evaluate transfer, synchronization, authoritative state and end-to-end cost in a separate sandbox. Deferred. |
 
-Use bounded workers and reusable buffers. Avoid per-unit allocations and concurrent writes to shared authoritative state.
+### SEP-A acceptance
+
+Use Dense melee at **1,000, 2,500 and 5,000** total soldiers. Run **Fixed-tick A** with Weighted Grid and **Fixed-tick B** with Optimized Physical Separation (A). Keep seed, attributes, combat, solver settings, and tick duration fixed. Compare total simulation CPU, separation and nested grid cost, candidates, budget hits, observed penetration, and actual progress. Repeat with rendered **Timed run** captures at 1× to check achieved SIM60 and visually assess movement. Pair-observed penetration varies with candidate coverage, so check final overlap visually as well.
+
+The SEP-A grid width uses the largest deployed radius and configured gap. Far-separated formations may coarsen the grid to stay within its allocated cell budget. Both solvers can leave contacts unresolved when the candidate cap is reached. Targeting still queries its original index at the original radius. No production changes or follow-up experiments are part of SEP-A.
 
 ## 8. MOVEMENT-LAB1D — Repeatable scenarios
 
@@ -158,4 +157,4 @@ Check the launch and return path with unsaved Level Editor work. Confirm a fixed
 
 The registry isolates algorithm decisions from scheduling, UI and rendering. The production equivalents are target acquisition, engagement-position selection, steering proposals, authoritative terrain clipping and pair correction. Adapt a measured winner against the production data and legal-movement interfaces, and retain SIM60, the existing diagnostics and rollout switches. Any route proposal should stay independent of the backend where possible so rectangle and future quadtree routers can be compared.
 
-Record the problem, matched CPU and quality measurements at 5,000 units, failure cases, query/data requirements, and compatibility with production unit attributes, terrain, SIM60, debug switches and future quadtree. No candidate has owner acceptance yet. The LAB-EXP1 through LAB-EXP12 sequence starts only after separate authorization.
+Record the problem, matched CPU and quality measurements at 5,000 units, failure cases, query/data requirements, and compatibility with production unit attributes, terrain, SIM60, debug switches and future quadtree. No candidate has owner acceptance yet. SEP-B, SEP-C, SEP-D and GPU-EXP1 each require separate authorization.
