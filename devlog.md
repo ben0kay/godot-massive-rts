@@ -1441,3 +1441,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 — NAV-PERF-REFINEMENT1B: Added opt-in exact node clearance reuse within a single refinement and actual hit/evaluation counters. Awaiting owner A/B.
 
 - 2026-12-02 — NAV-PERF-REFINEMENT1B default: Enabled exact node clearance reuse in DefaultSimulationSettings.tres at owner request. Baseline toggle retained; owner A/B pending.
+
+- 2026-12-02 · MOVEMENT-LAB1A — Added the standalone SIM60 Movement Lab and an editor launch/return path that retains the live map and undo history. Source implemented, awaiting owner gameplay and performance validation.

@@ -133,6 +133,7 @@ public partial class LevelEditor : Node
         backToHub.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         returnToLevel = Button(actions, "Return to current level", ShowEditor);
         returnToLevel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        AddMovementLabButton(actions);
 
         var bar = Panel(interfaceRoot, Control.LayoutPreset.TopWide, 12, 12, -12, 124);
         toolbar = new VBoxContainer();
@@ -165,7 +166,11 @@ public partial class LevelEditor : Node
         var sidebar = Panel(interfaceRoot, Control.LayoutPreset.LeftWide, 12, 134, 310, -12);
         toolSidebar = sidebar;
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        sidebar.AddChild(scroll);
+        var sidebarStack = new VBoxContainer();
+        sidebar.AddChild(sidebarStack);
+        scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        sidebarStack.AddChild(scroll);
+        AddMovementLabButton(sidebarStack);
         toolsPanel = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(toolsPanel);
         toolsHeading = Heading(toolsPanel, "Map tools", 22);
