@@ -161,9 +161,9 @@ public partial class LevelEditor
 
         Control BuildTerrain() => ToolPage(
             new[] { "Water", TerrainCatalog.Marsh.Name, TerrainCatalog.Road.Name, "Organic Elevation", "Tiered Elevation", "Bridge",
-                "Industrial Walls", "Cliff Painter", "Geothermal Vent", "Trench" },
+                "Industrial Walls", "Cliff Painter", "Trench" },
             new[] { Tool.Water, Tool.Marsh, Tool.Road, Tool.Elevation, Tool.TieredElevation, Tool.Bridge,
-                Tool.Wall, Tool.Cliff, Tool.Vent, Tool.Trench });
+                Tool.Wall, Tool.Cliff, Tool.Trench });
 
         Control BuildScenery()
         {
@@ -176,7 +176,9 @@ public partial class LevelEditor
                 ("Undergrowth", Tool.Undergrowth, root => AddPreviewPart(root, UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
                     Transform3D.Identity, new Color("#70aa50"))),
                 ("Destroyed Building", Tool.Ruin, root => AddPreviewPart(root, WreckField.SharedHuskMesh(),
-                    Transform3D.Identity, Colors.White))
+                    Transform3D.Identity, Colors.White)),
+                ("Geothermal Vent", Tool.Vent, root => AddPreviewPart(root,
+                    GeothermalFormationMesh.Get(0, SceneryTier.Full), Transform3D.Identity, Colors.White))
             };
             int count = entries.Length + tools.Length;
             return placementPalette.BuildCards(picker, count, count,

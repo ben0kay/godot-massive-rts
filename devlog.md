@@ -1457,3 +1457,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 · LAB-BENCHMARK-DEFAULTS — Start the Movement Lab with the owner's repeatable Dense melee configuration, including combat and the selected targeting, engagement and movement algorithms. Separation remains Off by default; source reviewed, editor validation pending.
 
 - 2026-12-03 — **SCENERY-FIELDS1B:** Registered decorative Wildflower Bed with cached two/three-stem cluster meshes, eight muted variants, full/simplified tiers, shared MatteFoliage and Entity Editor inspection. No generator or gameplay integration; owner visual acceptance pending.
+- 2026-12-03 — Moved the Geothermal Vent card from Terrain to Scenery in the Level Editor, reusing its cached formation mesh for the thumbnail. Existing tool, legacy Fortress picker, save and hazard behavior and deferred palette initialization unchanged. Source reviewed; editor acceptance pending.
