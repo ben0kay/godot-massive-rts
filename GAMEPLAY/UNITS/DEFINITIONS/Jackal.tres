@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Types/MinigunRound/MinigunRound.tres" id="2"]
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/RocketMount.cs" id="3"]
+
+[sub_resource type="Resource" id="MachineGun"]
+script = ExtResource("3")
+DamageType = "Kinetic"
+IndependentAim = true
+ReplacePrimaryWeapon = true
+Model = 1
+Position = Vector3(0, 0.24, 0.15)
+ModelScale = Vector3(0.65, 0.60, 0.72)
+MuzzleOffset = Vector3(0, 0.025, -0.82)
+CasingPortOffset = Vector3(0.19, 0.02, 0.02)
+RotationSpeed = 240.0
+AlignmentTolerance = 5.0
+AllowedTargets = 1
+BarrelRecoilEnabled = true
+RecoilDistance = 0.035
+RecoilRecoverySeconds = 0.10
+
+[resource]
+script = ExtResource("1")
+Id = "jackal"
+DisplayName = "Jackal Combat Buggy"
+Role = "Fast anti-melee infantry vehicle"
+Domain = 0
+Tags = 98
+CreditPrice = 140
+BattleRating = 800
+Shape = 15
+Width = 1.10
+Height = 0.70
+SizeMultiplier = 1.0
+SizeTier = 2.5
+MaximumSlopeDegrees = 40.0
+Speed = 5.8
+AccelerationSecondsOverride = 0.45
+TurnDegreesPerSecond = 180.0
+Health = 180.0
+ArmourClass = "Light"
+ChargeResistance = 0.40
+Style = 1
+DamageType = "Kinetic"
+Damage = 6.0
+Interval = 0.25
+Reach = 18.0
+AllowedTargets = 1
+DamageBonusTargetTag = 17
+DamageBonusTargetMultiplier = 1.75
+Projectile = ExtResource("2")
+PulseOnAttack = false
+EjectShellCasings = true
+ShellCasingScale = 0.25
+RocketMounts = Array[ExtResource("3")]([SubResource("MachineGun")])

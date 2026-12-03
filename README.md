@@ -59,14 +59,14 @@ The future Conquest map will pass participating armies and encounter objectives 
 
 ## Unit catalogue
 
-The [default unit catalogue](GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres) currently registers **24 unit definitions: 22 ground units and 2 aircraft**. Units use shared authored definitions rather than faction-specific copies.
+The [default unit catalogue](GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres) currently registers **25 unit definitions: 23 ground units and 2 aircraft**. Units use shared authored definitions rather than faction-specific copies.
 
 | Category | Units |
 | --- | --- |
 | Core infantry | Circle Infantry, Square Infantry, Pikeman, Triangle Archer, Long Triangle Marksman |
 | Mobile and elite assault | Diamond Cavalry, Pentagon Elite, Obliterator |
 | Siege and ranged specialists | Hexagon Siege Infantry, Light Artillery (Chevron), H Breacher, Twin Rocket Launcher, Prism Lance, Siege Ram |
-| Armored vehicles | Light Tank, Tank, Tank Destroyer, Dreadnaught |
+| Light and armored vehicles | Jackal Combat Buggy, Light Tank, Tank, Tank Destroyer, Dreadnaught |
 | Support and utility | Mobile Generator, Rally Commander, Worker |
 | Ground anti-air | Interceptor |
 | Aircraft | V-wing, Heavy Bomber |

@@ -24,6 +24,9 @@ public partial class SceneryLodSettings : Resource
 
     [Export] public bool EnableSceneryFields { get; set; } = true;
     [Export(PropertyHint.Range, "0,16384,1")] public int SceneryFieldInstanceLimit { get; set; } = 8192;
+    // Fields retain their simplified silhouette longer than small ground clutter.
+    [Export] public float FieldFlatEnterPixels { get; set; } = 2.25f;
+    [Export] public float FieldFlatExitPixels { get; set; } = 2.8f;
     internal int FieldBudget => EnableSceneryFields ? Mathf.Clamp(SceneryFieldInstanceLimit, 0, 16384) : 0;
 
     internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
@@ -55,7 +58,8 @@ public partial class SceneryLodSettings : Resource
     internal static SceneryLodOverride Trees { get; set; }
     internal static SceneryLodOverride Rocks { get; set; }
 
-    internal SceneryTier Select(SceneryLodOverride mode, SceneryTier current, float pixels, bool topDownTree)
+    internal SceneryTier Select(SceneryLodOverride mode, SceneryTier current, float pixels, bool topDownTree,
+        float? flatEnterOverride = null, float? flatExitOverride = null)
     {
         if (mode != SceneryLodOverride.Automatic)
         {
@@ -63,8 +67,8 @@ public partial class SceneryLodSettings : Resource
             return topDownTree && forced == SceneryTier.Flat ? SceneryTier.Simplified : forced;
         }
         if (!EnableAdaptiveSceneryLod || !float.IsFinite(pixels)) return SceneryTier.Full;
-        float flatEnter = Mathf.Max(0f, FlatEnterPixels);
-        float flatExit = Mathf.Max(flatEnter, FlatExitPixels);
+        float flatEnter = Mathf.Max(0f, flatEnterOverride ?? FlatEnterPixels);
+        float flatExit = Mathf.Max(flatEnter, flatExitOverride ?? FlatExitPixels);
         float fullExit = Mathf.Max(flatExit, FullExitPixels);
         float fullEnter = Mathf.Max(fullExit, FullEnterPixels);
         if (pixels >= (current == SceneryTier.Full ? fullExit : fullEnter)) return SceneryTier.Full;

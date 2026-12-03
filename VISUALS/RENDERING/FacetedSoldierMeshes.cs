@@ -184,7 +184,7 @@ public static class FacetedSoldierMeshes
     }
 
     internal static bool UsesTwoToneArmor(string id, UnitOutline outline, UnitVisualConfig visuals) =>
-        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.RallyCommanderId ||
+        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.RallyCommanderId ||
         id == RuntimeUnitCatalog.MobileGeneratorId ||
         (visuals.UseEnhancedDreadnaughtMesh && id == RuntimeUnitCatalog.DreadnaughtId) ||
         (visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId) ||
@@ -262,6 +262,8 @@ public static class FacetedSoldierMeshes
             else if (fortress) AppendDreadnaughtFortress(surface, outline, height);
             else if (unit.Id == RuntimeUnitCatalog.TankDestroyerId)
                 AppendTankDestroyer(surface, outline, height, unit, compactTurret ? null : turretMount);
+            else if (unit.Id == RuntimeUnitCatalog.JackalId)
+                AppendJackal(surface, outline, height, 0);
             else if (unit.Id == RuntimeUnitCatalog.LightTankId)
                 AppendLightTank(surface, outline, height, unit, compactTurret ? null : turretMount);
             else if (unit.Id == RuntimeUnitCatalog.TankId)
@@ -1407,6 +1409,82 @@ public static class FacetedSoldierMeshes
         // .32*height, +.17*z) relative to the centered hull.
         if (integratedTurret) Block(.50f,.32f,.17f,.12f,.13f,.25f,Steel(.74f), housing: true);
         if (integratedTurret) Block(.565f,.32f,.17f,.018f,.074f,.17f,Steel(.25f), housing: true);
+    }
+
+    // =========================================================
+    // Jackal's compact wheeled hull. The existing compact primary turret is
+    // appended by the canonical mesh factory; the lower tiers retain its pose.
+    internal static Mesh CreateJackalLod(UnitStats type, UnitDefinition unit, Material material, bool minimal)
+    {
+        if (unit == null || material is not ShaderMaterial armor ||
+            !armor.GetShaderParameter("use_two_tone_armor").AsBool() ||
+            unit.RocketMounts?.Count != 1 || PrimaryMount(unit) is not RocketMount mount ||
+            mount.Model != TurretModel.CompactCannon) return null;
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        AppendCompactTurret(surface, mount, UnitOutline.EffectiveSize(unit));
+        AppendJackal(surface, type.Outline, type.Height, minimal ? 2 : 1);
+        return surface.Commit();
+    }
+
+    // =========================================================
+    private static void AppendJackal(SurfaceTool surface, UnitOutline outline, float height, int detail)
+    {
+        const float diagonal = .70710678f;
+        float x = outline.RadiusX * diagonal, z = outline.RadiusZ * diagonal, h = height;
+        Color Steel(float shade) => new(shade, 0f, 0f);
+        Color Paint(float shade) => new(0f, shade, 0f);
+        Color Trim(float shade) => new(0f, 0f, shade);
+        void Block(float px, float py, float pz, float w, float ht, float d, Color mask)
+            => AppendPrism(surface, 4, w * x * diagonal, d * z * diagonal, ht * h,
+                Mathf.Pi * .25f, new Vector3(px * x, py * h, pz * z), mask,
+                sideShade: SoldierSideShade, armorMask: true);
+
+        // Low narrow chassis with exposed four-wheel silhouette and a swept nose.
+        Vector2[] hull = { new(-.42f,-1f), new(.42f,-1f), new(1f,-.45f),
+            new(.92f,.82f), new(.55f,1f), new(-.55f,1f), new(-.92f,.82f), new(-1f,-.45f) };
+        if (detail == 2)
+            Block(0f,-.12f,0f,1.12f,.43f,1.72f,Steel(.85f));
+        else
+            AppendPrism(surface, hull.Length, .66f*x, .91f*z, .43f*h, 0f,
+                new Vector3(0f,-.12f*h,0f), Steel(.86f),
+                sideShade: SoldierSideShade, armorMask: true, visualOutline: hull);
+        // Faction-painted armored hood and compact rear equipment deck.
+        Block(0f,.13f,-.40f,.94f,.12f,.76f,Paint(.98f));
+        if (detail < 2)
+            Block(0f,.09f,.38f,.94f,.16f,.64f,Steel(.62f));
+
+        for (int side = -1; side <= 1; side += 2)
+        for (int axle = -1; axle <= 1; axle += 2)
+        {
+            // Centered vertically so all tiers touch the same ground plane.
+            // Rotate the shared prism about local Z: the wheel axle is X.
+            float px = side*.75f*x, py = -.26f*h, pz = axle*.61f*z;
+            int sides = detail == 0 ? 8 : detail == 1 ? 6 : 4;
+            if (detail == 2)
+                Block(side*.75f,-.26f,axle*.61f,.42f,.48f,.46f,Steel(.32f));
+            else
+                AppendPrism(surface, sides, .24f*h, .23f*z, .42f*x, 0f,
+                    new Vector3(px,py,pz), Steel(.32f), sideShade: SoldierSideShade,
+                    armorMask: true, orientation: new Basis(Vector3.Back, Mathf.Pi*.5f));
+            if (detail == 0)
+            {
+                AppendPrism(surface, 6, .12f*h, .12f*z, .06f*x, 0f,
+                    new Vector3(px+side*.20f*x,py,pz), Steel(.92f),
+                    armorMask: true, orientation: new Basis(Vector3.Back, Mathf.Pi*.5f));
+                Block(side*.74f,.03f,axle*.61f,.45f,.10f,.47f,Paint(.88f));
+            }
+        }
+        if (detail == 0)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Block(side*.35f,.19f,-.74f,.15f,.055f,.07f,Trim(.86f));
+                Block(side*.33f,.19f,.48f,.16f,.07f,.28f,Steel(.43f));
+            }
+            Block(0f,.205f,.47f,.43f,.08f,.25f,Paint(.87f));
+        }
     }
 
     // =========================================================

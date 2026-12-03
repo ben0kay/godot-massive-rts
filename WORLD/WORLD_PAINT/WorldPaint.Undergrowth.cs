@@ -22,7 +22,7 @@ public partial class WorldPaint
         internal List<FieldCell> Fields;
     }
     private static readonly DecorativeLayer[] PropLayers = Enum.GetValues<DecorativeLayer>();
-    private SceneryTier groundVegetationTier, shrubTier;
+    private SceneryTier groundVegetationTier, shrubTier, fieldTier;
     private bool strategicProps;
 
     internal int DecorativeBatches => plantChunks.Values.Sum(chunk => chunk.Props.Count);
@@ -33,9 +33,13 @@ public partial class WorldPaint
         var vegetation = settings.Select(SceneryLodSettings.Rocks, groundVegetationTier,
             pixelsPerUnit * settings.GroundVegetationReferenceSize, false);
         var shrubs = settings.Select(SceneryLodSettings.Rocks, shrubTier, pixelsPerUnit * 1.25f, false);
-        if (vegetation == groundVegetationTier && shrubs == shrubTier && strategic == strategicProps) return;
+        var fields = HasFieldPaint ? settings.Select(SceneryLodSettings.Rocks, fieldTier,
+            pixelsPerUnit * settings.GroundVegetationReferenceSize, false,
+            settings.FieldFlatEnterPixels, settings.FieldFlatExitPixels) : fieldTier;
+        if (vegetation == groundVegetationTier && shrubs == shrubTier && fields == fieldTier && strategic == strategicProps) return;
         groundVegetationTier = vegetation;
         shrubTier = shrubs;
+        fieldTier = fields;
         strategicProps = strategic;
         foreach (var chunk in plantChunks.Values)
             foreach (var batch in chunk.Props) ApplyPropTier(batch);
@@ -44,7 +48,7 @@ public partial class WorldPaint
     private void ApplyPropTier(PropBatch batch)
     {
         bool large = batch.Asset.LodCount > 1;
-        var tier = large && batch.Asset.Field == null ? shrubTier : groundVegetationTier;
+        var tier = batch.Asset.Field != null ? fieldTier : large ? shrubTier : groundVegetationTier;
         batch.View.Visible = !strategicProps && tier != SceneryTier.Flat;
         if (large && batch.View.Visible)
         {

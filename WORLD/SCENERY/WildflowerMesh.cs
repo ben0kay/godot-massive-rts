@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 internal static class WildflowerMesh
 {
-    internal const int VariantCount = 8;
+    internal const int VariantCount = 24;
     private static readonly Mesh[,] Cache = new Mesh[2, VariantCount];
     private static ShaderMaterial material;
     private static readonly Color[] Petals =
@@ -33,19 +33,69 @@ internal static class WildflowerMesh
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
         bool full = lod == 0;
-        int dominant = variant < 6 ? variant : 0;
-        int secondary = variant switch { 0 => 1, 1 => 0, 2 => 0, 3 => 5, 4 => 2, 5 => 1, 6 => 2, _ => 3 };
-        // A staggered spiral fills most of the two-unit cell instead of placing
-        // a tiny bunch at its centre. The same stems survive both detail tiers.
+        int dominant = variant < 6 ? variant : variant < 8 ? 0 : variant % Petals.Length;
+        int secondary = (dominant + 1 + variant / 6) % Petals.Length;
+        var random = new Random(unchecked(0x56A2B1D3 + variant * 7919));
         int count = 10 + variant % 3;
+        var positions = new Vector2[count];
+        var heights = new float[count];
+        var yaws = new float[count];
+        // Independent seeded candidate positions fill a square, not a repeated
+        // centred spiral. Bias some variants toward two loose groups or a side.
+        const float extent = .65f;
+        var groupA = new Vector2(Range(-.40f, .40f), Range(-.40f, .40f));
+        var groupB = -groupA;
+        int pattern = variant % 3;
         for (int i = 0; i < count; i++)
         {
-            float phase = i * 2.399963f + variant * .71f;
-            float distance = .70f * Mathf.Sqrt((i + .35f) / count);
-            float height = .33f + .14f * (.5f + .5f * Mathf.Sin(i * 2.17f + variant));
-            Flower(Mathf.Cos(phase) * distance, Mathf.Sin(phase) * distance,
-                height, phase + .65f, i % 5 == 4 ? secondary : dominant);
+            float bestDistance = -1f;
+            Vector2 best = Vector2.Zero;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                var candidate = new Vector2(Range(-extent, extent), Range(-extent, extent));
+                if (pattern == 1 && attempt < 5)
+                    candidate = candidate * .58f + (i % 2 == 0 ? groupA : groupB);
+                else if (pattern == 2 && attempt < 5)
+                    candidate = candidate * .77f + groupA * .35f;
+                candidate = new Vector2(Mathf.Clamp(candidate.X, -extent, extent),
+                    Mathf.Clamp(candidate.Y, -extent, extent));
+                float nearest = float.PositiveInfinity;
+                for (int j = 0; j < i; j++)
+                    nearest = Mathf.Min(nearest, candidate.DistanceSquaredTo(positions[j]));
+                if (nearest > bestDistance) { bestDistance = nearest; best = candidate; }
+                // Reject almost coincident stems, but do not evenly space all blooms.
+                if (nearest >= .17f * .17f) break;
+            }
+            positions[i] = best;
+            heights[i] = Range(.33f, .47f);
+            yaws[i] = Range(0f, Mathf.Tau);
         }
+
+        // Preserve the same layout across LODs. Choose four widely separated
+        // existing blooms instead of inventing a new field pattern at distance.
+        var selected = new bool[count];
+        if (!full)
+        {
+            selected[0] = true;
+            for (int n = 1; n < 4; n++)
+            {
+                int best = -1;
+                float distance = -1f;
+                for (int i = 0; i < count; i++)
+                {
+                    if (selected[i]) continue;
+                    float nearest = float.PositiveInfinity;
+                    for (int j = 0; j < count; j++)
+                        if (selected[j]) nearest = Mathf.Min(nearest, positions[i].DistanceSquaredTo(positions[j]));
+                    if (nearest > distance) { distance = nearest; best = i; }
+                }
+                if (best >= 0) selected[best] = true;
+            }
+        }
+        for (int i = 0; i < count; i++)
+            if (full || selected[i])
+                Flower(positions[i].X, positions[i].Y, heights[i], yaws[i], i % 5 == 4 ? secondary : dominant);
+        float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
         return surface.Commit();
 
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Color pigment, Vector3 outward)
@@ -89,12 +139,28 @@ internal static class WildflowerMesh
                 Triangle(low1, high1, high0, Stem, d0 + d1);
             }
 
+            if (!full)
+            {
+                // Four triangles for one slightly enlarged hexagonal bloom.
+                // Preserve the three-sided stem; omit leaves and separate centre.
+                const float headRadius = .16f;
+                Vector3 Rim(int index)
+                {
+                    float angle = yaw + index * Mathf.Tau / 6f;
+                    return head + (across * Mathf.Cos(angle) + side * Mathf.Sin(angle)) * headRadius;
+                }
+                var first = Rim(0);
+                for (int i = 1; i < 5; i++)
+                    Triangle(first, Rim(i), Rim(i + 1), Petals[palette], axis);
+                return;
+            }
+
             // Folded leaves remain connected to the stem.
             AddLeaf(.32f, yaw + 1.0f);
-            if (full) AddLeaf(.55f, yaw + 3.8f);
+            AddLeaf(.55f, yaw + 3.8f);
 
             // The flower head follows the stem's slight lean; folded petal faces catch the key light.
-            int petals = full ? 6 : 5;
+            const int petals = 6;
             float radius = .125f + .014f * Mathf.Sin(yaw * 2f);
             var pigment = Petals[palette];
             for (int i = 0; i < petals; i++)
@@ -121,7 +187,7 @@ internal static class WildflowerMesh
                 }
             }
             // Raised, faceted golden disc. No emissive component.
-            int discSides = full ? 6 : 5;
+            const int discSides = 6;
             for (int i = 0; i < discSides; i++)
             {
                 float a = i * Mathf.Tau / discSides, b = (i + 1) * Mathf.Tau / discSides;

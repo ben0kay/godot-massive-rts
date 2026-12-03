@@ -10,7 +10,8 @@ internal sealed class UnitEffectLod
     private readonly record struct Rule(string UnitId, UnitCosmeticEffect Effect, UnitLodTier FirstSuppressedTier);
     private static readonly Rule[] Registered =
     {
-        new(RuntimeUnitCatalog.TankId, UnitCosmeticEffect.ShellCasing, UnitLodTier.Reduced)
+        new(RuntimeUnitCatalog.TankId, UnitCosmeticEffect.ShellCasing, UnitLodTier.Reduced),
+        new(RuntimeUnitCatalog.JackalId, UnitCosmeticEffect.ShellCasing, UnitLodTier.Reduced)
     };
 
     internal static UnitLodOverride Override { get; set; }
