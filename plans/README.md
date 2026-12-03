@@ -9,7 +9,10 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Navigation
 
+- [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — second-pass proposal, awaiting owner review.
 - [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
+- [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments, next MOVE-PROD0 (planned).
+- [MOVEMENT-OPTIMIZATION-HANDOFF.md](Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md) — owner decisions and benchmark history for resuming in a new chat.
 - [NAV-AND-NATURAL-TERRAIN-ROADMAP.md](Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md)
 - [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md)
 - [NAV-RESPONSIVENESS1.md](Navigation/NAV-RESPONSIVENESS1.md)
