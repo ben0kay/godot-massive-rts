@@ -17,6 +17,7 @@ internal sealed class LabRun
     public LabDeployment Deployment { get; set; } = new(0, 3, 1, 36);
     public LabSeparationSettings Separation { get; set; } = new(2, 64, 0, .8f, .3f);
     public int SeparationWorkers { get; set; }
+    public bool PassOver { get; set; }
     public string SolverId { get; set; } = LabOptimizedSeparation.OriginalId;
     public string TargetId { get; set; } = "target.slot";
     public string EngagementId { get; set; } = "engage.direct";
@@ -39,7 +40,7 @@ internal sealed class LabRun
     {
         var definitions = (LabUnitDefinition[])LabUnits.Defaults.Clone();
         if (Attributes == null) return definitions;
-        for (int i = 0; i < definitions.Length; i++)
+        for (int i = 0; i < Math.Min(definitions.Length, Attributes.Length); i++)
         {
             float[] a = Attributes[i];
             definitions[i] = definitions[i] with { Radius = a[0], Speed = a[1], Weight = a[2],

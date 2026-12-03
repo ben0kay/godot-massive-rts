@@ -7,9 +7,9 @@ namespace MassiveRts.MovementLab;
 internal sealed class LabRenderer
 {
     private const int Stride = 12;
-    private readonly MultiMesh[] batches = new MultiMesh[10];
-    private readonly float[][] buffers = new float[10][];
-    private readonly int[] counts = new int[10];
+    private readonly MultiMesh[] batches = new MultiMesh[2 * LabUnits.Defaults.Length];
+    private readonly float[][] buffers = new float[2 * LabUnits.Defaults.Length][];
+    private readonly int[] counts = new int[2 * LabUnits.Defaults.Length];
     private readonly MeshInstance3D ground;
     private readonly Node3D barriers;
     private readonly StandardMaterial3D groundMaterial;
@@ -93,7 +93,8 @@ internal sealed class LabRenderer
             buffer[offset + 3] = unit.Position.X;
             buffer[offset + 5] = 1;
             buffer[offset + 8] = -sin * radius;
-            buffer[offset + 7] = simulation.Terrain.Height(unit.Position) + .22f;
+            float bodyHeight = unit.Type == LabUnits.TallWalker ? 1.5f : unit.Type == LabUnits.ShortWalker ? .5f : .22f;
+            buffer[offset + 7] = simulation.Terrain.Height(unit.Position) + bodyHeight;
             buffer[offset + 11] = unit.Position.Y;
         }
         for (int batch = 0; batch < batches.Length; batch++)
@@ -259,7 +260,7 @@ internal sealed class LabRenderer
             for (int x = cx - 1; x <= cx + 1 && budget > 0; x++)
                 for (int j = grid.Head(x, y); j >= 0 && budget-- > 0; j = grid.Next[j])
                 {
-                    if (j == id) continue;
+                    if (j == id || sim.PassOverPairs?[unit.Type * sim.Catalogue.Length + sim.Units[j].Type] == true) continue;
                     float contact = sim.Catalogue[unit.Type].Radius + sim.Catalogue[sim.Units[j].Type].Radius;
                     if (unit.Position.DistanceSquaredTo(sim.Units[j].Position) < contact * contact) return true;
                 }

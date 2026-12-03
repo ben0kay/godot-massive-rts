@@ -7,7 +7,7 @@ namespace MassiveRts.MovementLab;
 
 internal readonly record struct LabUnitDefinition(string Name, Vector2 Size, float Radius, float Speed,
     float Weight, float MaxHealth, float Damage, float Range, float PreferredRange, float Cooldown,
-    float TurnSpeed, float PushResistance, float MaxSlope);
+    float TurnSpeed, float PushResistance, float MaxSlope, float SizeTier = 1f, float PassOverMaximumTier = 0f);
 
 internal enum LabEngagement : byte { Waiting, Moving, Holding, InRange, Attacking, Obstructed, WaitingForNavigation, Stuck }
 
@@ -29,13 +29,17 @@ internal sealed class LabUnits
     public const double StepSeconds = 1.0 / 60;
     private const float Dt = (float)StepSeconds;
 
+    internal const int LegacyTypeCount = 5, ShortWalker = 5, TallWalker = 6;
+
     public static readonly LabUnitDefinition[] Defaults =
     {
         new("Circle", new(.7f, .7f), .35f, 5, 1, 55, 8, .12f, .06f, .6f, 9, .1f, 58),
         new("Square", new(.8f, .8f), .57f, 3.8f, 2, 95, 13, .15f, .08f, .85f, 7, .2f, 54),
-        new("Triangle", new(.8f, .9f), .61f, 4.5f, 1, 45, 9, 9, 8, 1.1f, 8, .1f, 58),
-        new("Rectangle", new(1.1f, 1.6f), .98f, 5.5f, 5, 150, 18, 7, 6, 1, 4, .55f, 36),
-        new("Large rectangle", new(1.6f, 2.4f), 1.45f, 3, 10, 260, 33, 11, 10, 1.5f, 2.5f, .8f, 30)
+        new("Triangle", new(.8f, .9f), .61f, 4.5f, 1, 45, 9, 9, 8, 1.1f, 8, .1f, 58, SizeTier: 2),
+        new("Rectangle", new(1.1f, 1.6f), .98f, 5.5f, 5, 150, 18, 7, 6, 1, 4, .55f, 36, SizeTier: 3),
+        new("Large rectangle", new(1.6f, 2.4f), 1.45f, 3, 10, 260, 33, 11, 10, 1.5f, 2.5f, .8f, 30, SizeTier: 4),
+        new("Short walker proxy", new(.8f, .8f), .57f, 3.8f, 2, 95, 13, .15f, .08f, .85f, 7, .2f, 54, SizeTier: 3),
+        new("Tall walker proxy", new(1.4f, 1.7f), 1.1f, 3.8f, 5, 150, 13, .15f, .08f, .85f, 4, .4f, 58, SizeTier: 5, PassOverMaximumTier: 2)
     };
 
     public readonly LabUnit[] Units;
@@ -48,6 +52,7 @@ internal sealed class LabUnits
     public readonly ILabNavigation Navigation;
     public readonly ILabAvoidance Avoidance;
     public readonly ILabSeparation Solver;
+    internal readonly bool[] PassOverPairs;
     public ILabSeparationMetrics Separation => Solver as ILabSeparationMetrics;
     public string Fingerprint { get; }
     public float HalfExtent => Terrain.Extent;
@@ -98,7 +103,9 @@ internal sealed class LabUnits
         bool predictiveIndex = solver.Id == LabPredictiveSeparation.AlgorithmId && settings.PredictiveAvoidance.Active;
         if (buildPreMoveIndex || solver.NeedsIndex || predictiveIndex)
             Index = new LabSpatialIndex(Units.Length, extent, Mathf.Max(2, maxRadius * 2 + settings.Separation.Gap));
-        var context = new LabAlgorithmContext(settings, Units, catalogue, Index);
+        if (settings.PassOver && LabOptimizedSeparation.SupportsPassOver(solver.Id))
+            PassOverPairs = LabPassOver.Compile(Units, catalogue);
+        var context = new LabAlgorithmContext(settings, Units, catalogue, Index, PassOverPairs);
         Targeting = target.Create(context);
         Engagement = engage.Create(context);
         Navigation = navigation.Create(context);
@@ -114,14 +121,14 @@ internal sealed class LabUnits
         for (int faction = 0; faction < 2; faction++)
         {
             int totalWeight = 0;
-            for (int type = 0; type < Catalogue.Length; type++) totalWeight += settings.Weights[faction][type];
+            for (int type = 0; type < Catalogue.Length; type++) totalWeight += Weight(settings.Weights[faction], type);
             for (int slot = 0; slot < remaining[faction]; slot++, id++)
             {
                 int type = 0;
                 if (totalWeight > 0)
                 {
                     int roll = random.Next(totalWeight);
-                    while (roll >= settings.Weights[faction][type]) roll -= settings.Weights[faction][type++];
+                    while (roll >= Weight(settings.Weights[faction], type)) roll -= Weight(settings.Weights[faction], type++);
                 }
                 int row = slot / columns;
                 int rowWidth = Math.Min(columns, remaining[faction] - row * columns);
@@ -143,6 +150,12 @@ internal sealed class LabUnits
                     type = 4;
                     position = Vector2.Zero;
                 }
+                if (settings.Scenario == LabScenario.WalkerPassage && slot < 2)
+                {
+                    type = slot == 0 ? TallWalker : faction == 0 ? ShortWalker : 4;
+                    position = new Vector2(slot == 0 ? 0 : faction == 0 ? 1.3f : -.85f,
+                        sign * (slot == 0 ? distance * .5f + spacing : distance * .25f));
+                }
                 position = LegalSpawn(position, Catalogue[type], sign);
                 var unit = new LabUnit { Position = position, PreviousPosition = position, Faction = faction,
                     Type = type, Target = -1, Health = Catalogue[type].MaxHealth, FirstRangeTick = -1,
@@ -153,6 +166,8 @@ internal sealed class LabUnits
             }
         }
     }
+
+    private static int Weight(int[] weights, int type) => type < weights.Length ? weights[type] : 0;
 
     private Vector2 LegalSpawn(Vector2 point, LabUnitDefinition unit, float side)
     {
@@ -336,7 +351,7 @@ internal sealed class LabUnits
         foreach (var d in Catalogue)
         {
             Add(d.Radius); Add(d.Speed); Add(d.Weight); Add(d.PushResistance); Add(d.Range); Add(d.PreferredRange);
-            Add(d.TurnSpeed); Add(d.MaxHealth); Add(d.Damage); Add(d.Cooldown); Add(d.MaxSlope);
+            Add(d.TurnSpeed); Add(d.MaxHealth); Add(d.Damage); Add(d.Cooldown); Add(d.MaxSlope); Add(d.SizeTier); Add(d.PassOverMaximumTier);
         }
         Add((int)Terrain.Kind); Add(Terrain.Extent);
         return hash.ToString("X16");

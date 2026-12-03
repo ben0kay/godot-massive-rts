@@ -1,6 +1,6 @@
 # Locomotion and Walker Foundation — Revision 4 (static separation exemptions)
 
-**Date:** 2026-12-03 · **Status:** LOCOMOTION1 source implemented / later milestones planned · **Repository:** ben0kay/godot-massive-rts
+**Date:** 2026-12-03 · **Status:** LOCOMOTION1 and CLEARANCE1A source implemented · **Repository:** ben0kay/godot-massive-rts
 
 This revision supersedes the dynamic height-aware clearance design in revisions 1–2. It follows the owner's clarification: only the tall unit should author the pass-over behavior, but the smaller unit must also ignore the tall unit for physical crowd movement. The interaction is mutual; its authoring is one-sided. Prefer the cheapest sufficient abstraction for a massive RTS, even if legs occasionally visually intersect infantry or the body clips smaller units on uneven terrain.
 
@@ -106,7 +106,7 @@ Distinguish an actual attack, attack pursuit and mere physical avoidance: units 
 
 ## 5. Staged roadmap
 
-LOCOMOTION1 is **Source Implemented**. Later milestones are **Planned** and CLEARANCE1B is retired. Retain existing identifiers to avoid confusing historical conversations.
+LOCOMOTION1 and CLEARANCE1A are **Source Implemented**. Later milestones are **Planned** and CLEARANCE1B is retired. Retain existing identifiers to avoid confusing historical conversations.
 
 ### LOCOMOTION1 — Minimal pass-over authoring foundation
 
@@ -117,6 +117,8 @@ Add optional PassOverMaximumTier or equivalent in the existing ground definition
 Acceptance: old data behaves identically; type table handles disabled, fractional threshold, invalid values, lower/higher/equal tiers, pair order and two enabled types. No per-tick work from dormant authoring. Keep stable IDs, runtime indices, save compatibility and definition scale unchanged.
 
 ### CLEARANCE1A — Static mutual exemption in Movement Lab
+
+Source implemented. Select **Walker passage and solid blockers**, then change **Mutual walker pass-over** between matched fixed-tick captures. Original, A.1, A.3 and A.3.1 use the immutable deployed type-pair lookup. Final overlap samples report solid and permitted overlaps separately. Owner gameplay and timing validation pending.
 
 Depends on LOCOMOTION1. Add an independent clearance toggle, default off, to the lab, with test-only ordinary short units, a short walker proxy and a tall walker proxy. Extend only the necessary lab definition/editor/snapshot/fingerprint fields. No real walker or production behavior. Test Original and A.3 with the same rule and existing solver choices, including the uniform path when radii/mobility match but exemptions differ; don't invalidate ordinary uniform fast paths. One shared pair decision, no new solver. Keep existing worker counts and deterministic bounded candidate windows.
 
@@ -196,7 +198,7 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 ## 8. Recommended order and open decisions
 
-**Current status:** LOCOMOTION1 is source implemented. CLEARANCE1A is the next proposed integration.
+**Current status:** LOCOMOTION1 and CLEARANCE1A are source implemented. CLEARANCE2 is the next validation milestone.
 
 **Core:** LOCOMOTION1 → CLEARANCE1A (static lab, including slope scenarios) → CLEARANCE2 (validation) + WALKER2A (contact/combat audit) → owner approval → CLEARANCE3A (guarded normal-mode production). CLEARANCE3B is conditional. **CLEARANCE1B retired.**
 

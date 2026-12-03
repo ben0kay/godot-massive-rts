@@ -4,7 +4,7 @@ using System;
 namespace MassiveRts.MovementLab;
 
 internal readonly record struct LabAlgorithm<T>(string Id, string Name, Func<LabAlgorithmContext, T> Create, bool NeedsIndex = false);
-internal readonly record struct LabAlgorithmContext(LabRun Run, LabUnit[] Units, LabUnitDefinition[] Catalogue, LabSpatialIndex Index);
+internal readonly record struct LabAlgorithmContext(LabRun Run, LabUnit[] Units, LabUnitDefinition[] Catalogue, LabSpatialIndex Index, bool[] PassOverPairs);
 
 internal static class LabAlgorithms
 {
@@ -40,17 +40,17 @@ internal static class LabAlgorithms
     {
         new("sep.none", "Off", _ => new LabNoSeparation()),
         new(LabOptimizedSeparation.OriginalId, "SEP-A — Original",
-            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation)),
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, passOverPairs: c.PassOverPairs)),
         new(LabOptimizedSeparation.A1Id, "SEP-A.1 — Optimized Collision Mathematics",
-            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A1)),
+            c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A1, passOverPairs: c.PassOverPairs)),
         new(LabOptimizedSeparation.A2Id, "SEP-A.2 — Redundant Collision Elimination",
             c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation, LabOptimizedSeparation.Version.A2)),
         new(LabOptimizedSeparation.A3Id, "SEP-A.3 — Multithreaded Physical Separation",
             c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation,
-                LabOptimizedSeparation.Version.A3, c.Run.SeparationWorkers)),
+                LabOptimizedSeparation.Version.A3, c.Run.SeparationWorkers, c.PassOverPairs)),
         new(LabOptimizedSeparation.A31Id, "SEP-A.3.1 — Optimized Correction Reduction",
             c => new LabOptimizedSeparation(c.Units, c.Catalogue, c.Run.Separation,
-                LabOptimizedSeparation.Version.A31, c.Run.SeparationWorkers))
+                LabOptimizedSeparation.Version.A31, c.Run.SeparationWorkers, c.PassOverPairs))
     };
 
     // Historical IDs still resolve for direct research runs.

@@ -1498,3 +1498,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — SEP-PRODUCTION1 UI fix. Exposed the existing backend and worker controls in Test Clash's Debug → Simulation & Combat → Physical Separation, synchronized with BenchmarkPanel and existing status/capture state. Original remains the default; solver unchanged. Awaiting Godot UI validation.
 
 - 2026-12-03 — LOCOMOTION1. Added optional Inspector pass-over tier authoring and a dormant symmetric catalogue lookup. Invalid caps fail solid. Source implemented.
+
+- 2026-12-03 — CLEARANCE1A. Added optional mutual pass-over in Movement Lab, walker proxies, a solid-blocker preset, matched captures, and separate final overlap counts. Owner gameplay and timing validation pending.

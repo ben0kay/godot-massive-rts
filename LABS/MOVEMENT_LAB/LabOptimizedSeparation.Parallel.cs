@@ -218,7 +218,11 @@ internal sealed partial class LabOptimizedSeparation
         public void Run()
         {
             long start = solver.Profile ? Stopwatch.GetTimestamp() : 0;
-            try { solver.Scan<ParallelScan>(this); }
+            try
+            {
+                if (solver.passOverPairs == null) solver.Scan<ParallelScan, SolidPairs>(this);
+                else solver.Scan<ParallelScan, PassOverPairs>(this);
+            }
             catch (Exception error) { Failure = error; }
             if (solver.Profile) ScanMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }

@@ -10,7 +10,7 @@ The lab opens paused with the repeatable Dense melee benchmark: 1,000 Circle uni
 
 1. Pick a scenario, unit count and seed. Edit Blue and Red spawn weights independently. Formation width, spacing, density and initial distance control the deployment. The surround scenario uses one Red heavy vehicle and the remaining units on Blue. The allied push scenario places a designated heavy vehicle behind Blue infantry.
 2. Select targeting, engagement, movement, separation and terrain. The settings show the selected configuration, while the main panel shows the active algorithm IDs. **Reset** applies changes immediately and leaves the simulation paused. **Start** also applies pending changes by resetting first.
-3. Use **Unit attributes** to edit the five experimental definitions. Preferred range is capped at attack range. **Reset unit attributes** restores the catalogue defaults. Profile and slope settings are independent of production.
+3. Use **Unit attributes** to edit the experimental definitions. Preferred range is capped at attack range. **Reset unit attributes** restores the catalogue defaults. Profile and slope settings are independent of production.
 4. **+1 tick** and **+10 ticks** advance a paused simulation. **Timed run** resets and records for the requested number of SIM60 ticks, or until combat finishes. Playback changes the real-time pacing only.
 5. Press **Shift+F6** to arm or start a real-time capture and press it again to copy the report. Pause, Reset, a speed change or battle completion also closes an active capture. **Detailed profiling** enables per-phase CPU timing and additional quality counters while recording. Grid and clearance inside separation are explicitly nested. The 1% low is estimated from a bounded histogram, with frames above 250 ms grouped together. Off-mode separation has no pair metrics unless you turn on the independent visual overlap overlay.
 6. Save, load or duplicate snapshots by name in the settings panel. The snapshots include unit attributes, formation, algorithms, terrain, timing and profiling choices. Loading a snapshot stages it for Reset. Snapshots with retired or unrecognized solver IDs display a substitution notice and stage SEP-A Original. The original snapshot stays intact until explicitly saved over. Off and all five SEP-A versions round-trip by stable ID.
@@ -22,6 +22,14 @@ Select a tick count and press **Fixed-tick A**. Keep everything else the same, c
 Start with **Dense melee** or **Mixed infantry and tanks** at 100 units. Compare corrective displacement, overlap depth, progress and attack outcomes. Then repeat at 1,000 and 5,000. Use **Stationary armies** to measure idle contact work and **Narrow passage** or **Two-way passage** to measure traffic at the centre line. Use **SteepHill** to check that the same slope and footprint limits apply to normal movement and physical pushes. A lower FPS alone does not establish worse movement, and a higher FPS does not establish better movement.
 
 Turn on **Debug visualization** and click a unit for target, footprint, attack and preferred range, intent, accepted movement, separation and local candidates. White is intent, green is accepted movement, orange is separation. The global overlays are optional. The terrain overlay samples standability for the selected type, or the heavy vehicle by default. Overlap visualization is a bounded diagnostic query and can miss pairs in the densest cells.
+
+## Walker pass-over
+
+Select **Walker passage and solid blockers** to stage opposing infantry and tall walker proxies with a stationary short walker and heavy vehicle near the traffic. Start with 100 units and Flat terrain. Set **Mutual walker pass-over** under Physical separation and Reset or Start. The toggle defaults off and persists in snapshots. Existing snapshots load with zero weights for both new proxy types.
+
+Use Original or A.3 first. A.1 and A.3.1 also support the rule. Off and A.2 leave the experiment inactive. For Fixed-tick A/B, keep the solver, workers, and deployment fixed and change only the toggle. Enable **Sample final overlaps (captures)** in both arms to see how many sampled units had solid or permitted overlaps separately.
+
+Try both factions on flat ground, then use SteepHill or the existing obstacle terrain. Watch the heavy vehicle and short walker while infantry pack around the tall walker. The original candidate budget and scan order still apply. A saturated budget can hide a solid contact, so check this scenario before changing the budget or scheduling. The raised proxy bodies are visual markers. Terrain acceptance and combat retain their existing rules.
 
 ## Adding an algorithm
 
