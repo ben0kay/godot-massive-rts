@@ -4,13 +4,30 @@ using Godot;
 
 namespace MassiveRts.MovementLab;
 
-internal sealed class LabSeparation
+internal readonly record struct LabSeparationSettings(int Passes, int Budget, float Gap, float Strength, float Cap);
+
+internal interface ILabSeparation
 {
-    public const int Passes = 2, CandidateBudget = 64;
-    public const float PushStrength = .8f, TickPushCap = .30f;
-    private readonly float halfExtent, cellWidth;
-    private readonly int side;
-    private readonly int[] heads, next, cells;
+    string Id { get; }
+    void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue);
+}
+
+internal sealed class LabNoSeparation : ILabSeparation
+{
+    public string Id => "sep.none";
+    public void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue) { }
+}
+
+internal sealed class LabSeparation : ILabSeparation
+{
+    public string Id => "sep.baseline";
+    private readonly LabSpatialIndex index;
+    private readonly LabSeparationSettings settings;
+    public double GridMs { get; private set; }
+    public double ClearanceMs { get; private set; }
+    public bool Profile { get; set; }
+    public double Correction { get; private set; }
+    public long Blocked { get; private set; }
     private readonly Vector2[] corrections;
     private readonly float[] radius, mobility;
     // Forward half of the 3x3 stencil. Same-cell pairs use the remainder of the linked list.
@@ -22,98 +39,87 @@ internal sealed class LabSeparation
     public double PenetrationSum { get; private set; }
     public float PeakPenetration { get; private set; }
 
-    public LabSeparation(LabUnit[] units, float halfExtent)
+    public LabSeparation(LabUnit[] units, LabUnitDefinition[] catalogue, LabSpatialIndex index, LabSeparationSettings settings)
     {
-        this.halfExtent = halfExtent;
+        this.index = index;
+        this.settings = settings;
         radius = new float[units.Length];
         mobility = new float[units.Length];
-        float maxRadius = 0;
         for (int i = 0; i < units.Length; i++)
         {
-            var definition = LabUnits.Catalogue[units[i].Type];
+            var definition = catalogue[units[i].Type];
             radius[i] = definition.Radius;
-            mobility[i] = (1 - definition.PushResistance) / definition.Weight;
-            maxRadius = Mathf.Max(maxRadius, radius[i]);
+            mobility[i] = Mathf.Max(.001f, 1 - definition.PushResistance) / definition.Weight;
         }
-        cellWidth = maxRadius * 2;
-        side = Mathf.CeilToInt(halfExtent * 2 / cellWidth) + 1;
-        heads = new int[side * side];
-        next = new int[units.Length];
-        cells = new int[units.Length];
         corrections = new Vector2[units.Length];
     }
 
     // =========================================================
-    public void Step(LabUnit[] units)
+    public void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue)
     {
-        Candidates = Overlaps = BudgetHits = 0;
+        Candidates = Overlaps = BudgetHits = Blocked = 0;
+        Correction = GridMs = ClearanceMs = 0;
         PenetrationSum = PeakPenetration = 0;
-        for (int pass = 0; pass < Passes; pass++)
+        for (int pass = 0; pass < settings.Passes; pass++)
         {
-            Rebuild(units);
+            long start = Profile ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            index.Rebuild(units);
+            if (Profile) GridMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             Array.Clear(corrections);
             for (int i = 0; i < units.Length; i++)
             {
                 if (units[i].Health <= 0) continue;
-                int remaining = CandidateBudget;
-                Scan(units, i, next[i], ref remaining);
-                int x = cells[i] % side, y = cells[i] / side;
+                int remaining = settings.Budget;
+                Scan(units, i, index.Next[i], ref remaining);
+                int x = index.Cells[i] % index.Side, y = index.Cells[i] / index.Side;
                 foreach (var offset in Forward)
                 {
                     if (remaining == 0) break;
                     int nx = x + offset.X, ny = y + offset.Y;
-                    if ((uint)nx < (uint)side && (uint)ny < (uint)side)
-                        Scan(units, i, heads[ny * side + nx], ref remaining);
+                    Scan(units, i, index.Head(nx, ny), ref remaining);
                 }
                 if (remaining == 0) BudgetHits++;
             }
 
+            if (Profile) start = System.Diagnostics.Stopwatch.GetTimestamp();
             for (int i = 0; i < units.Length; i++)
             {
                 if (units[i].Health <= 0) continue;
-                var push = corrections[i].LimitLength(TickPushCap / Passes);
-                units[i].Position += push;
-                units[i].SeparationDisplacement += push;
+                var push = corrections[i].LimitLength(settings.Cap / settings.Passes);
+                if (push == Vector2.Zero) continue;
+                var accepted = terrain.Accept(units[i].Position, push, catalogue[units[i].Type]);
+                units[i].Position += accepted;
+                units[i].SeparationDisplacement += accepted;
+                if (Profile)
+                {
+                    Correction += accepted.Length();
+                    if (accepted != push) Blocked++;
+                }
             }
-        }
-    }
-
-    private void Rebuild(LabUnit[] units)
-    {
-        Array.Fill(heads, -1);
-        for (int i = units.Length - 1; i >= 0; i--)
-        {
-            if (units[i].Health <= 0) continue;
-            Vector2 p = units[i].Position;
-            int x = Mathf.Clamp(Mathf.FloorToInt((p.X + halfExtent) / cellWidth), 0, side - 1);
-            int y = Mathf.Clamp(Mathf.FloorToInt((p.Y + halfExtent) / cellWidth), 0, side - 1);
-            int cell = y * side + x;
-            cells[i] = cell;
-            next[i] = heads[cell];
-            heads[cell] = i;
+            if (Profile) ClearanceMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
     }
 
     private void Scan(LabUnit[] units, int i, int other, ref int remaining)
     {
-        for (int j = other; j >= 0 && remaining > 0; j = next[j])
+        for (int j = other; j >= 0 && remaining > 0; j = index.Next[j])
         {
             remaining--;
             Candidates++;
             Vector2 delta = units[j].Position - units[i].Position;
             float distanceSquared = delta.LengthSquared();
-            float contact = radius[i] + radius[j];
+            float contact = radius[i] + radius[j] + settings.Gap;
             if (distanceSquared >= contact * contact) continue;
 
             float distance = Mathf.Sqrt(distanceSquared);
             float penetration = contact - distance;
             Overlaps++;
-            PenetrationSum += penetration;
+            if (Profile) PenetrationSum += penetration;
             PeakPenetration = Mathf.Max(PeakPenetration, penetration);
             // Coincident centres need a stable axis that does not depend on random state.
             Vector2 direction = distance > .00001f ? delta / distance :
                 ((i ^ j) & 1) == 0 ? Vector2.Right : Vector2.Down;
-            Vector2 push = direction * (penetration * PushStrength);
+            Vector2 push = direction * (penetration * settings.Strength);
             float mobilitySum = mobility[i] + mobility[j];
             corrections[i] -= push * (mobility[i] / mobilitySum);
             corrections[j] += push * (mobility[j] / mobilitySum);

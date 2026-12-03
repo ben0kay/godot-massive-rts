@@ -19,11 +19,13 @@ public partial class MovementLabController : SubViewport
     private OptionButton scenario, movement, speed;
     private SpinBox total, seed;
     private SpinBox[,] mixture;
-    private CheckBox combat, separate;
+    private CheckBox combat;
     private Button captureButton;
     private LabCapture capture;
     private Label captureStatus;
-    private string separationCaptureSettings;
+    private LabRun activeRun;
+    private long stopAtTick = long.MaxValue;
+    private Label effective;
     private bool running, configurationChanged;
     private int selected = -1;
     private Vector3 focus;
@@ -71,26 +73,21 @@ public partial class MovementLabController : SubViewport
         var stack = new VBoxContainer();
         margin.AddChild(stack);
         stack.AddChild(new Label { Text = "Movement Lab" });
-        var settings = new VBoxContainer();
-        AddButton(stack, "Settings", () => settings.Visible = !settings.Visible);
-        stack.AddChild(settings);
+        var settingsScroll = new ScrollContainer { CustomMinimumSize = new Vector2(320, 244),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        AddButton(stack, "Settings", () => settingsScroll.Visible = !settingsScroll.Visible);
+        stack.AddChild(settingsScroll);
+        var settings = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        settingsScroll.AddChild(settings);
 
         scenario = new OptionButton();
-        scenario.AddItem("Opposing infantry blocks");
-        scenario.AddItem("Mixed wide front");
-        scenario.AddItem("Dense mixed formations");
+        foreach (var name in LabScenarios.Names) scenario.AddItem(name);
         scenario.Select(0);
-        scenario.ItemSelected += index => ApplyPreset(index != 0);
+        scenario.ItemSelected += index => ApplyPreset((LabScenario)index);
         settings.AddChild(scenario);
 
-        var movementRow = new HBoxContainer();
-        settings.AddChild(movementRow);
-        movementRow.AddChild(new Label { Text = "Movement" });
-        movement = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        foreach (var strategy in LabMovement.Options) movement.AddItem(strategy.Name);
-        movement.Select(0);
-        movement.ItemSelected += _ => configurationChanged = true;
-        movementRow.AddChild(movement);
+        movement = Choose(settings, "Engagement", LabAlgorithms.Engagement.Select(x => x.Name).ToArray());
+        BuildAlgorithms(settings);
 
         var counts = new OptionButton();
         foreach (int value in new[] { 100, 500, 1000, 2500, 5000 }) counts.AddItem($"{value:N0} units", value);
@@ -112,19 +109,15 @@ public partial class MovementLabController : SubViewport
         combat = new CheckBox { Text = "Combat enabled" };
         combat.Toggled += _ => configurationChanged = true;
         settings.AddChild(combat);
-        separate = new CheckBox { Text = "Physical separation" };
-        separate.Toggled += _ => configurationChanged = true;
-        settings.AddChild(separate);
-
         var weights = new GridContainer { Columns = 3 };
         settings.AddChild(weights);
         weights.AddChild(new Label { Text = "Spawn weights" });
         weights.AddChild(new Label { Text = "Blue" });
         weights.AddChild(new Label { Text = "Red" });
-        mixture = new SpinBox[2, LabUnits.Catalogue.Length];
-        for (int type = 0; type < LabUnits.Catalogue.Length; type++)
+        mixture = new SpinBox[2, LabUnits.Defaults.Length];
+        for (int type = 0; type < LabUnits.Defaults.Length; type++)
         {
-            weights.AddChild(new Label { Text = LabUnits.Catalogue[type].Name });
+            weights.AddChild(new Label { Text = LabUnits.Defaults[type].Name });
             for (int faction = 0; faction < 2; faction++)
             {
                 var weight = NewNumber(0, 100, type == 0 ? 100 : 0);
@@ -134,15 +127,24 @@ public partial class MovementLabController : SubViewport
             }
         }
 
+        BuildExperimentTools(settings);
+
         var playback = new HBoxContainer();
         stack.AddChild(playback);
         startButton = AddButton(playback, "Start", StartSimulation);
         pauseButton = AddButton(playback, "Pause", () => SetRunning(false));
-        AddButton(playback, "Reset", ResetSimulation);
+        AddButton(playback, "Reset", () => ResetSimulation());
         speed = new OptionButton();
         foreach (double value in Speeds) speed.AddItem($"{value:g}×");
         speed.Select(1);
         playback.AddChild(speed);
+        var stepping = new HBoxContainer();
+        stack.AddChild(stepping);
+        AddButton(stepping, "+1 tick", () => Advance(1));
+        AddButton(stepping, "+10 ticks", () => Advance(10));
+        AddButton(stepping, "Timed run", StartTimed);
+        effective = new Label();
+        stack.AddChild(effective);
         speed.ItemSelected += _ => FinishCapture();
         captureButton = AddButton(stack, "Record · Shift+F6", ToggleCapture);
         captureStatus = new Label();
@@ -192,44 +194,56 @@ public partial class MovementLabController : SubViewport
         return button;
     }
 
-    private void ApplyPreset(bool mixed)
-    {
-        int[] weights = mixed ? new[] { 35, 15, 30, 15, 5 } : new[] { 100, 0, 0, 0, 0 };
-        for (int faction = 0; faction < 2; faction++)
-            for (int type = 0; type < weights.Length; type++)
-                mixture[faction, type].Value = weights[type];
-        ResetSimulation();
-    }
-
-    // =========================================================
-    private void ResetSimulation()
+    private bool ResetSimulation()
     {
         FinishCapture();
-        var weights = new int[2, LabUnits.Catalogue.Length];
-        for (int faction = 0; faction < 2; faction++)
-            for (int type = 0; type < LabUnits.Catalogue.Length; type++)
-                weights[faction, type] = (int)mixture[faction, type].Value;
-        simulation = new LabUnits((int)total.Value, (int)seed.Value, weights, combat.ButtonPressed,
-            scenario.Selected == 1, LabMovement.Options[movement.Selected], separate.ButtonPressed, scenario.Selected == 2);
-        string Weights(int faction) => string.Join("/", Enumerable.Range(0, LabUnits.Catalogue.Length)
-            .Select(type => weights[faction, type]));
-        separationCaptureSettings = $"{scenario.GetItemText(scenario.Selected)} · seed {(int)seed.Value} · {simulation.Units.Length:N0} spawned\n" +
-            $"{simulation.Movement.Name} · combat {(combat.ButtonPressed ? "on" : "off")} · " +
-            $"Blue {Weights(0)} · Red {Weights(1)} (catalogue order)";
+        SetRunning(false);
+        stopAtTick = long.MaxValue;
+        var run = ReadRun();
+        try
+        {
+            simulation = new LabUnits(run, run.BuildCatalogue());
+        }
+        catch (InvalidOperationException error)
+        {
+            captureStatus.Text = error.Message;
+            return false;
+        }
+        activeRun = run;
         configurationChanged = false;
         renderer.Reset(simulation);
         selected = -1;
-        SetRunning(false);
         skipped = 0;
         sampleTime = sampleCpu = 0;
         sampleTicks = 0;
         FrameArena();
         RefreshReadouts(0, 0);
+        return true;
     }
 
     private void StartSimulation()
     {
-        if (configurationChanged || simulation.Finished) ResetSimulation();
+        if (benchmark != null) return;
+        if ((configurationChanged || simulation == null || simulation.Finished) && !ResetSimulation()) return;
+        SetRunning(true);
+    }
+
+    private void Advance(int ticks)
+    {
+        if (running || benchmark != null) return;
+        if ((configurationChanged || simulation == null || simulation.Finished) && !ResetSimulation()) return;
+        FinishCapture();
+        for (int i = 0; i < ticks && !simulation.Finished; i++) simulation.Step();
+        renderer.Sync(simulation, selected, debugEnabled.ButtonPressed, debugOverlay.Selected);
+        RefreshReadouts(0, 0);
+        if (simulation.Finished) FinishCapture();
+    }
+
+    private void StartTimed()
+    {
+        if (benchmark != null || !ResetSimulation()) return;
+        stopAtTick = activeRun.RunTicks;
+        ToggleCapture();
         SetRunning(true);
     }
 
@@ -245,10 +259,12 @@ public partial class MovementLabController : SubViewport
     // =========================================================
     public override void _Process(double delta)
     {
+        if (simulation == null) return;
         PanCamera((float)delta);
+        if (benchmark != null) { PumpBenchmark(); return; }
         if (running)
         {
-            double tickCpu = 0;
+            double tickCpu = 0, renderMs = 0;
             accumulator += delta * Speeds[speed.Selected];
             int due = (int)(accumulator / LabUnits.StepSeconds);
             accumulator -= due * LabUnits.StepSeconds;
@@ -258,14 +274,20 @@ public partial class MovementLabController : SubViewport
             {
                 long start = Stopwatch.GetTimestamp();
                 int completed = 0;
-                for (; completed < steps && !simulation.Finished; completed++) simulation.Step(capture);
+                for (; completed < steps && !simulation.Finished && simulation.Ticks < stopAtTick; completed++) simulation.Step(capture);
                 tickCpu = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 sampleCpu += tickCpu;
                 sampleTicks += completed;
-                renderer.Sync(simulation, selected);
+                start = Stopwatch.GetTimestamp();
+                renderer.Sync(simulation, selected, debugEnabled.ButtonPressed, debugOverlay.Selected);
+                if (capture != null) renderMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
-            capture?.Frame(delta, tickCpu);
-            if (simulation.Finished) SetRunning(false);
+            capture?.Frame(delta, tickCpu, renderMs);
+            if (simulation.Finished || simulation.Ticks >= stopAtTick)
+            {
+                stopAtTick = long.MaxValue;
+                SetRunning(false);
+            }
         }
 
         sampleTime += delta;
@@ -281,6 +303,10 @@ public partial class MovementLabController : SubViewport
         performance.Text = $"{Engine.GetFramesPerSecond()} FPS\nTris: {triangles:N0}\n" +
             $"{simulation.Alive:N0} active · {simulation.Ticks * LabUnits.StepSeconds:F1} s\n" +
             $"SIM60 · {hz:F0} steps/s · {ms:F2} ms/tick\n{skipped:N0} skipped";
+        effective.Text = $"{simulation.Targeting.Id} · {simulation.Engagement.Id}\n" +
+            $"{simulation.Movement.Id} · {simulation.Solver.Id}\n" +
+            $"{simulation.Navigation.Id} · {simulation.Avoidance.Id} · {simulation.Terrain.Kind}" +
+            (configurationChanged ? "\nSettings changed · Reset to apply" : "");
         if (selected < 0)
         {
             selection.Text = "No unit selected";
@@ -289,7 +315,8 @@ public partial class MovementLabController : SubViewport
         ref readonly var unit = ref simulation.Units[selected];
         string faction = unit.Faction == 0 ? "Blue" : "Red";
         string state = unit.Health <= 0 ? "Defeated" : unit.Engagement.ToString();
-        selection.Text = $"{faction} #{selected + 1} · {LabUnits.Catalogue[unit.Type].Name}\n{state} · {Mathf.Max(0, unit.Health):F0} HP";
+        selection.Text = $"{faction} #{selected + 1} · {simulation.Catalogue[unit.Type].Name}\n{state} · {Mathf.Max(0, unit.Health):F0} HP\n" +
+            $"Idle {unit.StationaryDuration:F1}s · obstructed {unit.ObstructedDuration:F1}s · stuck {unit.StuckDuration:F1}s";
     }
 
     // =========================================================
@@ -302,7 +329,9 @@ public partial class MovementLabController : SubViewport
 
     private void PositionCamera()
     {
-        camera.Position = focus + new Vector3(0, 600, 350);
+        float height = Math.Max(60, simulation.HalfExtent * 1.7f);
+        camera.Far = height * 3 + 60;
+        camera.Position = focus + new Vector3(0, height, height * .58f);
         camera.LookAt(focus);
     }
 
@@ -329,8 +358,10 @@ public partial class MovementLabController : SubViewport
             FinishCapture();
             return;
         }
-        if (!running && (configurationChanged || simulation.Finished)) ResetSimulation();
-        capture = new LabCapture($"{separationCaptureSettings} · {Speeds[speed.Selected]:g}×", simulation, skipped);
+        if (benchmark != null) return;
+        if (!running && (configurationChanged || simulation == null || simulation.Finished) && !ResetSimulation()) return;
+        capture = new LabCapture(Describe(activeRun, simulation) + $" · {Speeds[speed.Selected]:g}×",
+            simulation, skipped, activeRun.Profile);
         captureButton.Text = "Stop & copy · Shift+F6";
         captureStatus.Text = running ? "Recording" : "Recording armed. Press Start.";
     }
@@ -346,6 +377,7 @@ public partial class MovementLabController : SubViewport
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (simulation == null) return;
         if (input is InputEventKey { PhysicalKeycode: Key.F6, ShiftPressed: true, Pressed: true, Echo: false })
         {
             ToggleCapture();
@@ -378,20 +410,21 @@ public partial class MovementLabController : SubViewport
     {
         var origin = camera.ProjectRayOrigin(screen);
         var ray = camera.ProjectRayNormal(screen);
-        var hit = origin - ray * ((origin.Y - .22f) / ray.Y);
-        var point = new Vector2(hit.X, hit.Z);
+
         float nearest = float.PositiveInfinity;
         selected = -1;
         for (int id = 0; id < simulation.Units.Length; id++)
         {
             ref readonly var unit = ref simulation.Units[id];
             if (unit.Health <= 0) continue;
-            float radius = LabUnits.Catalogue[unit.Type].Radius;
-            float distance = point.DistanceSquaredTo(unit.Position);
+            float radius = simulation.Catalogue[unit.Type].Radius;
+            float height = simulation.Terrain.Height(unit.Position) + .22f;
+            var hit = origin - ray * ((origin.Y - height) / ray.Y);
+            float distance = new Vector2(hit.X, hit.Z).DistanceSquaredTo(unit.Position);
             if (distance > radius * radius || distance >= nearest) continue;
             nearest = distance;
             selected = id;
         }
-        renderer.Select(simulation, selected);
+        renderer.Select(simulation, selected, debugEnabled.ButtonPressed, debugOverlay.Selected);
     }
 }

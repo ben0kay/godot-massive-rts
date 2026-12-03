@@ -1447,3 +1447,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 · MOVEMENT-LAB1B — Extracted the 1A pursuit baseline into selectable batch movement and added a preferred-range strategy with a firing hold. Source implemented, awaiting owner gameplay and performance validation.
 
 - 2026-12-02 · MOVEMENT-LAB1C — Added the optional weighted overlap solver, a dense mixed preset and Shift+F6 clipboard captures for lab comparisons. Source implemented, awaiting owner validation.
+
+- 2026-12-02 · MOVEMENT-LAB-REFINEMENT1 — Added lab-only batch algorithm contracts, configurable scenarios and terrain legality, diagnostics and fixed-tick A/B runs. Source implemented, awaiting owner build and performance validation.

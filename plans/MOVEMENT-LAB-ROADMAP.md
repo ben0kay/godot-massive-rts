@@ -105,7 +105,7 @@ Record candidate/overlapping pairs, mean/max penetration, budget hits, stationar
 
 ## 11. MOVEMENT-LAB2 — Future isolated terrain experiments
 
-**Deferred.** Heightfields, slope limits, movement profiles, rivers, bridges, shared regions, quadtree navigation, flow fields, shared routes and terrain-aware engagement positions. Begin with isolated lab implementations. Requires separate authorization.
+The refinement foundation below delivers the isolated terrain presets, slope limits and direct terrain legality baseline. Terrain-aware route alternatives, shared regions, quadtree, flow fields and shared routes remain separately authorized experiments.
 
 ## 12. Performance safeguards
 
@@ -131,4 +131,31 @@ Introduce essential controls and diagnostics with each milestone so it can be ex
 
 ## 15. First milestone acceptance
 
-Launch `UI/Editor/LevelEditor.tscn` with F6, edit a level without saving, open **Movement Lab** from the bottom of the tools sidebar, change count and composition, start, pause and reset, pick a unit, then return and verify the editor changes and undo history. Also launch `LABS/MOVEMENT_LAB/MovementLab.tscn` directly and try the 5,000-unit preset. Follow the repository's minimal validation policy. Only 1A is initially authorized.
+Launch `UI/Editor/LevelEditor.tscn` with F6, edit a level without saving, open **Movement Lab** from the bottom of the tools sidebar, change count and composition, start, pause and reset, pick a unit, then return and verify the editor changes and undo history. Also launch `LABS/MOVEMENT_LAB/MovementLab.tscn` directly and try the 5,000-unit preset. Follow the repository's minimal validation policy. This is the original 1A acceptance checklist. The refinement authorization and acceptance are tracked below.
+
+## 16. MOVEMENT-LAB-REFINEMENT1 — Experimental algorithm testing foundation
+
+All items below are source implemented and await owner build, gameplay and 5,000-unit performance validation.
+
+| Milestone | Implementation |
+| --- | --- |
+| LAB-FOUNDATION1 | Stable run factories and independent batch contracts for targeting, engagement, navigation, movement, avoidance and separation. Direct navigation and Off avoidance are the initial choices. |
+| LAB-FOUNDATION2 | Slot reference and bounded staggered nearest acquisition, independent engagement choices, half-distance reference and clamped movement, post-correction attack range and progress metrics. |
+| LAB-FOUNDATION3 | One reusable sparse grid shared by enabled targeting and separation. Off and weighted overlap correction with gap, passes, budget, strength and correction cap. Stationary units remain included. |
+| LAB-FOUNDATION4 | Independent Blue/Red weights, editable catalogue and defaults, repeatable formation controls and per-type slope limits. |
+| LAB-FOUNDATION5 | Twelve deterministic scenarios with independent hold and march orders. |
+| LAB-FOUNDATION6 | Flat, rolling, steep hill, walls, water, river and passage presets. Shared swept legality for accepted movement and separation. Direct navigation surfaces blockage without planning around it. |
+| LAB-FOUNDATION7 | Effective algorithm IDs, per-run settings, save/load/duplicate, single- and ten-tick stepping, timed runs and playback controls. |
+| LAB-FOUNDATION8 | Shift+F6 with optional detailed phase timings, frame histogram, collision metrics and movement quality. |
+| LAB-FOUNDATION9 | Opt-in selected unit and global diagnostic overlays. |
+| LAB-FOUNDATION10 | Matched simulation-only A/B with fixed tick count, deployment fingerprint and clipboard reports. |
+
+### Owner acceptance
+
+Check the launch and return path with unsaved Level Editor work. Confirm a fixed-tick A/B rejects a changed seed or duration. Use Dense melee at 100, 1,000 and 5,000 units and record both timing and displacement quality. Use SteepHill and the terrain overlay to compare the tank and infantry limits, including units pushed from behind. Compare the two passage scenes by centre-line crossings per simulated second as well as stuck and overlapped units.
+
+### Production transfer notes
+
+The registry isolates algorithm decisions from scheduling, UI and rendering. The production equivalents are target acquisition, engagement-position selection, steering proposals, authoritative terrain clipping and pair correction. Adapt a measured winner against the production data and legal-movement interfaces, and retain SIM60, the existing diagnostics and rollout switches. Any route proposal should stay independent of the backend where possible so rectangle and future quadtree routers can be compared.
+
+Record the problem, matched CPU and quality measurements at 5,000 units, failure cases, query/data requirements, and compatibility with production unit attributes, terrain, SIM60, debug switches and future quadtree. No candidate has owner acceptance yet. The LAB-EXP1 through LAB-EXP12 sequence starts only after separate authorization.
