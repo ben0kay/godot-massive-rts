@@ -40,7 +40,7 @@ Use simple blue and red faction colours and inexpensive geometric visuals. Defin
 
 ## 6. MOVEMENT-LAB1B — Movement, targeting and engagement
 
-**Planned.**
+**Strategies A and B source implemented · Awaiting owner validation.** The lab selects one batch strategy per run. The baseline retains the 1A stopping rule. Preferred range enters a hold closer to its target and resumes pursuit beyond weapon reach. Target selection and damage resolution remain lab-owned. Strategies C/D and obstruction-based recovery remain planned.
 
 | Strategy | Scope |
 | --- | --- |
@@ -120,7 +120,7 @@ Keep experimental results in the lab. After comparable tests, document best and 
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | MOVEMENT-LAB1A | Editor integration and simulation foundation | Source implemented · Awaiting owner validation |
-| MOVEMENT-LAB1B | Movement, targeting and engagement | Planned |
+| MOVEMENT-LAB1B | Movement, targeting and engagement | Strategies A/B source implemented · Remaining scope planned |
 | MOVEMENT-LAB1C | Separation and avoidance experiments | Planned |
 | MOVEMENT-LAB1D | Repeatable scenario suite | Planned |
 | MOVEMENT-LAB1E | Full controls and debug visualization | Planned |

@@ -16,6 +16,7 @@ internal struct LabUnit
     public float Facing, Health, ReadyAt, StationaryDuration, StuckDuration;
     public int Faction, Type, Target, AliveSlot;
     public LabEngagement Engagement;
+    public bool HoldingPreferred;
 }
 
 internal sealed class LabUnits
@@ -38,15 +39,19 @@ internal sealed class LabUnits
     private readonly int[] remaining;
     private readonly float[] pendingDamage;
     private readonly bool combat;
+    private readonly LabMove[] proposals;
+    public LabMovement Movement { get; }
     public int Alive => remaining[0] + remaining[1];
     public bool Finished => remaining[0] == 0 || remaining[1] == 0;
     public long Ticks { get; private set; }
 
     // =========================================================
-    public LabUnits(int count, int seed, int[,] weights, bool combat, bool wideFront)
+    public LabUnits(int count, int seed, int[,] weights, bool combat, bool wideFront, LabMovement movement)
     {
         this.combat = combat;
+        Movement = movement;
         Units = new LabUnit[count];
+        proposals = new LabMove[count];
         if (combat) pendingDamage = new float[count];
         remaining = new[] { (count + 1) / 2, count / 2 };
         living = new[] { new int[remaining[0]], new int[remaining[1]] };
@@ -83,40 +88,41 @@ internal sealed class LabUnits
     public void Step()
     {
         float time = ++Ticks * Dt;
-        // All pursuit and range checks read the same start-of-tick positions.
+        // Resolve targets before planning. The whole batch reads positions before any move is applied.
         for (int id = 0; id < Units.Length; id++)
-            if (Units[id].Health > 0) Units[id].PreviousPosition = Units[id].Position;
+        {
+            ref var unit = ref Units[id];
+            if (unit.Health <= 0 || (unit.Target >= 0 && Units[unit.Target].Health > 0)) continue;
+            int enemy = 1 - unit.Faction;
+            unit.Target = remaining[enemy] == 0 ? -1 : living[enemy][unit.AliveSlot % remaining[enemy]];
+            unit.HoldingPreferred = false;
+        }
+        Movement.Plan(Units, proposals, combat, Dt);
 
         for (int id = 0; id < Units.Length; id++)
         {
             ref var unit = ref Units[id];
             if (unit.Health <= 0) continue;
-            int enemy = 1 - unit.Faction;
-            if (unit.Target < 0 || Units[unit.Target].Health <= 0)
-                unit.Target = remaining[enemy] == 0 ? -1 : living[enemy][unit.AliveSlot % remaining[enemy]];
-
+            unit.PreviousPosition = unit.Position;
             unit.Intention = unit.Displacement = unit.Velocity = Vector2.Zero;
             unit.Engagement = LabEngagement.Waiting;
             if (unit.Target >= 0)
             {
-                ref var target = ref Units[unit.Target];
-                var definition = Catalogue[unit.Type];
-                var offset = target.PreviousPosition - unit.PreviousPosition;
-                float distance = offset.Length();
-                float contact = definition.Radius + Catalogue[target.Type].Radius;
-                float stop = combat ? contact + definition.Range : contact;
-                if (distance > .001f)
-                    unit.Facing = Mathf.RotateToward(unit.Facing, Mathf.Atan2(offset.X, offset.Y), definition.TurnSpeed * Dt);
-                if (distance > stop + .001f)
+                ref readonly var move = ref proposals[id];
+                ref readonly var definition = ref Catalogue[unit.Type];
+                unit.HoldingPreferred = move.HoldingPreferred;
+                if (move.Distance > .001f)
+                    unit.Facing = Mathf.RotateToward(unit.Facing, Mathf.Atan2(move.Offset.X, move.Offset.Y),
+                        definition.TurnSpeed * Dt);
+                if (move.Advancing)
                 {
                     unit.Engagement = LabEngagement.Moving;
-                    unit.Intention = offset / distance;
-                    // Limit closure to half the excess distance while both sides can advance.
-                    unit.Displacement = unit.Intention * Mathf.Min(definition.Speed * Dt, (distance - stop) * .5f + .0005f);
-                    unit.Position += unit.Displacement;
-                    unit.Velocity = unit.Displacement / Dt;
+                    unit.Intention = move.Intention;
+                    unit.Displacement = move.Displacement;
+                    unit.Position += move.Displacement;
+                    unit.Velocity = move.Displacement / Dt;
                 }
-                else if (combat)
+                else if (combat && move.Distance <= move.Reach + .001f)
                 {
                     unit.Engagement = LabEngagement.InRange;
                     if (time >= unit.ReadyAt)

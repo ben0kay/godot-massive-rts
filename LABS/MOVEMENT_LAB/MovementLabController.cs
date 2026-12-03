@@ -15,7 +15,7 @@ public partial class MovementLabController : SubViewport
     private Camera3D camera;
     private Button pauseButton, startButton;
     private Label performance, selection;
-    private OptionButton scenario, speed;
+    private OptionButton scenario, movement, speed;
     private SpinBox total, seed;
     private SpinBox[,] mixture;
     private CheckBox combat;
@@ -76,6 +76,15 @@ public partial class MovementLabController : SubViewport
         scenario.Select(0);
         scenario.ItemSelected += index => ApplyPreset(index == 1);
         settings.AddChild(scenario);
+
+        var movementRow = new HBoxContainer();
+        settings.AddChild(movementRow);
+        movementRow.AddChild(new Label { Text = "Movement" });
+        movement = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        foreach (var strategy in LabMovement.Options) movement.AddItem(strategy.Name);
+        movement.Select(0);
+        movement.ItemSelected += _ => configurationChanged = true;
+        movementRow.AddChild(movement);
 
         var counts = new OptionButton();
         foreach (int value in new[] { 100, 500, 1000, 2500, 5000 }) counts.AddItem($"{value:N0} units", value);
@@ -185,7 +194,8 @@ public partial class MovementLabController : SubViewport
         for (int faction = 0; faction < 2; faction++)
             for (int type = 0; type < LabUnits.Catalogue.Length; type++)
                 weights[faction, type] = (int)mixture[faction, type].Value;
-        simulation = new LabUnits((int)total.Value, (int)seed.Value, weights, combat.ButtonPressed, scenario.Selected == 1);
+        simulation = new LabUnits((int)total.Value, (int)seed.Value, weights, combat.ButtonPressed,
+            scenario.Selected == 1, LabMovement.Options[movement.Selected]);
         configurationChanged = false;
         renderer.Reset(simulation);
         selected = -1;
