@@ -408,6 +408,7 @@ public sealed class UnitState
     public int Alive { get; private set; }
     internal bool HasStructureAttackers { get; private set; }
     internal bool HasMeleeLunge { get; private set; }
+    private byte[] magazineShotsFired;
     private int prismAlive;
     internal bool HasPrism => prismAlive > 0;
 
@@ -449,6 +450,7 @@ public sealed class UnitState
         HasStructureAttackers |= stats.TargetsStructures;
         HasIndependentPrimary |= Catalog.IndependentPrimary(type).HasValue;
         HasMeleeLunge |= stats.MeleeLungeDistance > 0f;
+        if (stats.Magazine.Size > 0) (magazineShotsFired ??= new byte[Health.Length])[id] = 0;
         if (stats.PrismBeam.Enabled) prismAlive++;
         if (type == RuntimeUnitCatalog.RallyCommander) (Rally ??= new RallyPulse(Health.Length)).AddCommander(id);
         if (type == RuntimeUnitCatalog.Interceptor) (InterceptorIds ??= new List<int>()).Add(id);
@@ -459,6 +461,13 @@ public sealed class UnitState
         }
         MaxFootprint = Mathf.Max(MaxFootprint, stats.Footprint);
     }
+    // Unit, structure and bombard targets all spend shots from the same primary weapon.
+    internal void SetPrimaryCooldown(int id, in UnitStats type, float fireRate = 1f)
+    {
+        Cooldown[id] = type.Magazine.Size == 0 ? type.Interval / fireRate :
+            type.Magazine.AfterShot(ref magazineShotsFired[id], type.Interval, fireRate);
+    }
+
     public RuntimeUnitCatalog Catalog { get; }
     public HitFeedbackSystem HitFeedback { get; }
     public RangedRecoilSystem RangedRecoil { get; }

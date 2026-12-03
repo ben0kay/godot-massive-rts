@@ -242,7 +242,7 @@ internal sealed class StructureCombat
         }
         else HitStructure(id, target, type);
         units.HitFeedback?.OnAttack(units, id);
-        units.Cooldown[id] = type.Interval;
+        units.SetPrimaryCooldown(id, type);
         return units.Dirty[id] = true;
     }
 

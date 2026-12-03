@@ -110,6 +110,8 @@ Specify Speed, acceleration and turn rate (including inherited defaults), and re
 
 For armed units author attack Style, Damage, DamageType, Interval in seconds, Reach, minimum range where applicable, facing/alignment and relevant accuracy or splash behavior. Report effective shots per second (1 / Interval for ordinary attacks), considering charge, recovery, alternate mounts and independent weapons. Use the appropriate projectile/beam/melee path. For noncombat units explicitly disable attack eligibility; do not fake zero damage if the runtime clamps it.
 
+For a ranged primary weapon with an optional magazine, author `MagazineSize` and `MagazineReloadSeconds`. Use the effective authored primary interval, including any mount override, as the time between shots. See [Weapon magazines](README.md#weapon-magazines) for supported weapons and sustained cadence.
+
 **Implementation references:** [Combat and weapon selection](#5-combat-and-weapon-selection), [weapon mounts](#weapon-mounts-fixed-primary-independent-secondary-nested).
 
 ### 07. Target eligibility and priorities

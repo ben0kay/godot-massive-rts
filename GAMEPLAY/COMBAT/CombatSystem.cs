@@ -217,7 +217,7 @@ public static class CombatSystem
                     : SoldierFacing.Aim(units, i, shot, dt, type.Outline.IsChevron ? .995f : .97f);
                 if (aligned && units.Cooldown[i] <= 0 && projectiles.FireAtGround(i, units, aimPoint))
                 {
-                    units.Cooldown[i] = type.Interval / fireRateMultiplier;
+                    units.SetPrimaryCooldown(i, type, fireRateMultiplier);
                     visualsChanged |= units.HitFeedback?.OnAttack(units, i) == true;
                 }
                 continue;
@@ -306,7 +306,7 @@ public static class CombatSystem
                     visualsChanged |= units.HitFeedback?.OnAttack(units, i) == true;
                     if (!turret.HasValue && type.RangedRecoil.Distance > 0f) units.RangedRecoil?.OnFire(units, i, target);
                 }
-                else if (turret.HasValue) continue;
+                else if (turret.HasValue || type.Magazine.Size > 0) continue;
             }
             else if (type.Shockwave.EveryAttacks > 0 && units.IsShockwaveAttack(i, type.Shockwave.EveryAttacks))
             {
@@ -343,7 +343,7 @@ public static class CombatSystem
                 }
             }
             if (type.MeleeLungeDistance > 0f) visualsChanged = units.Dirty[i] = true;
-            units.Cooldown[i] = type.Ranged ? type.Interval / fireRateMultiplier : type.Interval;
+            units.SetPrimaryCooldown(i, type, type.Ranged ? fireRateMultiplier : 1f);
         }
         return visualsChanged;
     }

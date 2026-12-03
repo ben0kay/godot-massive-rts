@@ -661,7 +661,7 @@ internal sealed class FortressWaves
         if (Projectiles.FireAtStructure(id, units, aim, buildings.Citadel))
         {
             units.HitFeedback?.OnAttack(units, id);
-            units.Cooldown[id] = type.Interval;
+            units.SetPrimaryCooldown(id, type);
         }
     }
 

@@ -26,10 +26,10 @@ internal static class BattleRatingCalculator
         if (!roster.All.Any(entry => entry.Id == unit.Id))
             throw new InvalidOperationException("Choose a unit registered in the default catalogue.");
         var definitions = roster.Ground.Select(definition => definition.Id == unit.Id ? unit : definition);
-        var runtime = new RuntimeUnitCatalog(definitions, 1f);
+        var runtime = new RuntimeUnitCatalog(new UnitRoster(definitions, null), 1f, catalog.WeaponMagazinesEnabled);
         if (runtime.TryResolve(unit.Id, out byte id))
             return Ground(unit, runtime, id, adjustment);
-        return Aircraft(unit, runtime, adjustment);
+        return Aircraft(unit, runtime, adjustment, catalog.WeaponMagazinesEnabled);
     }
 
     private static Estimate Ground(UnitDefinition unit, RuntimeUnitCatalog runtime, byte id, double adjustment)
@@ -37,6 +37,7 @@ internal static class BattleRatingCalculator
         ref readonly var stats = ref runtime[id];
         double primary = 0, secondary = 0, extra = 0, specialist = 1;
         double hit = stats.AgainstUnits(stats.Damage);
+        double primaryInterval = stats.Magazine.AverageInterval(stats.Interval);
         if (stats.TargetsUnits)
         {
             var alternating = runtime.PrimaryRockets(id);
@@ -44,14 +45,14 @@ internal static class BattleRatingCalculator
             {
                 foreach (var mount in alternating)
                 {
-                    double shot = stats.AgainstUnits(mount.Damage) / stats.Interval / alternating.Length;
+                    double shot = stats.AgainstUnits(mount.Damage) / primaryInterval / alternating.Length;
                     primary += shot;
                     extra += shot * Splash(runtime.Projectiles.Flight(mount.Projectile));
                 }
             }
             else
             {
-                double cycle = stats.Interval + (stats.PrismBeam.Enabled ? stats.PrismBeam.ChargeSeconds : 0);
+                double cycle = primaryInterval + (stats.PrismBeam.Enabled ? stats.PrismBeam.ChargeSeconds : 0);
                 primary = hit / cycle;
                 if (stats.PrismBeam.Enabled)
                     extra += primary * Math.Min(.30, (stats.PrismBeam.MaxHits - 1) * .08);
@@ -78,7 +79,7 @@ internal static class BattleRatingCalculator
         }
         else if (stats.TargetsStructures)
         {
-            primary = stats.AgainstStructures(stats.Damage) / stats.Interval;
+            primary = stats.AgainstStructures(stats.Damage) / primaryInterval;
             specialist = .45;
         }
 
@@ -107,7 +108,7 @@ internal static class BattleRatingCalculator
     private static double MountDps(RuntimeUnitCatalog runtime, MountedRocket weapon) =>
         weapon.Damage / weapon.Interval * (1 + Splash(runtime.Projectiles.Flight(weapon.Projectile)));
 
-    private static Estimate Aircraft(UnitDefinition unit, RuntimeUnitCatalog runtime, double adjustment)
+    private static Estimate Aircraft(UnitDefinition unit, RuntimeUnitCatalog runtime, double adjustment, bool magazinesEnabled)
     {
         double interval = Positive(unit.Interval, .9), damage = Positive(unit.Damage, 0);
         double primary = 0, extra = 0, specialist = 1;
@@ -120,7 +121,8 @@ internal static class BattleRatingCalculator
         }
         else if (unit.CanTargetAircraft)
         {
-            primary = damage * 4 / (4 * interval + .92);
+            var magazine = WeaponMagazine.Compile(unit, magazinesEnabled);
+            primary = damage * 4 / (4 * magazine.AverageInterval(interval) + .92);
             specialist = .70; // Only contributes against aircraft.
         }
         return Finish(runtime, Positive(unit.Health, 100), primary, 0, extra, specialist, adjustment, 10);

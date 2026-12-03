@@ -134,6 +134,8 @@ public partial class UnitDefinition : Resource
     [Export] public AttackStyle Style { get; set; }
     [Export] public float Damage { get; set; } = 20f;
     [Export(PropertyHint.Range, "0.001,10,0.001,or_greater,suffix:s")] public float Interval { get; set; } = 0.9f;
+    [Export(PropertyHint.Range, "0,255,1")] public int MagazineSize { get; set; }
+    [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float MagazineReloadSeconds { get; set; }
     [Export] public float Reach { get; set; } = 1.6f;
     [Export(PropertyHint.Range, "1,180,1,degrees")] public float MeleeFacingAngleDegrees { get; set; } = 100f;
 

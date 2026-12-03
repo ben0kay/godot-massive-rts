@@ -136,13 +136,32 @@ public readonly record struct UnitOutline(int Sides, float RadiusX, float Radius
     }
 }
 
+// The reload replaces the ordinary shot interval after the final shot.
+public readonly record struct WeaponMagazine(byte Size, float ReloadSeconds)
+{
+    internal static WeaponMagazine Compile(UnitDefinition unit, bool supported) =>
+        supported && unit.MagazineSize > 0 && float.IsFinite(unit.MagazineReloadSeconds) && unit.MagazineReloadSeconds > 0f
+            ? new((byte)Mathf.Clamp(unit.MagazineSize, 1, byte.MaxValue), unit.MagazineReloadSeconds)
+            : default;
+
+    internal float AfterShot(ref byte shotsFired, float interval, float fireRate = 1f)
+    {
+        if (Size == 0 || ++shotsFired < Size) return interval / fireRate;
+        shotsFired = 0;
+        return ReloadSeconds / fireRate;
+    }
+
+    internal double AverageInterval(double interval) =>
+        Size == 0 ? interval : ((Size - 1) * interval + ReloadSeconds) / Size;
+}
+
 public readonly record struct UnitStats(string Id, string Name, UnitShape Shape, UnitOutline Outline, float Height,
     float Footprint, float Health, float Speed, float Damage, float Interval, float Reach,
     DamageResistances Resistances, bool Ranged, int ProjectileType, float MinimumFireRange,
     bool CleaveEnabled, float CleaveExtraReach, float CleaveCosineSquared, float CleaveSecondaryFraction, int CleaveMaxAdditionalTargets, float MeleeFacingCosineSquared, TrampleStats Trample, float AccelerationRateOverride, ShockwaveStats Shockwave, RangedRecoilStats RangedRecoil,
     int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
     float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
-    float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f)
+    float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default)
 {
     internal bool DirectFire(ProjectileCatalog projectiles) =>
         !Ranged || PrismBeam.Enabled || projectiles.Flight(ProjectileType).ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
@@ -167,9 +186,11 @@ public partial class UnitCatalog : Resource
 
     [Export] public Godot.Collections.Array<UnitDefinition> Aircraft { get; set; } = new();
 
+    [Export] public bool WeaponMagazinesEnabled { get; set; } = true;
+
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -315,7 +336,7 @@ public sealed class RuntimeUnitCatalog
         Godot.Collections.Array<UnitDefinition> aircraft = null)
         : this(new UnitRoster(definitions, aircraft), movementScale) { }
 
-    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale)
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true)
     {
         tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
         airStats = new AirUnitStats[roster.Air.Count];
@@ -542,7 +563,8 @@ public sealed class RuntimeUnitCatalog
                     d.DamageBonusTargetTag, ClampStat(d.DamageBonusTargetMultiplier, 1f, 10f, 1f)),
                 CompileSizeTier(d.SizeTier), prism,
                 ShieldEmitterStats.Compile(d.ShieldEmitterEnabled, d.ShieldRadius, d.ShieldCapacity,
-                    d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f));
+                    d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f),
+                WeaponMagazine.Compile(d, magazinesEnabled && ranged && !beam && !outline.IsDreadnaught));
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);
@@ -562,7 +584,7 @@ public sealed class RuntimeUnitCatalog
         {
             var unit = roster.Air[i];
             int tagType = GroundCount + i;
-            var compiled = airStats[i] = AirUnitStats.Compile(unit, DamageRules);
+            var compiled = airStats[i] = AirUnitStats.Compile(unit, DamageRules, magazinesEnabled);
             var entry = new RuntimeUnitEntry(unit, UnitDomain.Air, tagType,
                 string.IsNullOrWhiteSpace(unit.DisplayName) ? unit.Id : unit.DisplayName, unit.Tags,
                 CompileSizeTier(unit.SizeTier), compiled.BattleRating, compiled.Health,

@@ -159,6 +159,11 @@ public partial class UnitEditorPanel
         checks.Add(() => Unit.AllowedTargets == TargetCategory.None || Unit.Damage > 0f
             ? null : "Combat units require positive base damage.");
         Number(nameof(Unit.Interval), "Attack interval", () => Unit.Interval, v => Unit.Interval = v, 0.001, 10, 0.001, " s", unbounded: true);
+        Number(nameof(Unit.MagazineSize), "Magazine size", () => Unit.MagazineSize, v => Unit.MagazineSize = (int)v,
+            0, 255, 1, "", tooltip: "Accepted shots before reloading. Zero disables the magazine.");
+        Number(nameof(Unit.MagazineReloadSeconds), "Magazine reload", () => Unit.MagazineReloadSeconds,
+            v => Unit.MagazineReloadSeconds = v, 0, 30, .01, " s",
+            tooltip: "Time from the final shot to the next available shot. Zero disables the magazine.", unbounded: true);
         Number(nameof(Unit.Reach), "Firing range", () => Unit.Reach, v => Unit.Reach = v, 0.001, 100, 0.001, " u",
             tooltip: "Maximum distance from which this unit can fire.", unbounded: true, visible: () => !IsMelee);
         Number(nameof(Unit.MeleeFacingAngleDegrees), "Melee facing angle", () => Unit.MeleeFacingAngleDegrees, v => Unit.MeleeFacingAngleDegrees = v,

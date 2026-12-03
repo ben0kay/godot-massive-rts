@@ -476,7 +476,8 @@ public partial class RuntimeEntityEditor : Control
             AddNamedFields(nameof(UnitDefinition.Health), nameof(UnitDefinition.ChargeResistance), nameof(UnitDefinition.DamageResistancePercent));
             AddUnitSection("Primary attack & targeting");
             AddNamedFields(nameof(UnitDefinition.Style), nameof(UnitDefinition.DamageType), nameof(UnitDefinition.Damage),
-                nameof(UnitDefinition.Interval), nameof(UnitDefinition.Reach), nameof(UnitDefinition.AllowedTargets),
+                nameof(UnitDefinition.Interval), nameof(UnitDefinition.MagazineSize), nameof(UnitDefinition.MagazineReloadSeconds),
+                nameof(UnitDefinition.Reach), nameof(UnitDefinition.AllowedTargets),
                 nameof(UnitDefinition.PreferredTarget), nameof(UnitDefinition.StructureDetectionRange), nameof(UnitDefinition.MinimumFireRange),
                 nameof(UnitDefinition.UnitDamagePercent), nameof(UnitDefinition.StructureDamagePercent), nameof(UnitDefinition.MeleeLungeDistance),
                 nameof(UnitDefinition.MeleeFacingAngleDegrees), nameof(UnitDefinition.AimSpreadDegrees), nameof(UnitDefinition.ImpactDispersionRadius),
@@ -551,7 +552,8 @@ public partial class RuntimeEntityEditor : Control
             return UnitInspectorTab.Visuals;
         if (IsAbilityField(name) || name is nameof(UnitDefinition.Health) or nameof(UnitDefinition.ChargeResistance)
             or nameof(UnitDefinition.DamageResistancePercent) or nameof(UnitDefinition.Style) or nameof(UnitDefinition.DamageType)
-            or nameof(UnitDefinition.Damage) or nameof(UnitDefinition.Interval) or nameof(UnitDefinition.Reach)
+            or nameof(UnitDefinition.Damage) or nameof(UnitDefinition.Interval) or nameof(UnitDefinition.MagazineSize)
+            or nameof(UnitDefinition.MagazineReloadSeconds) or nameof(UnitDefinition.Reach)
             or nameof(UnitDefinition.AllowedTargets) or nameof(UnitDefinition.PreferredTarget) or nameof(UnitDefinition.StructureDetectionRange)
             or nameof(UnitDefinition.MinimumFireRange) or nameof(UnitDefinition.UnitDamagePercent) or nameof(UnitDefinition.StructureDamagePercent)
             or nameof(UnitDefinition.MeleeLungeDistance) or nameof(UnitDefinition.MeleeFacingAngleDegrees) or nameof(UnitDefinition.AimSpreadDegrees)
@@ -1056,7 +1058,8 @@ public partial class RuntimeEntityEditor : Control
 
     private UnitCatalog DraftCatalog()
     {
-        var result = new UnitCatalog();
+        var source = GD.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath);
+        var result = new UnitCatalog { WeaponMagazinesEnabled = source.WeaponMagazinesEnabled };
         foreach (var draft in drafts)
             result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
         return result;

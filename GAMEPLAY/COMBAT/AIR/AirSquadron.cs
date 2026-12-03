@@ -38,6 +38,8 @@ public partial class AirSquadron : Node3D
         internal bool Crashing;
         internal Vector3 Position, Forward, TracerEnd;
         internal float Health, Heading, Bank, AltitudeOffset, TurnAway, Reacquire;
+        internal WeaponMagazine Magazine;
+        internal byte MagazineShotsFired;
         internal float ShotDelay, TracerLife, Evade, EvadeCooldown;
     }
 
@@ -138,7 +140,7 @@ public partial class AirSquadron : Node3D
                 BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
                 CanTargetAircraft = stats.CanTargetAircraft, CanBombGround = stats.CanBombGround,
                 BattleRating = stats.BattleRating, Speed = stats.Speed, TurnRate = stats.TurnRate,
-                FireRangeSquared = stats.FireRangeSquared, ShotInterval = stats.ShotInterval,
+                FireRangeSquared = stats.FireRangeSquared, ShotInterval = stats.ShotInterval, Magazine = stats.Magazine,
                 Damage = stats.Damage, DamageType = stats.DamageType, Resistances = stats.Resistances,
                 WeaponExtras = stats.WeaponExtras,
                 Position = new Vector3(x, CruiseHeight(x, z) + offset, z),
@@ -249,7 +251,7 @@ public partial class AirSquadron : Node3D
                 enemy.Evade = 0.22f;
                 enemy.EvadeCooldown = 2.8f;
             }
-            fighter.ShotDelay = fighter.ShotInterval;
+            fighter.ShotDelay = fighter.Magazine.AfterShot(ref fighter.MagazineShotsFired, fighter.ShotInterval);
             if (++fighter.Shots >= BurstShots || enemy.Health <= 0f)
             {
                 fighter.Shots = 0;

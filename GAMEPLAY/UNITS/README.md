@@ -16,6 +16,16 @@ This **UPPERCASE major folder** owns the roster, unit definitions and catalogue 
 - **[Visual ideas backlog](../../VISUALS/FEEDBACK/UNIT_VISUAL_IDEAS_REVIEW.md)** — Codex review only: optional future unit and battlefield feedback effects; nothing implemented from this plan.
 - **[Starting roster and stats](DEFINITIONS/STARTING_ROSTER.md)** — the initial circle, square, triangle, diamond and pentagon with roles and tuning values.
 
+## Weapon magazines
+
+In Entity Editor → Combat → Primary attack & targeting, set **Magazine Size** (1–255 shots) and **Magazine Reload Seconds** on a supported unit. A zero value in either field disables the magazine. The primary weapon's effective attack interval, including an authored mount override, controls the time between shots. The reload starts on the last accepted shot and replaces that shot's normal interval. Each unit starts with a full magazine, keeps its remaining shots when it loses or switches targets, and can finish reloading without a target.
+
+For example, 5 shots with a 0.20 s interval and a 2.5 s reload fire at 0.00, 0.20, 0.40, 0.60 and 0.80 s, with the next magazine ready at 3.30 s. Sustained shots per second before target, aim and flight constraints are `MagazineSize / ((MagazineSize - 1) × Interval + MagazineReloadSeconds)`. Battle Rating estimates use this cadence when enabled. Existing fire-rate modifiers that already apply to primary cooldowns also scale the corresponding reloads.
+
+Supported weapons include ground projectile primaries (fixed, alternating, and independently aimed replacement primaries) and fighter guns. Ground primaries share one magazine across unit, structure and bombard targets. Fighter guns keep their existing pass and turn-away behavior during reload. Independent secondary mounts, specialty anti-air missiles, bombing runs, beams, melee and Dreadnaught weapons have their own cadence systems.
+
+The master switch is **Weapon Magazines Enabled** in [DefaultUnitCatalog.tres](CATALOG/DefaultUnitCatalog.tres). It defaults to enabled and is applied when a battle compiles its catalogue. Restart the battle after changing it. Unit definitions opt in individually.
+
 ## Folder structure
 
 ```text
