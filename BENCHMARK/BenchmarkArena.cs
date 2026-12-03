@@ -216,6 +216,8 @@ public partial class BenchmarkArena : Node3D
         panel = new BenchmarkPanel
         {
             Weather = weather,
+            InitialSeparationBackend = simulationSettings.DefaultSeparationBackend,
+            InitialSeparationWorkers = simulationSettings.DefaultSeparationWorkers,
             GetPaint = () => autoBattlerPaint,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
@@ -1295,10 +1297,14 @@ public partial class BenchmarkArena : Node3D
         bool hard = separationMode == SeparationMode.Hard;
         bool strongEnemies = panel.StrongEnemySeparation;
         bool separate = (separationMode != SeparationMode.Off || strongEnemies) && units.Alive > 1;
+        if (recording is { } separationRecording) CheckSeparationCaptureConfiguration(separationRecording);
+        if (separation != null && (!separate || hard))
+            separation.ConfigureBackend(panel.RequestedSeparationBackend, panel.RequestedSeparationWorkers, applicable: false);
         float boundary = obstacles?.Boundary ?? (autoBattlerPlaytestMap?.MapSize * 0.5f ?? DeploymentLayout.WorldHalfWidth);
         if (hard && separate)
         {
             start = Stamp();
+            if (recording is { } hardRecording) hardRecording.UsedHardSeparation = true;
             hardSeparation ??= new HardSeparation(units.Position.Length);
             const string packingFailure = "Hard separation could not make room. Allow more overlap, spread units out, or switch mode.";
             bool ready = hardSeparation.Begin(units, obstacles, boundary, panel.HardOverlap, out bool repacked);
@@ -1362,18 +1368,21 @@ public partial class BenchmarkArena : Node3D
             }
             else
             {
-                separation ??= new SeparationSystem(units.Position.Length);
+                if (separation == null || separation.Capacity < units.Position.Length)
+                    separation = new SeparationSystem(units.Position.Length);
+                separation.ConfigureBackend(panel.RequestedSeparationBackend, panel.RequestedSeparationWorkers, applicable: true);
                 separationPadding = separationPushPerStep;
                 separation.Step(units, 1, Config.SeparationGap,
                     Config.SeparationNeighbourBudget, separationPadding, tick, movementFlags, alliedYieldSettings,
                     trample, obstacles, panel.WeightedSeparation, strongEnemyContact: strongEnemies,
-                    regularSeparation: separationMode == SeparationMode.Normal);
+                    regularSeparation: separationMode == SeparationMode.Normal, profile: recording != null);
                 if (recording?.Details is { } detail)
                 {
                     detail.SeparationPairs += separation.OverlapPairs;
                     detail.SeparationCaps += separation.BudgetHits;
                     detail.SeparationCandidates += separation.ProfileCandidateTotal;
                     detail.SoldierPasses += separation.ProfileSoldierPasses;
+                    RecordSeparationPass(recording, separation);
                 }
             }
             separationMs += Elapsed(start);
@@ -1435,6 +1444,7 @@ public partial class BenchmarkArena : Node3D
         string costPerTick = measuredTicks > 0 ? $"{simulationMs / measuredTicks:F3} ms" : "N/A";
         string separationPerTick = measuredTicks > 0 ? $"{separationMs / measuredTicks:F3} ms" : "N/A";
         bool separating = (panel.Separation == SeparationMode.Normal || panel.StrongEnemySeparation) && units?.Alive > 1 && !spawning && mode != BenchmarkMode.RenderingOnly;
+        UpdateSeparationBackendOverlay(separating);
         int overlapPairs = separating ? separation?.OverlapPairs ?? 0 : 0;
         int separationCaps = separating ? separation?.BudgetHits ?? 0 : 0;
         double syncDivisor = Math.Max(1, measuredSyncs);

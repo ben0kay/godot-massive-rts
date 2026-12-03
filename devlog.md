@@ -1492,3 +1492,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — SCENERY-FIELDS1D: Moved density and height preview subscriptions after scenery preview state initialization to fix C# definite-assignment errors.
 
 - 2026-12-03 — LAB-SEP-A.3.1. Added selectable slot-major correction reduction with A.3 worker controls and summation order. Runtime performance validation is pending.
+
+- 2026-12-03 — SEP-PRODUCTION1. Added an optional A.3 worker backend for the shared production pair solver, live debug controls and capture diagnostics. Original remains the default. Owner gameplay and performance validation is pending.

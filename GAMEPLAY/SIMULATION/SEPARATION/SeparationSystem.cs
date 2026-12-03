@@ -1,5 +1,6 @@
 // Resolves local XZ overlap using a bounded, cell-ordered counting-sort grid.
 using System;
+using System.Diagnostics;
 using Godot;
 
 namespace MassiveRts;
@@ -8,7 +9,9 @@ public enum SeparationMode { Off, Normal, Hard = 3 }
 
 public readonly record struct AlliedYieldSettings(float ClearanceFraction, float PairCap, float MeleeShare, float ExitCap);
 
-public sealed class SeparationSystem
+public enum SeparationBackend { Original, ParallelA3 }
+
+public sealed partial class SeparationSystem
 {
     private const float Slop = 0.025f;
     // Bound the grid scan even when a few soldiers are far apart.
@@ -33,22 +36,59 @@ public sealed class SeparationSystem
     private byte[] factions;
     private float[] footprintByType = Array.Empty<float>();
     private int gridWidth, gridCells;
-    private long candidateTotal;
-    private double penetrationSum;
+    private Accumulator primary;
+    private readonly struct WholeScan { }
+    private readonly struct PartitionedScan { }
 
-    public int YieldSkipped { get; private set; }
-    public int YieldPushed { get; private set; }
-    public int ExitCapped { get; private set; }
-    public int OverlapPairs { get; private set; }
+    private struct PairStats
+    {
+        public long Candidates;
+        public double Penetration;
+        public int Overlaps, BudgetHits, YieldSkipped, YieldPushed, ExitCapped;
+        public float MaxPenetration;
+
+        public void Add(in PairStats other)
+        {
+            Candidates += other.Candidates;
+            Penetration += other.Penetration;
+            Overlaps += other.Overlaps;
+            BudgetHits += other.BudgetHits;
+            YieldSkipped += other.YieldSkipped;
+            YieldPushed += other.YieldPushed;
+            ExitCapped += other.ExitCapped;
+            MaxPenetration = MathF.Max(MaxPenetration, other.MaxPenetration);
+        }
+    }
+
+    private struct Accumulator(float[] x, float[] z, int[] contacts)
+    {
+        public readonly float[] X = x, Z = z;
+        public readonly int[] Contacts = contacts;
+        public Vector2[] Yield;
+        public PairStats Stats;
+
+        public void Clear(int alive, bool yielding)
+        {
+            Array.Clear(X, 0, alive);
+            Array.Clear(Z, 0, alive);
+            Array.Clear(Contacts, 0, alive);
+            if (yielding) Array.Clear(Yield, 0, alive);
+        }
+    }
+
+    public int YieldSkipped => primary.Stats.YieldSkipped;
+    public int YieldPushed => primary.Stats.YieldPushed;
+    public int ExitCapped => primary.Stats.ExitCapped;
+    public int OverlapPairs => primary.Stats.Overlaps;
     internal bool MovedSoldiers { get; private set; }
-    public int BudgetHits { get; private set; }
-    public float MaxPenetration { get; private set; }
-    // Average overlap depth (world units) of pairs found this tick, measured before correction.
-    public float MeanPenetration => OverlapPairs > 0 ? (float)(penetrationSum / OverlapPairs) : 0f;
-    // Average pair tests per soldier per pass. Compare with the neighbour budget to see headroom.
+    public int BudgetHits => primary.Stats.BudgetHits;
+    public float MaxPenetration => primary.Stats.MaxPenetration;
+    public float MeanPenetration => OverlapPairs > 0 ? (float)(primary.Stats.Penetration / OverlapPairs) : 0f;
+    internal double ProfilePenetrationSum => primary.Stats.Penetration;
     public float CandidatesPerSoldier { get; private set; }
-    internal long ProfileCandidateTotal => candidateTotal;
+    internal long ProfileCandidateTotal => primary.Stats.Candidates;
     internal int ProfileSoldierPasses { get; private set; }
+    internal int Capacity => slotId.Length;
 
     public SeparationSystem(int capacity)
     {
@@ -61,22 +101,23 @@ public sealed class SeparationSystem
         slotRadius = new float[capacity];
         slotPushX = new float[capacity];
         slotPushZ = new float[capacity];
+        primary = new(slotPushX, slotPushZ, slotContacts);
     }
 
     // Each pass gets a share of the tick-wide cap. Their combined displacement stays within the cap.
-    public void Step(UnitState units, int passes, float gap, int neighbourBudget, float tickPushCap, int tick, byte[] voluntaryMovement = null, AlliedYieldSettings settings = default, TrampleSystem trample = null, ObstacleField obstacles = null, bool weightedSeparation = true, bool strongEnemyContact = false, bool regularSeparation = true)
+    public void Step(UnitState units, int passes, float gap, int neighbourBudget, float tickPushCap, int tick, byte[] voluntaryMovement = null, AlliedYieldSettings settings = default, TrampleSystem trample = null, ObstacleField obstacles = null, bool weightedSeparation = true, bool strongEnemyContact = false, bool regularSeparation = true, bool profile = false)
     {
         MovedSoldiers = false;
-        OverlapPairs = BudgetHits = YieldSkipped = YieldPushed = ExitCapped = 0;
+        primary.Stats = default;
+        LastPass = default;
         enemyContact = strongEnemyContact;
         regularContact = regularSeparation;
         factions = units.Faction;
         yieldEnabled = regularContact && voluntaryMovement != null;
         weighted = weightedSeparation;
         this.trample = trample;
-        MaxPenetration = CandidatesPerSoldier = 0f;
-        penetrationSum = 0;
-        candidateTotal = ProfileSoldierPasses = 0;
+        CandidatesPerSoldier = 0f;
+        ProfileSoldierPasses = 0;
         if (units.Count == 0 || passes <= 0) return;
 
         CacheFootprints(units);
@@ -84,6 +125,7 @@ public sealed class SeparationSystem
         {
             slotFlags ??= new byte[cellOfId.Length];
             yieldPush ??= new Vector2[cellOfId.Length];
+            primary.Yield = yieldPush;
             yieldSettings = settings with { PairCap = settings.PairCap / passes, ExitCap = settings.ExitCap / passes };
         }
         float cellWidth = Mathf.Max(0.1f, units.MaxFootprint * 2f + gap);
@@ -93,18 +135,34 @@ public sealed class SeparationSystem
 
         for (int pass = 0; pass < passes; pass++)
         {
-            int alive = Build(units, cellWidth, voluntaryMovement);
+            long stamp = profile ? Stopwatch.GetTimestamp() : 0;
+            int alive = Build(units, cellWidth, yieldEnabled ? voluntaryMovement : null);
+            if (profile) LastPass.Grid += Milliseconds(stamp);
             aliveTotal += alive;
             if (alive < 2) break;
-            Array.Clear(slotPushX, 0, alive);
-            Array.Clear(slotPushZ, 0, alive);
-            Array.Clear(slotContacts, 0, alive);
-            if (yieldEnabled) Array.Clear(yieldPush, 0, alive);
-            Scan(gapLimit, neighbourBudget, tick + pass);
+            long beforeCandidates = primary.Stats.Candidates;
+            int lanes = SelectLanes(alive, neighbourBudget, profile);
+            stamp = profile ? Stopwatch.GetTimestamp() : 0;
+            primary.Clear(alive, yieldEnabled);
+            if (profile) LastPass.Clear += Milliseconds(stamp);
+            if (lanes == 1 || !TryParallelScan(lanes, alive, gapLimit, neighbourBudget, tick + pass, profile))
+            {
+                stamp = profile ? Stopwatch.GetTimestamp() : 0;
+                Scan<WholeScan>(gapLimit, neighbourBudget, tick + pass, ref primary, 0, alive);
+                if (profile)
+                {
+                    LastPass.Scan += Milliseconds(stamp);
+                    LastPass.Candidates[0] += primary.Stats.Candidates - beforeCandidates;
+                }
+                LastPass.Serial++;
+                LastPass.Effective = Math.Max(1, LastPass.Effective);
+            }
+            stamp = profile ? Stopwatch.GetTimestamp() : 0;
             Apply(units, alive, passCap, obstacles);
+            if (profile) LastPass.Apply += Milliseconds(stamp);
         }
         ProfileSoldierPasses = aliveTotal;
-        if (aliveTotal > 0) CandidatesPerSoldier = (float)candidateTotal / aliveTotal;
+        if (aliveTotal > 0) CandidatesPerSoldier = (float)primary.Stats.Candidates / aliveTotal;
     }
 
     private void CacheFootprints(UnitState units)
@@ -208,21 +266,24 @@ public sealed class SeparationSystem
     // Forward half-stencil: rest of own cell, cell (+1,0), and the three cells above ((-1,+1),(0,+1),(+1,+1)).
     // In row-major order the first two are contiguous in slot order, and so are the three above,
     // so each soldier scans exactly two linear ranges and every cross-cell pair is seen once.
-    private void Scan(float gapLimit, int budget, int salt)
+    private void Scan<T>(float gapLimit, int budget, int salt, ref Accumulator output, int firstSlot, int endSlot) where T : struct
     {
         int w = gridWidth;
         int[] start = cellStart;
         float[] sx = slotX, sz = slotZ, sr = slotRadius;
 
-        for (int c = 0; c < gridCells; c++)
+        for (int c = typeof(T) == typeof(PartitionedScan) ? cellOfId[slotId[firstSlot]] : 0; c < gridCells; c++)
         {
             int cellBegin = start[c], cellEnd = start[c + 1];
+            if (typeof(T) == typeof(PartitionedScan) && cellBegin >= endSlot) break;
             if (cellBegin == cellEnd) continue;
             int endA = start[c + 2];
             int startB = start[c + w - 1], endB = start[c + w + 2];
             int lenB = endB - startB;
 
-            for (int i = cellBegin; i < cellEnd; i++)
+            int beginSlot = typeof(T) == typeof(PartitionedScan) ? Math.Max(cellBegin, firstSlot) : cellBegin;
+            int end = typeof(T) == typeof(PartitionedScan) ? Math.Min(cellEnd, endSlot) : cellEnd;
+            for (int i = beginSlot; i < end; i++)
             {
                 float xi = sx[i], zi = sz[i], reach = sr[i] + gapLimit;
                 int firstA = i + 1;
@@ -231,15 +292,15 @@ public sealed class SeparationSystem
 
                 if (total <= budget)
                 {
-                    candidateTotal += total;
-                    ScanRange(i, firstA, endA, xi, zi, reach);
-                    ScanRange(i, startB, endB, xi, zi, reach);
+                    output.Stats.Candidates += total;
+                    ScanRange(i, firstA, endA, xi, zi, reach, ref output);
+                    ScanRange(i, startB, endB, xi, zi, reach, ref output);
                     continue;
                 }
 
                 // Keep the same cyclic window, but split it into contiguous ranges.
-                BudgetHits++;
-                candidateTotal += budget;
+                output.Stats.BudgetHits++;
+                output.Stats.Candidates += budget;
                 uint hash = unchecked((uint)slotId[i] * 2654435761u + (uint)salt * 40503u);
                 int index = (int)(hash % (uint)total);
                 int left = budget;
@@ -248,7 +309,7 @@ public sealed class SeparationSystem
                     bool inFirstRange = index < lenA;
                     int first = inFirstRange ? firstA + index : startB + index - lenA;
                     int length = Math.Min(left, (inFirstRange ? lenA : total) - index);
-                    ScanRange(i, first, first + length, xi, zi, reach);
+                    ScanRange(i, first, first + length, xi, zi, reach, ref output);
                     left -= length;
                     index += length;
                     if (index == total) index = 0;
@@ -257,7 +318,7 @@ public sealed class SeparationSystem
         }
     }
 
-    private void ScanRange(int i, int first, int end, float xi, float zi, float reach)
+    private void ScanRange(int i, int first, int end, float xi, float zi, float reach, ref Accumulator output)
     {
         float[] sx = slotX, sz = slotZ, sr = slotRadius;
         for (int j = first; j < end; j++)
@@ -265,11 +326,11 @@ public sealed class SeparationSystem
             float dx = xi - sx[j], dz = zi - sz[j];
             float limit = reach + sr[j];
             float d2 = dx * dx + dz * dz;
-            if (limit > 0f && d2 < limit * limit) Resolve(i, j, dx, dz, d2, limit);
+            if (limit > 0f && d2 < limit * limit) Resolve(i, j, dx, dz, d2, limit, ref output);
         }
     }
 
-    private void Resolve(int i, int j, float dx, float dz, float d2, float limit)
+    private void Resolve(int i, int j, float dx, float dz, float d2, float limit, ref Accumulator output)
     {
         bool strong = enemyContact && factions[slotId[i]] != factions[slotId[j]];
         if (!strong)
@@ -288,7 +349,7 @@ public sealed class SeparationSystem
             // Gate the exception on faction before considering the two roles.
             if ((difference & FactionMask) == 0 && (difference & RangedRole) != 0)
             {
-                ResolveAlliedPair(i, j, dx, dz, d2, limit, a, b);
+                ResolveAlliedPair(i, j, dx, dz, d2, limit, a, b, ref output);
                 return;
             }
         }
@@ -314,12 +375,12 @@ public sealed class SeparationSystem
         float pushA = correction * TierAwareShare(i, j,
             !weighted || radiusA == radiusB ? 0.5f : radiusB / (radiusA + radiusB));
         float pushB = correction - pushA;
-        slotPushX[i] += nx * pushA; slotPushZ[i] += nz * pushA; slotContacts[i]++;
-        slotPushX[j] -= nx * pushB; slotPushZ[j] -= nz * pushB; slotContacts[j]++;
+        output.X[i] += nx * pushA; output.Z[i] += nz * pushA; output.Contacts[i]++;
+        output.X[j] -= nx * pushB; output.Z[j] -= nz * pushB; output.Contacts[j]++;
 
-        OverlapPairs++;
-        penetrationSum += penetration;
-        if (penetration > MaxPenetration) MaxPenetration = penetration;
+        output.Stats.Overlaps++;
+        output.Stats.Penetration += penetration;
+        if (penetration > output.Stats.MaxPenetration) output.Stats.MaxPenetration = penetration;
     }
 
     private float TierAwareShare(int i, int j, float share)
@@ -329,7 +390,7 @@ public sealed class SeparationSystem
         return share;
     }
 
-    private void ResolveAlliedPair(int i, int j, float dx, float dz, float d2, float fullLimit, byte a, byte b)
+    private void ResolveAlliedPair(int i, int j, float dx, float dz, float d2, float fullLimit, byte a, byte b, ref Accumulator output)
     {
         bool firstIsMelee = (a & RangedRole) == 0;
         byte melee = firstIsMelee ? a : b;
@@ -338,7 +399,7 @@ public sealed class SeparationSystem
         float limit = yielding ? Mathf.Min(fullLimit, (slotRadius[i] + slotRadius[j]) * yieldSettings.ClearanceFraction) : fullLimit;
         if (d2 >= limit * limit)
         {
-            YieldSkipped++;
+            output.Stats.YieldSkipped++;
             return;
         }
 
@@ -351,10 +412,10 @@ public sealed class SeparationSystem
         float share = yielding ? (firstIsMelee ? yieldSettings.MeleeShare : 1f - yieldSettings.MeleeShare) : 0.5f;
         share = TierAwareShare(i, j, share);
         Vector2 correction = direction * Mathf.Min(penetration, pairCap);
-        yieldPush[i] += correction * share;
-        yieldPush[j] -= correction * (1f - share);
-        if (yielding) YieldPushed++;
-        else if (penetration > pairCap) ExitCapped++;
+        output.Yield[i] += correction * share;
+        output.Yield[j] -= correction * (1f - share);
+        if (yielding) output.Stats.YieldPushed++;
+        else if (penetration > pairCap) output.Stats.ExitCapped++;
     }
 
     private static Vector2 CoincidentDirection(int id, int other)

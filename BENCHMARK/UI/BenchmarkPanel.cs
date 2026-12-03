@@ -58,6 +58,25 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal System.Func<WorldPaint> GetPaint { get; init; }
 
 	private readonly OptionButton separationChoice = new();
+	private readonly OptionButton separationBackend = new();
+	private readonly OptionButton separationWorkers = new();
+	private readonly Label separationBackendStatus = new() { Text = "Applies on the next eligible simulation tick.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+	internal SeparationBackend InitialSeparationBackend { get; init; }
+	internal int InitialSeparationWorkers { get; init; }
+	internal SeparationBackend RequestedSeparationBackend { get; private set; }
+	internal int RequestedSeparationWorkers { get; private set; }
+	internal bool UsesNormalPairs => Separation == SeparationMode.Normal || StrongEnemySeparation;
+	internal static string BackendName(SeparationBackend backend) =>
+		backend == SeparationBackend.ParallelA3 ? "SEP-A.3 — Multithreaded" : "Original — Single-threaded";
+	internal static string WorkerName(int count) => count == 0 ? "Automatic" : count.ToString();
+
+	internal void SetSeparationBackendStatus(string text)
+	{
+		if (separationBackendStatus.Text != text) separationBackendStatus.Text = text;
+	}
+
+	private void UpdateSeparationWorkerControl() =>
+		separationWorkers.Disabled = !UsesNormalPairs || RequestedSeparationBackend != SeparationBackend.ParallelA3;
 	private readonly HSlider hardOverlap = new()
 	{
 		MaxValue = HardSeparation.MaxOverlapPercent, Step = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -298,31 +317,6 @@ public partial class BenchmarkPanel : CanvasLayer
 			noTargetSearch.Value = liveTargetSearch.Value = .2;
 			blockedSight.Value = 0;
 		});
-		var separation = Section(column, "Live separation", false, out _);
-		separationChoice.AddItem("Off", (int)SeparationMode.Off);
-		separationChoice.AddItem("Normal", (int)SeparationMode.Normal);
-		separationChoice.AddItem("Hard", (int)SeparationMode.Hard);
-		separationChoice.Select(1);
-		Field(separation, "Separation mode", separationChoice);
-		var overlapControls = new HBoxContainer();
-		var overlapValue = new Label { Text = "0%", CustomMinimumSize = new Vector2(32f, 0f) };
-		overlapControls.AddChild(hardOverlap);
-		overlapControls.AddChild(overlapValue);
-		var overlapRow = Field(separation, "Hard overlap", overlapControls);
-		overlapRow.Hide();
-		hardOverlap.ValueChanged += value => overlapValue.Text = $"{value:0}%";
-		separationChoice.ItemSelected += index =>
-		{
-			Separation = (SeparationMode)separationChoice.GetItemId((int)index);
-			overlapRow.Visible = Separation == SeparationMode.Hard;
-			enemySeparation.Disabled = Separation == SeparationMode.Hard;
-		};
-		separation.AddChild(enemySeparation);
-		separation.AddChild(alliedYield);
-		separation.AddChild(meleeSidestep);
-		separation.AddChild(meleeHold);
-		separation.AddChild(weightedSeparation);
-
 		var shields = Section(column, "Shields", false, out _);
 		shields.AddChild(shieldsEnabled);
 		shields.AddChild(shieldRadii);
@@ -539,6 +533,56 @@ public partial class BenchmarkPanel : CanvasLayer
 		overlay.AddChild(debugScroll);
 		var debug = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		debugScroll.AddChild(debug);
+		var separation = Section(debug, "Live separation", false, out _, true);
+		separationChoice.AddItem("Off", (int)SeparationMode.Off);
+		separationChoice.AddItem("Normal", (int)SeparationMode.Normal);
+		separationChoice.AddItem("Hard", (int)SeparationMode.Hard);
+		separationChoice.Select(1);
+		Field(separation, "Separation mode", separationChoice);
+		separationBackend.AddItem(BackendName(SeparationBackend.Original), (int)SeparationBackend.Original);
+		separationBackend.AddItem(BackendName(SeparationBackend.ParallelA3), (int)SeparationBackend.ParallelA3);
+		RequestedSeparationBackend = InitialSeparationBackend == SeparationBackend.ParallelA3
+			? SeparationBackend.ParallelA3 : SeparationBackend.Original;
+		separationBackend.Select((int)RequestedSeparationBackend);
+		separationBackend.ItemSelected += index =>
+		{
+			RequestedSeparationBackend = (SeparationBackend)separationBackend.GetItemId((int)index);
+			UpdateSeparationWorkerControl();
+		};
+		Field(separation, "Separation backend", separationBackend);
+		foreach (int count in new[] { 0, 1, 2, 4, 8 })
+		{
+			if (count == 8 && System.Environment.ProcessorCount < 8) continue;
+			separationWorkers.AddItem(WorkerName(count), count);
+		}
+		int workerIndex = separationWorkers.GetItemIndex(SeparationSystem.NormalizeWorkers(InitialSeparationWorkers));
+		separationWorkers.Select(workerIndex >= 0 ? workerIndex : 0);
+		RequestedSeparationWorkers = separationWorkers.GetSelectedId();
+		separationWorkers.ItemSelected += index => RequestedSeparationWorkers = separationWorkers.GetItemId((int)index);
+		Field(separation, "Separation workers", separationWorkers);
+		separation.AddChild(separationBackendStatus);
+		enemySeparation.Toggled += _ => UpdateSeparationWorkerControl();
+		UpdateSeparationWorkerControl();
+		var overlapControls = new HBoxContainer();
+		var overlapValue = new Label { Text = "0%", CustomMinimumSize = new Vector2(32f, 0f) };
+		overlapControls.AddChild(hardOverlap);
+		overlapControls.AddChild(overlapValue);
+		var overlapRow = Field(separation, "Hard overlap", overlapControls);
+		overlapRow.Hide();
+		hardOverlap.ValueChanged += value => overlapValue.Text = $"{value:0}%";
+		separationChoice.ItemSelected += index =>
+		{
+			Separation = (SeparationMode)separationChoice.GetItemId((int)index);
+			overlapRow.Visible = Separation == SeparationMode.Hard;
+			enemySeparation.Disabled = Separation == SeparationMode.Hard;
+			UpdateSeparationWorkerControl();
+		};
+		separation.AddChild(enemySeparation);
+		separation.AddChild(alliedYield);
+		separation.AddChild(meleeSidestep);
+		separation.AddChild(meleeHold);
+		separation.AddChild(weightedSeparation);
+
 		var cpuDebug = Section(debug, "CPU and separation", false, out _, true);
 		cpuDebug.AddChild(profileMovement);
 		cpuDebug.AddChild(CpuMetrics);

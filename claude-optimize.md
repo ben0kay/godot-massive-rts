@@ -1,5 +1,8 @@
 # Claude’s obstacle, separation, and targeting optimization notes
 
+**SEP-PRODUCTION1 · Source implemented, awaiting owner validation.** The [production separation experiment](GAMEPLAY/SIMULATION/README.md#sep-production1--optional-parallel-normal-separation) adapts A.3 worker scheduling to the existing normal pair solver. Original remains the default. Compare per-tick elapsed with matched saved battles and Shift+F6 before adoption.
+
+
 ## Master performance roadmap — 2026-12-02
 
 **Owner direction:** This is the single ordered entry point for movement, navigation and battle-loading performance work. Retain the historical Claude review below as evidence and design background. The current sequence here supersedes historical priority lists where they differ; detailed existing milestone specifications remain in their owning files. Do not create competing mini-roadmaps or implement multiple overlapping caches. Each implementation requires separate owner approval.

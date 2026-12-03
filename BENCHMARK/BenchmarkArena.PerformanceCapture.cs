@@ -24,6 +24,13 @@ public partial class BenchmarkArena
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
         internal string StartingArmy, StartingCamera;
+        internal SeparationCaptureSettings SeparationSettings;
+        internal SeparationSystem.PassProfile SeparationProfile;
+        internal bool SeparationChanged, UsedHardSeparation, UsedOriginalSeparation, UsedA3Separation;
+        internal string SeparationFailure;
+        internal double SeparationPenetration, WorstFrameMs;
+        internal float SeparationMaxPenetration;
+        internal long SeparationYieldSkipped, SeparationYieldPushed, SeparationExitCapped;
         internal (long Candidates, long Visibility, long Terrain, long Reuse, long Invalidations, long Decisions, long Deferred, long Cpu) EngagementStart;
     }
 
@@ -80,6 +87,7 @@ public partial class BenchmarkArena
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
+            SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
             AlternativesStart = units.Engagement?.CaptureAlternatives() ?? default,
             PartialStart = units.Engagement?.CapturePartial() ?? default
@@ -104,6 +112,7 @@ public partial class BenchmarkArena
         capture.PreviousFrame = now;
         int bin = (int)Math.Min(capture.FrameTimes.Length - 1, ms * BattleRecording.BinsPerMs);
         capture.Frames++;
+        capture.WorstFrameMs = Math.Max(capture.WorstFrameMs, ms);
         capture.FrameTimes[bin]++;
         capture.FrameSums[bin] += ms;
         SampleCaptureQueue();
@@ -131,6 +140,7 @@ public partial class BenchmarkArena
     private void StopPerformanceRecording()
     {
         if (recording is not { } capture) return;
+        CheckSeparationCaptureConfiguration(capture);
         double elapsed = Elapsed(capture.Started) / 1000.0;
         AccumulateCaptureCosts();
         SampleCaptureQueue();
@@ -161,7 +171,7 @@ public partial class BenchmarkArena
         string report = $"PERF-CAPTURE2 · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
             $"Start army\n{capture.StartingArmy}\nEnd army\n{CaptureArmy()}\n" +
             $"Start camera · {capture.StartingCamera}\nEnd camera · {CaptureCamera()}\n" +
-            $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · frames {capture.Frames:N0}\n" +
+            $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · worst frame {capture.WorstFrameMs:F2} ms · frames {capture.Frames:N0}\n" +
             $"Simulation {capture.Steps / Math.Max(.001, elapsed):F1} Hz achieved · {1 / Config.TickSeconds:F0} Hz base · " +
             $"{capture.Steps:N0} steps · {skippedSteps - capture.SkippedAtStart:N0} skipped\n" +
             $"Tick CPU average {capture.TickMs / tickCount:F3} ms · worst {capture.WorstTickMs:F3} ms\n" +
@@ -178,6 +188,7 @@ public partial class BenchmarkArena
             report += "\n" + EngagementPlanner.DescribeAlternatives(planner.CaptureAlternatives(), capture.AlternativesStart);
         if (units.Engagement is { PartialApproachesEnabled: true } partialPlanner)
             report += "\n" + EngagementPlanner.DescribePartial(partialPlanner.CapturePartial(), capture.PartialStart);
+        report += "\n\n" + DescribeSeparationCapture(capture, tickCount, costs.Separation);
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         DisplayServer.ClipboardSet(report);
         const string copied = "Performance recording copied.";

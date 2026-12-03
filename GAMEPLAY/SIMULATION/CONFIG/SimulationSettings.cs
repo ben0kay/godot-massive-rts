@@ -13,6 +13,11 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
 
+    [ExportGroup("Physical Separation")]
+    [Export] public SeparationBackend DefaultSeparationBackend { get; set; } = SeparationBackend.Original;
+    [Export(PropertyHint.Enum, "Automatic:0,1:1,2:2,4:4,8:8")]
+    public int DefaultSeparationWorkers { get; set; }
+
     [ExportGroup("Forest Destruction")]
     [Export] public bool EnableForestCrushing { get; set; } = true;
     [Export] public bool EnableDenseForestCrushing { get; set; }

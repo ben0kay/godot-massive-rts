@@ -197,4 +197,6 @@ Production integration is a separate future owner authorization. Parallelize pro
 
 ## 8. Production transfer
 
+**SEP-PRODUCTION1 · Source implemented · Awaiting owner validation.** The owner chose A.3 as the basis for the optional production backend. The production pair rules and grid are shared by Original and the parallel path. Original remains the default. See the [simulation guide](../../../GAMEPLAY/SIMULATION/README.md#sep-production1--optional-parallel-normal-separation) for settings, worker behavior and the live validation sequence.
+
 The lab is an independent experimental harness. Maintain a clear mapping from each accepted variant's data, grid, pair processing and correction stages into production GAMEPLAY/SIMULATION/SEPARATION/SeparationSystem.cs. Production integration must preserve terrain clearance, slope and tier limits, trample, allied yielding, stationary blockers, existing diagnostics and SIM60. Do not replace production solver or assume lab performance transfers directly. Require a separate owner-approved integration milestone with an independent selectable baseline and matched production benchmarks.

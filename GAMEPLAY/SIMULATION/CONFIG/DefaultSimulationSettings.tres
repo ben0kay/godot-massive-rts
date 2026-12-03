@@ -5,6 +5,8 @@
 [resource]
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
+DefaultSeparationBackend = 0
+DefaultSeparationWorkers = 0
 EnableForestCrushing = true
 EnableDenseForestCrushing = false
 MinimumDenseForestCrushTier = 7.0
