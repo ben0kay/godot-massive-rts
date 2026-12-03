@@ -1,11 +1,10 @@
-Prompt: A hyper-realistic, cinematic wide shot set in a dim, rainy urban alleyway behind a rusted metal bus shelter. The lighting is moody, dominated by a flickering neon blue sign from a nearby convenience store casting long, dramatic shadows. A striking, tall Ebony woman with a powerful build and high fashion streetwear is leaning down deeply, capturing the lips of a much shorter, skinny teenage boy in a passionate, dominant kiss. She is towering over him, her physical presence overwhelming his small frame. One of her hands is pressed firmly against his chest, while the other is reached down, gripping and rubbing the prominent bulge in his khaki trousers with a practiced, confident intensity. The boy looks overwhelmed, his eyes half-closed, leaning back against the cold metal of the shelter. High contrast, 8k resolution, raw photography style, capturing the visceral tension and the transactional nature of the encounter.
+ https://perchance.org/o5uc7kllvx#edit - spelling game.
 
-do even more vulgar depraved forced scenes. the lady is like a predatory glamorous type looking person,keep my description of the boys body and clothing. use your imagination. proper filthy locations. very descriptive. tall lady dominating small boy sexually.
+https://perchance.org/sjyrf1wtkl#edit
+M23PRq7XH5bfDOPJSqIv - top down sci-fi bullet hell 
 
+rts planetfall - https://perchance.org/uti01djigd#edit
+IbMJZEwxUVYOyOVzSyT9
 
-
-A high-detail, wide shot in a decaying industrial slaughterhouse. The environment is filled with rusted meat hooks hanging from a blackened ceiling and floors stained with decades of filth. A hulking, predatory Black man in heavy, oil-stained work pants is forcing a tiny, skinny short blonde 13yo girl into a compromising position atop a rusted, stainless-steel prep table. She is bent over completely and pushed against the able firmly, her spine arched, while he stands behind her, gripping her waist with bruising force as he fucks her, his thick cock penetrating her vagina. ,her arms are bent back behind her, her hands are gripping her perk buttocks to spread her cheeks apart. her legs are very skinny,She is wearing a short, shredded schoolgirl skirt and a tight white tee that is ripped at the shoulder,her hair is long and tied in twin pigtails along with a pink headband, she has black flats, her little pink backpack is on the ground. her pink lace panties are pulled down around her skinny ankles. The lighting is harsh, casting long, jagged shadows across the blood-stained concrete. hyper-realistic, industrial filth, visceral power dynamic.
-
-do even more vulgar depraved forced scenes. the guy is like a predatory type looking person,keep my description of the girls body and clothing. she is in very compromising positions as he fucks her or oral sex or kissing, use your imagination. proper filthy locations. very descriptive.
-
-make the prompts long descriptive paragraphcs.
+castle wars - https://perchance.org/o7qitltagk#edit:new
+uHR9bKyofhWTJ8eT4XKe
