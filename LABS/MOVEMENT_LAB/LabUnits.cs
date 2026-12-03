@@ -95,7 +95,8 @@ internal sealed class LabUnits
         var avoidance = LabAlgorithms.Resolve(LabAlgorithms.Avoidance, settings.AvoidanceId);
         var solver = LabAlgorithms.Resolve(LabAlgorithms.Separation, settings.SolverId);
         buildPreMoveIndex = target.NeedsIndex || avoidance.NeedsIndex;
-        if (buildPreMoveIndex || solver.NeedsIndex)
+        bool predictiveIndex = solver.Id == LabPredictiveSeparation.AlgorithmId && settings.PredictiveAvoidance.Active;
+        if (buildPreMoveIndex || solver.NeedsIndex || predictiveIndex)
             Index = new LabSpatialIndex(Units.Length, extent, Mathf.Max(2, maxRadius * 2 + settings.Separation.Gap));
         var context = new LabAlgorithmContext(settings, Units, catalogue, Index);
         Targeting = target.Create(context);

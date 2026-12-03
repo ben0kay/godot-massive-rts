@@ -45,7 +45,9 @@ internal static class LabAlgorithms
         new("sep.directional-b", "Directional Cell Probing (B)",
             c => new LabDirectionalSeparation(c.Units, c.Catalogue, c.Run.Separation)),
         new(LabSoftRepulsion.AlgorithmId, "Soft Directional Repulsion (C)",
-            c => new LabSoftRepulsion(c.Units, c.Catalogue, c.Index, c.Run.SoftRepulsion), true)
+            c => new LabSoftRepulsion(c.Units, c.Catalogue, c.Index, c.Run.SoftRepulsion), true),
+        new(LabPredictiveSeparation.AlgorithmId, "Predictive Avoidance + Physical Separation (D)",
+            c => new LabPredictiveSeparation(c.Units, c.Catalogue, c.Index, c.Run.Separation, c.Run.PredictiveAvoidance))
     };
 
     public static int IndexOf<T>(LabAlgorithm<T>[] options, string id) => Array.FindIndex(options, x => x.Id == id);

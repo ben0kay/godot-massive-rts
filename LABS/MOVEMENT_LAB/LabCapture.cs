@@ -20,6 +20,8 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
     private long renderedStamp, probes, blockedForward, steered;
     private int crowdStallTicks, longestCrowdStall;
+    private double predictiveGrid, physicalGrid;
+    private long avoidanceCandidates, predictions, cachedReuse, avoidanceBudgetHits;
     private readonly long captureStarted = Stopwatch.GetTimestamp();
 
     public long Stamp(LabPhase phase, long start)
@@ -97,6 +99,15 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
             blockedForward += directional.BlockedForward;
             steered += directional.Steered;
         }
+        else if (solver is LabPredictiveSeparation predictive)
+        {
+            predictiveGrid += predictive.AvoidanceGridMs;
+            physicalGrid += predictive.PhysicalGridMs;
+            avoidanceCandidates += predictive.AvoidanceCandidates;
+            predictions += predictive.PredictedCollisions;
+            cachedReuse += predictive.CachedReuse;
+            avoidanceBudgetHits += predictive.AvoidanceBudgetHits;
+        }
     }
     private float peakPenetration;
     public bool Detailed => detailed;
@@ -151,6 +162,18 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
                     output.AppendLine($"Neighbor candidates {candidates:N0} · budget hits {budgetHits:N0} · " +
                         $"significant contact observations {overlaps:N0}");
                     output.AppendLine($"Mean / max observed contact depth {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3}");
+                }
+                else if (end.Separation is LabPredictiveSeparation)
+                {
+                    output.AppendLine($"Predictive avoidance CPU {phases[(int)LabPhase.SeparateMovement] / divisor:F3} ms/tick · " +
+                        $"physical correction CPU {phases[(int)LabPhase.Separate] / divisor:F3} ms/tick");
+                    output.AppendLine($"Avoidance-only / physical grid CPU {predictiveGrid / divisor:F3} / {physicalGrid / divisor:F3} ms/tick " +
+                        "(nested; shared targeting grid reported in Grid)");
+                    output.AppendLine($"Avoidance candidates {avoidanceCandidates:N0} · predicted contacts {predictions:N0} · " +
+                        $"cached steering reuses {cachedReuse:N0} · avoidance budget hits {avoidanceBudgetHits:N0}");
+                    output.AppendLine($"Physical pair candidates {candidates:N0} · overlaps observed {overlaps:N0} · " +
+                        $"physical budget hits {budgetHits:N0}\n" +
+                        $"Mean / max observed penetration {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3}");
                 }
                 else
                     output.AppendLine($"Collision pair candidates {candidates:N0} · overlaps observed {overlaps:N0} · budget hits {budgetHits:N0}\n" +
