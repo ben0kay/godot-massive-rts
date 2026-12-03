@@ -662,20 +662,23 @@ public partial class LevelEditor
         habitatWidths.AddChild(resetHabitatWidths);
         SciFiUI.StyleButton(resetHabitatWidths, SciFiButtonStyle.Compact, config: cosmetics);
 
-        var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
-        var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
-        var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
-        var fallenWood = AddScatterControls("Fallen wood", DecorativeLayer.FallenWood);
-        var scatterControls = new[] { vegetation, shrubs, stones, fallenWood };
         var fieldControls = SceneryCatalog.All.Where(item => item.Field?.Visual?.ClusterProvider != null &&
             item.Field.Generation != null).Select(item =>
         {
             var section = Section(sceneryForm, item.Name, expanded: true);
             var amount = Percentage(section, "Amount", "", "Zero disables this field. Higher values request more separate patches within its sparse coverage ceiling.");
             var patchSize = Percentage(section, "Patch size", "", "Changes patch dimensions; 50% uses the asset's authored sizes.", initial: 50);
+            var edge = Percentage(section, "Edge irregularity", "", "Higher values produce more rounded, uneven field outlines.", initial: Mathf.RoundToInt(item.Field.Generation.EdgeIrregularity * 100f));
             var availability = Heading(section, "", 12);
-            return (Asset: item, Amount: amount, Size: patchSize, Availability: availability);
+            availability.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            availability.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            return (Asset: item, Amount: amount, Size: patchSize, Edge: edge, Availability: availability);
         }).ToArray();
+        var vegetation = AddScatterControls("Ground vegetation", DecorativeLayer.GroundVegetation);
+        var shrubs = AddScatterControls("Shrubs", DecorativeLayer.Shrubs);
+        var stones = AddScatterControls("Small stones", DecorativeLayer.SmallStones);
+        var fallenWood = AddScatterControls("Fallen wood", DecorativeLayer.FallenWood);
+        var scatterControls = new[] { vegetation, shrubs, stones, fallenWood };
         (HSlider Coverage, HSlider Clustering, OptionButton Asset, DecorativeLayer Layer, string Name)
             AddScatterControls(string name, DecorativeLayer layer)
         {
@@ -710,8 +713,8 @@ public partial class LevelEditor
             foreach (var field in fieldControls)
             {
                 bool enabled = ClimateCatalog.Supports(SelectedClimate(), field.Asset) && SceneryLodSettings.Current.FieldBudget > 0;
-                field.Amount.Editable = field.Size.Editable = enabled;
-                field.Availability.Text = enabled ? "Sparse decorative patches" : "Unavailable in this climate or disabled in scenery settings";
+                field.Amount.Editable = field.Size.Editable = field.Edge.Editable = enabled;
+                field.Availability.Text = enabled ? "Decorative fields" : "Unavailable for this climate or disabled";
             }
         }
         var riverOptions = new VBoxContainer();
@@ -1023,6 +1026,7 @@ public partial class LevelEditor
         {
             field.Amount.ValueChanged += _ => Invalidate();
             field.Size.ValueChanged += _ => Invalidate();
+            field.Edge.ValueChanged += _ => Invalidate();
         }
         habitatEnabled.Toggled += enabled =>
         {
@@ -1105,6 +1109,7 @@ public partial class LevelEditor
                 {
                     Roll(field.Amount);
                     Roll(field.Size);
+                    Roll(field.Edge);
                 }
                 foreach (var layer in compositionControls)
                     foreach (var slider in new[] { layer.Coverage, layer.Size, layer.Blend, layer.Opacity, layer.Variation })
@@ -1200,7 +1205,7 @@ public partial class LevelEditor
                     WorldScaleTerrain: worldScaleTerrain.ButtonPressed,
                      Fields: fieldControls.Where(field => field.Amount.Editable && field.Amount.Value > 0)
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
-                             (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f)).ToArray());
+                             (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f)).ToArray());
                 var result = ProceduralBattlefield.Generate(settings);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);

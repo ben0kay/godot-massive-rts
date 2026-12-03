@@ -33,30 +33,18 @@ internal static class WildflowerMesh
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
         bool full = lod == 0;
-        int arrangement = variant % 4;
         int dominant = variant < 6 ? variant : 0;
         int secondary = variant switch { 0 => 1, 1 => 0, 2 => 0, 3 => 5, 4 => 2, 5 => 1, 6 => 2, _ => 3 };
-
-        switch (arrangement)
+        // A staggered spiral fills most of the two-unit cell instead of placing
+        // a tiny bunch at its centre. The same stems survive both detail tiers.
+        int count = 10 + variant % 3;
+        for (int i = 0; i < count; i++)
         {
-            case 0:
-                Flower(-.24f, -.10f, .34f, .5f, dominant);
-                Flower(.25f, .17f, .42f, 3.5f, secondary);
-                break;
-            case 1:
-                Flower(-.28f, .15f, .38f, 1.5f, dominant);
-                Flower(.27f, .12f, .30f, 4.0f, dominant);
-                Flower(.01f, -.28f, .44f, 2.8f, secondary);
-                break;
-            case 2:
-                Flower(-.28f, -.19f, .28f, 3.4f, dominant);
-                Flower(.14f, .26f, .43f, 1.0f, dominant);
-                Flower(.29f, -.16f, .35f, 5.8f, secondary);
-                break;
-            default:
-                Flower(-.29f, .07f, .31f, 3.0f, dominant);
-                Flower(.28f, -.08f, .40f, .1f, secondary);
-                break;
+            float phase = i * 2.399963f + variant * .71f;
+            float distance = .70f * Mathf.Sqrt((i + .35f) / count);
+            float height = .33f + .14f * (.5f + .5f * Mathf.Sin(i * 2.17f + variant));
+            Flower(Mathf.Cos(phase) * distance, Mathf.Sin(phase) * distance,
+                height, phase + .65f, i % 5 == 4 ? secondary : dominant);
         }
         return surface.Commit();
 
@@ -107,7 +95,7 @@ internal static class WildflowerMesh
 
             // The flower head follows the stem's slight lean; folded petal faces catch the key light.
             int petals = full ? 6 : 5;
-            float radius = .094f + .012f * Mathf.Sin(yaw * 2f);
+            float radius = .125f + .014f * Mathf.Sin(yaw * 2f);
             var pigment = Petals[palette];
             for (int i = 0; i < petals; i++)
             {

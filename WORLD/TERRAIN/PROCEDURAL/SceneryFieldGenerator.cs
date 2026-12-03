@@ -7,7 +7,7 @@ namespace MassiveRts;
 
 internal static class SceneryFieldGenerator
 {
-    internal sealed record Settings(string AssetId, float Amount, float Size);
+    internal sealed record Settings(string AssetId, float Amount, float Size, float EdgeIrregularity = -1f);
     private enum Shape { Square, Rectangle, Irregular, Composite }
     [Flags]
     internal enum Limit { None = 0, Unavailable = 1, Coverage = 2, Attempts = 4, PatchCount = 8 }
@@ -28,7 +28,8 @@ internal static class SceneryFieldGenerator
         {
             PatchCount = amount <= 0f ? 0 : Math.Max(1, Mathf.RoundToInt(authored.PatchCount * multiplier)),
             MaximumCoverage = amount <= 0f ? 0f : authored.MaximumCoverage * multiplier,
-            MinimumDimension = minimum, MaximumDimension = maximum
+            MinimumDimension = minimum, MaximumDimension = maximum,
+            EdgeIrregularity = settings.EdgeIrregularity < 0f ? authored.EdgeIrregularity : Fraction(settings.EdgeIrregularity)
         };
     }
 
@@ -62,7 +63,8 @@ internal static class SceneryFieldGenerator
         var limits = target < requested ? Limit.PatchCount : Limit.None;
         if (target == 0) return new Counts(requested, 0, budget, 0, 0, limits);
         if (width < min) return new Counts(requested, 0, budget, 0, 0, limits | Limit.Unavailable);
-        if (budget < min * min) return new Counts(requested, 0, budget, 0, 0, limits | Limit.Coverage);
+        int minimumCells = profile.OrganicPatches ? Math.Max(4, min * min / 2) : min * min;
+        if (budget < minimumCells) return new Counts(requested, 0, budget, 0, 0, limits | Limit.Coverage);
 
         var cells = paint.SceneryFieldCells;
         int remaining = budget;
@@ -93,7 +95,7 @@ internal static class SceneryFieldGenerator
         float irregularity = Fraction(profile.EdgeIrregularity);
         for (int attempt = 0; attempt < attemptBudget && placed < target; attempt++)
         {
-            if (remaining < min * min) { limits |= Limit.Coverage; break; }
+            if (remaining < minimumCells) { limits |= Limit.Coverage; break; }
             var shape = ChooseShape(random, profile.ShapeWeights);
             int shortSide = random.Next(min, maxSide + 1);
             int longSide = shortSide;
@@ -107,8 +109,9 @@ internal static class SceneryFieldGenerator
             bool flip = random.Next(2) == 0;
             int w = flip ? longSide : shortSide, h = flip ? shortSide : longSide;
             var origin = new Vector2I(random.Next(-edge, edge - w + 1), random.Next(-edge, edge - h + 1));
-            ShapePatch(patch, origin, w, h, min, shape, irregularity, random);
-            if (patch.Count > remaining) { limits |= Limit.Coverage; rejected++; continue; }
+            if (profile.OrganicPatches) OrganicPatch(patch, origin, w, h, irregularity, random);
+            else ShapePatch(patch, origin, w, h, min, shape, irregularity, random);
+            if (!profile.OrganicPatches && patch.Count > remaining) { limits |= Limit.Coverage; rejected++; continue; }
 
             // Check the bounding rectangle plus a conservative Chebyshev gap against prior fields.
             bool clear = true;
@@ -116,6 +119,7 @@ internal static class SceneryFieldGenerator
             for (int x = -gap; x < w + gap && clear; x++)
                 clear = !cells.ContainsKey(origin + new Vector2I(x, z));
             if (!clear || !Eligible(patch)) { rejected++; continue; }
+            if (patch.Count > remaining) { limits |= Limit.Coverage; rejected++; continue; }
 
             foreach (var cell in patch) cells.Add(cell, fieldId);
             occupied += patch.Count;
@@ -124,7 +128,7 @@ internal static class SceneryFieldGenerator
         }
         if (placed < target)
         {
-            if (remaining < min * min) limits |= Limit.Coverage;
+            if (remaining < minimumCells) limits |= Limit.Coverage;
             else limits |= Limit.Attempts;
         }
         if (placed > 0) paint.EmitChanged();
@@ -132,21 +136,93 @@ internal static class SceneryFieldGenerator
 
         bool Eligible(List<Vector2I> patchCells)
         {
+            int originalCount = patchCells.Count;
+            if (profile.OrganicPatches)
+            {
+                // Let organic edges conform to existing terrain rather than reject
+                // an entire large patch because one edge touches a rock or slope.
+                patchCells.RemoveAll(cell => !CellEligible(cell, out _));
+                if (patchCells.Count < Math.Max(minimumCells, Mathf.CeilToInt(originalCount * .60f))) return false;
+                KeepLargestConnected(patchCells);
+                if (patchCells.Count < Math.Max(minimumCells, Mathf.CeilToInt(originalCount * .60f))) return false;
+            }
             float suitability = 0f;
             foreach (var cell in patchCells)
             {
-                var bounds = new Rect2((Vector2)cell * WorldPaint.CellSize, Vector2.One * WorldPaint.CellSize);
-                if (blocked.Contains(cell) || !footprintAllowed(bounds) ||
-                    !GroundVegetation.FitsSurface(surface, bounds.GetCenter(), FieldClearance(asset.Field.Visual), out _)) return false;
-                foreach (var bridge in paint.Bridges)
-                    if (bridge.HasPoint(cell)) return false;
-                if (asset.Field.Habitat == null) continue;
-                if (!habitat.TryGet(cell, out var sample)) return false;
-                float weight = asset.Field.Habitat.Weight(sample.Tags, 1f);
-                if (weight <= 0f) return false;
+                if (!CellEligible(cell, out float weight)) return false;
                 suitability += weight;
             }
             return asset.Field.Habitat == null || random.NextDouble() < suitability / patchCells.Count;
+        }
+
+        bool CellEligible(Vector2I cell, out float weight)
+        {
+            weight = 1f;
+            var bounds = new Rect2((Vector2)cell * WorldPaint.CellSize, Vector2.One * WorldPaint.CellSize);
+            if (blocked.Contains(cell) || !footprintAllowed(bounds) ||
+                !GroundVegetation.FitsSurface(surface, bounds.GetCenter(), FieldClearance(asset.Field.Visual), out _)) return false;
+            foreach (var bridge in paint.Bridges)
+                if (bridge.HasPoint(cell)) return false;
+            if (asset.Field.Habitat == null) return true;
+            if (!habitat.TryGet(cell, out var sample)) return false;
+            weight = asset.Field.Habitat.Weight(sample.Tags, 1f);
+            return weight > 0f;
+        }
+    }
+
+    // =========================================================
+    // Low-frequency radial variation produces compact, rounded and lobed shapes.
+    // All work is bounded by the existing 32-cell dimension limit.
+    private static void OrganicPatch(List<Vector2I> patch, Vector2I origin, int width, int height,
+        float irregularity, Random random)
+    {
+        patch.Clear();
+        float phase = (float)random.NextDouble() * Mathf.Tau;
+        float phase2 = (float)random.NextDouble() * Mathf.Tau;
+        for (int z = 0; z < height; z++)
+        for (int x = 0; x < width; x++)
+        {
+            float u = (x + .5f) * 2f / width - 1f;
+            float v = (z + .5f) * 2f / height - 1f;
+            float angle = Mathf.Atan2(v, u);
+            float boundary = .88f + irregularity * (.11f * Mathf.Sin(3f * angle + phase) +
+                .07f * Mathf.Sin(5f * angle + phase2) + .035f * Mathf.Cos(7f * angle + phase));
+            if (u * u + v * v <= boundary * boundary) patch.Add(origin + new Vector2I(x, z));
+        }
+    }
+
+    // =========================================================
+    // Deterministic row-order tie break; no isolated islands survive terrain clipping.
+    private static void KeepLargestConnected(List<Vector2I> patch)
+    {
+        var remaining = new HashSet<Vector2I>(patch);
+        var queue = new Queue<Vector2I>();
+        var component = new List<Vector2I>();
+        var best = new List<Vector2I>();
+        foreach (var root in patch)
+        {
+            if (!remaining.Remove(root)) continue;
+            component.Clear();
+            queue.Enqueue(root);
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                component.Add(cell);
+                Add(cell + Vector2I.Left); Add(cell + Vector2I.Right);
+                Add(cell + Vector2I.Up); Add(cell + Vector2I.Down);
+            }
+            if (component.Count > best.Count)
+            {
+                best.Clear();
+                best.AddRange(component);
+            }
+        }
+        var accepted = new HashSet<Vector2I>(best);
+        patch.RemoveAll(cell => !accepted.Contains(cell));
+
+        void Add(Vector2I cell)
+        {
+            if (remaining.Remove(cell)) queue.Enqueue(cell);
         }
     }
 

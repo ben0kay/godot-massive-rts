@@ -1468,3 +1468,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 · LAB-SEP-B — Added isolated swept directional occupancy, movement reservations, weighted contact relief and optional shared overlap diagnostics. Recorded the owner’s SEP-A benchmark; matched SEP-B Godot runs remain pending.
 
 - 2026-12-03 · LAB-SEP-C — Added isolated snapshot-based soft repulsion, independent tuning, lightweight contact relief and crowd-stall capture metrics. Recorded the owner’s SEP-B dense-melee rejection; matched Godot comparisons remain pending.
+
+- 2026-12-03 — **SCENERY-FIELDS1C.1:** Moved/wrapped wildflower controls, added shared edge irregularity and optional organic connected terrain-clipped patches, tuned fewer larger fields and 10–12-flower cached clusters. Navigation/gameplay and lighting unchanged; owner validation pending.

@@ -335,3 +335,20 @@ instance limits apply to new placement and rendering. Saved stamps remain
 independent. Owner runtime checks: generation with zero/nonzero amount, snow,
 preview/review/Back/Finalize, brush erase/undo/redo, save/reopen, day/night and
 LOD. Field-wide dominant palette selection is not included.
+
+### SCENERY-FIELDS1C.1 — Organic wildflower meadows
+
+Wildflower controls appear first in Scenery and their status wraps rather than
+forcing the settings pane wider. Amount and Patch size are joined by Edge
+irregularity (65% default); all participate in True Random and retain state
+on Back. The optional OrganicPatches generation profile uses a low-frequency
+rounded contour, clips incompatible terrain, and retains the largest connected
+component only when at least 60% of the proposed shape survives. Other field
+profiles retain their original shapes. Wildflowers now request fewer, larger
+patches (8–20 paint-cell dimensions at 50% size, 2 base patches at 256 units,
+2.5% authored coverage before Amount scaling). Existing limits still apply.
+The mesh now contains 10–12 complete flowers spread across each occupied cell,
+with slightly larger heads and a conservative .95 clearance radius. One
+cached cluster per cell, two LODs, existing type/global caps, shader and
+saved IDs are unchanged. Existing stamps adopt denser visuals; regenerate
+for new footprints. Owner visual/compile/performance acceptance pending.

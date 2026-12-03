@@ -11,7 +11,7 @@ internal sealed record FieldGenerationProfile(
     float MaximumCoverage = .01f, int PatchCount = 4, int MinimumDimension = 3, int MaximumDimension = 8,
     Vector4 ShapeWeights = default, float MinimumAspect = 1f, float MaximumAspect = 2f,
     float EdgeIrregularity = .35f, int MinimumGap = 3, int AttemptBudget = 64,
-    FieldMapScaling Scaling = FieldMapScaling.Fixed, int PatchLimit = 16);
+    FieldMapScaling Scaling = FieldMapScaling.Fixed, int PatchLimit = 16, bool OrganicPatches = false);
 
 internal sealed record FieldVisualProfile(
     Func<int, int, Mesh> ClusterProvider, int Variants = 1, int LodCount = 1, int ClustersPerCell = 1,
