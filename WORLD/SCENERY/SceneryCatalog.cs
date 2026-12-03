@@ -6,8 +6,8 @@ using Godot;
 
 namespace MassiveRts;
 
-internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, Shrubs, SmallStones, FallenWood, RuinsAndRubble, Other }
-internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell, DecorativeCell }
+internal enum SceneryCategory { Trees, Rocks, Undergrowth, GroundVegetation, Shrubs, SmallStones, FallenWood, RuinsAndRubble, Other, Fields }
+internal enum SceneryPlacement { ForestCell, RockCell, UndergrowthCell, DecorativeCell, FieldCell }
 
 [Flags]
 internal enum ClimateTags { Unrestricted = 0, Temperate = 1, Boreal = 2, Snowy = 4, Arctic = 8, Tropical = 16, Arid = 32, Exotic = 64 }
@@ -21,12 +21,14 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
     SceneryPlacement Placement, string Description, string Brush = null, int LegacyTreeVariant = -1,
     Func<int, Mesh> MeshProvider = null, TreeAppearance Tree = null, int UndergrowthPreset = -1,
     ClimateTags Climates = ClimateTags.Unrestricted, TreeRole Role = TreeRole.Living,
-    string UnsnowedId = null, Color? PreviewColor = null, DecorativeAppearance Decoration = null)
+    string UnsnowedId = null, Color? PreviewColor = null, DecorativeAppearance Decoration = null,
+    SceneryFieldDefinition Field = null)
 {
-    internal SceneryGameplay Gameplay => Placement is SceneryPlacement.UndergrowthCell or SceneryPlacement.DecorativeCell
+    internal SceneryGameplay Gameplay => Placement is SceneryPlacement.UndergrowthCell or SceneryPlacement.DecorativeCell or SceneryPlacement.FieldCell
         ? SceneryGameplay.Decorative : SceneryGameplay.AffectsBattlefield;
     internal int LodCount => Placement switch
     {
+        SceneryPlacement.FieldCell => Math.Clamp(Field?.Visual?.LodCount ?? 1, 1, 2),
         SceneryPlacement.ForestCell => 4,
         SceneryPlacement.RockCell => 3,
         SceneryPlacement.DecorativeCell when Decoration?.Layer is DecorativeLayer.Shrubs or DecorativeLayer.FallenWood => 2,
@@ -99,6 +101,13 @@ internal static class SceneryCatalog
 
     internal static SceneryDefinition DecorativeProp(string id) =>
         id != null && Decorations.TryGetValue(id, out var asset) ? asset : null;
+
+    private static readonly Dictionary<string, SceneryDefinition> Fields = All.Where(item =>
+        item.Placement == SceneryPlacement.FieldCell && item.Field != null)
+        .ToDictionary(item => item.Id, StringComparer.Ordinal);
+
+    internal static SceneryDefinition FieldAsset(string id) =>
+        id != null && Fields.TryGetValue(id, out var asset) ? asset : null;
 
     internal static SceneryCategory CategoryFor(DecorativeLayer layer) => layer switch
     {

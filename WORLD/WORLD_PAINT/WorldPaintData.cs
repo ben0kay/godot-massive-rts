@@ -120,6 +120,14 @@ public partial class WorldPaintData : Resource
         set { fallenWoodCells = value ?? new(); EmitChanged(); }
     }
 
+    // Cell and stable catalogue ID reconstruct the cluster appearance after loading.
+    private Godot.Collections.Dictionary<Vector2I, string> sceneryFieldCells = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> SceneryFieldCells
+    {
+        get => sceneryFieldCells;
+        set { sceneryFieldCells = value ?? new(); EmitChanged(); }
+    }
+
     internal int DecorativeCount => GroundVegetationCells.Count + ShrubCells.Count + SmallStoneCells.Count + FallenWoodCells.Count;
 
     internal Godot.Collections.Dictionary<Vector2I, string> DecorativeCells(DecorativeLayer layer) => layer switch

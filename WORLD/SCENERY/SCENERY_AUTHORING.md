@@ -250,3 +250,45 @@ Owner preferred the darker crown materials from PALETTE2 but requested the origi
 ### BROADLEAF-PALETTE4 — Deep, rich leaf pigments
 
 Replace only the six oak and six birch foliage pigments with deeper earthy greens and autumn colours. Retain neutral crowns (oak `#b0b0b0`, birch `#a8a8a8`), birch bark `#b5b1a4` and branches `#aaa597`, brightness ranges 0.89–1.06 and 0.94–1.02, seasonal interpolation, seeded variation and LOD. Pine, lighting, geometry, batching and gameplay are unchanged. Reopen/rebuild for owner day/night visual acceptance; any colour-space investigation is separate.
+
+## Scenery fields
+
+Register a stable ID in `SceneryCatalog` with the `Fields` category, `FieldCell`
+placement, climate tags and optional field metadata. The catalogue entry
+owns the name and description. Supply generation and visual profiles under
+`Field`. Habitat preferences are optional. Use `Decorative` for visual fields
+and `ReservedForGameplay` to record future intent.
+
+`SceneryFieldGenerator.Populate` accepts one registered ID, a map seed, the
+resolved paint and terrain, and a read-only footprint-clearance query for
+cliffs, buildings and protected areas. Pass the shared habitat analysis for
+a type with habitat preferences. The generation profile caps coverage per
+type as a fraction of all paint cells, including previously occupied cells
+of that type. Patch count is the requested number of new patches per call,
+subject to a hard patch limit and attempt budget. Optional width scaling
+adjusts the count against a 256-unit reference map. The four shape weights
+are ordered square, rectangle, irregular rectangle and composite rectangle.
+Weights are in 0–1, and an all-zero vector gives equal weights. Dimensions
+and gap use paint cells. Squares have a fixed aspect of 1, while the other
+shapes draw integer dimensions within the authored aspect range. Each type
+has its own seeded stream. When spacing makes two types compete for a site,
+the caller's placement order determines which one gets it.
+
+The exported `SceneryFieldCells` dictionary saves occupied cells and IDs
+independently of ordinary vegetation. One field type occupies a cell.
+Appearance is reconstructed from the ID and cell coordinates. Unknown IDs
+are retained in saves and ignored by the renderer. Each visual profile
+supplies a cached mesh by LOD and variant. Prefer one ground-pivoted
+cluster of several complete plants per cell for flowers. Bake selective
+palette changes such as petal colour into vertex-colour variants and use
+the shared `BattlefieldLighting.CreateDecorativeSurface(SurfaceFinish.MatteFoliage)`
+material. Field batches use white instance colour to preserve those pigments.
+The clearance radius includes the scaled geometry footprint.
+
+The existing plant chunks batch the clusters, apply the ground-vegetation
+LOD thresholds, and hide fields in distant and strategic views.
+`WORLD/WORLD_PAINT/SceneryLodSettings.tres` exposes `EnableSceneryFields`
+(default true) and `SceneryFieldInstanceLimit` (default 8,192). Reopen the
+map or restart battle after changing the settings. Each type also has its
+own instance cap. See the [scenery fields roadmap](../../plans/SCENERY-FIELDS-ROADMAP.md)
+for the asset and tool milestones.

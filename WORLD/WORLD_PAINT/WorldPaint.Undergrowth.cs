@@ -11,13 +11,15 @@ public partial class WorldPaint
 {
     private const int UndergrowthChunkCells = 16;
     private const float PlantClearance = .45f;
-    private sealed record PropBatch(SceneryDefinition Asset, MultiMeshInstance3D View);
+    private sealed record PropBatch(SceneryDefinition Asset, MultiMeshInstance3D View, int Variant = 0);
     private sealed record PlantChunk(Node3D Root, List<PropBatch> Props, List<(Vector2I Cell, int Stamp)> Cells,
-        List<(Vector2I Cell, SceneryDefinition Asset)> PropCells, List<Rect2> Blockers, TerrainHeightField Surface);
+        List<(Vector2I Cell, SceneryDefinition Asset)> PropCells, List<FieldCell> FieldCells,
+        List<Rect2> Blockers, TerrainHeightField Surface);
     private sealed class PlantCells
     {
         internal readonly List<(Vector2I Cell, int Stamp)> Legacy = new();
         internal readonly List<(Vector2I Cell, SceneryDefinition Asset)> Props = new();
+        internal List<FieldCell> Fields;
     }
     private static readonly DecorativeLayer[] PropLayers = Enum.GetValues<DecorativeLayer>();
     private SceneryTier groundVegetationTier, shrubTier;
@@ -27,7 +29,7 @@ public partial class WorldPaint
 
     private void UpdateGroundVegetationLod(SceneryLodSettings settings, bool strategic)
     {
-        if (data?.DecorativeCount is not > 0 || plantChunks.Count == 0) return;
+        if (plantChunks.Count == 0 || (data?.DecorativeCount is not > 0 && !HasFieldPaint)) return;
         var vegetation = settings.Select(SceneryLodSettings.Rocks, groundVegetationTier,
             pixelsPerUnit * settings.GroundVegetationReferenceSize, false);
         var shrubs = settings.Select(SceneryLodSettings.Rocks, shrubTier, pixelsPerUnit * 1.25f, false);
@@ -42,10 +44,15 @@ public partial class WorldPaint
     private void ApplyPropTier(PropBatch batch)
     {
         bool large = batch.Asset.LodCount > 1;
-        var tier = large ? shrubTier : groundVegetationTier;
+        var tier = large && batch.Asset.Field == null ? shrubTier : groundVegetationTier;
         batch.View.Visible = !strategicProps && tier != SceneryTier.Flat;
         if (large && batch.View.Visible)
-            batch.View.Multimesh.Mesh = batch.Asset.MeshProvider(tier == SceneryTier.Full ? 0 : 1);
+        {
+            int lod = tier == SceneryTier.Full ? 0 : 1;
+            var mesh = batch.Asset.Field == null ? batch.Asset.MeshProvider(lod) :
+                batch.Asset.Field.Visual.ClusterProvider(lod, batch.Variant);
+            if (mesh != null) batch.View.Multimesh.Mesh = mesh;
+        }
     }
     private readonly Dictionary<Vector2I, PlantChunk> plantChunks = new();
     private Rect2[] runtimePlantBlockers = Array.Empty<Rect2>();
@@ -68,7 +75,7 @@ public partial class WorldPaint
 
     internal void SetUndergrowthBlockers(ObstacleField field)
     {
-        if (data == null || (data.UndergrowthCells.Count == 0 &&
+        if (data == null || (data.UndergrowthCells.Count == 0 && !HasFieldPaint &&
             !PropLayers.Any(layer => data.DecorativeCells(layer).Count > 0 && SceneryLodSettings.Current.DecorationEnabled(layer)))) return;
         runtimePlantBlockers = new Rect2[field?.RectangleCount ?? 0];
         for (int i = 0; i < runtimePlantBlockers.Length; i++)
@@ -86,7 +93,7 @@ public partial class WorldPaint
         var settings = SceneryLodSettings.Current;
         bool legacy = coverage?.Count > 0 && ValidUndergrowth(coverage);
         bool hasProps = data != null && PropLayers.Any(layer => data.DecorativeCells(layer).Count > 0 && settings.DecorationEnabled(layer));
-        if (!legacy && !hasProps)
+        if (!legacy && !hasProps && !HasFieldPaint)
         {
             foreach (var chunk in plantChunks.Values) Discard(chunk);
             plantChunks.Clear();
@@ -125,6 +132,10 @@ public partial class WorldPaint
                 }
             }
 
+        if (HasFieldPaint)
+            CollectFieldCells(blocked, settings.FieldBudget, (cell, item) =>
+                (Group(cell).Fields ??= new()).Add(item));
+
         var obsolete = new List<Vector2I>();
         foreach (var item in plantChunks)
             if (!groups.ContainsKey(item.Key)) obsolete.Add(item.Key);
@@ -133,7 +144,7 @@ public partial class WorldPaint
         foreach (var item in groups)
         {
             const float span = CellSize * UndergrowthChunkCells;
-            var region = new Rect2((Vector2)item.Key * span, Vector2.One * span).Grow(item.Value.Props.Count == 0 ? PlantClearance : GroundVegetation.MaxFootprint);
+            var region = new Rect2((Vector2)item.Key * span, Vector2.One * span).Grow(item.Value.Props.Count == 0 && item.Value.Fields == null ? PlantClearance : GroundVegetation.MaxFootprint);
             var local = solids.FindAll(solid => solid.Intersects(region));
             Vector2I first = item.Key * UndergrowthChunkCells - Vector2I.One;
             for (int z = first.Y; z < first.Y + UndergrowthChunkCells + 2; z++)
@@ -143,14 +154,15 @@ public partial class WorldPaint
             if (plantChunks.TryGetValue(item.Key, out var old))
             {
                 if (old.Surface == field && Same(old.Cells, item.Value.Legacy) &&
-                    Same(old.PropCells, item.Value.Props) && Same(old.Blockers, local)) continue;
+                    Same(old.PropCells, item.Value.Props) && Same(old.FieldCells, item.Value.Fields) && Same(old.Blockers, local)) continue;
                 Discard(old);
             }
             var root = BuildPlants(item.Value.Legacy, local, field);
             var propBatches = BuildGroundProps(root, item.Value.Props, local, field);
+            BuildFieldBatches(root, item.Value.Fields, local, field, propBatches);
             AddChild(root, false, InternalMode.Back);
             root.GlobalTransform = Transform3D.Identity;
-            plantChunks[item.Key] = new PlantChunk(root, propBatches, item.Value.Legacy, item.Value.Props, local, field);
+            plantChunks[item.Key] = new PlantChunk(root, propBatches, item.Value.Legacy, item.Value.Props, item.Value.Fields, local, field);
         }
     }
 
@@ -238,7 +250,8 @@ public partial class WorldPaint
 
     private static bool Same<T>(List<T> left, List<T> right)
     {
-        if (left.Count != right.Count) return false;
+        if (left == right) return true;
+        if (left == null || right == null || left.Count != right.Count) return false;
         for (int i = 0; i < left.Count; i++)
             if (!EqualityComparer<T>.Default.Equals(left[i], right[i])) return false;
         return true;
@@ -335,10 +348,10 @@ public partial class WorldPaint
         return view;
     }
 
-    private static bool IntersectsSolid(Vector2 point, List<Rect2> blockers)
+    private static bool IntersectsSolid(Vector2 point, List<Rect2> blockers, float clearance = PlantClearance)
     {
         foreach (var area in blockers)
-            if (area.Grow(PlantClearance).HasPoint(point)) return true;
+            if (area.Grow(clearance).HasPoint(point)) return true;
         return false;
     }
 

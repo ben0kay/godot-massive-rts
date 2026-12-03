@@ -48,9 +48,12 @@ internal static class ClimateCatalog
         return All.FirstOrDefault(climate => climate.SupportsTerrain(terrain)) ?? All[0];
     }
 
+    internal static bool Supports(ClimateDefinition climate, SceneryDefinition asset) =>
+        asset.Climates == ClimateTags.Unrestricted || (climate != null && (asset.Climates & climate.Tags) != 0);
+
     internal static IEnumerable<SceneryDefinition> Eligible(ClimateDefinition climate, SceneryCategory category) =>
         SceneryCatalog.All.Where(item => item.Category == category &&
-            (item.Climates == ClimateTags.Unrestricted || (item.Climates & climate.Tags) != 0) &&
+            Supports(climate, item) &&
             (category switch
             {
                 SceneryCategory.Trees => item.Placement == SceneryPlacement.ForestCell && item.Role == TreeRole.Living &&
@@ -59,6 +62,7 @@ internal static class ClimateCatalog
                 SceneryCategory.Undergrowth => item.Placement == SceneryPlacement.UndergrowthCell && item.UndergrowthPreset >= 0,
                 SceneryCategory.GroundVegetation or SceneryCategory.Shrubs or SceneryCategory.SmallStones or SceneryCategory.FallenWood =>
                     SceneryCatalog.DecorativeProp(item.Id) != null,
+                SceneryCategory.Fields => SceneryCatalog.FieldAsset(item.Id) != null,
                 _ => false
             }));
 

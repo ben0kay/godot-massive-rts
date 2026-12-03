@@ -496,7 +496,7 @@ public partial class WorldPaint : Node3D
 
     private void UpdateSceneryLod()
     {
-        if (Forest == null && rockGroups.Count == 0 && data?.DecorativeCount is not > 0 &&
+        if (Forest == null && rockGroups.Count == 0 && data?.DecorativeCount is not > 0 && !HasFieldPaint &&
             terrain?.HasGeothermalVents != true) return;
         var camera = GetViewport().GetCamera3D();
         pixelsPerUnit = OrthographicScale.PixelsPerUnit(GetViewport(), camera);

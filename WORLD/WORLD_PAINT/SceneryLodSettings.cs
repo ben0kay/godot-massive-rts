@@ -22,6 +22,10 @@ public partial class SceneryLodSettings : Resource
     [Export] public bool EnableFallenWood { get; set; } = true;
     [Export(PropertyHint.Range, "0,4096,1")] public int FallenWoodInstanceLimit { get; set; } = 4096;
 
+    [Export] public bool EnableSceneryFields { get; set; } = true;
+    [Export(PropertyHint.Range, "0,16384,1")] public int SceneryFieldInstanceLimit { get; set; } = 8192;
+    internal int FieldBudget => EnableSceneryFields ? Mathf.Clamp(SceneryFieldInstanceLimit, 0, 16384) : 0;
+
     internal bool DecorationEnabled(DecorativeLayer layer) => layer switch
     {
         DecorativeLayer.Shrubs => EnableShrubs,
