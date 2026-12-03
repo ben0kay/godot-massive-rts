@@ -1445,3 +1445,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-02 · MOVEMENT-LAB1A — Added the standalone SIM60 Movement Lab and an editor launch/return path that retains the live map and undo history. Source implemented, awaiting owner gameplay and performance validation.
 
 - 2026-12-02 · MOVEMENT-LAB1B — Extracted the 1A pursuit baseline into selectable batch movement and added a preferred-range strategy with a firing hold. Source implemented, awaiting owner gameplay and performance validation.
+
+- 2026-12-02 · MOVEMENT-LAB1C — Added the optional weighted overlap solver, a dense mixed preset and Shift+F6 clipboard captures for lab comparisons. Source implemented, awaiting owner validation.

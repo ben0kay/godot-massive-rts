@@ -1,6 +1,7 @@
 // Runs the isolated viewport, fixed simulation clock, camera, and lab controls.
 using System;
 using System.Diagnostics;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts.MovementLab;
@@ -18,7 +19,11 @@ public partial class MovementLabController : SubViewport
     private OptionButton scenario, movement, speed;
     private SpinBox total, seed;
     private SpinBox[,] mixture;
-    private CheckBox combat;
+    private CheckBox combat, separate;
+    private Button captureButton;
+    private LabCapture capture;
+    private Label captureStatus;
+    private string separationCaptureSettings;
     private bool running, configurationChanged;
     private int selected = -1;
     private Vector3 focus;
@@ -73,8 +78,9 @@ public partial class MovementLabController : SubViewport
         scenario = new OptionButton();
         scenario.AddItem("Opposing infantry blocks");
         scenario.AddItem("Mixed wide front");
+        scenario.AddItem("Dense mixed formations");
         scenario.Select(0);
-        scenario.ItemSelected += index => ApplyPreset(index == 1);
+        scenario.ItemSelected += index => ApplyPreset(index != 0);
         settings.AddChild(scenario);
 
         var movementRow = new HBoxContainer();
@@ -106,6 +112,9 @@ public partial class MovementLabController : SubViewport
         combat = new CheckBox { Text = "Combat enabled" };
         combat.Toggled += _ => configurationChanged = true;
         settings.AddChild(combat);
+        separate = new CheckBox { Text = "Physical separation" };
+        separate.Toggled += _ => configurationChanged = true;
+        settings.AddChild(separate);
 
         var weights = new GridContainer { Columns = 3 };
         settings.AddChild(weights);
@@ -134,11 +143,16 @@ public partial class MovementLabController : SubViewport
         foreach (double value in Speeds) speed.AddItem($"{value:g}×");
         speed.Select(1);
         playback.AddChild(speed);
+        speed.ItemSelected += _ => FinishCapture();
+        captureButton = AddButton(stack, "Record · Shift+F6", ToggleCapture);
+        captureStatus = new Label();
+        stack.AddChild(captureStatus);
         stack.AddChild(new Label { Text = "Reset respawns with current settings.\nWASD / arrows · Wheel · Home · Click unit" });
         selection = new Label();
         stack.AddChild(selection);
         AddButton(stack, ReturnRequested == null ? "Exit Lab" : "Return to Editor", () =>
         {
+            FinishCapture();
             if (ReturnRequested != null) ReturnRequested.Invoke();
             else GetTree().Quit();
         });
@@ -190,12 +204,18 @@ public partial class MovementLabController : SubViewport
     // =========================================================
     private void ResetSimulation()
     {
+        FinishCapture();
         var weights = new int[2, LabUnits.Catalogue.Length];
         for (int faction = 0; faction < 2; faction++)
             for (int type = 0; type < LabUnits.Catalogue.Length; type++)
                 weights[faction, type] = (int)mixture[faction, type].Value;
         simulation = new LabUnits((int)total.Value, (int)seed.Value, weights, combat.ButtonPressed,
-            scenario.Selected == 1, LabMovement.Options[movement.Selected]);
+            scenario.Selected == 1, LabMovement.Options[movement.Selected], separate.ButtonPressed, scenario.Selected == 2);
+        string Weights(int faction) => string.Join("/", Enumerable.Range(0, LabUnits.Catalogue.Length)
+            .Select(type => weights[faction, type]));
+        separationCaptureSettings = $"{scenario.GetItemText(scenario.Selected)} · seed {(int)seed.Value} · {simulation.Units.Length:N0} spawned\n" +
+            $"{simulation.Movement.Name} · combat {(combat.ButtonPressed ? "on" : "off")} · " +
+            $"Blue {Weights(0)} · Red {Weights(1)} (catalogue order)";
         configurationChanged = false;
         renderer.Reset(simulation);
         selected = -1;
@@ -215,6 +235,7 @@ public partial class MovementLabController : SubViewport
 
     private void SetRunning(bool active)
     {
+        if (!active && running) FinishCapture();
         running = active;
         accumulator = 0;
         startButton.Disabled = active;
@@ -227,6 +248,7 @@ public partial class MovementLabController : SubViewport
         PanCamera((float)delta);
         if (running)
         {
+            double tickCpu = 0;
             accumulator += delta * Speeds[speed.Selected];
             int due = (int)(accumulator / LabUnits.StepSeconds);
             accumulator -= due * LabUnits.StepSeconds;
@@ -236,12 +258,14 @@ public partial class MovementLabController : SubViewport
             {
                 long start = Stopwatch.GetTimestamp();
                 int completed = 0;
-                for (; completed < steps && !simulation.Finished; completed++) simulation.Step();
-                sampleCpu += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                for (; completed < steps && !simulation.Finished; completed++) simulation.Step(capture);
+                tickCpu = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                sampleCpu += tickCpu;
                 sampleTicks += completed;
                 renderer.Sync(simulation, selected);
-                if (simulation.Finished) SetRunning(false);
             }
+            capture?.Frame(delta, tickCpu);
+            if (simulation.Finished) SetRunning(false);
         }
 
         sampleTime += delta;
@@ -298,8 +322,36 @@ public partial class MovementLabController : SubViewport
     private static int Axis(Key letter, Key arrow) =>
         Input.IsPhysicalKeyPressed(letter) || Input.IsPhysicalKeyPressed(arrow) ? 1 : 0;
 
+    private void ToggleCapture()
+    {
+        if (capture != null)
+        {
+            FinishCapture();
+            return;
+        }
+        if (!running && (configurationChanged || simulation.Finished)) ResetSimulation();
+        capture = new LabCapture($"{separationCaptureSettings} · {Speeds[speed.Selected]:g}×", simulation, skipped);
+        captureButton.Text = "Stop & copy · Shift+F6";
+        captureStatus.Text = running ? "Recording" : "Recording armed. Press Start.";
+    }
+
+    private void FinishCapture()
+    {
+        if (capture == null) return;
+        DisplayServer.ClipboardSet(capture.Report(simulation, skipped));
+        capture = null;
+        captureButton.Text = "Record · Shift+F6";
+        captureStatus.Text = "Capture copied";
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
+        if (input is InputEventKey { PhysicalKeycode: Key.F6, ShiftPressed: true, Pressed: true, Echo: false })
+        {
+            ToggleCapture();
+            SetInputAsHandled();
+            return;
+        }
         if (input is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Home)
         {
             FrameArena();

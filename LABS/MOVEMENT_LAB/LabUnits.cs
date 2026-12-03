@@ -1,5 +1,6 @@
 // Owns the experimental catalogue, seeded deployment and fixed-step unit state.
 using System;
+using System.Diagnostics;
 using Godot;
 
 namespace MassiveRts.MovementLab;
@@ -41,12 +42,13 @@ internal sealed class LabUnits
     private readonly bool combat;
     private readonly LabMove[] proposals;
     public LabMovement Movement { get; }
+    public LabSeparation Separation { get; }
     public int Alive => remaining[0] + remaining[1];
     public bool Finished => remaining[0] == 0 || remaining[1] == 0;
     public long Ticks { get; private set; }
 
     // =========================================================
-    public LabUnits(int count, int seed, int[,] weights, bool combat, bool wideFront, LabMovement movement)
+    public LabUnits(int count, int seed, int[,] weights, bool combat, bool wideFront, LabMovement movement, bool separate, bool dense)
     {
         this.combat = combat;
         Movement = movement;
@@ -57,7 +59,7 @@ internal sealed class LabUnits
         living = new[] { new int[remaining[0]], new int[remaining[1]] };
         var random = new Random(seed);
         int columns = Mathf.CeilToInt(Mathf.Sqrt(remaining[0] * (wideFront ? 3f : 1f)));
-        const float spacing = 3f;
+        float spacing = dense ? .6f : 3f;
         int rows = (remaining[0] + columns - 1) / columns;
         HalfExtent = Mathf.Max(columns * spacing * .5f, rows * spacing + 24) + 8;
         int id = 0;
@@ -75,17 +77,18 @@ internal sealed class LabUnits
                 }
                 int rowWidth = Math.Min(columns, remaining[faction] - (slot / columns) * columns);
                 var position = new Vector2((slot % columns - (rowWidth - 1) * .5f) * spacing + (random.NextSingle() - .5f) * .08f,
-                    (18 + slot / columns * spacing + random.NextSingle() * .08f) * (faction == 0 ? -1 : 1));
+                    ((dense ? 5 : 18) + slot / columns * spacing + random.NextSingle() * .08f) * (faction == 0 ? -1 : 1));
                 Units[id] = new LabUnit { Position = position, PreviousPosition = position,
                     Faction = faction, Type = type, Target = -1, Health = Catalogue[type].MaxHealth,
                     AliveSlot = slot, Facing = faction == 0 ? 0 : Mathf.Pi };
                 living[faction][slot] = id;
             }
         }
+        if (separate) Separation = new LabSeparation(Units, HalfExtent);
     }
 
     // =========================================================
-    public void Step()
+    public void Step(LabCapture capture = null)
     {
         float time = ++Ticks * Dt;
         // Resolve targets before planning. The whole batch reads positions before any move is applied.
@@ -120,7 +123,6 @@ internal sealed class LabUnits
                     unit.Intention = move.Intention;
                     unit.Displacement = move.Displacement;
                     unit.Position += move.Displacement;
-                    unit.Velocity = move.Displacement / Dt;
                 }
                 else if (combat && move.Distance <= move.Reach + .001f)
                 {
@@ -133,7 +135,21 @@ internal sealed class LabUnits
                     }
                 }
             }
+        }
 
+        if (Separation != null)
+        {
+            for (int id = 0; id < Units.Length; id++) Units[id].SeparationDisplacement = Vector2.Zero;
+            long start = capture == null ? 0 : Stopwatch.GetTimestamp();
+            Separation.Step(Units);
+            if (capture != null) capture.Separation(Separation, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        }
+        for (int id = 0; id < Units.Length; id++)
+        {
+            ref var unit = ref Units[id];
+            if (unit.Health <= 0) continue;
+            unit.Displacement += unit.SeparationDisplacement;
+            unit.Velocity = unit.Displacement / Dt;
             bool stationary = unit.Displacement.LengthSquared() < .000001f;
             unit.StationaryDuration = stationary ? unit.StationaryDuration + Dt : 0;
             unit.StuckDuration = stationary && unit.Engagement == LabEngagement.Moving ? unit.StuckDuration + Dt : 0;

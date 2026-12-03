@@ -53,7 +53,7 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 
 ## 7. MOVEMENT-LAB1C — Separation and avoidance
 
-**Planned.** Keep optional avoidance independent from physical separation, with at most one physical solver active.
+**LAB-SEP1 and the initial LAB-SEP2 solver are source implemented · Awaiting owner validation.** The fixed-default, bounded solver and Off baseline are selectable per run. LAB-SEP2 tuning controls and later separation experiments remain planned. Keep optional avoidance independent from physical separation, with at most one physical solver active.
 
 | Experiment | Scope |
 | --- | --- |
@@ -99,7 +99,7 @@ Selected-unit visuals include the target line, footprint, attack and preferred r
 
 ## 10. MOVEMENT-LAB1F — Profiling and comparison
 
-**Planned.** Show top-right FPS and triangles. Record average FPS, 1% lows, spikes, tick time, achieved rate, dropped ticks and active units. Attribute CPU to spatial build, acquisition, movement, range checks, physical separation, soft/predictive avoidance, correction application, worker synchronization and render-data updates.
+**Initial Shift+F6 clipboard capture is source implemented · Awaiting owner validation.** Automated A/B, detailed movement quality, and the full recording breakdown remain planned. Show top-right FPS and triangles. Record average FPS, 1% lows, spikes, tick time, achieved rate, dropped ticks and active units. Attribute CPU to spatial build, acquisition, movement, range checks, physical separation, soft/predictive avoidance, correction application, worker synchronization and render-data updates.
 
 Record candidate/overlapping pairs, mean/max penetration, budget hits, stationary skips, displaced units and avoidance calculations/cache hits. Track moving, stationary, attacking, in-range and stuck units, time to engagement and time obstructed, replacements, passage throughput, displacement and unnecessary reversals. Allow copy/export and matched A/B with identical scenario, parameters, seed and duration. Evaluate total CPU, collision accuracy, engagement responsiveness and movement quality alongside FPS.
 
@@ -121,10 +121,10 @@ Keep experimental results in the lab. After comparable tests, document best and 
 | --- | --- | --- |
 | MOVEMENT-LAB1A | Editor integration and simulation foundation | Source implemented · Awaiting owner validation |
 | MOVEMENT-LAB1B | Movement, targeting and engagement | Strategies A/B source implemented · Remaining scope planned |
-| MOVEMENT-LAB1C | Separation and avoidance experiments | Planned |
+| MOVEMENT-LAB1C | Separation and avoidance experiments | Off baseline and initial weighted solver source implemented |
 | MOVEMENT-LAB1D | Repeatable scenario suite | Planned |
 | MOVEMENT-LAB1E | Full controls and debug visualization | Planned |
-| MOVEMENT-LAB1F | Recording and matched A/B | Planned |
+| MOVEMENT-LAB1F | Recording and matched A/B | Initial Shift+F6 capture source implemented |
 | MOVEMENT-LAB2 | Terrain and navigation experiments | Deferred |
 
 Introduce essential controls and diagnostics with each milestone so it can be exercised immediately.
