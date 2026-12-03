@@ -9,7 +9,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Navigation
 
-- [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — first-pass proposal, awaiting owner review.
+- [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — second-pass proposal, awaiting owner review.
 - [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
 - [NAV-AND-NATURAL-TERRAIN-ROADMAP.md](Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md)
 - [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md)
