@@ -158,7 +158,6 @@ public partial class RuntimeEntityEditor
             fieldVariant.Select(0);
             fields.AddChild(fieldVariant);
             SciFiUI.StyleButton(fieldVariant, SciFiButtonStyle.Compact);
-            fieldVariant.ItemSelected += _ => RefreshGeometry();
         }
 
         CheckButton snow = null;
@@ -203,6 +202,7 @@ public partial class RuntimeEntityEditor
         if (item.Decoration != null) AddHabitatDetails(item.Decoration.Habitat);
         else if (item.Field != null) AddHabitatDetails(item.Field.Habitat);
         lod.ItemSelected += _ => RefreshGeometry();
+        if (fieldVariant != null) fieldVariant.ItemSelected += _ => RefreshGeometry();
         if (snow != null) snow.Toggled += _ => RefreshGeometry();
         rotation.ValueChanged += _ => ApplyPose();
         scale.ValueChanged += _ => ApplyPose();
