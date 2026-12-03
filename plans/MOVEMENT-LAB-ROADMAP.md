@@ -1,5 +1,7 @@
 # MOVEMENT-LAB1 — Isolated Movement and Separation Laboratory
 
+> **Separation direction update (2026-12-03):** The [lab-local SEP-A optimization roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) supersedes further A–D experiments. It records the owner findings, corrected A/D benchmarks, versioning contract and detailed A.1 scope. Existing experiment descriptions below are retained as historical/source context; menu cleanup remains planned.
+
 **Repository:** `ben0kay/godot-massive-rts` · **Branch:** `main` · **Engine:** Godot 4 .NET / C#
 **Primary performance target:** 5,000 simultaneously active units.
 

@@ -1,5 +1,7 @@
 # Movement Lab
 
+> **Current separation direction (2026-12-03):** See the [SEP-A incremental optimization roadmap](SEPARATION/ROADMAP.md) for the owner decision, corrected benchmarks, versioned dropdown and LAB-SEP-A.1 implementation plan. Existing A–D instructions below describe the historical/current implementation until A.1 is implemented.
+
 Open **Movement Lab** from the Level Editor or run `MovementLab.tscn` directly with F6. **Return to Editor** restores the suspended session. The lab owns its terrain, unit catalogue and simulation state.
 
 ## Run an experiment
