@@ -29,6 +29,7 @@ internal sealed class UnitPaletteFilter
         [RuntimeUnitCatalog.DiamondId] = Category.Cavalry,
         [RuntimeUnitCatalog.TankId] = Category.Tanks,
         [RuntimeUnitCatalog.LightTankId] = Category.Tanks,
+        [RuntimeUnitCatalog.JackalId] = Category.Vehicles,
         [RuntimeUnitCatalog.TankDestroyerId] = Category.Tanks,
         [RuntimeUnitCatalog.DreadnaughtId] = Category.Tanks,
         [RuntimeUnitCatalog.HexagonId] = Category.Siege,
