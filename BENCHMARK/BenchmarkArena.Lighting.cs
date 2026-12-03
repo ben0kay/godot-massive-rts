@@ -148,6 +148,7 @@ public partial class BenchmarkArena
         };
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         simulation.AddChild(unitDebugToggle);
+        panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);
         unitDebugToggle.Toggled += SetUnitDebugVisuals;
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);

@@ -61,6 +61,8 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly OptionButton separationBackend = new();
 	private readonly OptionButton separationWorkers = new();
 	private readonly Label separationBackendStatus = new() { Text = "Applies on the next eligible simulation tick.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+	private OptionButton clashSeparationBackend, clashSeparationWorkers;
+	private Label clashSeparationStatus;
 	internal SeparationBackend InitialSeparationBackend { get; init; }
 	internal int InitialSeparationWorkers { get; init; }
 	internal SeparationBackend RequestedSeparationBackend { get; private set; }
@@ -73,10 +75,64 @@ public partial class BenchmarkPanel : CanvasLayer
 	internal void SetSeparationBackendStatus(string text)
 	{
 		if (separationBackendStatus.Text != text) separationBackendStatus.Text = text;
+		if (clashSeparationStatus != null && clashSeparationStatus.Text != text) clashSeparationStatus.Text = text;
 	}
 
-	private void UpdateSeparationWorkerControl() =>
-		separationWorkers.Disabled = !UsesNormalPairs || RequestedSeparationBackend != SeparationBackend.ParallelA3;
+	// Both debug surfaces edit the same requested settings; Select does not emit ItemSelected.
+	private void UpdateSeparationWorkerControl()
+	{
+		bool disabled = !UsesNormalPairs || RequestedSeparationBackend != SeparationBackend.ParallelA3;
+		separationWorkers.Disabled = disabled;
+		if (clashSeparationBackend == null) return;
+		clashSeparationBackend.Select(clashSeparationBackend.GetItemIndex((int)RequestedSeparationBackend));
+		clashSeparationWorkers.Select(clashSeparationWorkers.GetItemIndex(RequestedSeparationWorkers));
+		clashSeparationWorkers.Disabled = disabled;
+	}
+
+	// =========================================================
+	internal void AddClashSeparationControls(VBoxContainer parent)
+	{
+		if (clashSeparationBackend != null) return;
+		var section = Section(parent, "Physical Separation", false, out _);
+		clashSeparationBackend = CopyChoice(separationBackend, "Separation backend");
+		clashSeparationWorkers = CopyChoice(separationWorkers, "Workers");
+		clashSeparationStatus = new Label
+		{
+			Text = separationBackendStatus.Text,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		clashSeparationStatus.AddThemeFontSizeOverride("font_size", 12);
+		section.AddChild(clashSeparationStatus);
+		clashSeparationBackend.ItemSelected += index =>
+		{
+			RequestedSeparationBackend = (SeparationBackend)clashSeparationBackend.GetItemId((int)index);
+			separationBackend.Select(separationBackend.GetItemIndex((int)RequestedSeparationBackend));
+			UpdateSeparationWorkerControl();
+		};
+		clashSeparationWorkers.ItemSelected += index =>
+		{
+			RequestedSeparationWorkers = clashSeparationWorkers.GetItemId((int)index);
+			separationWorkers.Select(separationWorkers.GetItemIndex(RequestedSeparationWorkers));
+			UpdateSeparationWorkerControl();
+		};
+		UpdateSeparationWorkerControl();
+
+		OptionButton CopyChoice(OptionButton source, string title)
+		{
+			var label = new Label { Text = title };
+			label.AddThemeFontSizeOverride("font_size", 13);
+			section.AddChild(label);
+			var choice = new OptionButton
+			{
+				FocusMode = Control.FocusModeEnum.None, FitToLongestItem = false, ClipText = true,
+				SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+			};
+			for (int i = 0; i < source.ItemCount; i++)
+				choice.AddItem(source.GetItemText(i), source.GetItemId(i));
+			section.AddChild(choice);
+			return choice;
+		}
+	}
 	private readonly HSlider hardOverlap = new()
 	{
 		MaxValue = HardSeparation.MaxOverlapPercent, Step = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -558,7 +614,11 @@ public partial class BenchmarkPanel : CanvasLayer
 		int workerIndex = separationWorkers.GetItemIndex(SeparationSystem.NormalizeWorkers(InitialSeparationWorkers));
 		separationWorkers.Select(workerIndex >= 0 ? workerIndex : 0);
 		RequestedSeparationWorkers = separationWorkers.GetSelectedId();
-		separationWorkers.ItemSelected += index => RequestedSeparationWorkers = separationWorkers.GetItemId((int)index);
+		separationWorkers.ItemSelected += index =>
+		{
+			RequestedSeparationWorkers = separationWorkers.GetItemId((int)index);
+			UpdateSeparationWorkerControl();
+		};
 		Field(separation, "Separation workers", separationWorkers);
 		separation.AddChild(separationBackendStatus);
 		enemySeparation.Toggled += _ => UpdateSeparationWorkerControl();
