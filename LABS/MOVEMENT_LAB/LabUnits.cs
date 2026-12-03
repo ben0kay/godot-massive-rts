@@ -196,10 +196,15 @@ internal sealed class LabUnits
         phase = capture?.Stamp(LabPhase.Avoid, phase) ?? phase;
         Movement.Plan(Units, Catalogue, goals, proposals, Dt);
         phase = capture?.Stamp(LabPhase.Move, phase) ?? phase;
+        if (Separation is { } separation) separation.Profile = capture?.Detailed == true;
+        if (Solver is ILabProposalSeparation steering)
+        {
+            steering.Steer(Units, proposals, buildPreMoveIndex);
+            phase = capture?.Stamp(LabPhase.SeparateMovement, phase) ?? phase;
+        }
         var movementSolver = Solver as ILabMovementSeparation;
         ApplyMovement(movementSolver == null);
         phase = capture?.Stamp(LabPhase.Clearance, phase) ?? phase;
-        if (Separation is { } separation) separation.Profile = capture?.Detailed == true;
         if (movementSolver != null)
         {
             movementSolver.Move(Units, Terrain, Catalogue, settings.Combat);
@@ -208,7 +213,7 @@ internal sealed class LabUnits
         Solver.Step(Units, Terrain, Catalogue);
         phase = capture?.Stamp(LabPhase.Separate, phase) ?? phase;
         if (capture != null && Separation is { } solver) capture.Contact(solver);
-        ResolveCombatAndProgress(capture?.Detailed == true, movementSolver != null);
+        ResolveCombatAndProgress(capture?.Detailed == true ? capture : null, movementSolver != null);
         capture?.Stamp(LabPhase.CombatAndProgress, phase);
     }
 
@@ -227,9 +232,11 @@ internal sealed class LabUnits
         }
     }
 
-    private void ResolveCombatAndProgress(bool profile, bool canYieldInRange)
+    private void ResolveCombatAndProgress(LabCapture capture, bool canYieldInRange)
     {
         float time = Ticks * Dt;
+        bool profile = capture != null;
+        int intending = 0, progressing = 0;
         for (int i = 0; i < Units.Length; i++)
         {
             ref var unit = ref Units[i];
@@ -251,7 +258,15 @@ internal sealed class LabUnits
                 ? LabEngagement.Moving : LabEngagement.Holding;
             if (profile && ((unit.PreviousPosition.Y < 0 && unit.Position.Y >= 0) ||
                 (unit.PreviousPosition.Y > 0 && unit.Position.Y <= 0))) unit.Crossings++;
-            if (profile) unit.ProfiledDistance += unit.Displacement.Length();
+            if (profile)
+            {
+                unit.ProfiledDistance += unit.Displacement.Length();
+                if (wantsMove && !waiting)
+                {
+                    intending++;
+                    if (madeProgress) progressing++;
+                }
+            }
             if (unit.HasDestination && unit.Position.DistanceSquaredTo(unit.Destination) < .001f)
             {
                 if (settings.Scenario == LabScenario.ContinuousMarch)
@@ -292,6 +307,7 @@ internal sealed class LabUnits
                 unit.Facing = Mathf.RotateToward(unit.Facing, Mathf.Atan2(facing.X, facing.Y), definition.TurnSpeed * Dt);
         }
 
+        capture?.CrowdProgress(intending, progressing, Alive);
         if (!settings.Combat) return;
         for (int i = 0; i < Units.Length; i++)
         {

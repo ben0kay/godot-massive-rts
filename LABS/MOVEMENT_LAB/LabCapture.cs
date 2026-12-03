@@ -19,6 +19,7 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance;
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
     private long renderedStamp, probes, blockedForward, steered;
+    private int crowdStallTicks, longestCrowdStall;
     private readonly long captureStarted = Stopwatch.GetTimestamp();
 
     public long Stamp(LabPhase phase, long start)
@@ -68,6 +69,14 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         worstFrame = Math.Max(worstFrame, seconds);
         frameBins[Math.Min(frameBins.Length - 1, (int)(seconds * 4000))]++;
         frames++;
+    }
+
+    public void CrowdProgress(int intending, int progressing, int alive)
+    {
+        // Exclude stationary formations and late battles with very few surviving soldiers.
+        bool stalled = intending >= 32 && intending * 2 >= alive && progressing * 10 < intending;
+        crowdStallTicks = stalled ? crowdStallTicks + 1 : 0;
+        longestCrowdStall = Math.Max(longestCrowdStall, crowdStallTicks);
     }
 
     public void Contact(ILabSeparationMetrics solver)
@@ -135,6 +144,14 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
                 if (end.Separation is LabDirectionalSeparation)
                     output.AppendLine($"Directional probes {probes:N0} · occupant checks {candidates:N0} · " +
                         $"probe budget hits {budgetHits:N0} · blocked forward {blockedForward:N0} · steering adjustments {steered:N0}");
+                else if (end.Separation is LabSoftRepulsion)
+                {
+                    output.AppendLine($"Steering CPU {phases[(int)LabPhase.SeparateMovement] / divisor:F3} ms/tick · " +
+                        $"contact correction CPU {phases[(int)LabPhase.Separate] / divisor:F3} ms/tick");
+                    output.AppendLine($"Neighbor candidates {candidates:N0} · budget hits {budgetHits:N0} · " +
+                        $"significant contact observations {overlaps:N0}");
+                    output.AppendLine($"Mean / max observed contact depth {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3}");
+                }
                 else
                     output.AppendLine($"Collision pair candidates {candidates:N0} · overlaps observed {overlaps:N0} · budget hits {budgetHits:N0}\n" +
                         $"Mean / max observed penetration {penetration / Math.Max(1, overlaps):F3} / {peakPenetration:F3}");
@@ -166,6 +183,8 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         output.AppendLine($"Since spawn: target replacements {targets:N0} · mean time to first range {(reached == 0 ? "—" : $"{rangeTicks * LabUnits.StepSeconds / reached:F2} s ({reached:N0} reached)")}");
         if (detailed)
         {
+            output.AppendLine($"Longest crowd stall {longestCrowdStall * LabUnits.StepSeconds:F2} s " +
+                "(at least 32 units and half the army trying to move, fewer than 10% progressing)");
             long crossed = crossings - startCrossings;
             double simulationSeconds = Math.Max(.001, ticks * LabUnits.StepSeconds);
             output.AppendLine($"Centre-line crossings {crossed:N0} ({crossed / simulationSeconds:F2}/sim s) · " +

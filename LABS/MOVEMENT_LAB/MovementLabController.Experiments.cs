@@ -11,6 +11,8 @@ public partial class MovementLabController
 {
     private OptionButton targeting, planning, separationChoice, navigation, avoidance, terrainChoice, attributeType, debugOverlay;
     private SpinBox targetInterval, passes, budget, gap, strength, cap, columns, spacing, density, distance, terrainPenalty, fixedTicks;
+    private VBoxContainer contactSettings, repulsionSettings;
+    private SpinBox repulsionStrength, repulsionInfluence, repulsionSmoothing, repulsionBudget, repulsionContact;
     private CheckBox profileEnabled, debugEnabled, overlapQuality;
     private LineEdit configName;
     private float[][] attributeValues;
@@ -51,18 +53,33 @@ public partial class MovementLabController
         terrainChoice = Choose(settings, "Terrain", Enum.GetNames<LabTerrainKind>());
         terrainPenalty = DecimalNumber(settings, "Slope movement penalty", 0, 4, .5, .05);
         separationChoice = Choose(settings, "Physical separation", LabAlgorithms.Separation.Select(x => x.Name).ToArray());
-        var contactSettings = new VBoxContainer { Visible = false };
+        contactSettings = new VBoxContainer { Visible = false };
         settings.AddChild(contactSettings);
-        separationChoice.ItemSelected += index => contactSettings.Visible = index != 0;
+        separationChoice.ItemSelected += _ => UpdateSeparationSettings();
         passes = Number(contactSettings, "Separation passes", 1, 4, 2);
         budget = Number(contactSettings, "Candidate budget", 8, 256, 64);
         gap = DecimalNumber(contactSettings, "Desired gap", 0, 1, 0, .01);
         strength = DecimalNumber(contactSettings, "Push strength", .05, 1, .8, .05);
         cap = DecimalNumber(contactSettings, "Tick correction cap", .01, 1, .30, .01);
+        repulsionSettings = new VBoxContainer { Visible = false };
+        settings.AddChild(repulsionSettings);
+        var soft = LabSoftRepulsionSettings.Default;
+        repulsionStrength = DecimalNumber(repulsionSettings, "Repulsion strength", 0, 2, soft.Strength, .05);
+        repulsionInfluence = DecimalNumber(repulsionSettings, "Influence beyond contact", .05, 2, soft.Influence, .05);
+        repulsionSmoothing = DecimalNumber(repulsionSettings, "Direction smoothing", 0, .95, soft.Smoothing, .05);
+        repulsionBudget = Number(repulsionSettings, "Neighbor candidates", 4, 64, soft.Budget);
+        repulsionContact = DecimalNumber(repulsionSettings, "Contact correction", 0, 1, soft.Contact, .05);
         columns = Number(settings, "Formation width (0 auto)", 0, 300, 0);
         spacing = DecimalNumber(settings, "Unit spacing", .3, 8, 3, .1);
         density = DecimalNumber(settings, "Deployment density", .25, 4, 1, .05);
         distance = DecimalNumber(settings, "Initial army distance", 2, 160, 36, 1);
+    }
+
+    private void UpdateSeparationSettings()
+    {
+        bool soft = LabAlgorithms.Separation[separationChoice.Selected].Id == LabSoftRepulsion.AlgorithmId;
+        contactSettings.Visible = separationChoice.Selected != 0 && !soft;
+        repulsionSettings.Visible = soft;
     }
 
     private SpinBox DecimalNumber(VBoxContainer parent, string label, double min, double max, double value, double step)
@@ -163,6 +180,8 @@ public partial class MovementLabController
         Scenario = (LabScenario)scenario.Selected, Terrain = (LabTerrainKind)terrainChoice.Selected, TerrainPenalty = (float)terrainPenalty.Value,
         Deployment = new((int)columns.Value, (float)spacing.Value, (float)density.Value, (float)distance.Value),
         Separation = new((int)passes.Value, (int)budget.Value, (float)gap.Value, (float)strength.Value, (float)cap.Value),
+        SoftRepulsion = new((float)repulsionStrength.Value, (float)repulsionInfluence.Value,
+            (float)repulsionSmoothing.Value, (int)repulsionBudget.Value, (float)repulsionContact.Value),
         SolverId = LabAlgorithms.Separation[separationChoice.Selected].Id, Combat = combat.ButtonPressed,
         TargetId = LabAlgorithms.Targeting[targeting.Selected].Id, TargetInterval = (int)targetInterval.Value,
         EngagementId = LabAlgorithms.Engagement[movement.Selected].Id, MovementId = LabAlgorithms.Movement[planning.Selected].Id,
@@ -270,7 +289,12 @@ public partial class MovementLabController
         separationChoice.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Separation, run.SolverId)));
         navigation.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Navigation, run.NavigationId)));
         avoidance.Select(Math.Max(0, LabAlgorithms.IndexOf(LabAlgorithms.Avoidance, run.AvoidanceId)));
-        passes.GetParent().GetParent<Control>().Visible = separationChoice.Selected != 0;
+        UpdateSeparationSettings();
+        repulsionStrength.Value = run.SoftRepulsion.Strength;
+        repulsionInfluence.Value = run.SoftRepulsion.Influence;
+        repulsionSmoothing.Value = run.SoftRepulsion.Smoothing;
+        repulsionBudget.Value = run.SoftRepulsion.Budget;
+        repulsionContact.Value = run.SoftRepulsion.Contact;
         passes.Value = run.Separation.Passes; budget.Value = run.Separation.Budget; gap.Value = run.Separation.Gap;
         strength.Value = run.Separation.Strength; cap.Value = run.Separation.Cap;
         columns.Value = run.Deployment.Columns; spacing.Value = run.Deployment.Spacing;
@@ -285,7 +309,8 @@ public partial class MovementLabController
     private static string Describe(LabRun run, LabUnits units) =>
         $"{LabScenarios.Names[(int)run.Scenario]} · {units.Terrain.Id} · seed {run.Seed} · {run.Count:N0} units\n" +
         $"{units.Targeting.Id}, {units.Engagement.Id}, {units.Navigation.Id}, {units.Movement.Id}, {units.Avoidance.Id}, {units.Solver.Id}\n" +
-        $"Combat {run.Combat} · slope penalty {run.TerrainPenalty:F2} · target interval {run.TargetInterval} · {run.Deployment} · {run.Separation}\n" +
+        $"Combat {run.Combat} · slope penalty {run.TerrainPenalty:F2} · target interval {run.TargetInterval} · {run.Deployment}\n" +
+        (run.SolverId == LabSoftRepulsion.AlgorithmId ? $"{run.SoftRepulsion}\n" : $"{run.Separation}\n") +
         $"Blue {string.Join("/", run.Weights[0])} · Red {string.Join("/", run.Weights[1])}\n" +
         "Unit attributes (radius/speed/weight/resistance/range/preferred/turn/HP/damage/cooldown/slope):\n" +
         string.Join("\n", units.Catalogue.Select(type => $"{type.Name}: " +
@@ -301,7 +326,7 @@ public partial class MovementLabController
         try { tested = new LabUnits(run, run.BuildCatalogue()); }
         catch (InvalidOperationException error) { captureStatus.Text = error.Message; return; }
         string signature = $"{tested.Fingerprint}/{run.RunTicks}/{run.Combat}/{run.Profile}/{run.OverlapQuality}/{run.Speed}/" +
-            $"{run.TargetInterval}/{run.Separation}/{run.Scenario}/{run.TerrainPenalty:R}";
+            $"{run.TargetInterval}/{run.Separation}/{run.SoftRepulsion}/{run.Scenario}/{run.TerrainPenalty:R}";
         if (second && (comparisonA == null || signature != signatureA ||
             run.AlgorithmChoices.Split('/').Zip(algorithmsA.Split('/')).Count(pair => pair.First != pair.Second) != 1))
         {

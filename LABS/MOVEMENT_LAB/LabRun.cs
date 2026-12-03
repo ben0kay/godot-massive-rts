@@ -28,6 +28,7 @@ internal sealed class LabRun
     public int RunTicks { get; set; } = 600;
     public bool Profile { get; set; } = true;
     public bool OverlapQuality { get; set; }
+    public LabSoftRepulsionSettings SoftRepulsion { get; set; } = LabSoftRepulsionSettings.Default;
 
     [JsonIgnore]
     public string AlgorithmChoices => $"{TargetId}/{EngagementId}/{MovementId}/{SolverId}/{NavigationId}/{AvoidanceId}";

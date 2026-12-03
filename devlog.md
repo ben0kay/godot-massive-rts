@@ -1466,3 +1466,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — **SCENERY-FIELDS1C:** Wired registered scenery fields into seeded procedural generation, climate-aware amount/size controls, preview and Map Intelligence, and an independent reversible Level Editor square stamp brush. Existing save data, shared batching and non-blocking behavior retained; runtime acceptance pending.
 
 - 2026-12-03 · LAB-SEP-B — Added isolated swept directional occupancy, movement reservations, weighted contact relief and optional shared overlap diagnostics. Recorded the owner’s SEP-A benchmark; matched SEP-B Godot runs remain pending.
+
+- 2026-12-03 · LAB-SEP-C — Added isolated snapshot-based soft repulsion, independent tuning, lightweight contact relief and crowd-stall capture metrics. Recorded the owner’s SEP-B dense-melee rejection; matched Godot comparisons remain pending.

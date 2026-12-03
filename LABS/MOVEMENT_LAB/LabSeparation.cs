@@ -18,6 +18,12 @@ internal interface ILabMovementSeparation
     void Move(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue, bool combat);
 }
 
+// Optional snapshot steering stage. Normal proposal acceptance still owns terrain checks.
+internal interface ILabProposalSeparation
+{
+    void Steer(ReadOnlySpan<LabUnit> units, Span<Vector2> proposals, bool indexReady);
+}
+
 internal interface ILabSeparationMetrics
 {
     bool Profile { get; set; }
