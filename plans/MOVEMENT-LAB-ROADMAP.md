@@ -55,7 +55,7 @@ Test melee against melee or ranged, ranged against ranged, small versus large, m
 
 ## 7. MOVEMENT-LAB1C — Separation and avoidance
 
-**Off, SEP-A Original and SEP-A.1 are selectable.** Original is the startup default and permanent reference. Weighted Grid and SEP-B through SEP-D are retired from the dropdown. Their source and IDs remain available for research, and older snapshots stage Original with a load notice.
+**Off, SEP-A Original, SEP-A.1 and SEP-A.2 are selectable.** Original is the startup default and permanent reference. Weighted Grid and SEP-B through SEP-D are retired from the dropdown. Their source and IDs remain available for research, and older snapshots stage Original with a load notice.
 
 | Experiment | Scope |
 | --- | --- |
@@ -122,8 +122,8 @@ Reference: Recoil's [GroundMoveType.cpp](https://github.com/beyond-all-reason/Re
 | Version | Scope | Status |
 | --- | --- | --- |
 | SEP-A — Original | Stable reference (`sep.optimized-a`) | Owner validated at 5,000 infantry and mixed footprints |
-| SEP-A.1 | Optimized collision mathematics (`sep.optimized-a.1`) | Source implemented · Awaiting owner runtime validation |
-| SEP-A.2 | Safe elimination of redundant collision checks | Planned |
+| SEP-A.1 | Optimized collision mathematics (`sep.optimized-a.1`) | Preliminary performance results inconclusive |
+| SEP-A.2 | Safe elimination of redundant collision checks from Original (`sep.optimized-a.2`) | Source implemented · Awaiting owner runtime validation |
 | SEP-A.3 | Parallel physical separation | Planned |
 | SEP-A.4 | Mixed-footprint spatial indexing if profiling justifies it | Conditional |
 | SEP-A.5 | Experimental GPU compute | Requires separate approval |
@@ -133,6 +133,8 @@ Each future version starts from the last owner-approved version. Original remain
 A.1 caches ordered type-pair contact radii, squared radii and normalized mobility weights. The deployment selects a constant-pair scan if every deployed radius and effective mobility matches, or a mixed-type scan indexed by the two slot types. New run construction rebuilds the constants from edited lab attributes and settings. A.1 retains exact distance and direction operations, accumulation order and the deterministic coincident-position axis. A squared cap precheck avoids the length calculation for below-cap displacement, and borderline or over-cap pushes use the existing clamp. Floating-point boundary behavior should be checked in runtime comparisons. Both versions gate the same counters behind detailed capture profiling and time scan, grid and clearance symmetrically.
 
 To transfer an approved improvement, derive the cache from production effective radii, weight, resistance and gap. Tie it to their lifetimes, including any runtime modifiers and roster changes. Carry over the constants and cap check independently at the production pair-response stage. Retain production traversal, stationary participation, correction limits and authoritative terrain/obstacle clearance. Mixed-path lookups and the uniform specialization need matched profiling in the production pipeline before adoption.
+
+A.2 retains Original’s collision mathematics and rejects provably clear forward-neighbor cell groups within the original candidate budget. The [dedicated roadmap](../LABS/MOVEMENT_LAB/SEPARATION/ROADMAP.md) records the validity rules, costs and A.2 acceptance matrix.
 
 #### Matched A.1 acceptance
 

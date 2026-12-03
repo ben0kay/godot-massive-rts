@@ -10,19 +10,26 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
 {
     public const string OriginalId = "sep.optimized-a";
     public const string A1Id = "sep.optimized-a.1";
+    public const string A2Id = "sep.optimized-a.2";
 
-    internal enum Version { Original, A1 }
+    internal enum Version { Original, A1, A2 }
     private readonly struct OriginalScan { }
+    private readonly struct CullScan { }
     private readonly struct UniformScan { }
     private readonly struct MixedScan { }
     private readonly record struct PairMath(float Contact, float ContactSquared, float OwnWeight, float OtherWeight);
 
-    public string Id => version == Version.A1 ? A1Id : OriginalId;
+    private readonly record struct CellBounds(Vector2 Min, Vector2 Max, float Radius);
+
+    public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, _ => OriginalId };
     private readonly Version version;
     private readonly PairMath uniformPair;
     private readonly PairMath[] pairs;
     private readonly int[] slotType;
     private readonly int typeCount;
+    private readonly CellBounds[] cellBounds;
+    private readonly byte[] clearNeighborMasks;
+    private const int MinimumPairsForBoundsTest = 4;
     private readonly LabSeparationSettings settings;
     private readonly float minimumWidth;
     private readonly int[] starts, cellById, idBySlot;
@@ -34,6 +41,8 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
     public bool Profile { get; set; }
     public double GridMs { get; private set; }
     public double ScanMs { get; private set; }
+    public double BoundsMs { get; private set; }
+    public long RejectedCandidates { get; private set; }
     public double ClearanceMs { get; private set; }
     public double Correction { get; private set; }
     public long Blocked { get; private set; }
@@ -53,12 +62,17 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
         starts = new int[Math.Clamp(count * 8, 4096, 262144) + 1];
         cellById = new int[count];
         idBySlot = new int[count];
-        if (version == Version.Original)
+        if (version != Version.A1)
         {
             radiusById = new float[count];
             mobilityById = new float[count];
             slotRadius = new float[count];
             slotMobility = new float[count];
+        }
+        if (version == Version.A2)
+        {
+            cellBounds = new CellBounds[starts.Length - 1];
+            clearNeighborMasks = new byte[cellBounds.Length];
         }
         positions = new Vector2[count];
         corrections = new Vector2[count];
@@ -66,7 +80,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
         for (int id = 0; id < count; id++)
         {
             var definition = catalogue[units[id].Type];
-            if (version == Version.Original)
+            if (version != Version.A1)
             {
                 radiusById[id] = definition.Radius;
                 mobilityById[id] = Mobility(definition);
@@ -123,6 +137,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
     public void Step(LabUnit[] units, ILabTerrain terrain, LabUnitDefinition[] catalogue)
     {
         if (version == Version.Original) Step<OriginalScan>(units, terrain, catalogue);
+        else if (version == Version.A2) Step<CullScan>(units, terrain, catalogue);
         else if (pairs == null) Step<UniformScan>(units, terrain, catalogue);
         else Step<MixedScan>(units, terrain, catalogue);
     }
@@ -132,6 +147,11 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
         Candidates = Overlaps = BudgetHits = Blocked = 0;
         GridMs = ScanMs = ClearanceMs = Correction = PenetrationSum = 0;
         PeakPenetration = 0;
+        if (typeof(T) == typeof(CullScan))
+        {
+            BoundsMs = 0;
+            RejectedCandidates = 0;
+        }
         for (int pass = 0; pass < settings.Passes; pass++)
         {
             long start = Profile ? Stopwatch.GetTimestamp() : 0;
@@ -139,6 +159,12 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             if (Profile) GridMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (alive < 2) break;
             Array.Clear(corrections, 0, alive);
+            if (typeof(T) == typeof(CullScan))
+            {
+                if (Profile) start = Stopwatch.GetTimestamp();
+                BuildClearNeighborMasks();
+                if (Profile) BoundsMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
             if (Profile) start = Stopwatch.GetTimestamp();
             Scan<T>();
             if (Profile)
@@ -149,7 +175,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             for (int slot = 0; slot < alive; slot++)
             {
                 var push = corrections[slot];
-                if (typeof(T) == typeof(OriginalScan) || push.LengthSquared() >= passCapSquared)
+                if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan) || push.LengthSquared() >= passCapSquared)
                     push = push.LimitLength(passCap);
                 if (push == Vector2.Zero) continue;
                 ref var unit = ref units[idBySlot[slot]];
@@ -223,7 +249,7 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             int slot = --starts[cellById[id]];
             idBySlot[slot] = id;
             positions[slot] = units[id].Position;
-            if (typeof(T) == typeof(OriginalScan))
+            if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan))
             {
                 slotRadius[slot] = radiusById[id];
                 slotMobility[slot] = mobilityById[id];
@@ -231,6 +257,54 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             else if (typeof(T) == typeof(MixedScan)) slotType[slot] = units[id].Type;
         }
         return alive;
+    }
+
+    // =========================================================
+    // Summarize the current pass only. Positions can change when its corrections are applied.
+    private void BuildClearNeighborMasks()
+    {
+        for (int cell = 0; cell < cellCount; cell++)
+        {
+            int first = starts[cell], end = starts[cell + 1];
+            if (first == end) continue;
+            Vector2 min = positions[first], max = min;
+            float radius = slotRadius[first];
+            for (int slot = first + 1; slot < end; slot++)
+            {
+                var p = positions[slot];
+                min = new Vector2(Mathf.Min(min.X, p.X), Mathf.Min(min.Y, p.Y));
+                max = new Vector2(Mathf.Max(max.X, p.X), Mathf.Max(max.Y, p.Y));
+                radius = Mathf.Max(radius, slotRadius[slot]);
+            }
+            cellBounds[cell] = new(min, max, radius);
+        }
+
+        for (int cell = 0; cell < cellCount; cell++)
+        {
+            int occupants = starts[cell + 1] - starts[cell];
+            if (occupants == 0) continue;
+            int nextRow = cell + width - 1;
+            byte mask = 0;
+            if (CanRejectNeighbor(cell, cell + 1, occupants)) mask |= 1;
+            for (int offset = 0; offset < 3; offset++)
+                if (CanRejectNeighbor(cell, nextRow + offset, occupants)) mask |= (byte)(2 << offset);
+            clearNeighborMasks[cell] = mask;
+        }
+    }
+
+    private bool CanRejectNeighbor(int cell, int neighbor, int occupants)
+    {
+        int neighbors = starts[neighbor + 1] - starts[neighbor];
+        if (neighbors == 0 || (long)occupants * neighbors < MinimumPairsForBoundsTest) return false;
+        ref readonly var a = ref cellBounds[cell];
+        ref readonly var b = ref cellBounds[neighbor];
+        // The axis gaps bound every constituent delta from below, and the maximum radii
+        // bound every contact distance from above using the original float operations.
+        Vector2 gap = new(
+            Mathf.Max(0, Mathf.Max(b.Min.X - a.Max.X, a.Min.X - b.Max.X)),
+            Mathf.Max(0, Mathf.Max(b.Min.Y - a.Max.Y, a.Min.Y - b.Max.Y)));
+        float contact = a.Radius + b.Radius + settings.Gap;
+        return gap.LengthSquared() >= contact * contact;
     }
 
     // =========================================================
@@ -242,7 +316,9 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
             int first = starts[cell], last = starts[cell + 1];
             if (last == first) continue;
             int nextEnd = starts[cell + 2];
-            int rowStart = starts[cell + width - 1], rowEnd = starts[cell + width + 2];
+            int nextRow = cell + width - 1;
+            int rowStart = starts[nextRow], rowEnd = starts[nextRow + 3];
+            byte clearMask = typeof(T) == typeof(CullScan) ? clearNeighborMasks[cell] : (byte)0;
             for (int slot = first; slot < last; slot++)
             {
                 int ownStart = slot + 1;
@@ -256,7 +332,9 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
                 }
                 Vector2 correction = corrections[slot];
                 int secondEnd = rowStart + checkedCount - (firstEnd - ownStart);
-                if (typeof(T) == typeof(OriginalScan))
+                if (typeof(T) == typeof(CullScan) && clearMask != 0)
+                    ScanCulled(slot, last, firstEnd, nextRow, secondEnd, clearMask, ref correction);
+                else if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan))
                 {
                     ScanRange(slot, ownStart, firstEnd, ref correction);
                     ScanRange(slot, rowStart, secondEnd, ref correction);
@@ -268,6 +346,35 @@ internal sealed class LabOptimizedSeparation : ILabSeparation, ILabSeparationMet
                 }
                 corrections[slot] = correction;
             }
+        }
+    }
+
+    // The original budget endpoints are computed before culling. Rejected slots still
+    // consume budget, and retained slots are scanned in their original order.
+    private void ScanCulled(int slot, int ownEnd, int firstEnd, int nextRow, int secondEnd,
+        byte clearMask, ref Vector2 correction)
+    {
+        if ((clearMask & 1) == 0)
+            ScanRange(slot, slot + 1, firstEnd, ref correction);
+        else
+        {
+            ScanRange(slot, slot + 1, Math.Min(ownEnd, firstEnd), ref correction);
+            if (Profile) RejectedCandidates += Math.Max(0, firstEnd - ownEnd);
+        }
+
+        int first = starts[nextRow];
+        if ((clearMask & 14) == 0)
+        {
+            ScanRange(slot, first, secondEnd, ref correction);
+            return;
+        }
+
+        for (int offset = 0; offset < 3 && first < secondEnd; offset++)
+        {
+            int end = Math.Min(starts[nextRow + offset + 1], secondEnd);
+            if ((clearMask & (2 << offset)) == 0) ScanRange(slot, first, end, ref correction);
+            else if (Profile) RejectedCandidates += end - first;
+            first = end;
         }
     }
 

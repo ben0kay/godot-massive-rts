@@ -1,7 +1,7 @@
 # Movement Lab — SEP-A Incremental Optimization Roadmap
 
 **Decision date:** 2026-12-03 · **Scope:** Movement Lab only · **Target:** 5,000 simultaneously active units at SIM60.
-**Status:** SEP-A is the owner-preferred reference; A.1 is source implemented and awaits owner runtime validation. Subsequent milestones are deferred. No production adoption authorized.
+**Status:** SEP-A is the owner-preferred reference; A.1 has inconclusive performance results. A.2 is source implemented and awaits owner runtime validation. Subsequent milestones are deferred. No production adoption authorized.
 
 Read AGENTS.md and its mandatory root documentation, the [lab README](../README.md), and the [general Movement Lab roadmap](../../../plans/MOVEMENT-LAB-ROADMAP.md). This document is authoritative for the next separation experiments; older A–D comparisons in those documents are historical.
 
@@ -36,7 +36,7 @@ Earlier A at 18.827 ms/tick and D at 24.058 ms/tick were measured under an incor
 
 ## 2. Versioning and acceptance contract
 
-The Physical separation dropdown offers Off, SEP-A — Original (default) and SEP-A.1 — Optimized Collision Mathematics. The other benchmark defaults carry over. Loading a snapshot with a retired solver stages Original and displays the substituted ID in the load notice. The original file remains intact until explicitly saved over.
+The Physical separation dropdown offers Off, SEP-A — Original (default), SEP-A.1 — Optimized Collision Mathematics, and SEP-A.2 — Redundant Collision Elimination. The other benchmark defaults carry over. Loading a snapshot with a retired solver stages Original and displays the substituted ID in the load notice. The original file remains intact until explicitly saved over.
 
 Preserve original A and its stable ID permanently as the benchmark. Assign each new variant a stable ID, explicit version label and separate selected profile/path. Share unchanged code and buffers where practical, but select optimization paths outside hot loops. Original A must not acquire extra allocations, calculations or significant overhead. No inactive solver work, no duplicate live physical solver. A variant builds on the last owner-approved version, not automatically on rejected experiments. Preserve prior accepted versions and support direct comparisons with original A. Retain archived algorithm IDs for compatibility; explicitly report or handle legacy snapshots without silently changing their meaning.
 
@@ -56,16 +56,45 @@ Record total sim and separation ms/tick, nested grid and clearance, scan/respons
 
 Source and diff review passed. A standalone float32 model matched the two response formulas for identical and mixed footprints, differing mobility, both coincident ID parities, stationary blockers and a simulated terrain rejection. A separate cap boundary check found no mismatches in 700,000 samples across seven caps. The .NET SDK was unavailable for a build or in-engine A/B. The standalone model does not exercise the Godot terrain implementation or measure runtime performance.
 
-## 4. Later milestones (not authorized by A.1)
+### Preliminary owner comparison
+
+| Metric | Original A | A.1 |
+| --- | ---: | ---: |
+| Average FPS | 59.9 | 59.6 |
+| Simulation CPU/tick | 10.508 ms | 11.075 ms |
+| Separation CPU/tick | 6.823 ms | 7.587 ms |
+| Mean observed penetration | 0.190 | 0.188 |
+| Skipped ticks | 0 | 0 |
+
+The rendered captures had different durations and casualty counts. A.1's benefit remains inconclusive and the owner selected Original as the base for A.2.
+
+## 4. LAB-SEP-A.2 — Redundant Collision Elimination
+
+**Source implemented · Awaiting owner validation.** Stable ID `sep.optimized-a.2`. A.2 uses Original's contact and push calculations, grid, correction cap and terrain acceptance.
+
+After packing each pass's live positions, A.2 summarizes occupied cell center bounds and the largest effective radius. It checks the four forward neighbors when an occupied cell pair represents at least four possible pairs before the candidate budget is applied. It rejects a group only when the minimum squared distance between cell contents is at least the square of the two maximum radii added to the gap. Both comparisons use the same float operations as Original. Own-cell contacts and uncertain neighbors go through the original scan.
+
+The candidate budget still determines the same prefixes before any range is rejected. Rejected candidate slots consume budget and retained slots preserve their order. All living stationary units remain in the grid and are eligible for correction and blocking. A.2 rebuilds its summaries before every pass using the latest positions and live occupancy, including any displacement from terrain-accepted pushes. Run reset rebuilds from edited footprints and gap. No previous-pass or previous-tick clearance is retained. Exact cache invalidation would add position and membership tracking to save comparatively cheap distance checks, so this experiment measures the same-pass group proof first.
+
+A.2 allocates one 20-byte bounds struct and one byte mask per existing grid cell capacity on the project’s single-precision runtime. It reuses those arrays. Preparation adds two bounded sweeps of cell entries and one sweep of packed positions. Dense neighboring cells and sparse singleton pairs may provide little savings, so measure total separation CPU, which includes this overhead. Detailed captures report potential candidates within the original budget, group rejects, individual checks, contacts and budget hits. Bounds and mask construction have a separate nested timing. Applying the masks is included in scan and response time. Grid construction and correction retain their separate timings.
+
+### A.2 acceptance
+
+A standalone float32 model matched Original contact order and candidate-budget counters in 640 pass snapshots, with 10,463 group rejects. It covered varied footprints, budgets, gaps, coincident positions and new snapshots after corrections and movement. The .NET SDK was unavailable, so the C# build and in-engine comparisons, including terrain clipping, remain pending.
+
+Use Original for **Fixed-tick A** and A.2 for **Fixed-tick B**. Match seed, deployment fingerprint, catalogue, settings, tick duration, profiling, and independent final overlap sampling. Compare Dense melee at 1,000, 2,500 and 5,000, Mixed infantry and tanks at 5,000, Stationary armies, Infantry vs stationary ranged, Tank through allied infantry, Narrow passage and Continuous march with combat off. Use matched rendered captures for visual quality, FPS and SIM60.
+
+Check that candidates and budget hits match, overlaps and penetration agree, and possible contacts introduced by movement or the first correction pass still reach the Original response. Include mixed radii, coincident and stationary bodies, terrain-clipped corrections and reset with changed gap and footprint settings. Evaluate group rejects against total separation CPU and both bookkeeping and scan timings before accepting A.2.
+
+If the experiment is approved for transfer, compute conservative bounds from the production solver's actual per-pass position and footprint snapshot. Preserve production pair budgets and order, and keep candidate rejection separate from allied yielding, terrain clipping and displacement. Independently profile the prep and filtering cost in production.
+
+## 5. Later milestones
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| LAB-SEP-A.2 | Safe elimination of redundant collision checks | Planned |
 | LAB-SEP-A.3 | Parallel physical separation | Planned |
 | LAB-SEP-A.4 | Mixed-footprint spatial indexing if profiling justifies it | Deferred / low priority |
 | LAB-SEP-A.5 | Experimental GPU compute | Deferred |
-
-**A.2:** Investigate skipping repeated verified-clear, unchanged stationary pairs or cells with conservative validity proofs. Still index all living stationary blockers, resolve existing overlaps, handle movements from ordinary motion and prior correction passes, reset/spawn/death and attribute changes. Never skip just because voluntary movement is zero. Preserve traversal/budget semantics or document any change. Cache overhead must be justified by measurements.
 
 **A.3:** Parallelize immutable snapshot pair work with bounded reusable worker-local corrections or another race-free deterministic reduction. Preserve pair coverage, budgets and correction quality; include scheduling/reduction/synchronization in timings. Keep scene/terrain thread-safety constraints and reset lifecycle. No new work when original A is selected.
 
@@ -73,6 +102,6 @@ Source and diff review passed. A standalone float32 model matched the two respon
 
 **A.5:** Separate research on GPU-resident data and compute collision response, transfers, readback/synchronization, terrain acceptance and determinism. Measure end-to-end simulation and renderer impact, not kernel-only speed. No GPU migration until separately approved.
 
-## 5. Production transfer
+## 6. Production transfer
 
 The lab is an independent experimental harness. Maintain a clear mapping from each accepted variant's data, grid, pair processing and correction stages into production GAMEPLAY/SIMULATION/SEPARATION/SeparationSystem.cs. Production integration must preserve terrain clearance, slope and tier limits, trample, allied yielding, stationary blockers, existing diagnostics and SIM60. Do not replace production solver or assume lab performance transfers directly. Require a separate owner-approved integration milestone with an independent selectable baseline and matched production benchmarks.

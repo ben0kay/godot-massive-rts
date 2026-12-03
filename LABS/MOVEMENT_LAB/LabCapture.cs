@@ -16,11 +16,12 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
     private readonly double startDistance = simulation.Units.Sum(unit => unit.ProfiledDistance);
     private readonly double[] phases = new double[(int)LabPhase.Count];
     private readonly long[] frameBins = new long[1001]; // 0.25 ms bins, last bin also holds frames >=250 ms.
-    private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance, sepScan;
+    private double wallSeconds, worstFrame, cpuMs, peakTick, penetration, correction, sepGrid, sepClearance, sepScan, sepBounds;
     private long frames, candidates, overlaps, budgetHits, blockedCorrections;
     private long renderedStamp, probes, blockedForward, steered;
     private int crowdStallTicks, longestCrowdStall;
     private double predictiveGrid, physicalGrid;
+    private long rejectedCandidates;
     private long avoidanceCandidates, predictions, cachedReuse, avoidanceBudgetHits;
     private readonly long captureStarted = Stopwatch.GetTimestamp();
 
@@ -93,7 +94,12 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
         sepGrid += solver.GridMs;
         sepClearance += solver.ClearanceMs;
         peakPenetration = Math.Max(peakPenetration, solver.PeakPenetration);
-        if (solver is LabOptimizedSeparation optimized) sepScan += optimized.ScanMs;
+        if (solver is LabOptimizedSeparation optimized)
+        {
+            sepScan += optimized.ScanMs;
+            sepBounds += optimized.BoundsMs;
+            rejectedCandidates += optimized.RejectedCandidates;
+        }
         if (solver is LabDirectionalSeparation directional)
         {
             probes += directional.Probes;
@@ -153,8 +159,14 @@ internal sealed class LabCapture(string settings, LabUnits simulation, long skip
                 double total = phases[(int)LabPhase.Separate] + phases[(int)LabPhase.SeparateMovement];
                 output.AppendLine($"Total separation {total / divisor:F3} ms/tick · " +
                     $"nested occupancy/grid / terrain clearance {sepGrid / divisor:F3} / {sepClearance / divisor:F3} ms/tick");
-                if (end.Separation is LabOptimizedSeparation)
+                if (end.Separation is LabOptimizedSeparation optimized)
+                {
                     output.AppendLine($"Nested collision scan and response CPU {sepScan / divisor:F3} ms/tick");
+                    if (optimized.Id == LabOptimizedSeparation.A2Id)
+                        output.AppendLine($"Nested cell bounds and rejection-mask CPU {sepBounds / divisor:F3} ms/tick (range filtering included in scan)");
+                    output.AppendLine($"Potential candidates (within original budget) {candidates:N0} · group-rejected {rejectedCandidates:N0} · " +
+                        $"individual pair checks {candidates - rejectedCandidates:N0}");
+                }
                 if (end.Separation is LabDirectionalSeparation)
                     output.AppendLine($"Directional probes {probes:N0} · occupant checks {candidates:N0} · " +
                         $"probe budget hits {budgetHits:N0} · blocked forward {blockedForward:N0} · steering adjustments {steered:N0}");

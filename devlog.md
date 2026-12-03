@@ -1480,3 +1480,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — **JACKAL1:** Added Tier 2.5 Jackal Combat Buggy, independent kinetic machine gun with 75% bonus against Infantry + Melee, catalogue/vehicle category, authored three-tier meshes, strategic symbol and shared casing LOD. No movement/optimization or mode availability changes; source review only, Godot validation pending.
 
 - 2026-12-03 — Optional weapon magazines: added per-unit shot counts and reload timing for ground projectile primaries and fighter guns, with editor authoring and cadence-aware Battle Rating estimates. Source implemented, awaiting Godot validation.
+
+- 2026-12-03 — LAB-SEP-A.2. Added Original-based conservative cell group rejection with unchanged candidate budgets and dedicated capture counters and timings. Source implemented and awaiting owner runtime validation.
