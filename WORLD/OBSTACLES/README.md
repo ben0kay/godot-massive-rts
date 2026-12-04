@@ -23,6 +23,6 @@ Painted Blue and Red walls reuse their merged rectangle transforms at every tier
 Only mesh/material and spill visibility change on a tier transition. Wall height, placement, navigation, cover and projectile blocking are unaffected. Neutral authored/painted industrial walls, light barricades and basin trim retain their own visuals. The existing combined wall contact shadows remain. Settings use the shared `StructureLodSettings.tres` resource and the existing strategic camera.
 
 
-## MOVE-PROD1 voluntary clearance proof
+## MOVE-PROD1 / MOVE-PROD4 open-space clearance proof
 
-`OpenSpaceClearance` builds a bounded summed-area occupancy grid from an effective field's immutable rectangles, including its compiled dynamic blockers. It certifies only whole swept bounding boxes with footprint and float guard margin, entirely inside allowable bounds. Occupied tiles and uncertain inputs use exact BVH clipping. Test Clash owns the grid lifecycle and passes it only to voluntary movement. [Controls and limits](../../BENCHMARK/README.md#experimental-movement-in-test-clash).
+`OpenSpaceClearance` builds a bounded summed-area occupancy grid from an effective field's immutable rectangles, including its compiled dynamic blockers. It certifies only whole swept bounding boxes with footprint and float guard margin, entirely inside allowable bounds. Occupied tiles and uncertain inputs use exact BVH clipping. Test Clash owns the grid lifecycle and passes it to voluntary movement and Normal separation through independent switches. Each displacement uses its actual start, candidate end, field and radius. [Controls and limits](../../BENCHMARK/README.md#experimental-movement-in-test-clash).

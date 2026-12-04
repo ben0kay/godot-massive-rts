@@ -1,6 +1,6 @@
 # MOVE-PROD — Experimental production movement optimization roadmap
 
-**2026-12-04 · MOVE-PROD1 promising owner performance evidence; correctness acceptance pending. MOVE-PROD4 next (conditional proof audit).** All experiments remain optional and default OFF.
+**2026-12-04 · MOVE-PROD1 promising owner performance evidence; correctness acceptance pending. MOVE-PROD4 Source Implemented — Awaiting Owner Validation.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
 ## 1. Direction and scope
@@ -80,7 +80,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Source implemented; promising owner A/B; correctness acceptance pending |
 | MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
-| MOVE-PROD4 | Separation correction clearance reuse | Next conditional experiment; audit exact proof and lifecycle; preserve pair solver |
+| MOVE-PROD4 | Separation correction clearance reuse | Source Implemented — Awaiting Owner Validation |
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
@@ -117,7 +117,9 @@ This is the movement consumer of existing NAV-CACHE1 / static preparation and NA
 
 Audit repeated queries within/between movement stages and existing route/corridor/waypoint reuse. Establish measured repeat rate and useful cost before adding memoization. Reuse only exact matching inputs and semantic result or a conservative proven implication, including query kind, direction when relevant, full endpoints, footprint, field/profile identity, geometry revision, and any interior-escape/fallback policy. Do not treat a boolean corridor result as a clipped position without proof. Invalidate when movement, goal, profile or obstacles change. Preserve route queue admission, partial-route behavior, attack approach and movement ordering. Keep NAV-PERF-REFINEMENT1B's request-local node memo separate; reuse existing mechanisms rather than add duplicate caches. Measure bookkeeping versus saved work. Independent toggle, bounded lifetime and memory.
 
-### MOVE-PROD4 — Separation terrain acceptance (next)
+### MOVE-PROD4 — Separation terrain acceptance
+
+**Source Implemented — Awaiting Owner Validation.** The original 128 × 128 proof now serves the Normal serial correction pass for Original and SEP-A.3 through a separate default-off child. Both modes share preparation and invalidation and have independent verification and capture counters. Hard and strong-enemy-only separation take the exact path. See the [Test Clash controls and protocol](../../BENCHMARK/README.md#experimental-movement-in-test-clash).
 
 Reuse the existing `WORLD/OBSTACLES/OpenSpaceClearance.cs` 128x128 occupancy prefix grid per immutable effective field, owned by `GAMEPLAY/SIMULATION/MovementExperiments.cs`. Do not build duplicate grids, change representation, relax bounds or add per-soldier cache. Audit exact ClipMove semantics and root/filtered-field replacement, geometry mutations, pending/unsupported fields, verification and lifetime before integration. The current pilot limits include 8-unit axis step, footprint and rounding margin; uncertain cases retain exact fallback. If current data cannot certify a correction, use original. Stop/report if the shared proof cannot safely be used.
 

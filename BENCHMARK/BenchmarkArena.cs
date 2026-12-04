@@ -1258,7 +1258,9 @@ public partial class BenchmarkArena : Node3D
     private void Step(float dt)
     {
         var deep = recording?.Deep;
-        var clearance = movementExperiments?.BeginTick(obstacles, recording != null);
+        SeparationMode separationMode = panel.Separation;
+        var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
+            normalSeparation: separationMode == SeparationMode.Normal);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
@@ -1308,7 +1310,6 @@ public partial class BenchmarkArena : Node3D
             defenseSystem?.Step(units, grid, BattleSight, projectiles, dt, acquisitionStep, targetingStepSeconds, shockwaves);
             combatMs += Elapsed(start);
         }
-        SeparationMode separationMode = panel.Separation;
         bool hard = separationMode == SeparationMode.Hard;
         bool strongEnemies = panel.StrongEnemySeparation;
         units.WalkerPassOverActive = units.WalkerPassOverRequested && units.Catalog.HasCrowdPassOverPairs
@@ -1364,8 +1365,7 @@ public partial class BenchmarkArena : Node3D
             MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
                 Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
                 BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches,
-                obstacleHeight: Config.ObstacleHeight, experiments: clearance);
-        RefreshMovementExperimentStatus();
+                obstacleHeight: Config.ObstacleHeight, experiments: clearance?.UseVoluntary == true ? clearance : null);
         if (guards != null)
         {
             using var guardScope = deep?.Attribute(DeepMovementCapture.Caller.Guards) ?? default;
@@ -1402,7 +1402,7 @@ public partial class BenchmarkArena : Node3D
                 separation.ConfigureBackend(panel.RequestedSeparationBackend, panel.RequestedSeparationWorkers, applicable: true);
                 separationPadding = separationPushPerStep;
                 using (deep?.Attribute(DeepMovementCapture.Caller.Separation) ?? default)
-                    separation.Step(units, 1, Config.SeparationGap,
+                    separation.Step(clearance?.UseSeparation == true ? clearance : null, units, 1, Config.SeparationGap,
                         Config.SeparationNeighbourBudget, separationPadding, tick, movementFlags, alliedYieldSettings,
                         trample, obstacles, panel.WeightedSeparation, strongEnemyContact: strongEnemies,
                         regularSeparation: separationMode == SeparationMode.Normal, profile: recording != null);
@@ -1417,6 +1417,7 @@ public partial class BenchmarkArena : Node3D
             }
             separationMs += Elapsed(start);
         }
+        RefreshMovementExperimentStatus();
         if (activeTrample != null)
         {
             start = Stamp();

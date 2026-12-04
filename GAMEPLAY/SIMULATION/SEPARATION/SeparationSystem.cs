@@ -108,7 +108,11 @@ public sealed partial class SeparationSystem
     }
 
     // Each pass gets a share of the tick-wide cap. Their combined displacement stays within the cap.
-    public void Step(UnitState units, int passes, float gap, int neighbourBudget, float tickPushCap, int tick, byte[] voluntaryMovement = null, AlliedYieldSettings settings = default, TrampleSystem trample = null, ObstacleField obstacles = null, bool weightedSeparation = true, bool strongEnemyContact = false, bool regularSeparation = true, bool profile = false)
+    public void Step(UnitState units, int passes, float gap, int neighbourBudget, float tickPushCap, int tick, byte[] voluntaryMovement = null, AlliedYieldSettings settings = default, TrampleSystem trample = null, ObstacleField obstacles = null, bool weightedSeparation = true, bool strongEnemyContact = false, bool regularSeparation = true, bool profile = false) =>
+        Step(null, units, passes, gap, neighbourBudget, tickPushCap, tick, voluntaryMovement, settings,
+            trample, obstacles, weightedSeparation, strongEnemyContact, regularSeparation, profile);
+
+    internal void Step(MovementExperiments experiments, UnitState units, int passes, float gap, int neighbourBudget, float tickPushCap, int tick, byte[] voluntaryMovement = null, AlliedYieldSettings settings = default, TrampleSystem trample = null, ObstacleField obstacles = null, bool weightedSeparation = true, bool strongEnemyContact = false, bool regularSeparation = true, bool profile = false)
     {
         MovedSoldiers = false;
         primary.Stats = default;
@@ -163,7 +167,7 @@ public sealed partial class SeparationSystem
                 LastPass.Effective = Math.Max(1, LastPass.Effective);
             }
             stamp = profile ? Stopwatch.GetTimestamp() : 0;
-            Apply(units, alive, passCap, obstacles);
+            Apply(units, alive, passCap, obstacles, regularSeparation ? experiments : null);
             if (profile) LastPass.Apply += Milliseconds(stamp);
         }
         ProfileSoldierPasses = aliveTotal;
@@ -443,7 +447,7 @@ public sealed partial class SeparationSystem
         return id < other ? direction : -direction;
     }
 
-    private void Apply(UnitState units, int alive, float cap, ObstacleField obstacles)
+    private void Apply(UnitState units, int alive, float cap, ObstacleField obstacles, MovementExperiments experiments)
     {
         float capSquared = cap * cap;
         var deep = DeepMovementCapture.Current;
@@ -479,10 +483,11 @@ public sealed partial class SeparationSystem
             if (obstacles != null)
             {
                 long fieldStart = deep?.BeginSeparationField() ?? 0;
-                var field = obstacles.ForUnit(units.Catalog[units.Type[id]]);
+                byte type = units.Type[id];
+                var field = obstacles.ForUnit(units.Catalog[type]);
                 deep?.EndSeparationField(fieldStart);
                 Vector2 safe = field.ClipMove(ObstacleField.Xz(units.Position[id]), ObstacleField.Xz(position),
-                    footprintByType[units.Type[id]]);
+                    footprintByType[type], experiments, type, MovementExperiments.Consumer.Separation);
                 if (deep != null) clipped = safe != ObstacleField.Xz(position);
                 position.X = safe.X;
                 position.Z = safe.Y;

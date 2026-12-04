@@ -8,21 +8,31 @@ namespace MassiveRts;
 
 internal sealed class MovementExperiments
 {
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Verify)
+    internal enum Consumer { Voluntary, Separation }
+
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify)
     {
-        internal bool Enabled => Master && Clearance;
-        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · verification {Flag(Verify)}";
+        internal bool Enabled => Master && (Clearance || Separation);
+        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
     }
 
     internal struct Counters
     {
         internal long Attempts, Certified, Avoided, Waiting, Unsupported, Occupied, Boundary, Limits;
-        internal long LookupsTimed, LookupTicks, PrepTicks, Builds, Invalidations, Comparisons, Mismatches;
+        internal long LookupsTimed, LookupTicks, Comparisons, Mismatches;
+    }
+
+    private struct ConsumerState
+    {
+        internal Counters Counts;
+        internal int VerificationSequence, Comparisons;
+        internal uint TimingSequence;
     }
 
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
-        int Profiles, int Bytes, string Status, Counters Counts);
+        int Profiles, int Bytes, string Status, Counters Voluntary, Counters Separation,
+        long PrepTicks, long Builds, long Invalidations);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -31,24 +41,37 @@ internal sealed class MovementExperiments
     private readonly Dictionary<ObstacleField, OpenSpaceClearance> proofs = new(MaxFields);
     private ObstacleField root, pending, lastField;
     private OpenSpaceClearance lastProof;
-    private bool lastKnown, rejected, collecting, hasTick;
-    private int ready, revision, verificationSequence, comparisons;
-    private uint timingSequence;
+    private bool lastKnown, collecting, resetPending, separationApplicable;
+    private Consumer? rejectedBy;
+    private int ready, revision;
     private ulong profiles;
-    private Counters counts;
+    private long prepTicks, builds, invalidations;
+    private readonly ConsumerState[] consumers = new ConsumerState[2];
 
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
+    internal bool UseVoluntary => Active.Master && Active.Clearance && rejectedBy == null;
+    internal bool UseSeparation => Active.Master && Active.Separation && separationApplicable && rejectedBy == null;
     internal (int Revision, (int Ready, bool Loading, bool NoField) Field) DisplayVersion =>
         (revision, (ready, pending != null, root == null || root.RectangleCount == 0));
 
-    internal string Status => rejected ? "Error · verification mismatch, using Original" :
-        Requested != Active && (Requested.Enabled || Active.Enabled) ? "Pending · applies on next simulation tick" :
-        !Active.Enabled ? "Original" :
-        root == null || root.RectangleCount == 0 ? "Fallback · no movement obstacles" :
-        pending != null || proofs.Count == 0 ? "Preparing · exact fallback until ready" :
-        ready == 0 ? "Fallback · field outside proof limits" :
-        $"Active · {ready} certified field(s)";
+    internal string Status
+    {
+        get
+        {
+            if (rejectedBy is Consumer failed) return $"Error · {Label(failed)} verification mismatch · Original for both";
+            if (Requested != Active && (Requested.Enabled || Active.Enabled))
+                return "Pending · applies on next simulation tick";
+            if (!Active.Enabled) return "Original";
+            string unavailable = Active.Separation && !separationApplicable ? " · PROD4 requires Normal separation" : "";
+            if (!UseVoluntary && !UseSeparation) return "Original" + unavailable;
+            if (root == null || root.RectangleCount == 0) return "Exact fallback · no movement obstacles" + unavailable;
+            if (pending != null || proofs.Count == 0) return "Preparing · exact fallback for fields without proof" + unavailable;
+            if (ready == 0) return "Exact fallback · field outside proof limits" + unavailable;
+            string active = UseVoluntary && UseSeparation ? "PROD1 + PROD4" : UseVoluntary ? "PROD1" : "PROD4";
+            return $"Active · {active} · {ready} certified field(s)" + unavailable;
+        }
+    }
 
     internal MovementExperiments(Settings defaults) => Requested = defaults;
 
@@ -62,50 +85,63 @@ internal sealed class MovementExperiments
     internal void ResetToOriginal()
     {
         Request(default);
+        resetPending = true;
     }
 
     internal void EndBattle()
     {
         ClearFields();
-        rejected = false;
-        hasTick = false;
-        comparisons = verificationSequence = 0;
+        rejectedBy = null;
+        resetPending = false;
+        separationApplicable = false;
+        Array.Clear(consumers);
+        prepTicks = builds = invalidations = 0;
         Active = default;
         revision++;
     }
 
-    internal MovementExperiments BeginTick(ObstacleField field, bool capture)
+    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation)
     {
         collecting = capture;
-        if (!hasTick || Requested != Active)
+        if (resetPending)
         {
-            hasTick = true;
-            if (Requested != Active) revision++;
-            Active = Requested;
-            if (!Active.Enabled)
-            {
-                ClearFields();
-                if (!Active.Master && !Active.Clearance) rejected = false;
-            }
+            rejectedBy = null;
+            resetPending = false;
+            ClearFields();
+            revision++;
         }
-        if (!Active.Enabled || rejected) return null;
+        if (Requested != Active)
+        {
+            Active = Requested;
+            revision++;
+        }
+        if (separationApplicable != normalSeparation)
+        {
+            separationApplicable = normalSeparation;
+            if (Active.Separation && Active.Master) revision++;
+        }
+        if (!UseVoluntary && !UseSeparation)
+        {
+            if (root != null) ClearFields();
+            return null;
+        }
         if (root != field)
         {
-            if (root != null && collecting) counts.Invalidations++;
+            if (root != null && collecting) invalidations++;
             ClearFields();
             root = field;
         }
 
         if (pending != null)
         {
-            long start = Stopwatch.GetTimestamp();
+            long start = collecting ? Stopwatch.GetTimestamp() : 0;
             var proof = OpenSpaceClearance.Build(pending);
             proofs.Add(pending, proof);
             if (proof != null) ready++;
             if (collecting)
             {
-                counts.Builds++;
-                counts.PrepTicks += Stopwatch.GetTimestamp() - start;
+                builds++;
+                prepTicks += Stopwatch.GetTimestamp() - start;
             }
             pending = lastField = null;
         }
@@ -124,14 +160,15 @@ internal sealed class MovementExperiments
     }
 
     // =========================================================
-    // Lookup only the exact effective field used by this voluntary ClipMove.
+    // Lookup only the exact effective field used by this ClipMove.
     // At most one missing field is queued for the next fixed step.
-    internal bool Certify(ObstacleField field, byte type, Vector2 from, Vector2 to, float radius,
+    internal bool Certify(ObstacleField field, byte type, Vector2 from, Vector2 to, float radius, Consumer consumer,
         out bool verify)
     {
         verify = false;
-        if (rejected || from == to || field.RectangleCount == 0) return false;
-        bool timed = collecting && (++timingSequence & (TimingStride - 1)) == 1;
+        if (rejectedBy != null || from == to || field.RectangleCount == 0) return false;
+        ref ConsumerState state = ref consumers[(int)consumer];
+        bool timed = collecting && (++state.TimingSequence & (TimingStride - 1)) == 1;
         long start = timed ? Stopwatch.GetTimestamp() : 0;
         if (lastField != field)
         {
@@ -143,15 +180,16 @@ internal sealed class MovementExperiments
         var result = lastProof?.Check(from, to, radius) ?? OpenSpaceClearance.Result.Limits;
         bool certified = result == OpenSpaceClearance.Result.Clear;
         if (lastProof != null && type < 64) profiles |= 1UL << type;
-        if (certified && Active.Verify && comparisons < VerifyLimit &&
-            (++verificationSequence & (VerifyStride - 1)) == 1)
+        if (certified && Active.Verify && state.Comparisons < VerifyLimit &&
+            (++state.VerificationSequence & (VerifyStride - 1)) == 1)
         {
             verify = true;
-            comparisons++;
+            state.Comparisons++;
         }
 
         if (collecting)
         {
+            ref Counters counts = ref state.Counts;
             counts.Attempts++;
             if (timed)
             {
@@ -175,38 +213,51 @@ internal sealed class MovementExperiments
         return certified;
     }
 
-    internal void Compare(Vector2 exact, Vector2 certified)
+    internal void Compare(Vector2 exact, Vector2 certified, Consumer consumer)
     {
+        ref Counters counts = ref consumers[(int)consumer].Counts;
         if (collecting) counts.Comparisons++;
         if (exact == certified) return;
         if (collecting) counts.Mismatches++;
-        rejected = true;
+        rejectedBy = consumer;
+        ClearFields();
         revision++;
     }
 
     internal Snapshot Read() => new(Requested, Active, revision, ready,
-        System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes, Status, counts);
+        System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
+        Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
+        prepTicks, builds, invalidations);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
     {
-        var a = start.Counts;
-        var b = end.Counts;
+        string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
+        return $"Movement experiment · {configuration}\n" +
+            $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
+            $"  Effective start/end: {(start.Status ?? "Original")} / {(end.Status ?? "Original")} · applied switches {start.Active} / {end.Active}\n" +
+            $"  Shared proof fields ready {start.ReadyFields:N0} → {end.ReadyFields:N0} · array payload {start.Bytes:N0} → {end.Bytes:N0} bytes\n" +
+            $"  Synchronous build elapsed {Ms(end.PrepTicks - start.PrepTicks):F3} ms · builds attempted {end.Builds - start.Builds:N0} · field replacements {end.Invalidations - start.Invalidations:N0} · end unit types with proof lookups {end.Profiles:N0}\n" +
+            DescribeConsumer(Consumer.Voluntary, start.Voluntary, end.Voluntary, steps) + "\n" +
+            DescribeConsumer(Consumer.Separation, start.Separation, end.Separation, steps);
+    }
+
+    private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)
+    {
         long attempts = b.Attempts - a.Attempts, certified = b.Certified - a.Certified;
         long timed = b.LookupsTimed - a.LookupsTimed;
         double sampleMs = Ms(b.LookupTicks - a.LookupTicks);
         double estimate = timed == 0 ? 0 : sampleMs * attempts / timed;
         string timing = timed == 0 ? "unavailable" :
             $"{sampleMs:F3} sampled ms ({timed:N0} samples at 1/{TimingStride}) · {estimate / Math.Max(1, steps):F3} estimated ms/tick";
-        string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
-        return $"Movement experiment · {configuration}\n" +
-            $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
-            $"  Effective start/end: {(start.Status ?? "Original")} / {(end.Status ?? "Original")} · active switches {start.Active} / {end.Active}\n" +
+        return $"{Label(consumer)}\n" +
             $"  Attempts {attempts:N0} · certified {certified:N0} ({certified / (double)Math.Max(1, attempts):P1}) · exact fallback {attempts - certified:N0} · BVH bypasses {b.Avoided - a.Avoided:N0}\n" +
             $"  Fallback pending {b.Waiting - a.Waiting:N0} · unsupported/cap {b.Unsupported - a.Unsupported:N0} · occupied {b.Occupied - a.Occupied:N0} · boundary {b.Boundary - a.Boundary:N0} · proof limits {b.Limits - a.Limits:N0}\n" +
-            $"  Lookup {timing} · synchronous build elapsed {Ms(b.PrepTicks - a.PrepTicks):F3} ms ({b.Builds - a.Builds:N0} builds attempted)\n" +
-            $"  Field replacements {b.Invalidations - a.Invalidations:N0} · end ready fields {end.ReadyFields:N0} · end unit types with proof lookups {end.Profiles:N0} · proof array payload {end.Bytes:N0} bytes\n" +
-            $"  Verification comparisons {b.Comparisons - a.Comparisons:N0} · mismatches {b.Mismatches - a.Mismatches:N0} (max {VerifyLimit} per battle, every {VerifyStride} certified steps while enabled)";
+            $"  Lookup {timing}\n" +
+            $"  Verification comparisons {b.Comparisons - a.Comparisons:N0} · mismatches {b.Mismatches - a.Mismatches:N0} (max {VerifyLimit} per consumer per battle, every {VerifyStride} certified steps while enabled)";
     }
+
+    private static string Label(Consumer consumer) =>
+        consumer == Consumer.Voluntary ? "Voluntary movement (PROD1)" : "Separation corrections (PROD4)";
 
     private static double Ms(long ticks) => ticks * 1000d / Stopwatch.Frequency;
 }

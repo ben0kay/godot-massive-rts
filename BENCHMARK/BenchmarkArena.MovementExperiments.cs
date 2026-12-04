@@ -14,7 +14,7 @@ public partial class BenchmarkArena
     private void AddExperimentalMovementControls(VBoxContainer simulation)
     {
         movementExperiments = new MovementExperiments(new(forestSettings.EnableMovementExperiments,
-            forestSettings.EnableOpenSpaceClearance, forestSettings.VerifyOpenSpaceClearance));
+            forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance));
         movementExperimentStatus = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -26,8 +26,10 @@ public partial class BenchmarkArena
         var section = BenchmarkPanel.Section(simulation, "Experimental Movement", false, out _, compact: true);
         var master = Toggle("Enable Movement Experiments");
         var clearance = Toggle("Open-Space Clearance (PROD1)");
+        var separationClearance = Toggle("Separation Clearance (PROD4)");
         var verify = Toggle("Verify sampled clearance steps");
         clearance.TooltipText = "Use certified open space for voluntary movement. Requires the master switch.";
+        separationClearance.TooltipText = "Use the shared proof for Normal separation corrections with Original or SEP-A.3.";
         verify.TooltipText = "Compare a bounded sample with Original. Turn off for performance comparisons.";
         section.AddChild(UIButtonFactory.Create("Reset to Original", () =>
         {
@@ -36,6 +38,7 @@ public partial class BenchmarkArena
         }, UIButtonStyle.Compact));
         master.Toggled += enabled => Request(movementExperiments.Requested with { Master = enabled });
         clearance.Toggled += enabled => Request(movementExperiments.Requested with { Clearance = enabled });
+        separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -58,6 +61,7 @@ public partial class BenchmarkArena
             var requested = movementExperiments.Requested;
             master.SetPressedNoSignal(requested.Master);
             clearance.SetPressedNoSignal(requested.Clearance);
+            separationClearance.SetPressedNoSignal(requested.Separation);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }

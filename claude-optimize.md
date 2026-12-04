@@ -22,6 +22,8 @@
 
 **MOVE-PROD1 · Source implemented; promising owner A/B, correctness pending.** Four 2,018-unit captures: F6 movement 6.947→5.722 ms/tick (walker setting differed); F7 matched walker ON movement 7.834→6.396, clip phase 1.986→.592, 94.6% certified (1,684,252 bypasses), 10 fields 665,640-byte payload, separation clip still ~1.378 ms/tick. Verification was OFF (zero comparisons), preparation outside capture, no dynamic refresh; no final acceptance/default changes. Next conditional MOVE-PROD4 reuses the existing field proof for normal separation serial correction acceptance (Original/A.3), independent OFF child under the same master; audit exact semantics/lifecycle and bounded parity first, fail closed or report blocker. No new grid, solver, threads or corridor work. Then assess shared proof expansion and steering/corridors under NAV-CACHE1/PROD2; see detailed roadmap/handoff. [Benchmark instructions](BENCHMARK/README.md#experimental-movement-in-test-clash).
 
+**MOVE-PROD4 · Source Implemented — Awaiting Owner Validation.** An independent default-off child reuses the PROD1 certificate in the Normal serial separation clip for Original and SEP-A.3. Proof preparation and lifetime are shared. Verification budgets and lookup counts are per consumer. Collect matched PROD1-only versus combined captures before advancing the roadmap.
+
 ### Ordered implementation and ownership
 
 | Order | Milestone | Scope / gate |
