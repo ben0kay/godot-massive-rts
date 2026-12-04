@@ -1442,12 +1442,73 @@ public static class FacetedSoldierMeshes
         Color steel = masked ? new(.83f, 0, 0) : new(.66f, .66f, .66f);
         Color charcoal = masked ? new(.57f, 0, 0) : new(.46f, .46f, .46f);
         Color paint = masked ? new(0, .96f, 0) : Colors.White;
-        int bodySides = detail == 0 ? 8 : detail == 1 ? 6 : 4;
         // UV2 holds the diagonal gait group and piece ID; UV retains the armor mask.
         // 0 body, 1 upper, 2 lower, 3 knee, 4 foot, 5 minimal straight link.
         surface.SetUV2(Vector2.Zero);
-        AppendPrism(surface, bodySides, x * .51f, z * .57f, height * .23f, Mathf.Pi * .25f,
-            Vector3.Up * (height * .385f), paint, sideShade: SoldierSideShade, armorMask: masked);
+
+        // A tapered, armored assault chassis rather than a uniform colored puck.
+        // All hull pieces are tagged as body, so the existing gait bobs them together
+        // with the hips. Keep the underside and roof within the original height.
+        Vector2[] hull = {
+            new(.64f, -.96f), new(1f, -.43f), new(.92f, .46f), new(.60f, .94f),
+            new(-.60f, .94f), new(-.92f, .46f), new(-1f, -.43f), new(-.64f, -.96f)
+        };
+        Vector2[] tapered = {
+            new(.54f, -1f), new(1f, -.28f), new(.72f, 1f),
+            new(-.72f, 1f), new(-1f, -.28f), new(-.54f, -1f)
+        };
+        Vector2[] shoulder = {
+            new(.62f, -.98f), new(1f, -.35f), new(.77f, .90f),
+            new(-.77f, .90f), new(-1f, -.35f), new(-.62f, -.98f)
+        };
+        // LOD2 keeps a broad armored core and one readable faction crown.
+        if (detail == 2)
+        {
+            Hull(tapered, .54f, .63f, .17f, 0f, .355f, 0f, steel);
+            Hull(tapered, .36f, .46f, .105f, 0f, .4475f, -.055f, paint);
+        }
+        else
+        {
+            // The lower belly protects the existing hip roots; the upper armor
+            // narrows toward a forward-facing prow and rear power housing.
+            Hull(hull, .54f, .64f, .155f, 0f, .3425f, 0f, charcoal, .125f);
+            Hull(hull, .49f, .57f, .115f, 0f, .416f, -.035f, steel);
+            Hull(tapered, .25f, .43f, .062f, 0f, .469f, -.025f, paint);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Hull(shoulder, .145f, .39f, .115f, side * .435f, .395f, .015f, paint);
+            }
+
+            if (detail == 0)
+            {
+                // Raised angular brow / armored sensor housing, not a gun.
+                Hull(tapered, .30f, .20f, .09f, 0f, .405f, -.51f, charcoal, .125f);
+                Hull(tapered, .21f, .105f, .038f, 0f, .456f, -.59f, steel, .25f);
+                // The exposed metallic hip covers connect the shoulder plates
+                // visually to the existing leg origins without changing the gait.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int end = -1; end <= 1; end += 2)
+                        Hull(null, .125f, .145f, .078f, side * .40f, .304f,
+                            end * .31f, steel, .25f, 6);
+                    Hull(null, .10f, .16f, .048f, side * .22f, .449f,
+                        .37f, charcoal, .125f, 4);
+                }
+                // Recessed rear power pack and a narrow faction-colored cap.
+                Hull(tapered, .30f, .17f, .085f, 0f, .386f, .49f, charcoal, .125f);
+                Hull(null, .17f, .09f, .039f, 0f, .453f, .49f, paint, .125f, 4);
+            }
+        }
+
+        void Hull(Vector2[] points, float rx, float rz, float h, float cx, float cy,
+            float cz, Color color, float variant = 0f, int sides = 6)
+        {
+            AppendPrism(surface, points?.Length ?? sides, x * rx, z * rz, height * h,
+                points == null ? Mathf.Pi * .25f : 0f,
+                new Vector3(x * cx, height * cy, z * cz), color,
+                sideShade: SoldierSideShade, armorMask: masked, visualOutline: points,
+                armorVariant: variant);
+        }
 
         for (int side = -1; side <= 1; side += 2)
         for (int end = -1; end <= 1; end += 2)
@@ -1480,9 +1541,6 @@ public static class FacetedSoldierMeshes
         }
 
         surface.SetUV2(Vector2.Zero);
-        if (detail == 0)
-            AppendPrism(surface, 6, x * .25f, z * .30f, height * .12f, 0,
-                new Vector3(0, height * .30f, -z * .46f), steel, sideShade: SoldierSideShade, armorMask: masked);
 
         void Link(Vector3 from, Vector3 to, float thickness, Color color)
         {
