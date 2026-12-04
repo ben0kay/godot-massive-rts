@@ -362,7 +362,7 @@ public sealed class UnitState
         float amount = grade >= UphillCapGrade ? 1f :
             (Mathf.Atan(grade) - UphillDeadZoneAngle) / (UphillCapAngle - UphillDeadZoneAngle);
         float cap = Mathf.Lerp(0.20f, 0.50f, Mathf.Clamp((stats.SizeTier - 1f) / 3f, 0f, 1f));
-        return 1f - amount * cap;
+        return 1f - amount * cap * stats.UphillPenaltyMultiplier;
     }
 
     private float[] prismCharge;

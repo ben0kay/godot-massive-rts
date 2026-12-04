@@ -18,6 +18,7 @@ Width = 3.0
 Height = 3.55
 SizeTier = 5.0
 MaximumSlopeDegrees = 45.0
+UphillPenaltyPercent = 50.0
 PassOverMaximumTier = 2.0
 Speed = 4.8
 TurnDegreesPerSecond = 90.0

@@ -124,9 +124,9 @@ Walker pass-over is tested directly in Test Clash on authored maps. The Movement
 
 After CLEARANCE3A and authoring the first real walker, compare the same map, starting army, settings and camera with the toggle off and on. Start with a small army, allied and hostile infantry, a solid tank near a dense group, and two opted-in walkers. Try slopes, bridges and obstacles, same-XZ combat, charge/trample, and both Original and Parallel A.3. Repeat with a representative 5,000-unit battle and compare Shift+F6 separation costs, budget hits and SIM60. Keep candidate budgets unchanged unless these runs expose a problem.
 
-### LOCOMOTION2 — Optional per-unit uphill slowdown (independent)
+### Per-unit uphill penalty multiplier
 
-Independent milestone with separate approval. Preserve existing slope permissions and existing directional-grade curve. Add optional per-type maximum uphill speed-loss override (inherit sentinel, explicit zero = no uphill loss). Use existing UnitState.SlopeSpeedFactor and validated bounded fractional values; retain the 20° saturation, dead zone, downhill bonus and legacy tier-derived cap unless explicitly changed. At a 45° traversability limit a proposed 25% slowdown cap already saturates at 20° uphill; no new dynamic clearance, no new route field solely for speed cap. Preserve normal surface penalty combinations, navigation permissions, generator and cliff conversion. Test flat, up/down, contour, maximum legal slope and legacy defaults.
+Source implemented. The Movement setting `UphillPenaltyPercent` scales the normal tier-based uphill speed loss. The default is 100% and the Strider uses 50%, reducing its maximum uphill loss from 50% to 25%. A setting of zero removes uphill slowdown. Flat speed, downhill bonus and climb-angle limits use their existing rules.
 
 ### WALKER1 — Shared cosmetic gait foundation (independent)
 
@@ -186,6 +186,6 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 **Core:** LOCOMOTION1 → CLEARANCE3A in Test Clash → CLEARANCE2 with an authored walker. CLEARANCE3B is conditional.
 
-**Independent:** LOCOMOTION2 and WALKER1 have no pass-over prerequisite. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
+**Independent:** The uphill penalty multiplier and WALKER1 have no pass-over prerequisite. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
 
 Owner's confirmed direction: only tall units author the rule, both participants ignore crowd occupancy, and no dynamic height-aware calculation is needed for the initial design. Proposed details still open for review: tier cap versus future explicit type/category exceptions; cap default/validation convention; keeping all opted-in walkers solid against one another; applying to both factions; preserving explicit charge attacks; first normal-mode-only activation and whether hard-mode support is required later. Numeric values and measured overhead not yet established. No implementation authorized by this revision.

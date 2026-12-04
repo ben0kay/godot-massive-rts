@@ -120,6 +120,8 @@ public partial class UnitDefinition : Resource
 
     [ExportGroup("Movement")]
     [Export] public float Speed { get; set; } = 5f;
+    // Percentage of the usual tier-based uphill speed loss.
+    [Export(PropertyHint.Range, "0,100,1,suffix:%")] public float UphillPenaltyPercent { get; set; } = 100f;
     // Zero is ordinary separation. A positive cap opts into mutual crowd exemption only.
     [Export(PropertyHint.Range, "0,8,0.5,or_greater")] public float PassOverMaximumTier { get; set; }
     [Export(PropertyHint.Range, "0,5,0.05,suffix:s")] public float AccelerationSecondsOverride { get; set; }

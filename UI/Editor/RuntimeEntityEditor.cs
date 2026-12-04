@@ -467,7 +467,7 @@ public partial class RuntimeEntityEditor : Control
             AddNamedFields(nameof(UnitDefinition.Shape), nameof(UnitDefinition.SizeTier), nameof(UnitDefinition.Width),
                 nameof(UnitDefinition.Height), nameof(UnitDefinition.SizeMultiplier), nameof(UnitDefinition.FootprintRadius));
             AddUnitSection("Movement");
-            AddNamedFields(nameof(UnitDefinition.Speed), nameof(UnitDefinition.AccelerationSecondsOverride),
+            AddNamedFields(nameof(UnitDefinition.Speed), nameof(UnitDefinition.UphillPenaltyPercent), nameof(UnitDefinition.AccelerationSecondsOverride),
                 nameof(UnitDefinition.TurnDegreesPerSecond));
         }
         else if (unitTab == UnitInspectorTab.Combat)
@@ -543,7 +543,7 @@ public partial class RuntimeEntityEditor : Control
             or nameof(UnitDefinition.Tags) or nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice)
             or nameof(UnitDefinition.Shape) or nameof(UnitDefinition.SizeTier) or nameof(UnitDefinition.Width)
             or nameof(UnitDefinition.Height) or nameof(UnitDefinition.SizeMultiplier) or nameof(UnitDefinition.FootprintRadius)
-            or nameof(UnitDefinition.Speed) or nameof(UnitDefinition.AccelerationSecondsOverride) or nameof(UnitDefinition.TurnDegreesPerSecond))
+            or nameof(UnitDefinition.Speed) or nameof(UnitDefinition.UphillPenaltyPercent) or nameof(UnitDefinition.AccelerationSecondsOverride) or nameof(UnitDefinition.TurnDegreesPerSecond))
             return UnitInspectorTab.General;
         if (name is nameof(UnitDefinition.PulseOnAttack) or nameof(UnitDefinition.LeavesTreadMarks) or nameof(UnitDefinition.UseGroundAura)
             or nameof(UnitDefinition.EjectShellCasings) or nameof(UnitDefinition.ShellCasingScale)
