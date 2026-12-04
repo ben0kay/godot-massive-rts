@@ -290,7 +290,9 @@ public sealed class RuntimeUnitCatalog
 
     private readonly bool[] passOverPairs;
 
-    // Ground type indices only. This authoring lookup is dormant until a solver opts in.
+    internal bool HasCrowdPassOverPairs => passOverPairs != null;
+
+    // Ground type indices only.
     internal bool IgnoresCrowdPair(int first, int second) =>
         passOverPairs != null && (uint)first < (uint)GroundCount && (uint)second < (uint)GroundCount
         && passOverPairs[first * GroundCount + second];

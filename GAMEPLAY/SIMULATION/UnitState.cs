@@ -468,6 +468,8 @@ public sealed class UnitState
             type.Magazine.AfterShot(ref magazineShotsFired[id], type.Interval, fireRate);
     }
 
+    internal bool WalkerPassOverRequested { get; init; }
+    internal bool WalkerPassOverActive { get; set; }
     public RuntimeUnitCatalog Catalog { get; }
     public HitFeedbackSystem HitFeedback { get; }
     public RangedRecoilSystem RangedRecoil { get; }

@@ -218,6 +218,7 @@ public partial class BenchmarkArena : Node3D
             Weather = weather,
             InitialSeparationBackend = simulationSettings.DefaultSeparationBackend,
             InitialSeparationWorkers = simulationSettings.DefaultSeparationWorkers,
+            InitialWalkerPassOver = simulationSettings.EnableTestClashWalkerPassOver,
             GetPaint = () => autoBattlerPaint,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
@@ -497,6 +498,7 @@ public partial class BenchmarkArena : Node3D
         if (wrecks != null) wrecks.FireEffects = shockwaves;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
+            WalkerPassOverRequested = IsEditorClashTest && panel.RequestedWalkerPassOver,
             EngagementFastPaths = engagementSettings.UseEngagementFastPaths,
             EngagementCurrentShotPrediction = engagementSettings.UseWeaponAwareEngagement && engagementSettings.EnableEngagementCurrentShotPrediction,
             EngagementIndirectArcPrediction = engagementSettings.UseWeaponAwareEngagement && engagementSettings.EnableEngagementIndirectArcPrediction,
@@ -1296,6 +1298,8 @@ public partial class BenchmarkArena : Node3D
         SeparationMode separationMode = panel.Separation;
         bool hard = separationMode == SeparationMode.Hard;
         bool strongEnemies = panel.StrongEnemySeparation;
+        units.WalkerPassOverActive = units.WalkerPassOverRequested && units.Catalog.HasCrowdPassOverPairs
+            && separationMode == SeparationMode.Normal;
         bool separate = (separationMode != SeparationMode.Off || strongEnemies) && units.Alive > 1;
         if (recording is { } separationRecording) CheckSeparationCaptureConfiguration(separationRecording);
         if (separation != null && (!separate || hard))

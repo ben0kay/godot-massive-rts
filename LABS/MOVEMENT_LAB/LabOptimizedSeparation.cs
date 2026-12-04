@@ -20,19 +20,15 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
     private readonly struct ParallelScan { }
     private readonly struct UniformScan { }
     private readonly struct MixedScan { }
-    private readonly struct SolidPairs { }
-    private readonly struct PassOverPairs { }
     private readonly record struct PairMath(float Contact, float ContactSquared, float OwnWeight, float OtherWeight);
 
     private readonly record struct CellBounds(Vector2 Min, Vector2 Max, float Radius);
 
     public string Id => version switch { Version.A1 => A1Id, Version.A2 => A2Id, Version.A3 => A3Id, Version.A31 => A31Id, _ => OriginalId };
     internal static bool UsesParallelWorkers(string id) => id is A3Id or A31Id;
-    internal static bool SupportsPassOver(string id) => id is OriginalId or A1Id or A3Id or A31Id;
     private readonly Version version;
     private readonly PairMath uniformPair;
     private readonly PairMath[] pairs;
-    private readonly bool[] passOverPairs;
     private readonly int[] slotType;
     private readonly int typeCount;
     private readonly CellBounds[] cellBounds;
@@ -61,12 +57,10 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
     public float PeakPenetration { get; private set; }
 
     public LabOptimizedSeparation(LabUnit[] units, LabUnitDefinition[] catalogue, LabSeparationSettings settings,
-        Version version = Version.Original, int workerCount = 0, bool[] passOverPairs = null)
+        Version version = Version.Original, int workerCount = 0)
     {
         this.version = version;
         this.settings = settings;
-        this.passOverPairs = passOverPairs;
-        typeCount = catalogue.Length;
         passCap = settings.Cap / settings.Passes;
         int count = units.Length;
         starts = new int[Math.Clamp(count * 8, 4096, 262144) + 1];
@@ -99,7 +93,6 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
         }
         minimumWidth = 2 * maxRadius + settings.Gap;
         if (version is Version.A3 or Version.A31) InitializeWorkers(count, workerCount);
-        if (passOverPairs != null) slotType = new int[count];
         if (version != Version.A1 || count == 0) return;
 
         passCapSquared = passCap * passCap;
@@ -114,13 +107,14 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
             uniform = false;
             break;
         }
-        if (uniform && passOverPairs == null)
+        if (uniform)
         {
             uniformPair = BuildPair(first.Radius, first.Radius, firstMobility, firstMobility);
             return;
         }
 
-        slotType ??= new int[count];
+        typeCount = catalogue.Length;
+        slotType = new int[count];
         pairs = new PairMath[typeCount * typeCount];
         for (int own = 0; own < typeCount; own++)
         {
@@ -173,8 +167,6 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
         {
             long start = Profile ? Stopwatch.GetTimestamp() : 0;
             int alive = Build<T>(units);
-            if (alive >= 2 && passOverPairs != null && typeof(T) != typeof(MixedScan))
-                for (int slot = 0; slot < alive; slot++) slotType[slot] = units[idBySlot[slot]].Type;
             if (Profile) GridMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             if (alive < 2) break;
             if (typeof(T) != typeof(ParallelScan)) Array.Clear(corrections, 0, alive);
@@ -188,8 +180,7 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
             else
             {
                 if (Profile) start = Stopwatch.GetTimestamp();
-                if (passOverPairs == null) Scan<T, SolidPairs>();
-                else Scan<T, PassOverPairs>();
+                Scan<T>();
                 if (Profile) ScanMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
             if (Profile) start = Stopwatch.GetTimestamp();
@@ -331,7 +322,7 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
 
     // =========================================================
     // Own-cell successors and the four forward neighbours form two contiguous ranges.
-    private void Scan<T, TPair>(ScanWorker worker = null) where T : struct where TPair : struct
+    private void Scan<T>(ScanWorker worker = null) where T : struct
     {
         int firstCell = typeof(T) == typeof(ParallelScan) ? cellById[idBySlot[worker.First]] : 0;
         int endSlot = typeof(T) == typeof(ParallelScan) ? worker.End : starts[cellCount];
@@ -371,13 +362,13 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
                     ScanCulled(slot, last, firstEnd, nextRow, secondEnd, clearMask, ref correction);
                 else if (typeof(T) == typeof(OriginalScan) || typeof(T) == typeof(CullScan) || typeof(T) == typeof(ParallelScan))
                 {
-                    ScanRange<T, TPair>(slot, ownStart, firstEnd, ref correction, output, worker);
-                    ScanRange<T, TPair>(slot, rowStart, secondEnd, ref correction, output, worker);
+                    ScanRange<T>(slot, ownStart, firstEnd, ref correction, output, worker);
+                    ScanRange<T>(slot, rowStart, secondEnd, ref correction, output, worker);
                 }
                 else
                 {
-                    ScanOptimizedRange<T, TPair>(slot, ownStart, firstEnd, ref correction);
-                    ScanOptimizedRange<T, TPair>(slot, rowStart, secondEnd, ref correction);
+                    ScanOptimizedRange<T>(slot, ownStart, firstEnd, ref correction);
+                    ScanOptimizedRange<T>(slot, rowStart, secondEnd, ref correction);
                 }
                 output[slot] = correction;
             }
@@ -418,18 +409,16 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
         Math.Min(nextEnd - ownStart + nextRowCount, settings.Budget);
 
     private void ScanRange(int slot, int first, int end, ref Vector2 ownCorrection) =>
-        ScanRange<OriginalScan, SolidPairs>(slot, first, end, ref ownCorrection, corrections, null);
+        ScanRange<OriginalScan>(slot, first, end, ref ownCorrection, corrections, null);
 
-    private void ScanRange<T, TPair>(int slot, int first, int end, ref Vector2 ownCorrection,
-        Vector2[] output, ScanWorker worker) where T : struct where TPair : struct
+    private void ScanRange<T>(int slot, int first, int end, ref Vector2 ownCorrection,
+        Vector2[] output, ScanWorker worker) where T : struct
     {
         var position = positions[slot];
         float radius = slotRadius[slot];
         float mobility = slotMobility[slot];
-        int row = typeof(TPair) == typeof(PassOverPairs) ? slotType[slot] * typeCount : 0;
         for (int other = first; other < end; other++)
         {
-            if (typeof(TPair) == typeof(PassOverPairs) && passOverPairs[row + slotType[other]]) continue;
             Vector2 delta = positions[other] - position;
             float distanceSquared = delta.LengthSquared();
             float contact = radius + slotRadius[other] + settings.Gap;
@@ -451,14 +440,12 @@ internal sealed partial class LabOptimizedSeparation : ILabSeparation, ILabSepar
     }
 
     // The JIT specializes the two value-type scan modes. A uniform run never reads a pair table.
-    private void ScanOptimizedRange<T, TPair>(int slot, int first, int end, ref Vector2 ownCorrection)
-        where T : struct where TPair : struct
+    private void ScanOptimizedRange<T>(int slot, int first, int end, ref Vector2 ownCorrection) where T : struct
     {
         var position = positions[slot];
         int pairRow = typeof(T) == typeof(MixedScan) ? slotType[slot] * typeCount : 0;
         for (int other = first; other < end; other++)
         {
-            if (typeof(TPair) == typeof(PassOverPairs) && passOverPairs[pairRow + slotType[other]]) continue;
             Vector2 delta = positions[other] - position;
             float distanceSquared = delta.LengthSquared();
             PairMath pair = typeof(T) == typeof(MixedScan) ? pairs[pairRow + slotType[other]] : uniformPair;

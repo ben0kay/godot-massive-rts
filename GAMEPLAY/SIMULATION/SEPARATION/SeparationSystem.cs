@@ -33,12 +33,15 @@ public sealed partial class SeparationSystem
 
     private int[] cellStart = Array.Empty<int>();
     private bool weighted, enemyContact, regularContact;
-    private byte[] factions;
+    private byte[] factions, passOverTypes;
+    private RuntimeUnitCatalog passOverCatalog;
     private float[] footprintByType = Array.Empty<float>();
     private int gridWidth, gridCells;
     private Accumulator primary;
     private readonly struct WholeScan { }
     private readonly struct PartitionedScan { }
+    private readonly struct StandardPairs { }
+    private readonly struct WalkerPairs { }
 
     private struct PairStats
     {
@@ -113,6 +116,8 @@ public sealed partial class SeparationSystem
         enemyContact = strongEnemyContact;
         regularContact = regularSeparation;
         factions = units.Faction;
+        passOverCatalog = units.WalkerPassOverActive ? units.Catalog : null;
+        passOverTypes = passOverCatalog != null ? units.Type : null;
         yieldEnabled = regularContact && voluntaryMovement != null;
         weighted = weightedSeparation;
         this.trample = trample;
@@ -148,7 +153,7 @@ public sealed partial class SeparationSystem
             if (lanes == 1 || !TryParallelScan(lanes, alive, gapLimit, neighbourBudget, tick + pass, profile))
             {
                 stamp = profile ? Stopwatch.GetTimestamp() : 0;
-                Scan<WholeScan>(gapLimit, neighbourBudget, tick + pass, ref primary, 0, alive);
+                ScanPairs<WholeScan>(gapLimit, neighbourBudget, tick + pass, ref primary, 0, alive);
                 if (profile)
                 {
                     LastPass.Scan += Milliseconds(stamp);
@@ -266,7 +271,14 @@ public sealed partial class SeparationSystem
     // Forward half-stencil: rest of own cell, cell (+1,0), and the three cells above ((-1,+1),(0,+1),(+1,+1)).
     // In row-major order the first two are contiguous in slot order, and so are the three above,
     // so each soldier scans exactly two linear ranges and every cross-cell pair is seen once.
-    private void Scan<T>(float gapLimit, int budget, int salt, ref Accumulator output, int firstSlot, int endSlot) where T : struct
+    private void ScanPairs<T>(float gapLimit, int budget, int salt, ref Accumulator output, int firstSlot, int endSlot) where T : struct
+    {
+        if (passOverCatalog == null) Scan<T, StandardPairs>(gapLimit, budget, salt, ref output, firstSlot, endSlot);
+        else Scan<T, WalkerPairs>(gapLimit, budget, salt, ref output, firstSlot, endSlot);
+    }
+
+    private void Scan<T, TPair>(float gapLimit, int budget, int salt, ref Accumulator output, int firstSlot, int endSlot)
+        where T : struct where TPair : struct
     {
         int w = gridWidth;
         int[] start = cellStart;
@@ -293,8 +305,8 @@ public sealed partial class SeparationSystem
                 if (total <= budget)
                 {
                     output.Stats.Candidates += total;
-                    ScanRange(i, firstA, endA, xi, zi, reach, ref output);
-                    ScanRange(i, startB, endB, xi, zi, reach, ref output);
+                    ScanRange<TPair>(i, firstA, endA, xi, zi, reach, ref output);
+                    ScanRange<TPair>(i, startB, endB, xi, zi, reach, ref output);
                     continue;
                 }
 
@@ -309,7 +321,7 @@ public sealed partial class SeparationSystem
                     bool inFirstRange = index < lenA;
                     int first = inFirstRange ? firstA + index : startB + index - lenA;
                     int length = Math.Min(left, (inFirstRange ? lenA : total) - index);
-                    ScanRange(i, first, first + length, xi, zi, reach, ref output);
+                    ScanRange<TPair>(i, first, first + length, xi, zi, reach, ref output);
                     left -= length;
                     index += length;
                     if (index == total) index = 0;
@@ -318,15 +330,19 @@ public sealed partial class SeparationSystem
         }
     }
 
-    private void ScanRange(int i, int first, int end, float xi, float zi, float reach, ref Accumulator output)
+    private void ScanRange<TPair>(int i, int first, int end, float xi, float zi, float reach, ref Accumulator output) where TPair : struct
     {
         float[] sx = slotX, sz = slotZ, sr = slotRadius;
+        int type = typeof(TPair) == typeof(WalkerPairs) ? passOverTypes[slotId[i]] : 0;
         for (int j = first; j < end; j++)
         {
             float dx = xi - sx[j], dz = zi - sz[j];
             float limit = reach + sr[j];
             float d2 = dx * dx + dz * dz;
-            if (limit > 0f && d2 < limit * limit) Resolve(i, j, dx, dz, d2, limit, ref output);
+            if (!(limit > 0f && d2 < limit * limit)) continue;
+            if (typeof(TPair) == typeof(WalkerPairs) && passOverCatalog.IgnoresCrowdPair(type, passOverTypes[slotId[j]]))
+                continue;
+            Resolve(i, j, dx, dz, d2, limit, ref output);
         }
     }
 

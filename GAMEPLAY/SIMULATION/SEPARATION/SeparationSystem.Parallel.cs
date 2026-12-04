@@ -143,7 +143,7 @@ public sealed partial class SeparationSystem
                 }
             }
             if (profile) LastPass.Dispatch += Milliseconds(scanStart);
-            Scan<PartitionedScan>(gap, budget, salt, ref primary, 0, workers[0].End);
+            ScanPairs<PartitionedScan>(gap, budget, salt, ref primary, 0, workers[0].End);
         }
         catch (Exception error) { failure = error; }
         finally
@@ -211,7 +211,7 @@ public sealed partial class SeparationSystem
 
         public void Execute()
         {
-            try { solver.Scan<PartitionedScan>(Gap, Budget, Salt, ref Output, First, End); }
+            try { solver.ScanPairs<PartitionedScan>(Gap, Budget, Salt, ref Output, First, End); }
             catch (Exception error) { Failure = error; }
             finally
             {

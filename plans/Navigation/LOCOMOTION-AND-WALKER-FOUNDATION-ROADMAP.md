@@ -1,6 +1,6 @@
-# Locomotion and Walker Foundation — Revision 4 (static separation exemptions)
+# Locomotion and Walker Foundation — Revision 5 (Test Clash)
 
-**Date:** 2026-12-03 · **Status:** LOCOMOTION1 and CLEARANCE1A source implemented · **Repository:** ben0kay/godot-massive-rts
+**Date:** 2026-12-03 · **Status:** LOCOMOTION1 and CLEARANCE3A source implemented · **Repository:** ben0kay/godot-massive-rts
 
 This revision supersedes the dynamic height-aware clearance design in revisions 1–2. It follows the owner's clarification: only the tall unit should author the pass-over behavior, but the smaller unit must also ignore the tall unit for physical crowd movement. The interaction is mutual; its authoring is one-sided. Prefer the cheapest sufficient abstraction for a massive RTS, even if legs occasionally visually intersect infantry or the body clips smaller units on uneven terrain.
 
@@ -106,7 +106,7 @@ Distinguish an actual attack, attack pursuit and mere physical avoidance: units 
 
 ## 5. Staged roadmap
 
-LOCOMOTION1 and CLEARANCE1A are **Source Implemented**. Later milestones are **Planned** and CLEARANCE1B is retired. Retain existing identifiers to avoid confusing historical conversations.
+LOCOMOTION1 and CLEARANCE3A are **Source Implemented**. CLEARANCE2 is awaiting owner validation with an authored walker. Retain existing identifiers to avoid confusing historical conversations.
 
 ### LOCOMOTION1 — Minimal pass-over authoring foundation
 
@@ -116,25 +116,13 @@ Add optional PassOverMaximumTier or equivalent in the existing ground definition
 
 Acceptance: old data behaves identically; type table handles disabled, fractional threshold, invalid values, lower/higher/equal tiers, pair order and two enabled types. No per-tick work from dormant authoring. Keep stable IDs, runtime indices, save compatibility and definition scale unchanged.
 
-### CLEARANCE1A — Static mutual exemption in Movement Lab
+### CLEARANCE1A and CLEARANCE1B — Retired
 
-Source implemented. Select **Walker passage and solid blockers**, then change **Mutual walker pass-over** between matched fixed-tick captures. Original, A.1, A.3 and A.3.1 use the immutable deployed type-pair lookup. Final overlap samples report solid and permitted overlaps separately. Owner gameplay and timing validation pending.
+Walker pass-over is tested directly in Test Clash on authored maps. The Movement Lab experiment was reverted.
 
-Depends on LOCOMOTION1. Add an independent clearance toggle, default off, to the lab, with test-only ordinary short units, a short walker proxy and a tall walker proxy. Extend only the necessary lab definition/editor/snapshot/fingerprint fields. No real walker or production behavior. Test Original and A.3 with the same rule and existing solver choices, including the uniform path when radii/mobility match but exemptions differ; don't invalidate ordinary uniform fast paths. One shared pair decision, no new solver. Keep existing worker counts and deterministic bounded candidate windows.
+### CLEARANCE2 — Test Clash gameplay and performance acceptance
 
-Prove mutual passage on flat ground first, then repeat on existing slope/uneven/obstacle test cases **without adding a different algorithm**. Both factions, stationary and advancing, either scan order, coincident centers, solid blockers nearby and ordinary/ordinary contacts. In this first lab pass, place a solid tank beside a tall walker surrounded by exempt infantry and confirm the existing candidate window still catches the tank contact. Measure any starvation before proposing a budget change. Maintain independent overlap diagnostics, counting permitted overlap separately from actual penetration.
-
-### CLEARANCE1B — Retired: dynamic uneven-terrain clearance
-
-Removed from the implementation sequence. The owner prefers static crowd compatibility; no vertical measurements or special transition system on slopes. Sloped terrain remains an acceptance scenario for CLEARANCE1A/2 and CLEARANCE3A, not a second mechanic. Do not implement previous revision's terrain support/height envelope logic under this milestone.
-
-### CLEARANCE2 — Correctness and performance acceptance
-
-Depends on CLEARANCE1A. Use identical fixed-tick snapshots, backend/worker count, seed, catalogue, terrain, count, separation settings, capture duration and profiling. Compare disabled vs enabled with the exact mixed roster; ordinary-only enabled vs baseline; also mixed catalogue with no deployed opted-in types, a few tall units among thousands, and dense walker/infantry crowd with nearby solid tanks/walkers. Include 100-unit correctness, 1k/2.5k and 5k mixed sustained movement/combat-off, plus mixed combat as needed; 10k optional stress, not a new production target.
-
-Test slope/bridge/world restrictions, same-XZ combat, strong enemy mode, candidate-budget starvation, death/reset, reinforcement, last capable unit gone, one worker/multiple workers and solver fallback where relevant. No visual foot accuracy requirement. Metrics: total simulation and separation ms/tick, scan/clear/reduction, candidate checks, exempt skips (only profiling if needed), actual contacts, budget hits, illegal penetration, separate permitted-overlap counts, progress, stalls, achieved SIM60 and rendered FPS. Compare matched workloads; label initial vs sustained alive counts; no inferred speedup from differing casualties. Require ordinary-unit behavior and acceptable overhead; savings in mixed armies are a goal, not guaranteed because scanning/grid cost remains.
-
-Owner runs larger benchmarks under minimal validation policy. Document results before production activation.
+After CLEARANCE3A and authoring the first real walker, compare the same map, starting army, settings and camera with the toggle off and on. Start with a small army, allied and hostile infantry, a solid tank near a dense group, and two opted-in walkers. Try slopes, bridges and obstacles, same-XZ combat, charge/trample, and both Original and Parallel A.3. Repeat with a representative 5,000-unit battle and compare Shift+F6 separation costs, budget hits and SIM60. Keep candidate budgets unchanged unless these runs expose a problem.
 
 ### LOCOMOTION2 — Optional per-unit uphill slowdown (independent)
 
@@ -144,17 +132,13 @@ Independent milestone with separate approval. Preserve existing slope permission
 
 Independent milestone with separate approval. Reusable authoring for 2/4/6 legs, joint pivots, phase offsets, stride length, lift, body sway and idle posture; single lab proxy/reference asset first. Use existing MultiMesh/material/instance data and movement-driven cheap procedural animation. Avoid individual leg nodes, collision, IK, per-leg pathfinding, per-unit lights or expensive terrain sampling. Use actual movement to avoid moonwalking; plausible feet, not exact foot placement. Simplify gait in reduced LOD and static/simple far LOD; strategic representation and canonical editor preview. Shared faction palette, lighting, damage/death visuals. Physical tier, footprint, exemption and weapon origins never change from animation or LOD. No real roster asset unless separately authorized.
 
-### WALKER2A — Pre-production combat/contact audit
+### WALKER2A — Combat and contact audit
 
-After LOCOMOTION1; must complete before enabling CLEARANCE3A. Review same-XZ melee reach, target choice, projectile origin/hit selection, AoE, shields, charge/trample, attack pursuit/avoidance and selection. Explicit combat remains independent. First pilot walker trample disabled; test existing charging attackers and record whether intentional charge damage or shove is acceptable for an exempt pair. No automatic contact damage. Identify genuine blockers and separately scope minimal fixes; do not invent full 3D combat or apply unrelated balance changes. Preserve existing hit assumptions wherever safe. Critical issues must be closed or feature remain off before playable production trial.
+Source review for CLEARANCE3A found that melee reach, targeting, projectile logic and explicit trample have independent checks. The crowd rule applies to pair correction, strong enemy contact, allied yielding and crowd-only sidestep clearance. Intentional charge damage and shove retain existing behavior. Validate same-XZ melee and ranged outcomes and charge interactions with the first authored walker in Test Clash.
 
-### CLEARANCE3A — Guarded production integration (normal separation)
+### CLEARANCE3A — Test Clash integration
 
-Depends on owner-accepted CLEARANCE2 and WALKER2A. Add one master switch in existing simulation config, default OFF, restart-applied. Make requested/effective setting and unsupported-mode reason discoverable in existing debug path. Do not change Original/ParallelA3 selection, worker defaults, separation budgets or movement experiment controls. Existing Original and ParallelA3 should use same compiled immutable exemption rule before both strong enemy and ordinary contact response. Keep normal pair math, trample gates and parallel fallback semantics. Audit movement-side crowd blockers, yielding, avoidance, spawn/reinforcement and all occupancy paths; apply the same policy to relevant crowd-only checks, not obstacle validation or target eligibility. No extra per-pair height/terrain/physics query. No special-case logic in individual infantry.
-
-For first production rollout support normal separation with both backends; Hard is explicitly unsupported until CLEARANCE3B, with feature effectively off for that battle and reason shown; Off keeps its existing behavior. Restart when changing effective policy or hard-mode applicability, rather than switching overlapping units into collision mid-battle. Confirm state/worker/reset lifecycle, safe compiled data for reinforcement and saved defaults. No global live reconfiguration or replacing a solver. If some independent live switching already exists, gate the incompatible combination or document the restriction; preserve unrelated movement hot switches.
-
-Acceptance: owner Test Clash on flat and rugged maps, walker proxy through both factions with ordinary separation elsewhere, solid blockers and narrow terrain/bridges, melee/ranged selection/damage, charge interaction, geothermally airborne units, reset/reopen, backend failure/fallback, no extra runtime overhead of dynamic height sampling. Include 5k ordinary-only/mixed comparisons. No default-on without separate approval. Do not add production Strider as part of infrastructure trial without authorization.
+Source implemented. In Level Editor **Test Clash → Debug → Simulation & Combat → Physical Separation**, set **Walker pass-over** and start a new battle. The default is off. The battle snapshots the toggle at initialization and reports the requested and effective state in debug and Shift+F6. Normal separation supports Original, Parallel A.3 and its Original fallback. Hard and Off do not apply exemptions. Authored caps apply symmetrically in both factions; tanks above the cap and opted-in walkers remain solid. Terrain, placement and intentional attacks use their existing rules. No new production unit is included.
 
 ### CLEARANCE3B — Hard separation / conditional compatibility extension
 
@@ -198,9 +182,9 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 ## 8. Recommended order and open decisions
 
-**Current status:** LOCOMOTION1 and CLEARANCE1A are source implemented. CLEARANCE2 is the next validation milestone.
+**Current status:** Test Clash integration is source implemented. Author the first real Strider and run CLEARANCE2.
 
-**Core:** LOCOMOTION1 → CLEARANCE1A (static lab, including slope scenarios) → CLEARANCE2 (validation) + WALKER2A (contact/combat audit) → owner approval → CLEARANCE3A (guarded normal-mode production). CLEARANCE3B is conditional. **CLEARANCE1B retired.**
+**Core:** LOCOMOTION1 → CLEARANCE3A in Test Clash → CLEARANCE2 with an authored walker. CLEARANCE3B is conditional.
 
 **Independent:** LOCOMOTION2 and WALKER1 have no pass-over prerequisite. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
 

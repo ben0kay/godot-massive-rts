@@ -14,6 +14,7 @@ public partial class SimulationSettings : Resource
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
 
     [ExportGroup("Physical Separation")]
+    [Export] public bool EnableTestClashWalkerPassOver { get; set; }
     [Export] public SeparationBackend DefaultSeparationBackend { get; set; } = SeparationBackend.Original;
     [Export(PropertyHint.Enum, "Automatic:0,1:1,2:2,4:4,8:8")]
     public int DefaultSeparationWorkers { get; set; }

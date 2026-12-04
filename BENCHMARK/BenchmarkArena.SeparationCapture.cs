@@ -8,13 +8,13 @@ public partial class BenchmarkArena
 {
     private readonly record struct SeparationCaptureSettings(SeparationBackend Backend, int Workers,
         SeparationMode Mode, bool StrongEnemy, bool Weighted, bool Allied, bool Sidestep, bool Hold,
-        float HardOverlap, int Budget, float Gap, float Cap, AlliedYieldSettings Yield);
+        float HardOverlap, int Budget, float Gap, float Cap, AlliedYieldSettings Yield, string WalkerPassOver);
 
     private SeparationCaptureSettings ReadSeparationCaptureSettings() => new(
         panel.RequestedSeparationBackend, panel.RequestedSeparationWorkers, panel.Separation,
         panel.StrongEnemySeparation, panel.WeightedSeparation, panel.AlliedYield, panel.MeleeSidestep,
         panel.MeleeHold, panel.HardOverlap, Config.SeparationNeighbourBudget, Config.SeparationGap,
-        separationPushPerStep, alliedYieldSettings);
+        separationPushPerStep, alliedYieldSettings, DescribeWalkerPassOver());
 
     private static void RecordSeparationPass(BattleRecording capture, SeparationSystem solver)
     {
@@ -49,11 +49,20 @@ public partial class BenchmarkArena
     private void CheckSeparationCaptureConfiguration(BattleRecording capture) =>
         capture.SeparationChanged |= capture.SeparationSettings != ReadSeparationCaptureSettings();
 
+    private string DescribeWalkerPassOver()
+    {
+        if (units?.WalkerPassOverRequested != true) return "Off";
+        if (panel.Separation != SeparationMode.Normal) return "Inactive (requires Normal separation)";
+        return units.Catalog.HasCrowdPassOverPairs ? "On" : "Inactive (no authored pairs)";
+    }
+
     private void UpdateSeparationBackendOverlay(bool separating)
     {
         var requested = panel.RequestedSeparationBackend;
         int workers = panel.RequestedSeparationWorkers;
         string selected = $"Requested {BenchmarkPanel.BackendName(requested)} · workers {BenchmarkPanel.WorkerName(workers)}";
+        if (IsEditorClashTest)
+            selected += $"\nWalker pass-over: {DescribeWalkerPassOver()} · next battle {(panel.RequestedWalkerPassOver ? "On" : "Off")}";
         if (!panel.UsesNormalPairs)
         {
             panel.SetSeparationBackendStatus($"{selected}\nActive: {panel.Separation} · normal pair solver inactive");
@@ -83,6 +92,7 @@ public partial class BenchmarkArena
         string actual = actualPaths.Count == 0 ? "inactive" : string.Join(" / ", actualPaths);
         var report = new StringBuilder();
         report.AppendLine($"Separation · mode {settings.Mode} · requested {BenchmarkPanel.BackendName(settings.Backend)} · actual {actual}");
+        report.AppendLine($"Walker pass-over {settings.WalkerPassOver}");
         if (capture.SeparationChanged) report.AppendLine("Separation settings changed during recording. This capture is unsuitable for controlled A/B.");
         if (capture.SeparationFailure != null)
             report.AppendLine($"Separation worker failure · Original fallback · unsuitable for controlled A/B: {capture.SeparationFailure}");

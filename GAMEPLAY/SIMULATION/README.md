@@ -39,3 +39,7 @@ Blue, Red and Green treat every other team as hostile. Local targeting picks the
 ### Circle Infantry facing optimization
 
 Round Circle Infantry does not calculate or update a movement heading. Other soldier types still turn toward deliberate movement; Circle position, movement, combat, separation and hit feedback are unchanged.
+
+### Test Clash walker pass-over
+
+In **Debug → Simulation & Combat → Physical Separation**, set **Walker pass-over** before starting a battle. `SimulationSettings.EnableTestClashWalkerPassOver` defaults to off. Normal separation uses the immutable catalogue pair rule with either backend. Changes apply to the next battle and Shift+F6 reports the active setting. Author a positive `PassOverMaximumTier` on a tall ground unit to test passage. Hard separation uses its existing packing rules. Intentional attacks, including charge/trample, use their existing contact rules.

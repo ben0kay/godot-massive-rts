@@ -63,6 +63,9 @@ public partial class BenchmarkPanel : CanvasLayer
 	private readonly Label separationBackendStatus = new() { Text = "Applies on the next eligible simulation tick.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
 	private OptionButton clashSeparationBackend, clashSeparationWorkers;
 	private Label clashSeparationStatus;
+	private CheckButton clashWalkerPassOver;
+	internal bool InitialWalkerPassOver { get; init; }
+	internal bool RequestedWalkerPassOver => clashWalkerPassOver?.ButtonPressed == true;
 	internal SeparationBackend InitialSeparationBackend { get; init; }
 	internal int InitialSeparationWorkers { get; init; }
 	internal SeparationBackend RequestedSeparationBackend { get; private set; }
@@ -103,6 +106,13 @@ public partial class BenchmarkPanel : CanvasLayer
 		};
 		clashSeparationStatus.AddThemeFontSizeOverride("font_size", 12);
 		section.AddChild(clashSeparationStatus);
+		clashWalkerPassOver = new CheckButton
+		{
+			Text = "Walker pass-over",
+			ButtonPressed = InitialWalkerPassOver,
+			TooltipText = "Applies when the next battle starts. Requires Normal separation and an authored pass-over tier cap."
+		};
+		section.AddChild(clashWalkerPassOver);
 		clashSeparationBackend.ItemSelected += index =>
 		{
 			RequestedSeparationBackend = (SeparationBackend)clashSeparationBackend.GetItemId((int)index);

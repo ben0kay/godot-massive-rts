@@ -9,7 +9,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Navigation
 
-- [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — revision 3: static mutual crowd-separation exemptions, awaiting milestone authorization.
+- [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — Test Clash integration source implemented, awaiting validation with an authored walker.
 - [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
 - [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments, next MOVE-PROD0 (planned).
 - [MOVEMENT-OPTIMIZATION-HANDOFF.md](Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md) — owner decisions and benchmark history for resuming in a new chat.

@@ -109,6 +109,7 @@ public sealed class MeleeSteering
             if (++examined > ProbeBudget) return false;
             int other = candidates.Current;
             if (other == id || units.Health[other] <= 0f) continue;
+            if (units.WalkerPassOverActive && units.Catalog.IgnoresCrowdPair(units.Type[id], units.Type[other])) continue;
             float clearance = (footprint + units.Catalog[units.Type[other]].Footprint) * 0.9f;
             Vector2 position = ObstacleField.Xz(units.Position[other]);
             float endDistance = end.DistanceSquaredTo(position);
