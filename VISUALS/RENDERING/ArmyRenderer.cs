@@ -565,10 +565,11 @@ public partial class ArmyRenderer : Node3D
     }
 
     // Align the visual up axis with the terrain, with a gentler response for infantry.
-    internal static bool TryTerrainTilt(UnitState units, int id, float tier, Vector3 ground, out Basis tilt)
+    internal static bool TryTerrainTilt(UnitState units, int id, in UnitStats stats, Vector3 ground, out Basis tilt)
     {
         tilt = Basis.Identity;
-        if (tier <= 1f || units.Grounding?.Field is not { HasElevation: true } field || units.IsAirborne(id))
+        float multiplier = stats.TerrainTiltMultiplier;
+        if (multiplier <= 0f || stats.SizeTier <= 1f || units.Grounding?.Field is not { HasElevation: true } field || units.IsAirborne(id))
             return false;
         Vector2 gradient = field.HeightGradient(ground);
         if (gradient == Vector2.Zero) return false;
@@ -577,7 +578,11 @@ public partial class ArmyRenderer : Node3D
         // Tangents of the visual caps (35 degrees for vehicles, 15 for other units).
         gradient = gradient.LimitLength(TerrainHeightField.Spacing * (vehicle ? 0.7002075f : 0.2679492f));
         Vector3 normal = new Vector3(-gradient.X, TerrainHeightField.Spacing, -gradient.Y).Normalized();
-        tilt = new Basis(new Quaternion(Vector3.Up, normal));
+        var rotation = new Quaternion(Vector3.Up, normal);
+        // Scale the actual capped angle, not the gradient. Legacy units take
+        // the original rotation directly; only opted-in units interpolate.
+        if (multiplier < 1f) rotation = Quaternion.Identity.Slerp(rotation, multiplier);
+        tilt = new Basis(rotation);
         return true;
     }
 
@@ -673,7 +678,7 @@ public partial class ArmyRenderer : Node3D
         var x = new Vector3(cosine, 0f, -sine) * scale;
         var y = Vector3.Up * scale;
         var z = new Vector3(sine, 0f, cosine) * scale;
-        if (!strategic && TryTerrainTilt(units, id, stats.SizeTier, ground, out var slope))
+        if (!strategic && TryTerrainTilt(units, id, stats, ground, out var slope))
         {
             x = slope * x;
             y = slope * y;

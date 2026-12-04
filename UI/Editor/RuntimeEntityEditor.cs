@@ -467,7 +467,7 @@ public partial class RuntimeEntityEditor : Control
             AddNamedFields(nameof(UnitDefinition.Shape), nameof(UnitDefinition.SizeTier), nameof(UnitDefinition.Width),
                 nameof(UnitDefinition.Height), nameof(UnitDefinition.SizeMultiplier), nameof(UnitDefinition.FootprintRadius));
             AddUnitSection("Movement");
-            AddNamedFields(nameof(UnitDefinition.Speed), nameof(UnitDefinition.UphillPenaltyPercent), nameof(UnitDefinition.AccelerationSecondsOverride),
+            AddNamedFields(nameof(UnitDefinition.Speed), nameof(UnitDefinition.UphillPenaltyPercent), nameof(UnitDefinition.TerrainTiltPercent), nameof(UnitDefinition.AccelerationSecondsOverride),
                 nameof(UnitDefinition.TurnDegreesPerSecond));
         }
         else if (unitTab == UnitInspectorTab.Combat)
@@ -543,7 +543,7 @@ public partial class RuntimeEntityEditor : Control
             or nameof(UnitDefinition.Tags) or nameof(UnitDefinition.BattleRating) or nameof(UnitDefinition.CreditPrice)
             or nameof(UnitDefinition.Shape) or nameof(UnitDefinition.SizeTier) or nameof(UnitDefinition.Width)
             or nameof(UnitDefinition.Height) or nameof(UnitDefinition.SizeMultiplier) or nameof(UnitDefinition.FootprintRadius)
-            or nameof(UnitDefinition.Speed) or nameof(UnitDefinition.UphillPenaltyPercent) or nameof(UnitDefinition.AccelerationSecondsOverride) or nameof(UnitDefinition.TurnDegreesPerSecond))
+            or nameof(UnitDefinition.Speed) or nameof(UnitDefinition.UphillPenaltyPercent) or nameof(UnitDefinition.TerrainTiltPercent) or nameof(UnitDefinition.AccelerationSecondsOverride) or nameof(UnitDefinition.TurnDegreesPerSecond))
             return UnitInspectorTab.General;
         if (name is nameof(UnitDefinition.PulseOnAttack) or nameof(UnitDefinition.LeavesTreadMarks) or nameof(UnitDefinition.UseGroundAura)
             or nameof(UnitDefinition.EjectShellCasings) or nameof(UnitDefinition.ShellCasingScale)
@@ -580,7 +580,8 @@ public partial class RuntimeEntityEditor : Control
     {
         if (!IsEditableUnitField(field) || field.Name == nameof(UnitDefinition.Domain)) return false;
         string name = field.Name;
-        if (draft.Aircraft && name.StartsWith("SustainedBeam", StringComparison.Ordinal)) return false;
+        if (draft.Aircraft && (name.StartsWith("SustainedBeam", StringComparison.Ordinal) ||
+            name == nameof(UnitDefinition.TerrainTiltPercent))) return false;
         if (!draft.Aircraft && (name.StartsWith("Aircraft", StringComparison.Ordinal)
             || name is nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
             && name != nameof(UnitDefinition.CanTargetAircraft)) return false;
@@ -809,7 +810,15 @@ public partial class RuntimeEntityEditor : Control
         {
             bool integer = currentValue is int;
             double value = Convert.ToDouble(currentValue);
-            var number = Number(row, value, Math.Min(mount == null ? -1 : -360, value), Math.Max(1000000, value), integer ? 1 : 0.001);
+            bool terrainTilt = mount == null && field.Name == nameof(UnitDefinition.TerrainTiltPercent);
+            var number = terrainTilt
+                ? Number(row, double.IsFinite(value) ? Math.Clamp(value, 0d, 100d) : 100d, 0, 100, 1)
+                : Number(row, value, Math.Min(mount == null ? -1 : -360, value), Math.Max(1000000, value), integer ? 1 : 0.001);
+            if (terrainTilt)
+            {
+                number.Suffix = "%";
+                number.TooltipText = "Percentage of the usual visual terrain tilt. 100% is unchanged; 0% remains upright. Does not change movement or combat.";
+            }
             number.ValueChanged += edited => Apply(integer ? (object)(int)edited : (float)edited);
         }
     }

@@ -113,6 +113,8 @@ public partial class UnitEditorPanel
 
         Section("Movement");
         Number(nameof(Unit.Speed), "Base speed", () => Unit.Speed, v => Unit.Speed = v, 0.001, 100, 0.001, " u/s", unbounded: true);
+        Number(nameof(Unit.TerrainTiltPercent), "Terrain tilt", () => Unit.TerrainTiltPercent,
+            v => Unit.TerrainTiltPercent = v, 0, 100, 1, "%", tooltip: "Percentage of normal visual terrain tilt. Zero stays upright; no change to slope traversal.");
         Number(nameof(Unit.AccelerationSecondsOverride), "Acceleration override", () => Unit.AccelerationSecondsOverride,
             v => Unit.AccelerationSecondsOverride = v, 0, 5, 0.05, " s", tooltip: "Zero uses the shared acceleration setting.");
 

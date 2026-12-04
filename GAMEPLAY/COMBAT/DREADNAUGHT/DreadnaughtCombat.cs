@@ -196,7 +196,7 @@ internal partial class DreadnaughtCombat : Node3D
                 impact.TryTransform(id, Mathf.Max(outline.RadiusX, outline.RadiusZ), out tilt, out lift);
             }
             Vector3 ground = units.Position[id];
-            if (alive && ArmyRenderer.TryTerrainTilt(units, id, units.Catalog[units.Type[id]].SizeTier, ground, out var slope))
+            if (alive && ArmyRenderer.TryTerrainTilt(units, id, units.Catalog[units.Type[id]], ground, out var slope))
                 tilt *= slope;
             for (int slot = 0; slot < hull.Guns.Length; slot++)
             {

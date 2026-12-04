@@ -16,6 +16,10 @@ This **UPPERCASE major folder** owns the roster, unit definitions and catalogue 
 - **[Visual ideas backlog](../../VISUALS/FEEDBACK/UNIT_VISUAL_IDEAS_REVIEW.md)** — Codex review only: optional future unit and battlefield feedback effects; nothing implemented from this plan.
 - **[Starting roster and stats](DEFINITIONS/STARTING_ROSTER.md)** — the initial circle, square, triangle, diamond and pentagon with roles and tuning values.
 
+## Visual terrain tilt
+
+In Entity Editor → General → Movement, set **Terrain Tilt Percent** for an individual ground unit. The Godot resource Inspector and unit editor also expose it. 100% (default) preserves the existing visual tilt; 25% reduces its capped angle by 75%; 0% keeps the chassis upright and skips terrain-gradient sampling for this effect. Strider uses 25% (vehicle cap reduced from 35° to 8.75°). This is independent of tags, maximum slope and uphill penalty. It affects the entire rendered unit; no separate leg grounding/IK, hitbox or combat-origin changes. Feet may float or clip on steep slopes. Existing heavy-impact tilt still applies. Reload the battle after editing compiled unit properties.
+
 ## Sustained beam weapons
 
 A ground unit opts into **Sustained Beam** in its Combat fields or Godot resource Inspector. This is a shared primary weapon, not tied to Strider's ID. Set Style = Ranged, Damage = active damage per second, DamageType, Reach and MinimumFireRange as usual; Interval is recharge after each discharge. The separate duration, initial charge, damage tick interval, damage radius, piercing/max targets, tracking, movement permission and local muzzle offset are authored on the definition. Optional SustainedBeamStyle references a reusable visual resource; its width, tint, intensity and impact flare never affect damage. Use `GAMEPLAY/PROJECTILES/Shared/Styles/SustainedLaser.tres` or author another preset.

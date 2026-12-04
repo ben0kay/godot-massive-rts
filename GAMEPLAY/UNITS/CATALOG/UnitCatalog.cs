@@ -162,7 +162,7 @@ public readonly record struct UnitStats(string Id, string Name, UnitShape Shape,
     int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
     float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
     float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default, SustainedBeamStats SustainedBeam = default,
-    float UphillPenaltyMultiplier = 1f)
+    float UphillPenaltyMultiplier = 1f, float TerrainTiltMultiplier = 1f)
 {
     internal bool HasBeam => PrismBeam.Enabled || SustainedBeam.Enabled;
     internal bool DirectFire(ProjectileCatalog projectiles) =>
@@ -585,7 +585,8 @@ public sealed class RuntimeUnitCatalog
                 ShieldEmitterStats.Compile(d.ShieldEmitterEnabled, d.ShieldRadius, d.ShieldCapacity,
                     d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f),
                 WeaponMagazine.Compile(d, magazinesEnabled && ranged && !prism.Enabled && !outline.IsDreadnaught), sustained,
-                ClampStat(d.UphillPenaltyPercent, 0f, 100f, 100f) / 100f);
+                ClampStat(d.UphillPenaltyPercent, 0f, 100f, 100f) / 100f,
+                ClampStat(d.TerrainTiltPercent, 0f, 100f, 100f) / 100f);
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);
