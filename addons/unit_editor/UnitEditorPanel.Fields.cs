@@ -276,13 +276,13 @@ public partial class UnitEditorPanel
         };
         refreshFields.Add(() =>
         {
-            picker.Editable = !IsMelee && !Unit.PrismBeamEnabled;
-            editProjectile.Disabled = IsMelee || Unit.PrismBeamEnabled || Unit.Projectile is not null &&
+            picker.Editable = !IsMelee && !Unit.PrismBeamEnabled && !Unit.SustainedBeamEnabled;
+            editProjectile.Disabled = IsMelee || Unit.PrismBeamEnabled || Unit.SustainedBeamEnabled || Unit.Projectile is not null &&
                 !Unit.Projectile.ResourcePath.EndsWith(".tres", StringComparison.OrdinalIgnoreCase);
         });
 
         AbilitySection("Prism Beam", nameof(Unit.PrismBeamEnabled), Unit.PrismBeamEnabled,
-            value => Unit.PrismBeamEnabled = value, () => !IsMelee, () => !IsMelee && Unit.PrismBeamEnabled);
+            value => Unit.PrismBeamEnabled = value, () => !IsMelee && !Unit.SustainedBeamEnabled, () => !IsMelee && Unit.PrismBeamEnabled);
         Number(nameof(Unit.PrismChargeSeconds), "Charge duration", () => Unit.PrismChargeSeconds,
             value => Unit.PrismChargeSeconds = value, 0.05, 20, 0.05, " s", () => Unit.PrismBeamEnabled);
         Number(nameof(Unit.PrismBeamRadius), "Beam radius", () => Unit.PrismBeamRadius,
@@ -291,6 +291,26 @@ public partial class UnitEditorPanel
             value => Unit.PrismMaxHits = (int)value, 1, 64, 1, "", () => Unit.PrismBeamEnabled);
         Number(nameof(Unit.PrismFlashSeconds), "Beam flash duration", () => Unit.PrismFlashSeconds,
             value => Unit.PrismFlashSeconds = value, 0.02, 1, 0.01, " s", () => Unit.PrismBeamEnabled);
+
+        AbilitySection("Sustained beam (Damage = DPS; Interval = recharge)", nameof(Unit.SustainedBeamEnabled),
+            Unit.SustainedBeamEnabled, v => Unit.SustainedBeamEnabled = v,
+            () => !IsMelee && !Unit.PrismBeamEnabled, () => !IsMelee && Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamDuration), "Firing duration", () => Unit.SustainedBeamDuration,
+            v => Unit.SustainedBeamDuration = v, .05, 30, .05, " s", () => Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamChargeSeconds), "Charge", () => Unit.SustainedBeamChargeSeconds,
+            v => Unit.SustainedBeamChargeSeconds = v, 0, 30, .05, " s", () => Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamDamageTick), "Damage tick", () => Unit.SustainedBeamDamageTick,
+            v => Unit.SustainedBeamDamageTick = v, .05, 1, .01, " s", () => Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamRadius), "Damage radius", () => Unit.SustainedBeamRadius,
+            v => Unit.SustainedBeamRadius = v, .01, 2, .01, " u", () => Unit.SustainedBeamEnabled);
+        Flag(nameof(Unit.SustainedBeamPiercing), "Piercing", Unit.SustainedBeamPiercing,
+            v => Unit.SustainedBeamPiercing = v, () => Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamMaxHits), "Maximum targets", () => Unit.SustainedBeamMaxHits,
+            v => Unit.SustainedBeamMaxHits = (int)v, 1, 64, 1, "", () => Unit.SustainedBeamEnabled && Unit.SustainedBeamPiercing);
+        Flag(nameof(Unit.SustainedBeamTrackTarget), "Track target", Unit.SustainedBeamTrackTarget,
+            v => Unit.SustainedBeamTrackTarget = v, () => Unit.SustainedBeamEnabled);
+        Flag(nameof(Unit.SustainedBeamFireWhileMoving), "Fire while moving", Unit.SustainedBeamFireWhileMoving,
+            v => Unit.SustainedBeamFireWhileMoving = v, () => Unit.SustainedBeamEnabled);
 
         var recoilSection = AbilitySection("Ranged recoil", nameof(Unit.RangedRecoilEnabled), Unit.RangedRecoilEnabled,
             v => Unit.RangedRecoilEnabled = v, () => !IsMelee, () => !IsMelee && Unit.RangedRecoilEnabled);

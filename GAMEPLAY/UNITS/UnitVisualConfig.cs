@@ -71,6 +71,7 @@ public partial class UnitVisualConfig : Resource
     [Export] public bool UseMuzzleSmoke { get; set; }
 
     [Export(PropertyHint.Range, "0,512,1")] public int MaxPrismBeamEffects { get; set; } = 128;
+    [Export(PropertyHint.Range, "0,512,1")] public int MaxSustainedBeamEffects { get; set; } = 128;
 
     [ExportGroup("Shields")]
     [Export] public bool ShowShieldShells { get; set; } = true;

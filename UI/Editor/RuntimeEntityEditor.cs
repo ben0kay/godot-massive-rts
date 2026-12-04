@@ -485,6 +485,7 @@ public partial class RuntimeEntityEditor : Control
                 nameof(UnitDefinition.DamageBonusTargetTag), nameof(UnitDefinition.DamageBonusTargetMultiplier), nameof(UnitDefinition.FirstHitMultiplier),
                 nameof(UnitDefinition.CanTargetAircraft));
             AddUnitSection("Special abilities");
+            if (!draft.Aircraft) fields.AddChild(MenuLayout.Label("Sustained beam: Damage is DPS; Interval is recharge after discharge. Beam visual style is a resource.", muted: true));
             foreach (var field in EditableFields)
                 if (UnitFieldGroup(field.Name) == UnitInspectorTab.Combat && IsAbilityField(field.Name) && IsUnitFieldAvailable(draft, field))
                     AddField(draft, field);
@@ -532,7 +533,8 @@ public partial class RuntimeEntityEditor : Control
     private static bool IsAbilityField(string name) =>
         name.StartsWith("Cleave", StringComparison.Ordinal) || name.StartsWith("Shockwave", StringComparison.Ordinal)
         || name.StartsWith("Trample", StringComparison.Ordinal) || name.StartsWith("Shield", StringComparison.Ordinal)
-        || name.StartsWith("Prism", StringComparison.Ordinal) && name != nameof(UnitDefinition.PrismFlashSeconds);
+        || name.StartsWith("Prism", StringComparison.Ordinal) && name != nameof(UnitDefinition.PrismFlashSeconds)
+        || name.StartsWith("SustainedBeam", StringComparison.Ordinal);
 
     // Explicit known groups plus an Advanced fallback retain future supported fields.
     private static UnitInspectorTab UnitFieldGroup(string name)
@@ -570,6 +572,7 @@ public partial class RuntimeEntityEditor : Control
         var type = field.PropertyType;
         return type == typeof(bool) || type == typeof(string) || type.IsEnum || type == typeof(int) || type == typeof(float)
             || type == typeof(Vector3) || type == typeof(Vector4) || type == typeof(ProjectileDefinition)
+            || type == typeof(SustainedBeamStyle)
             || field.Name == nameof(UnitDefinition.DamageResistancePercent);
     }
 
@@ -577,6 +580,7 @@ public partial class RuntimeEntityEditor : Control
     {
         if (!IsEditableUnitField(field) || field.Name == nameof(UnitDefinition.Domain)) return false;
         string name = field.Name;
+        if (draft.Aircraft && name.StartsWith("SustainedBeam", StringComparison.Ordinal)) return false;
         if (!draft.Aircraft && (name.StartsWith("Aircraft", StringComparison.Ordinal)
             || name is nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
             && name != nameof(UnitDefinition.CanTargetAircraft)) return false;
@@ -687,6 +691,20 @@ public partial class RuntimeEntityEditor : Control
             row.AddChild(picker);
             SciFiUI.StyleButton(picker, SciFiButtonStyle.Compact);
             picker.ItemSelected += index => Apply(Enum.ToObject(field.PropertyType, picker.GetItemId((int)index)));
+        }
+        else if (field.PropertyType == typeof(SustainedBeamStyle))
+        {
+            var path = new LineEdit { Text = (currentValue as Resource)?.ResourcePath ?? "",
+                PlaceholderText = "Default beam appearance", CustomMinimumSize = new Vector2(160, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            row.AddChild(path);
+            path.TextSubmitted += value =>
+            {
+                SustainedBeamStyle style = string.IsNullOrWhiteSpace(value) ? null :
+                    ResourceLoader.Load<SustainedBeamStyle>(value.Trim());
+                if (style == null && !string.IsNullOrWhiteSpace(value)) status.Text = "Enter a valid beam style resource path.";
+                else Apply(style);
+            };
         }
         else if (field.PropertyType == typeof(ProjectileDefinition))
         {
@@ -1059,7 +1077,8 @@ public partial class RuntimeEntityEditor : Control
     private UnitCatalog DraftCatalog()
     {
         var source = GD.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath);
-        var result = new UnitCatalog { WeaponMagazinesEnabled = source.WeaponMagazinesEnabled };
+        var result = new UnitCatalog { WeaponMagazinesEnabled = source.WeaponMagazinesEnabled,
+            SustainedBeamsEnabled = source.SustainedBeamsEnabled };
         foreach (var draft in drafts)
             result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
         return result;

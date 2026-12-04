@@ -26,7 +26,7 @@ internal static class BattleRatingCalculator
         if (!roster.All.Any(entry => entry.Id == unit.Id))
             throw new InvalidOperationException("Choose a unit registered in the default catalogue.");
         var definitions = roster.Ground.Select(definition => definition.Id == unit.Id ? unit : definition);
-        var runtime = new RuntimeUnitCatalog(new UnitRoster(definitions, null), 1f, catalog.WeaponMagazinesEnabled);
+        var runtime = new RuntimeUnitCatalog(new UnitRoster(definitions, null), 1f, catalog.WeaponMagazinesEnabled, catalog.SustainedBeamsEnabled);
         if (runtime.TryResolve(unit.Id, out byte id))
             return Ground(unit, runtime, id, adjustment);
         return Aircraft(unit, runtime, adjustment, catalog.WeaponMagazinesEnabled);
@@ -41,7 +41,13 @@ internal static class BattleRatingCalculator
         if (stats.TargetsUnits)
         {
             var alternating = runtime.PrimaryRockets(id);
-            if (stats.Ranged && !stats.PrismBeam.Enabled && alternating.Length > 0)
+            if (stats.SustainedBeam.Enabled)
+            {
+                var beam = stats.SustainedBeam;
+                primary = runtime.SustainedBeamsEnabled ? hit * beam.Duration / (beam.Duration + beam.Charge + primaryInterval) : 0;
+                extra += primary * Math.Min(.30, (beam.MaxHits - 1) * .08);
+            }
+            else if (stats.Ranged && !stats.PrismBeam.Enabled && alternating.Length > 0)
             {
                 foreach (var mount in alternating)
                 {

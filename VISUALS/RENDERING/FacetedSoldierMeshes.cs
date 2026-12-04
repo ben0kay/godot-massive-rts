@@ -246,7 +246,8 @@ public static class FacetedSoldierMeshes
 
         if (unit.Id == RuntimeUnitCatalog.StriderId)
         {
-            AppendStrider(surface, outline, height, 0, twoToneArmor);
+            AppendStrider(surface, outline, height, 0, twoToneArmor,
+                unit.SustainedBeamEnabled ? unit.SustainedBeamMuzzleOffset * UnitOutline.EffectiveSize(unit) : null);
             return surface.Commit();
         }
 
@@ -1430,13 +1431,14 @@ public static class FacetedSoldierMeshes
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
         bool masked = material is ShaderMaterial armor && armor.GetShaderParameter("use_two_tone_armor").AsBool();
-        AppendStrider(surface, type.Outline, type.Height, minimal ? 2 : 1, masked);
+        AppendStrider(surface, type.Outline, type.Height, minimal ? 2 : 1, masked,
+            type.SustainedBeam.Enabled ? type.SustainedBeam.Muzzle : null);
         return surface.Commit();
     }
 
     // =========================================================
     // Keep the legs grounded at -half height and the raised armor under +half height.
-    private static void AppendStrider(SurfaceTool surface, UnitOutline outline, float height, int detail, bool masked)
+    private static void AppendStrider(SurfaceTool surface, UnitOutline outline, float height, int detail, bool masked, Vector3? beamMuzzle)
     {
         float x = outline.RadiusX, z = outline.RadiusZ;
         Color steel = masked ? new(.83f, 0, 0) : new(.66f, .66f, .66f);
@@ -1497,6 +1499,26 @@ public static class FacetedSoldierMeshes
                 // Recessed rear power pack and a narrow faction-colored cap.
                 Hull(tapered, .30f, .17f, .085f, 0f, .386f, .49f, charcoal, .125f);
                 Hull(null, .17f, .09f, .039f, 0f, .453f, .49f, paint, .125f, 4);
+            }
+        }
+
+        if (beamMuzzle is Vector3 muzzle)
+        {
+            // Compact, fixed forward emitter at the authored mount-space muzzle.
+            // UV2 remains body; the rest-pose port and combat origin coincide.
+            int facets = detail == 0 ? 8 : detail == 1 ? 6 : 4;
+            float length = z * .24f;
+            var alongZ = new Basis(Vector3.Right, Mathf.Pi * .5f);
+            AppendPrism(surface, facets, x * .13f, height * .055f, length, 0f,
+                muzzle + Vector3.Back * (length * .5f), steel, sideShade: SoldierSideShade,
+                armorMask: masked, orientation: alongZ);
+            if (detail != 2)
+            {
+                Color lens = masked ? new Color(0f, 0f, .85f) : Colors.White;
+                float lip = z * .025f;
+                AppendPrism(surface, facets, x * .082f, height * .036f, lip, 0f,
+                    muzzle + Vector3.Back * (lip * .5f), lens, sideShade: SoldierSideShade,
+                    armorMask: masked, orientation: alongZ);
             }
         }
 

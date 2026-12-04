@@ -74,6 +74,20 @@ public partial class UnitDefinition : Resource
     [Export] public int PrismMaxHits { get; set; } = 24;
     [Export] public float PrismFlashSeconds { get; set; } = 0.18f;
 
+    [ExportGroup("Sustained Beam")]
+    [Export] public bool SustainedBeamEnabled { get; set; }
+    [Export(PropertyHint.Range, "0.05,30,0.05,suffix:s")] public float SustainedBeamDuration { get; set; } = 3f;
+    [Export(PropertyHint.Range, "0,30,0.05,suffix:s")] public float SustainedBeamChargeSeconds { get; set; }
+    [Export(PropertyHint.Range, "0.05,1,0.01,suffix:s")] public float SustainedBeamDamageTick { get; set; } = .15f;
+    [Export(PropertyHint.Range, "0.01,2,0.01,suffix:u")] public float SustainedBeamRadius { get; set; } = .14f;
+    [Export] public bool SustainedBeamPiercing { get; set; }
+    [Export(PropertyHint.Range, "1,64,1")] public int SustainedBeamMaxHits { get; set; } = 8;
+    [Export] public bool SustainedBeamTrackTarget { get; set; } = true;
+    [Export] public bool SustainedBeamFireWhileMoving { get; set; }
+    // Local offset from mesh center, using the existing mount-space convention.
+    [Export] public Vector3 SustainedBeamMuzzleOffset { get; set; }
+    [Export] public SustainedBeamStyle SustainedBeamStyle { get; set; }
+
     [ExportGroup("Chevron artillery")]
     // Multiplies barrel length from its fixed rear anchor; affects mesh, muzzle and clearance.
     // Unchanged legacy art keeps the default value of one.

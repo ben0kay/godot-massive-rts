@@ -44,6 +44,7 @@ UseEnhancedDreadnaughtMesh = true
 AnimatePrismWeapon = true
 AnimatePrismWalk = true
 AnimateStriderWalk = true
+MaxSustainedBeamEffects = 128
 UseEnhancedVWingMesh = true
 UseEnhancedBomberMesh = true
 UseEnhancedBomberBombVisuals = true

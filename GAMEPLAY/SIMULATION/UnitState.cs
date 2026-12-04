@@ -253,6 +253,7 @@ public sealed class UnitState
         livingGroundTags.Remove(Faction[id], Catalog.Tags(Type[id]));
         Target[id] = -1;
         SetPrismCharge(id, 0f);
+        if (sustainedBeamStates != null) sustainedBeamStates[id] = default;
         PrimaryTurrets?.Remove(id);
         RoofWeapons?.Remove(id);
         ArmyStatistics[Faction[id]].Strength -= Catalog.BattleRating(Type[id]);
@@ -270,7 +271,7 @@ public sealed class UnitState
         Escaped[faction]++;
         Shields?.RemoveRecipient(id);
         firstHitTargets?.Remove(id);
-        if (Catalog[Type[id]].PrismBeam.Enabled) prismAlive--;
+        if (Catalog[Type[id]].HasBeam) groundBeamAlive--;
         BattleBadgeIds.Remove(id);
         Dirty[id] = true;
     }
@@ -409,8 +410,14 @@ public sealed class UnitState
     internal bool HasStructureAttackers { get; private set; }
     internal bool HasMeleeLunge { get; private set; }
     private byte[] magazineShotsFired;
-    private int prismAlive;
-    internal bool HasPrism => prismAlive > 0;
+    private int groundBeamAlive;
+    internal bool HasGroundBeam => groundBeamAlive > 0;
+    private SustainedBeamState[] sustainedBeamStates;
+    internal ref SustainedBeamState BeamState(int id)
+    {
+        sustainedBeamStates ??= new SustainedBeamState[Health.Length];
+        return ref sustainedBeamStates[id];
+    }
 
     // Appends a stable soldier ID when the preallocated state has room.
     public int TrySpawn(byte type, byte faction, Vector3 position)
@@ -451,7 +458,8 @@ public sealed class UnitState
         HasIndependentPrimary |= Catalog.IndependentPrimary(type).HasValue;
         HasMeleeLunge |= stats.MeleeLungeDistance > 0f;
         if (stats.Magazine.Size > 0) (magazineShotsFired ??= new byte[Health.Length])[id] = 0;
-        if (stats.PrismBeam.Enabled) prismAlive++;
+        if (stats.HasBeam) groundBeamAlive++;
+        if (stats.SustainedBeam.Enabled && sustainedBeamStates != null) sustainedBeamStates[id] = default;
         if (type == RuntimeUnitCatalog.RallyCommander) (Rally ??= new RallyPulse(Health.Length)).AddCommander(id);
         if (type == RuntimeUnitCatalog.Interceptor) (InterceptorIds ??= new List<int>()).Add(id);
         if (stats.ShieldEmitter.Enabled)
@@ -600,11 +608,9 @@ public sealed class UnitState
         }
         Shields?.RemoveRecipient(id);
         firstHitTargets?.Remove(id);
-        if (Catalog[Type[id]].PrismBeam.Enabled)
-        {
-            prismAlive--;
-            SetPrismCharge(id, 0f);
-        }
+        if (Catalog[Type[id]].HasBeam) groundBeamAlive--;
+        if (Catalog[Type[id]].PrismBeam.Enabled) SetPrismCharge(id, 0f);
+        if (sustainedBeamStates != null) sustainedBeamStates[id] = default;
         bool wreck = Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) == true;
         bool cosmeticWreck = !wreck && !(skipTierOneWreck && Catalog[Type[id]].SizeTier <= 1f) && Wrecks?.TryAddCosmetic(Position[id], Type[id], Facing[id]) == true;
         if (!wreck || deathImpulse != Vector2.Zero)

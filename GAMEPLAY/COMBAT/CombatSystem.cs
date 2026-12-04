@@ -101,7 +101,7 @@ public static class CombatSystem
                 if (refreshLocal)
                 {
                     int rank = rangedVariety && type.Ranged && type.MinimumFireRange == 0f ? RangedRank(i, battleSeed) : 1;
-                    if (type.MinimumFireRange > 0f || type.PrismBeam.Enabled || units.TargetPriority(i) != 0 || units.HasTagTargeting(i))
+                    if (type.MinimumFireRange > 0f || type.HasBeam || units.TargetPriority(i) != 0 || units.HasTagTargeting(i))
                     {
                         ObstacleField cover = StructureCombat.Sight(type, units, obstacles);
                         int found = grid.FindEnemy(units, i, radius, config.QueryCandidateLimit, tick, cover,
@@ -195,12 +195,24 @@ public static class CombatSystem
         var turnSteps = units.TurnSteps(dt);
         bool visualsChanged = false;
         int beamBudget = PrismLanceCombat.ShotsPerTick;
+        projectiles?.BeginSustainedBeamFrame();
         for (int i = 0; i < units.Count; i++)
         {
-            if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (!units.IsCombatant(i)) continue;
+            ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
+            if (units.IsAirborne(i) && !type.SustainedBeam.Enabled) continue;
             float beforeCooldown = units.Cooldown[i];
             units.Cooldown[i] = Mathf.Max(0, beforeCooldown - dt);
-            ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
+            if (type.SustainedBeam.Enabled)
+            {
+                if (!units.Catalog.SustainedBeamsEnabled) continue;
+                bool interrupted = (commands?.HasCommand(i) == true && !commands.IsAttackMove(i)) ||
+                    units.LiveOrders?.SuppressWeapons(i) == true || units.LiveOrders?.TryBombard(i, out _) == true ||
+                    trample?.OverridesAttack(i) == true || structureCombat?.Target(i)?.Destroyed == false;
+                visualsChanged |= SustainedBeamCombat.Step(units, grid, projectiles, obstacles, i, type, dt,
+                    units.MaximumTravelSpeed * dt + separationPadding, fireRateMultiplier, interrupted);
+                continue;
+            }
             if ((type.Ranged || type.PrismBeam.Enabled) && units.InDenseForest(units.Position[i]))
             {
                 visualsChanged |= units.SetPrismCharge(i, 0f);
@@ -345,6 +357,7 @@ public static class CombatSystem
             if (type.MeleeLungeDistance > 0f) visualsChanged = units.Dirty[i] = true;
             units.SetPrimaryCooldown(i, type, type.Ranged ? fireRateMultiplier : 1f);
         }
+        projectiles?.EndSustainedBeamFrame();
         return visualsChanged;
     }
 }

@@ -1,16 +1,18 @@
-[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Shared/Styles/SustainedLaser.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 Id = "strider"
 DisplayName = "Strider"
-Role = "Tall assault walker"
-Tags = 82
+Role = "Tall sustained-energy assault walker"
+Tags = 98
 CreditPrice = 430
 BattleRating = 3400
-DamageType = "Melee"
+DamageType = "Energy"
 Shape = 5
 Width = 3.0
 Height = 3.55
@@ -20,7 +22,19 @@ PassOverMaximumTier = 2.0
 Speed = 4.8
 TurnDegreesPerSecond = 90.0
 Health = 650.0
-Damage = 45.0
-Interval = 1.5
-Reach = 1.65
+Style = 1
+Damage = 35.0
+Interval = 2.0
+Reach = 30.0
+MinimumFireRange = 2.0
+SustainedBeamEnabled = true
+SustainedBeamDuration = 3.0
+SustainedBeamChargeSeconds = 0.0
+SustainedBeamDamageTick = 0.15
+SustainedBeamRadius = 0.14
+SustainedBeamPiercing = false
+SustainedBeamTrackTarget = true
+SustainedBeamFireWhileMoving = false
+SustainedBeamMuzzleOffset = Vector3(0, 1.44, -1.22)
+SustainedBeamStyle = ExtResource("2")
 AllowedTargets = 1

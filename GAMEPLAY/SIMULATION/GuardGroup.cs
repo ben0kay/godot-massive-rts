@@ -44,12 +44,12 @@ public sealed class GuardGroup
             int target = units.Target[id];
             bool priority = units.TargetPriority(id) != 0 || units.HasTagTargeting(id);
             bool engaged = IsEngaging(units, id, target, ObstacleField.Xz(post), engagementRadius * engagementRadius);
-            if (type.PrismBeam.Enabled || priority || !engaged)
+            if (type.HasBeam || priority || !engaged)
             {
                 int found = grid.FindEnemy(units, id, float.PositiveInfinity,
-                    counterattack && !offense && !type.PrismBeam.Enabled ? int.MaxValue : config.QueryCandidateLimit, tick,
-                    type.PrismBeam.Enabled || (priority && type.DirectFire(units.Catalog.Projectiles)) ? (type.Ranged ? obstacles : obstacles?.WithoutDenseForest) : null,
-                    minimumRange: type.PrismBeam.Enabled || priority ? type.MinimumFireRange : 0f,
+                    counterattack && !offense && !type.HasBeam ? int.MaxValue : config.QueryCandidateLimit, tick,
+                    type.HasBeam || (priority && type.DirectFire(units.Catalog.Projectiles)) ? (type.Ranged ? obstacles : obstacles?.WithoutDenseForest) : null,
+                    minimumRange: type.HasBeam || priority ? type.MinimumFireRange : 0f,
                     guardPost: post, guardRadius: grid.DetectionRadius(units, id,
                         type.Ranged && !hardGuard ? engagementRadius * 0.5f : engagementRadius,
                         config.SeparationGap + CombatSystem.MeleeContactTolerance));
@@ -120,7 +120,7 @@ public sealed class GuardGroup
                     CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, separationGap);
                 bool inRange = position.DistanceSquaredTo(units.Position[target]) <= reach * reach;
                 bool weaponApproach = weaponAwareApproaches && type.Ranged && movementField != null && !units.IsAirborne(target);
-                bool indirect = type.Ranged && !type.PrismBeam.Enabled &&
+                bool indirect = type.Ranged && !type.HasBeam &&
                     units.Catalog.Projectiles.Flight(type.ProjectileType).ObstacleFire == ObstacleFireMode.IndirectFire;
                 var attackSight = type.Ranged ? sight ?? movementField : movementField;
                 bool clear = indirect || attackSight?.BlocksSight(position, units.Position[target]) != true;

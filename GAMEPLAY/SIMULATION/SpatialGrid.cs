@@ -198,7 +198,7 @@ public sealed class SpatialGrid
         float fireReachSquared = fireReach * fireReach;
         int bestRank = -1;
         int maximumRank = tags.MaximumRank(priority);
-        bool varied = !tagged && priority == 0 && rank > 1 && !seeker.PrismBeam.Enabled;
+        bool varied = !tagged && priority == 0 && rank > 1 && !seeker.HasBeam;
         Span<(int Id, float Distance)> ranked = varied ? stackalloc (int, float)[3] : Span<(int, float)>.Empty;
         int rankedCount = 0;
         if (varied && incumbent >= 0 && units.CanDetectGroundTarget(position, incumbent))
@@ -258,8 +258,8 @@ public sealed class SpatialGrid
                                 ? tags.Rank(units.Catalog.Tags(units.Type[other]), units.Catalog[units.Type[other]].SizeTier, priority)
                                 : units.MatchesPriority(other, priority) ? 1 : 0;
                             if (candidateRank < 0 || candidateRank < bestRank ||
-                                (candidateRank == bestRank && distance >= bestDistance) || (seeker.PrismBeam.Enabled
-                                ? !PrismLanceCombat.HasClearAim(units, id, other, seeker, clearSight)
+                                (candidateRank == bestRank && distance >= bestDistance) || (seeker.HasBeam
+                                ? !ProjectileSystem.HasBeamSight(units, id, other, seeker, clearSight)
                                 : clearSight?.BlocksSight(position, units.Position[other]) == true ||
                                   (tagged && seeker.Ranged && distance <= fireReachSquared &&
                                    !ProjectileSystem.HasTerrainSight(units, id, other, seeker)))) continue;

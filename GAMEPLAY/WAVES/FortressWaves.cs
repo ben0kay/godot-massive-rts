@@ -164,7 +164,7 @@ internal sealed class FortressWaves
             // Allow structure engagements and in-flight shots even between waves.
             var idleField = buildings.CombatSight;
             bool engageStructures = units.HasStructureAttackers;
-            bool engagePrism = units.HasPrism && units.FactionAlive[Factions.Red] > 0;
+            bool engagePrism = units.HasGroundBeam && units.FactionAlive[Factions.Red] > 0;
             if (engagePrism || units.Rally != null) RebuildGrid();
             units.Rally?.Step(units, grid, delta, impactRings);
             if (engageStructures || engagePrism) AcquireDefenderTargets(idleField, structuresOnly: true);
@@ -173,7 +173,7 @@ internal sealed class FortressWaves
             bool shieldChanged = shields?.Step(units, grid, delta, ShieldSystem.DefaultInterval, 0f, true) == true;
             bool attackVisualsChanged = false;
             int before = units.Alive;
-            if (engageStructures || units.HasPrism)
+            if (engageStructures || units.HasGroundBeam)
             {
                 if (engagePrism && idleMoved) RebuildGrid();
                 attackVisualsChanged = CombatSystem.Step(units, grid, Projectiles, 1f, delta, SeparationPadding, SeparationGap,
@@ -216,7 +216,7 @@ internal sealed class FortressWaves
         {
             int id = enemies[i];
             if (units.Health[id] <= 0 || units.IsAirborne(id) || units.Target[id] < 0 ||
-                (units.Catalog[units.Type[id]].TargetsStructures || units.Catalog[units.Type[id]].PrismBeam.Enabled)) continue;
+                (units.Catalog[units.Type[id]].TargetsStructures || units.Catalog[units.Type[id]].HasBeam)) continue;
             Vector2 position = ObstacleField.Xz(units.Position[id]);
             float radius = Detection(id, units.Catalog[units.Type[id]]);
             int target = units.Target[id];
@@ -359,7 +359,7 @@ internal sealed class FortressWaves
         {
             if (units.Health[id] <= 0 || units.IsAirborne(id) || units.Faction[id] != Factions.Blue) continue;
             ref readonly var type = ref units.Catalog[units.Type[id]];
-            bool onlyStructures = structuresOnly && !type.PrismBeam.Enabled;
+            bool onlyStructures = structuresOnly && !type.HasBeam;
             if (onlyStructures && !type.TargetsStructures) continue;
             bool attackMove = movement.IsAttackMove(id);
             bool canPursue = !type.Ranged && (!movement.HasCommand(id) || attackMove);
@@ -375,7 +375,7 @@ internal sealed class FortressWaves
                 target = -1;
 
             bool refresh = id % AcquisitionInterval == tick % AcquisitionInterval;
-            if (!onlyStructures && (!attackMove || target < 0 || type.PrismBeam.Enabled) && refresh)
+            if (!onlyStructures && (!attackMove || target < 0 || type.HasBeam) && refresh)
                 target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, range, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, sight,
                     minimumRange: type.MinimumFireRange,
                     meleeReachPadding: type.Ranged || canPursue ? -1f : SeparationGap + CombatSystem.MeleeContactTolerance);
@@ -428,13 +428,13 @@ internal sealed class FortressWaves
         var sight = Sight(type, field);
         int target = units.Target[id];
         bool refresh = id % AcquisitionInterval == tick % AcquisitionInterval;
-        if (!type.TargetsStructures && !type.PrismBeam.Enabled && p.DistanceSquaredTo(edge) <= detect * detect) target = -1;
+        if (!type.TargetsStructures && !type.HasBeam && p.DistanceSquaredTo(edge) <= detect * detect) target = -1;
         else
         {
             if (target >= 0 && (units.Health[target] <= 0 ||
                 units.Position[id].DistanceSquaredTo(units.Position[target]) > detect * detect)) target = -1;
-            if ((target < 0 || type.PrismBeam.Enabled) && refresh)
-                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, detect, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, sight, minimumRange: type.PrismBeam.Enabled ? type.MinimumFireRange : 0f);
+            if ((target < 0 || type.HasBeam) && refresh)
+                target = grid.FindEnemy(units, id, grid.DetectionRadius(units, id, detect, SeparationGap + CombatSystem.MeleeContactTolerance), combat.QueryCandidateLimit, tick, sight, minimumRange: type.HasBeam ? type.MinimumFireRange : 0f);
         }
 
         if (!type.TargetsUnits) target = -1;
@@ -463,7 +463,7 @@ internal sealed class FortressWaves
                 CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, SeparationGap);
             Vector2 offset = p - defender;
             float distance = offset.Length();
-            if (distance <= (type.PrismBeam.Enabled ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
+            if (distance <= (type.HasBeam ? units.RangedReach(id, type) : range) && distance >= type.MinimumFireRange)
             {
                 bool clear = !type.Ranged || (sight?.BlocksSight(units.Position[id], units.Position[target]) != true &&
                     ProjectileSystem.HasTerrainSight(units, id, target, type));
@@ -525,7 +525,7 @@ internal sealed class FortressWaves
         float range = reach * .94f;
         Vector2 offset = ObstacleField.Xz(from - enemy);
         float distance = offset.Length();
-        bool inRange = distance <= (type.PrismBeam.Enabled ? reach : range) && distance >= type.MinimumFireRange;
+        bool inRange = distance <= (type.HasBeam ? reach : range) && distance >= type.MinimumFireRange;
         bool clear = inRange && (ProjectileSystem.CanHoldOpenShot(units, id, target, type, sight) ||
             ((!type.DirectFire(units.Catalog.Projectiles) || sight?.BlocksSight(from, enemy) != true) &&
                 ProjectileSystem.HasTerrainSight(units, id, target, type)));
@@ -654,7 +654,7 @@ internal sealed class FortressWaves
             return;
         }
 
-        if (type.PrismBeam.Enabled || units.Cooldown[id] > 0 || distance > units.RangedReach(id, type) || distance < type.MinimumFireRange ||
+        if (type.HasBeam || units.Cooldown[id] > 0 || distance > units.RangedReach(id, type) || distance < type.MinimumFireRange ||
             Sight(type, field)?.BlocksSightExcept(Ground(from), Ground(edge), buildings.Citadel.Area) == true) return;
         if (!SoldierFacing.Aim(units, id, edge - from, dt, type.Outline.IsChevron ? 0.995f : 0.97f)) return;
         Vector3 aim = units.OnTerrain(Ground(edge)) + Vector3.Up * 1.5f;

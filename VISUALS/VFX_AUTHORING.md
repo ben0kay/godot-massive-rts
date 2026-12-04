@@ -60,6 +60,7 @@ Broadside reads the same resource as the battle. Preview changes are transient.
 | Fire, scorch and craters | `BattlefieldFireEffects` and `ScorchMarks` use the battle ground-effects path. Projectile definitions already expose fire and crater controls. |
 | Melee, bullets and shield contacts | `MeleeEffects` and `ShieldRicochetEffects` retain their specialized pooled geometry, palettes and contact placement. |
 | Casings, tracks and dust | `ShellCasingEffects`, `TreadMarks` and `CavalryDust` consume firing or movement data. `UnitEffectLod` already handles eligible casing suppression. |
+| Sustained mobile beams | `SustainedBeamStyle` (optional typed resource), `SustainedBeamEffects` pooled persistent presentation via the existing ProjectileRenderer; shared RailgunBeam shader, style width/tint/intensity/impact flare; gameplay radius and damage cadence separate. Main beam remains readable at Minimal LOD; impact flare suppressed. Effects preview integration deferred. |
 | Death fragments and beams | `DeathEffectRenderer`, `PrismBeamEffects` and `BeamGroundGlow` retain their specialized draw and timing paths. |
 
 When another effect needs configurable appearance, add a typed style to its

@@ -161,10 +161,11 @@ public readonly record struct UnitStats(string Id, string Name, UnitShape Shape,
     bool CleaveEnabled, float CleaveExtraReach, float CleaveCosineSquared, float CleaveSecondaryFraction, int CleaveMaxAdditionalTargets, float MeleeFacingCosineSquared, TrampleStats Trample, float AccelerationRateOverride, ShockwaveStats Shockwave, RangedRecoilStats RangedRecoil,
     int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
     float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
-    float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default)
+    float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default, SustainedBeamStats SustainedBeam = default)
 {
+    internal bool HasBeam => PrismBeam.Enabled || SustainedBeam.Enabled;
     internal bool DirectFire(ProjectileCatalog projectiles) =>
-        !Ranged || PrismBeam.Enabled || projectiles.Flight(ProjectileType).ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
+        !Ranged || HasBeam || projectiles.Flight(ProjectileType).ObstacleFire == ObstacleFireMode.RequiresDirectLineOfSight;
 
     public float AgainstUnits(float amount) => amount * Conditional.Units;
     public float AgainstStructures(float amount) => amount * Conditional.Structures;
@@ -187,10 +188,11 @@ public partial class UnitCatalog : Resource
     [Export] public Godot.Collections.Array<UnitDefinition> Aircraft { get; set; } = new();
 
     [Export] public bool WeaponMagazinesEnabled { get; set; } = true;
+    [Export] public bool SustainedBeamsEnabled { get; set; } = true;
 
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -269,6 +271,7 @@ public sealed class RuntimeUnitCatalog
     private readonly Dictionary<string, byte> indices = new(StringComparer.Ordinal);
     public DamageRules DamageRules { get; }
     public ProjectileCatalog Projectiles { get; }
+    internal bool SustainedBeamsEnabled { get; }
     private readonly MountedRocket[][] primaryRockets = new MountedRocket[OrderedIds.Length][];
     private readonly MountedRocket[][] independentRockets = new MountedRocket[OrderedIds.Length][];
     private readonly SmokeVisual[] weaponSmoke = new SmokeVisual[OrderedIds.Length];
@@ -345,8 +348,9 @@ public sealed class RuntimeUnitCatalog
         Godot.Collections.Array<UnitDefinition> aircraft = null)
         : this(new UnitRoster(definitions, aircraft), movementScale) { }
 
-    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true)
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true)
     {
+        SustainedBeamsEnabled = sustainedBeamsEnabled;
         tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
         airStats = new AirUnitStats[roster.Air.Count];
         DamageRules = new DamageRules();
@@ -475,6 +479,7 @@ public sealed class RuntimeUnitCatalog
                 InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
                 InterceptorTrail = d.InterceptorTrail?.Compile() ?? TrailVisual.Legacy;
             }
+            var sustained = SustainedBeamStats.Compile(d, size);
             var primary = new List<MountedRocket>();
             var independent = new List<MountedRocket>();
             foreach (var mount in d.RocketMounts ?? new())
@@ -526,8 +531,8 @@ public sealed class RuntimeUnitCatalog
             independentRockets[i] = independent.ToArray();
             bool combat = d.AllowedTargets != TargetCategory.None;
             bool ranged = combat && d.Style == AttackStyle.Ranged;
-            bool beam = ranged && d.PrismBeamEnabled;
-            var prism = new PrismBeamStats(beam,
+            bool beam = ranged && (d.PrismBeamEnabled || sustained.Enabled);
+            var prism = new PrismBeamStats(ranged && d.PrismBeamEnabled,
                 ClampStat(d.PrismChargeSeconds, 0.05f, 20f, 3f),
                 ClampStat(d.PrismBeamRadius, 0.01f, 2f, 0.25f),
                 Mathf.Clamp(d.PrismMaxHits, 1, PrismBeamStats.MaxHitCapacity),
@@ -578,7 +583,7 @@ public sealed class RuntimeUnitCatalog
                 CompileSizeTier(d.SizeTier), prism,
                 ShieldEmitterStats.Compile(d.ShieldEmitterEnabled, d.ShieldRadius, d.ShieldCapacity,
                     d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f),
-                WeaponMagazine.Compile(d, magazinesEnabled && ranged && !beam && !outline.IsDreadnaught));
+                WeaponMagazine.Compile(d, magazinesEnabled && ranged && !prism.Enabled && !outline.IsDreadnaught), sustained);
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);

@@ -187,7 +187,7 @@ internal sealed partial class EngagementPlanner
         // returns an invalid-shot result. Direct fire may check two rays.
         bool indirect = ProjectileSystem.UsesIndirectPrediction(units, id, type);
         int queries = indirect ? (units.EngagementIndirectArcPrediction ? (AlternativesEnabled ? 9 : 8) : 1) :
-            type.PrismBeam.Enabled ? 1 : (height?.HasElevation == true ? 1 : 0) + (trenches ? 1 : 0);
+            type.HasBeam ? 1 : (height?.HasElevation == true ? 1 : 0) + (trenches ? 1 : 0);
         if (remainingTerrain < queries)
         {
             if (Measuring && AlternativesEnabled) alternativeTerrainDeferrals++;

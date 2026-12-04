@@ -24,6 +24,8 @@ public partial class ProjectileRenderer : Node3D
     private Vector2 smokeWind;
     private ProjectileSystem beamSource;
     private PrismBeamEffects prismBeams;
+    private SustainedBeamEffects sustainedBeams;
+    private int sustainedEffectCap;
     private ShellCasingEffects shellCasings;
     private TerrainHeightField casingTerrain;
     private int prismEffectCap = -1;
@@ -58,9 +60,13 @@ public partial class ProjectileRenderer : Node3D
         }
         beamSource = projectiles;
         beamSource.PrismBeamFired += OnPrismBeam;
+        beamSource.SustainedBeamFrameStarted += BeginSustainedBeams;
+        beamSource.SustainedBeamDrawn += OnSustainedBeam;
+        beamSource.SustainedBeamFrameEnded += EndSustainedBeams;
         casingTerrain = terrain;
         beamSource.ShellCasingRequested += OnShellCasing;
         var visuals = UnitVisualConfig.Load();
+        sustainedEffectCap = Mathf.Clamp(visuals.MaxSustainedBeamEffects, 0, 512);
         if (catalog.HasLaunchEffects && visuals.UseProjectileLaunchEffects)
         {
             launchEffects = new ProjectileLaunchEffects(this, catalog, maximum);
@@ -124,6 +130,17 @@ public partial class ProjectileRenderer : Node3D
         prismBeams.Emit(from, to, faction, seconds);
     }
 
+    private void BeginSustainedBeams() => sustainedBeams?.Begin();
+
+    private void OnSustainedBeam(Vector3 from, Vector3 to, byte faction, SustainedBeamVisual style, bool impact)
+    {
+        if (sustainedEffectCap == 0) return;
+        sustainedBeams ??= new SustainedBeamEffects(this, sustainedEffectCap);
+        sustainedBeams.Emit(from, to, faction, style, impact);
+    }
+
+    private void EndSustainedBeams() => sustainedBeams?.End();
+
     private void OnShellCasing(Vector3 port, Vector3 outward, float scale)
     {
         shellCasings ??= new ShellCasingEffects(this, casingTerrain);
@@ -135,6 +152,7 @@ public partial class ProjectileRenderer : Node3D
         smoke?.Advance(delta);
         flightSmoke?.Advance(delta);
         prismBeams?.Advance(delta);
+        sustainedBeams?.Advance(delta);
         shellCasings?.Advance(delta);
     }
 
@@ -149,6 +167,9 @@ public partial class ProjectileRenderer : Node3D
         {
             if (flightSmoke != null) beamSource.FlightSmokePuff -= flightSmoke.Emit;
             beamSource.PrismBeamFired -= OnPrismBeam;
+            beamSource.SustainedBeamFrameStarted -= BeginSustainedBeams;
+            beamSource.SustainedBeamDrawn -= OnSustainedBeam;
+            beamSource.SustainedBeamFrameEnded -= EndSustainedBeams;
             beamSource.ShellCasingRequested -= OnShellCasing;
         }
     }

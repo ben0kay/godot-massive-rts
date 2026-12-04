@@ -37,6 +37,12 @@ public sealed class ProjectileSystem
     internal event System.Action<Vector3, Vector3, byte, float> PrismBeamFired;
     internal void EmitPrismBeam(Vector3 from, Vector3 to, byte faction, float seconds) =>
         PrismBeamFired?.Invoke(from, to, faction, seconds);
+    internal event System.Action SustainedBeamFrameStarted, SustainedBeamFrameEnded;
+    internal event System.Action<Vector3, Vector3, byte, SustainedBeamVisual, bool> SustainedBeamDrawn;
+    internal void BeginSustainedBeamFrame() => SustainedBeamFrameStarted?.Invoke();
+    internal void EndSustainedBeamFrame() => SustainedBeamFrameEnded?.Invoke();
+    internal void EmitSustainedBeam(Vector3 from, Vector3 to, byte faction, SustainedBeamVisual style, bool impact) =>
+        SustainedBeamDrawn?.Invoke(from, to, faction, style, impact);
     // Visuals read the source team without exposing mutable projectile pool arrays.
     public byte FactionAt(int index) => sourceFaction[index];
 
@@ -66,6 +72,7 @@ public sealed class ProjectileSystem
     public void Fire(int shooter, int victim, UnitState units)
     {
         ref readonly UnitStats type = ref units.Catalog[units.Type[shooter]];
+        if (type.HasBeam) return;
         Vector3 aim = UnitAim(units, shooter, victim, PrimaryProjectile(units, shooter, type));
         Launch(shooter, units, aim, type, intendedUnit: victim);
     }
@@ -74,7 +81,7 @@ public sealed class ProjectileSystem
     internal static bool CanBombard(UnitState units, int id)
     {
         ref readonly var type = ref units.Catalog[units.Type[id]];
-        if (!type.Ranged || type.PrismBeam.Enabled || type.Outline.IsDreadnaught) return false;
+        if (!type.Ranged || type.HasBeam || type.Outline.IsDreadnaught) return false;
         int projectile = PrimaryProjectile(units, id, type);
         if (projectile < 0) return false;
         var flight = units.Catalog.Projectiles.Flight(projectile);
@@ -104,7 +111,7 @@ public sealed class ProjectileSystem
     internal static bool HasTerrainSight(UnitState units, int shooter, int target, in UnitStats type)
     {
         if (units.Grounding?.Field is not { HasElevation: true } terrain) return true;
-        if (type.PrismBeam.Enabled) return PrismLanceCombat.HasClearAim(units, shooter, target, type, null);
+        if (type.HasBeam) return HasBeamSight(units, shooter, target, type, null);
         int projectile = PrimaryProjectile(units, shooter, type);
         if (units.Catalog.Projectiles.Flight(projectile).ObstacleFire == ObstacleFireMode.IndirectFire) return true;
 
@@ -121,8 +128,12 @@ public sealed class ProjectileSystem
         return !TerrainBlocksShot(terrain, muzzle, UnitAim(units, shooter, target, projectile) - muzzle);
     }
 
+    internal static bool HasBeamSight(UnitState units, int shooter, int target, in UnitStats type, ObstacleField sight) =>
+        type.SustainedBeam.Enabled ? SustainedBeamCombat.HasClearAimFrom(units, units.Position[shooter], target, type, sight)
+            : PrismLanceCombat.HasClearAim(units, shooter, target, type, sight);
+
     internal static bool UsesIndirectPrediction(UnitState units, int shooter, in UnitStats type) =>
-        !type.PrismBeam.Enabled &&
+        !type.HasBeam &&
         units.Catalog.Projectiles.Flight(PrimaryProjectile(units, shooter, type)).ObstacleFire == ObstacleFireMode.IndirectFire;
 
     // Predict a stationary shot from a terrain-grounded position. Launch still
@@ -136,16 +147,17 @@ public sealed class ProjectileSystem
         if (!eligibilityChecked && !CanPlanShotAt(units, shooter, target, type, from, offset)) return false;
         bool fast = units.EngagementFastPaths;
         bool current = fast && from == units.Position[shooter];
-        if (type.PrismBeam.Enabled)
+        if (type.HasBeam)
         {
-            if (fast && OpenShotGeometry(units, sight) && from.Y >= 0f && to.Y >= 0f)
+            if (!type.SustainedBeam.Enabled && fast && OpenShotGeometry(units, sight) && from.Y >= 0f && to.Y >= 0f)
             {
                 units.Engagement?.CountFastPath();
                 return true;
             }
             if (CenterBlocked()) return false;
             if (units.Grounding?.Field != null) units.Engagement?.CountTerrain();
-            return PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);
+            return type.SustainedBeam.Enabled ? SustainedBeamCombat.HasClearAimFrom(units, from, target, type, sight)
+                : PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);
         }
 
         byte unitType = units.Type[shooter];
@@ -218,6 +230,7 @@ public sealed class ProjectileSystem
     {
         if (!units.EngagementFastPaths || !OpenShotGeometry(units, sight)) return false;
         Vector3 from = units.Position[shooter], to = units.Position[target];
+        if (type.SustainedBeam.Enabled) return false;
         if (type.PrismBeam.Enabled ? from.Y < 0f || to.Y < 0f :
             units.Catalog.Projectiles.Flight(PrimaryProjectile(units, shooter, type)).ObstacleFire == ObstacleFireMode.IndirectFire)
             return false;
@@ -341,6 +354,7 @@ public sealed class ProjectileSystem
         int intendedUnit = -1, StructureHealth intendedStructure = null)
     {
         bool againstStructure = intendedStructure != null;
+        if (type.HasBeam) return false;
         if (units.InDenseForest(units.Position[shooter])) return false;
         var mounts = units.Catalog.PrimaryRockets(units.Type[shooter]);
         int projectile = type.ProjectileType;

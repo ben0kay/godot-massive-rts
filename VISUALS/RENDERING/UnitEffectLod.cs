@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MassiveRts;
 
-internal enum UnitCosmeticEffect { ShellCasing }
+internal enum UnitCosmeticEffect { ShellCasing, SustainedBeamImpact }
 
 internal sealed class UnitEffectLod
 {
@@ -51,6 +51,14 @@ internal sealed class UnitEffectLod
                 ulong bit = 1UL << (int)rule.Effect;
                 if (rule.FirstSuppressedTier == UnitLodTier.Reduced) entry.Reduced |= bit;
                 entry.Minimal |= bit;
+                ruleCount++;
+            }
+            // Every authored sustained beam uses the same optional impact LOD.
+            // Retain the main beam at all distances for combat readability.
+            if (stats.SustainedBeam.Enabled)
+            {
+                entry ??= new TypeRules { Type = type, Id = stats.Id, ReferenceSize = UnitLodPolicy.ReferenceSize(stats) };
+                entry.Minimal |= 1UL << (int)UnitCosmeticEffect.SustainedBeamImpact;
                 ruleCount++;
             }
             if (entry != null) types.Add(entry);
