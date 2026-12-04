@@ -154,6 +154,7 @@ public static class FacetedSoldierMeshes
         bool prism = visuals.UsePrismLanceMesh && id == RuntimeUnitCatalog.PrismLanceId;
         bool ram = id == RuntimeUnitCatalog.SiegeRamId;
         bool strider = id == RuntimeUnitCatalog.StriderId;
+        bool antiTank = id == RuntimeUnitCatalog.AntiTankInfantryId;
         material.SetShaderParameter("strider_walk", strider && visuals.AnimateStriderWalk);
         material.SetShaderParameter("obliterator_assault", assault);
         material.SetShaderParameter("prism_lance", prism);
@@ -174,21 +175,21 @@ public static class FacetedSoldierMeshes
             (cavalry && visuals.AnimateDiamondGallop) || (breacher && visuals.AnimateHBreacherWalk) ||
             (marksman && visuals.AnimateLongMarksmanWalk) || (pikeman && visuals.AnimatePikemanWalk) ||
             (assault && visuals.AnimateObliteratorWalk) || (prism && visuals.AnimatePrismWalk) ||
-            (strider && visuals.AnimateStriderWalk));
+            (strider && visuals.AnimateStriderWalk) || (antiTank && visuals.AnimateSquareWalk));
         material.SetShaderParameter("long_marksman", marksman);
         material.SetShaderParameter("pikeman", pikeman);
         material.SetShaderParameter("h_breacher", breacher);
         material.SetShaderParameter("diamond_cavalry", cavalry);
         material.SetShaderParameter("pentagon_elite", elite);
         material.SetShaderParameter("triangle_archer", archer);
-        material.SetShaderParameter("square_heavy", square);
+        material.SetShaderParameter("square_heavy", square || antiTank);
         material.SetShaderParameter("hexagon_siege", siege);
         material.SetShaderParameter("infantry_height", height);
     }
 
     internal static bool UsesTwoToneArmor(string id, UnitOutline outline, UnitVisualConfig visuals) =>
         id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.StriderId || id == RuntimeUnitCatalog.RallyCommanderId ||
-        id == RuntimeUnitCatalog.MobileGeneratorId ||
+        id == RuntimeUnitCatalog.MobileGeneratorId || id == RuntimeUnitCatalog.AntiTankInfantryId ||
         (visuals.UseEnhancedDreadnaughtMesh && id == RuntimeUnitCatalog.DreadnaughtId) ||
         (visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId) ||
         (visuals.UsePrismLanceMesh && id == RuntimeUnitCatalog.PrismLanceId) ||
@@ -211,6 +212,12 @@ public static class FacetedSoldierMeshes
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
         surface.SetMaterial(material);
+
+        if (unit.Id == RuntimeUnitCatalog.AntiTankInfantryId)
+        {
+            AppendAntiTankInfantry(surface, outline, height, unit, 0);
+            return surface.Commit();
+        }
 
         bool enhancedRocket = twoToneArmor && unit.Id == RuntimeUnitCatalog.TwinRocketLauncherId;
         bool fortress = twoToneArmor && unit.Id == RuntimeUnitCatalog.DreadnaughtId;
@@ -2055,6 +2062,81 @@ public static class FacetedSoldierMeshes
         Band(-0.87f * height, -height, 0.33f * height, 0.31f * height, new Color(0.93f, 0f, 0f));
         Band(-height, -height, 0.31f * height, 0.19f * height, new Color(0f, 0f, 0.9f));
         Band(-height, -0.84f * height, 0.19f * height, 0f, new Color(0.45f, 0f, 0f));
+    }
+
+    // Infantry-scale tapered armor, two boots, and one fixed shoulder tube.
+    // All three visual tiers use the same authored mount pose and local -Z muzzle.
+    private static void AppendAntiTankInfantry(SurfaceTool surface, UnitOutline outline, float height,
+        UnitDefinition unit, int lod)
+    {
+        float x = outline.RadiusX, z = outline.RadiusZ;
+        const float k = .70710678f;
+        Color Steel(float grade) => new(grade, 0f, 0f);
+        Color Paint(float grade) => new(0f, grade, 0f);
+        Color Trim(float grade) => new(0f, 0f, grade);
+        void Block(float px, float py, float pz, float w, float h, float d, Color mask, bool foot = false)
+        {
+            var center = new Vector3(px * x, py * height, pz * z);
+            if (lod == 2)
+                AppendFlatInfantryLodPrism(surface, 4, w * x * k, d * z * k, h * height,
+                    Mathf.Pi * .25f, center, mask, false, foot);
+            else
+                AppendPrism(surface, 4, w * x * k, d * z * k, h * height, Mathf.Pi * .25f,
+                    center, mask, sideShade: SoldierSideShade, armorMask: true, walkPart: foot);
+        }
+
+        // A short, broad nose hints at ranged infantry without becoming an Archer triangle.
+        Vector2[] tapered = { new(-.29f, -.70f), new(.29f, -.70f), new(.65f, -.25f),
+            new(.65f, .57f), new(-.65f, .57f), new(-.65f, -.25f) };
+        AppendPrism(surface, 6, x, z, height * (lod == 0 ? .40f : .60f), 0f,
+            Vector3.Up * (height * (lod == 0 ? .04f : -.06f)), Paint(.90f),
+            sideShade: SoldierSideShade, armorMask: true, visualOutline: tapered);
+        if (lod == 0)
+            Block(0f, -.19f, .06f, .98f, .30f, .95f, Steel(.90f));
+        Block(0f, .36f, -.05f, .74f, .28f, .72f, Paint(1f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Block(side * .31f, -.36f, .04f, .40f, .28f, .54f, Steel(.96f), foot: true);
+            if (lod == 0)
+            {
+                Block(side * .31f, -.25f, .04f, .36f, .08f, .48f, Paint(.84f), foot: true);
+                Block(side * .56f, -.04f, .12f, .26f, .28f, .48f, Paint(.92f));
+            }
+        }
+        if (lod == 0)
+            Block(0f, .32f, -.42f, .53f, .075f, .045f, Trim(.95f));
+
+        foreach (var mount in unit.RocketMounts ?? new())
+        {
+            if (mount == null || mount.IndependentAim) continue;
+            Transform3D pose = MountedRocket.LocalPose(mount, UnitOutline.EffectiveSize(unit));
+            Vector3 dimensions = new(pose.Basis.X.Length(), pose.Basis.Y.Length(), pose.Basis.Z.Length());
+            Basis orientation = pose.Basis.Orthonormalized() * new Basis(Vector3.Right, Mathf.Pi * .5f);
+            int sides = lod == 0 ? 10 : lod == 1 ? 6 : 4;
+            AppendPrism(surface, sides, dimensions.X * .5f, dimensions.Y * .5f, dimensions.Z,
+                0f, pose * (MountedRocket.Muzzle * .5f), Steel(.93f),
+                sideShade: SoldierSideShade, armorMask: true, orientation: orientation);
+            if (lod == 0)
+            {
+                AppendPrism(surface, sides, dimensions.X * .56f, dimensions.Y * .56f, dimensions.Z * .12f,
+                    0f, pose * (MountedRocket.Muzzle * .88f), Paint(.96f),
+                    sideShade: SoldierSideShade, armorMask: true, orientation: orientation);
+                AppendPrism(surface, sides, dimensions.X * .34f, dimensions.Y * .34f, dimensions.Z * .012f,
+                    0f, pose * MountedRocket.Muzzle, Steel(.18f),
+                    sideShade: SoldierSideShade, armorMask: true, orientation: orientation);
+            }
+        }
+    }
+
+    internal static Mesh CreateAntiTankInfantryLod(UnitStats type, UnitDefinition definition, Material material, bool minimal)
+    {
+        if (material is not ShaderMaterial armor || !armor.GetShaderParameter("use_two_tone_armor").AsBool())
+            return null;
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        AppendAntiTankInfantry(surface, type.Outline, type.Height, definition, minimal ? 2 : 1);
+        return surface.Commit();
     }
 
     private static void AppendSquareHeavy(SurfaceTool surface, UnitOutline outline, float height)

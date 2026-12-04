@@ -159,6 +159,7 @@ public partial class ArmyRenderer : Node3D
     private bool animateCircleWalk;
     private bool animateSquareAttack;
     private bool animateSquareWalk;
+    private bool animateAntiTankWalk;
     private bool animateTriangleFire;
     private bool animateTriangleWalk;
     private bool animatePentagonAttack;
@@ -217,6 +218,7 @@ public partial class ArmyRenderer : Node3D
         animateCircleWalk = visuals.UseCircleRobotMesh && visuals.AnimateCircleWalk;
         animateSquareAttack = visuals.UseSquareHeavyMesh && visuals.AnimateSquareAttack;
         animateSquareWalk = visuals.UseSquareHeavyMesh && visuals.AnimateSquareWalk;
+        animateAntiTankWalk = visuals.AnimateSquareWalk;
         animateHexagonAttack = visuals.UseHexagonSiegeRobotMesh && visuals.AnimateHexagonAttack;
         animateHexagonWalk = visuals.UseHexagonSiegeRobotMesh && visuals.AnimateHexagonWalk;
         animateTriangleFire = visuals.UseTriangleArcherMesh && visuals.AnimateTriangleFire;
@@ -236,7 +238,7 @@ public partial class ArmyRenderer : Node3D
         animatePrismWeapon = visuals.UsePrismLanceMesh && visuals.AnimatePrismWeapon;
         animatePrismWalk = visuals.UsePrismLanceMesh && visuals.AnimatePrismWalk;
         animateStriderWalk = visuals.AnimateStriderWalk && state.Catalog.Count > RuntimeUnitCatalog.Strider;
-        bool anyWalk = animateStriderWalk || animateCircleWalk || animateSquareWalk || animateHexagonWalk || animateTriangleWalk ||
+        bool anyWalk = animateAntiTankWalk || animateStriderWalk || animateCircleWalk || animateSquareWalk || animateHexagonWalk || animateTriangleWalk ||
             animatePentagonWalk || animateDiamondGallop || animateBreacherWalk || animateLongMarksmanWalk || animatePikemanWalk ||
             animateObliteratorWalk || animatePrismWalk;
         infantryWalkPosition = anyWalk ? new Vector2[state.Position.Length] : null;
@@ -482,6 +484,7 @@ public partial class ArmyRenderer : Node3D
 
     private bool WalkEnabled(int type) => (animateCircleWalk && type == RuntimeUnitCatalog.Circle) ||
         (animateSquareWalk && type == RuntimeUnitCatalog.Square) ||
+        (animateAntiTankWalk && type == RuntimeUnitCatalog.AntiTankInfantry) ||
         (animateTriangleWalk && type == RuntimeUnitCatalog.Triangle) ||
         (animatePentagonWalk && type == RuntimeUnitCatalog.Pentagon) ||
         (animateDiamondGallop && type == RuntimeUnitCatalog.Diamond) ||

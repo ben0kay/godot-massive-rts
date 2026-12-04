@@ -20,6 +20,7 @@ internal sealed class UnitPaletteFilter
     {
         [RuntimeUnitCatalog.CircleId] = Category.Infantry,
         [RuntimeUnitCatalog.SquareId] = Category.Infantry,
+        [RuntimeUnitCatalog.AntiTankInfantryId] = Category.Infantry,
         [RuntimeUnitCatalog.TriangleId] = Category.Infantry,
         [RuntimeUnitCatalog.PentagonId] = Category.Infantry,
         [RuntimeUnitCatalog.LongTriangleId] = Category.Infantry,

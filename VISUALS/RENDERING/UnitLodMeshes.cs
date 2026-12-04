@@ -22,6 +22,7 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.TankId] = new(FacetedSoldierMeshes.CreateTankLod),
         [RuntimeUnitCatalog.CircleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.SquareId] = new(FacetedSoldierMeshes.CreateInfantryLod),
+        [RuntimeUnitCatalog.AntiTankInfantryId] = new(FacetedSoldierMeshes.CreateAntiTankInfantryLod),
         [RuntimeUnitCatalog.TriangleId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.PentagonId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.HexagonId] = new(FacetedSoldierMeshes.CreateInfantryLod),

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="ProjectileDefinition" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/ProjectileDefinition.cs" id="1"]
+[ext_resource type="ArrayMesh" path="res://GAMEPLAY/PROJECTILES/Types/BroadsideWarhead/BroadsideWarhead.obj" id="2"]
+[ext_resource type="Script" path="res://GAMEPLAY/PROJECTILES/Shared/SmokeStyle.cs" id="3"]
+[ext_resource type="Script" path="res://VISUALS/FEEDBACK/SHOCKWAVES/ContactEffectStyle.cs" id="4"]
+
+[sub_resource type="Resource" id="FlightSmoke"]
+script = ExtResource("3")
+Size = 0.20
+Lifetime = 0.40
+Spread = 0.35
+Rise = 0.30
+Opacity = 0.75
+EmissionRate = 1.0
+
+[sub_resource type="Resource" id="LaunchSmoke"]
+script = ExtResource("3")
+Size = 0.20
+Lifetime = 0.40
+Spread = 0.35
+Rise = 0.30
+Opacity = 0.65
+
+[sub_resource type="Resource" id="ImpactSparks"]
+script = ExtResource("4")
+Scale = 0.35
+LifetimeScale = 0.50
+
+[resource]
+script = ExtResource("1")
+VisualMesh = ExtResource("2")
+VisualSizeMultiplier = 0.12
+Speed = 34.0
+ArcHeight = 0.0
+ArcHeightPerDistance = 0.0
+BlocksOnObstacles = true
+ExplodesOnImpact = false
+UseLaunchEffects = true
+LaunchEffectScale = 0.20
+UseFlightSmoke = true
+FlightSmokeStyle = SubResource("FlightSmoke")
+LaunchSmokeStyle = SubResource("LaunchSmoke")
+ImpactSparks = SubResource("ImpactSparks")

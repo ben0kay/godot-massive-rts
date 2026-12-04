@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Types/InfantryRocket/InfantryRocket.tres" id="2"]
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/RocketMount.cs" id="3"]
+
+[sub_resource type="Resource" id="ShoulderLauncher"]
+script = ExtResource("3")
+Position = Vector3(-0.27, 0.12, 0.14)
+ModelScale = Vector3(0.12, 0.12, 0.48)
+AllowedTargets = 1
+
+[resource]
+script = ExtResource("1")
+Id = "anti_tank_infantry"
+DisplayName = "Anti-Tank Infantry"
+Role = "Short-range anti-tank rocket infantry"
+Domain = 0
+Tags = 97
+CreditPrice = 20
+BattleRating = 130
+Shape = 1
+Width = 0.8
+Height = 0.4125
+SizeMultiplier = 1.0
+SizeTier = 1.0
+MaximumSlopeDegrees = 50.0
+Speed = 3.8
+TurnDegreesPerSecond = 270.0
+Health = 70.0
+ChargeResistance = 0.35
+Style = 1
+DamageType = "Kinetic"
+Damage = 10.0
+DamageBonusTargetTag = 4
+DamageBonusTargetMultiplier = 2.0
+Interval = 2.0
+Reach = 5.76
+AllowedTargets = 1
+Projectile = ExtResource("2")
+RocketMounts = Array[ExtResource("3")]([SubResource("ShoulderLauncher")])
+RangedRecoilEnabled = true
+RangedRecoilDistance = 0.035
+RangedRecoilReturnSeconds = 0.18
