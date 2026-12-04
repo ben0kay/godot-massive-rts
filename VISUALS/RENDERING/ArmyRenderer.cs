@@ -177,6 +177,7 @@ public partial class ArmyRenderer : Node3D
     private bool animatePrismWalk;
     private bool animateHexagonAttack;
     private bool animateHexagonWalk;
+    private bool animateStriderWalk;
     private int[] batchStrides;
     private Vector2[] infantryWalkPosition, infantryWalkPose;
     internal bool HasInfantryWalkMotion { get; private set; }
@@ -234,7 +235,8 @@ public partial class ArmyRenderer : Node3D
         animateObliteratorWalk = visuals.UseObliteratorAssaultMesh && visuals.AnimateObliteratorWalk;
         animatePrismWeapon = visuals.UsePrismLanceMesh && visuals.AnimatePrismWeapon;
         animatePrismWalk = visuals.UsePrismLanceMesh && visuals.AnimatePrismWalk;
-        bool anyWalk = animateCircleWalk || animateSquareWalk || animateHexagonWalk || animateTriangleWalk ||
+        animateStriderWalk = visuals.AnimateStriderWalk && state.Catalog.Count > RuntimeUnitCatalog.Strider;
+        bool anyWalk = animateStriderWalk || animateCircleWalk || animateSquareWalk || animateHexagonWalk || animateTriangleWalk ||
             animatePentagonWalk || animateDiamondGallop || animateBreacherWalk || animateLongMarksmanWalk || animatePikemanWalk ||
             animateObliteratorWalk || animatePrismWalk;
         infantryWalkPosition = anyWalk ? new Vector2[state.Position.Length] : null;
@@ -488,7 +490,8 @@ public partial class ArmyRenderer : Node3D
         (animatePikemanWalk && type == RuntimeUnitCatalog.Pikeman) ||
         (animateObliteratorWalk && type == RuntimeUnitCatalog.Obliterator) ||
         (animatePrismWalk && type == RuntimeUnitCatalog.PrismLance) ||
-        (animateHexagonWalk && type == RuntimeUnitCatalog.Hexagon);
+        (animateHexagonWalk && type == RuntimeUnitCatalog.Hexagon) ||
+        (animateStriderWalk && type == RuntimeUnitCatalog.Strider);
 
     private bool AttackEnabled(int type) => (animateCircleSword && type == RuntimeUnitCatalog.Circle) ||
         (animateSquareAttack && type == RuntimeUnitCatalog.Square) ||
@@ -515,13 +518,19 @@ public partial class ArmyRenderer : Node3D
             return false;
         }
         Vector2 pose = infantryWalkPose[id];
-        float radius = Mathf.Max(0.01f, units.Catalog[units.Type[id]].Footprint);
+        ref readonly var stats = ref units.Catalog[units.Type[id]];
+        float radius = Mathf.Max(0.01f, stats.Footprint);
+        bool strider = units.Type[id] == RuntimeUnitCatalog.Strider;
         float distanceSquared = point.DistanceSquaredTo(infantryWalkPosition[id]);
         infantryWalkPosition[id] = point;
         float targetWeight = 0f;
         float phase = pose.X;
         // Ignore tiny separation jitter and large teleports rather than stepping in place.
-        if (distanceSquared > radius * radius * 0.0004f && distanceSquared < radius * radius * 16f)
+        // The large walker has a longer physical stride, but its small per-frame
+        // travel must still advance the gait. Airborne walkers settle to rest.
+        float jitter = strider ? 0.000009f : 0.0004f;
+        if (distanceSquared > radius * radius * jitter && distanceSquared < radius * radius * 16f &&
+            (!strider || !units.IsAirborne(id)))
         {
             float distance = Mathf.Sqrt(distanceSquared);
             float strideLength = units.Type[id] == RuntimeUnitCatalog.Hexagon ? 3.0f :
@@ -534,9 +543,11 @@ public partial class ArmyRenderer : Node3D
                 units.Type[id] == RuntimeUnitCatalog.Pikeman ? 3.5f :
                 units.Type[id] == RuntimeUnitCatalog.Obliterator ? 3.2f :
                 units.Type[id] == RuntimeUnitCatalog.PrismLance ? 2.6f : 3.8f;
-            phase += distance / (radius * strideLength);
+            // A full diagonal gait cycle travels four times the 0.30-radius-Z foot amplitude.
+            float cycleDistance = strider ? Mathf.Max(0.01f, stats.Outline.RadiusZ * 1.20f) : radius * strideLength;
+            phase += distance / cycleDistance;
             phase -= Mathf.Floor(phase);
-            targetWeight = Mathf.Clamp(distance / (radius * 0.10f), 0f, 1f);
+            targetWeight = Mathf.Clamp(distance / (radius * (strider ? 0.018f : 0.10f)), 0f, 1f);
         }
         float weight = Mathf.MoveToward(pose.Y, targetWeight, 0.25f);
         var next = new Vector2(phase, weight);

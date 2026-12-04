@@ -60,6 +60,7 @@ public partial class UnitVisualConfig : Resource
     [Export] public bool UseEnhancedDreadnaughtMesh { get; set; }
     [Export] public bool AnimatePrismWeapon { get; set; }
     [Export] public bool AnimatePrismWalk { get; set; }
+    [Export] public bool AnimateStriderWalk { get; set; } = true;
     [Export] public bool UseEnhancedVWingMesh { get; set; }
     [Export] public bool UseEnhancedBomberMesh { get; set; }
     [Export] public bool UseEnhancedBomberBombVisuals { get; set; }

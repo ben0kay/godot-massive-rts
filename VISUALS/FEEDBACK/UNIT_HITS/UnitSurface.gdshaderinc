@@ -5,6 +5,7 @@ uniform bool wreck_finish = false;
 uniform bool structure_wreck_masks = false;
 uniform bool infantry_attack = false;
 uniform bool infantry_walk = false;
+uniform bool strider_walk = false;
 uniform bool square_heavy = false;
 uniform bool hexagon_siege = false;
 uniform bool triangle_archer = false;
@@ -32,6 +33,51 @@ varying vec2 surface_point;
 varying float upper_facet;
 varying flat float fracture;
 varying flat float concealment;
+
+// Cosmetic two-link gait. Per-piece UV2 IDs preserve the armor UV mask.
+// Offset each link continuously between its animated joints and correct its
+// normal for the same local shear; foot plates stay level in local space.
+void walker_link_pose(inout vec3 point, inout vec3 normal, float bottom_y, float top_y,
+        vec2 bottom_offset, vec2 top_offset) {
+    float span = max(top_y - bottom_y, 0.001);
+    vec2 gradient = (top_offset - bottom_offset) / span;
+    point.yz += bottom_offset + gradient * (point.y - bottom_y);
+    normal.y = (normal.y - gradient.y * normal.z) / max(0.1, 1.0 + gradient.x);
+    normal = normalize(normal);
+}
+
+void walker_gait(inout vec3 point, inout vec3 normal, vec2 part, float phase,
+        float weight, float height, vec2 extent) {
+    float bob = (1.0 - cos(phase * 2.0)) * height * 0.008 * weight;
+    vec2 hip = vec2(bob, 0.0);
+    if (part.y < 0.5) {
+        point.y += bob;
+        return;
+    }
+
+    // Diagonally opposite feet swing together. During the other half-cycle
+    // the foot stays down and moves rearward relative to the traveling hull.
+    float p = fract(phase / TAU + (part.x < 0.0 ? 0.5 : 0.0));
+    float travel = p < 0.5 ? mix(1.0, -1.0, smoothstep(0.0, 0.5, p))
+        : mix(-1.0, 1.0, (p - 0.5) * 2.0);
+    float lift = p < 0.5 ? max(0.0, sin(p * TAU)) : 0.0;
+    vec2 foot = vec2(lift * height * 0.105, travel * extent.y * 0.30) * weight;
+    vec2 knee = mix(hip, foot, 0.55);
+    float hip_y = height * 0.31;
+    float knee_y = height * 0.02;
+    float foot_y = -height * 0.5 + extent.x * 0.055;
+    if (part.y < 1.5) {
+        walker_link_pose(point, normal, knee_y, hip_y, knee, hip);
+    } else if (part.y < 2.5) {
+        walker_link_pose(point, normal, foot_y, knee_y, foot, knee);
+    } else if (part.y < 3.5) {
+        point.yz += knee;
+    } else if (part.y < 4.5) {
+        point.yz += foot;
+    } else {
+        walker_link_pose(point, normal, foot_y, hip_y, foot, hip);
+    }
+}
 
 void vertex() {
     surface_point = VERTEX.xz / max(half_extent, vec2(0.01));
@@ -170,7 +216,9 @@ void vertex() {
     if (infantry_walk && !stomping && INSTANCE_CUSTOM.y > 0.0) {
         float phase = INSTANCE_CUSTOM.x * TAU;
         float weight = INSTANCE_CUSTOM.y;
-        if (h_breacher || prism_lance) {
+        if (strider_walk && !wreck_finish) {
+            walker_gait(VERTEX, NORMAL, UV2, phase, weight, infantry_height, half_extent);
+        } else if (h_breacher || prism_lance) {
             // Slow, alternating diagonal pad pairs, with very little hull bounce.
             if (UV.x > 4.5) {
                 float leg_phase = phase + (VERTEX.x * VERTEX.z > 0.0 ? 0.0 : PI);

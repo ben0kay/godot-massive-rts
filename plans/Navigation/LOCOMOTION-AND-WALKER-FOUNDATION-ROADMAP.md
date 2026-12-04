@@ -130,7 +130,7 @@ Independent milestone with separate approval. Preserve existing slope permission
 
 ### WALKER1 — Shared cosmetic gait foundation (independent)
 
-Independent milestone with separate approval. Reusable authoring for 2/4/6 legs, joint pivots, phase offsets, stride length, lift, body sway and idle posture; single lab proxy/reference asset first. Use existing MultiMesh/material/instance data and movement-driven cheap procedural animation. Avoid individual leg nodes, collision, IK, per-leg pathfinding, per-unit lights or expensive terrain sampling. Use actual movement to avoid moonwalking; plausible feet, not exact foot placement. Simplify gait in reduced LOD and static/simple far LOD; strategic representation and canonical editor preview. Shared faction palette, lighting, damage/death visuals. Physical tier, footprint, exemption and weapon origins never change from animation or LOD. No real roster asset unless separately authorized.
+**Strider gait source implemented; awaiting owner visual/performance validation.** The first real four-legged Strider uses the existing ArmyRenderer movement-distance phase/weight and shared UnitSurface vertex shader. UV2 marks diagonal groups and upper/lower links, knee joints, foot plates and minimal straight links, leaving the original UV armor masks intact. Opposite diagonal pairs alternate swing and planted stance; the body gently bobs and the pose blends back to rest when stationary. LOD0/1 animate both links; LOD2 animates its simpler straight link. Static previews and wrecks stay at rest. Toggle `AnimateStriderWalk` in `GAMEPLAY/UNITS/UnitVisualConfig.tres` (default true, reload/restart battle). This is a first four-legged cosmetic gait, not a completed general 2/4/6-leg authoring framework. No leg nodes, terrain sampling, collision, IK, new batch or gameplay changes. The remaining generic authoring/gait variants are deferred until needed. Inspect walk, stopping, turning, slope tilt, LOD transitions, night glint, wrecks, strategic view and FPS in Test Clash.
 
 ### WALKER2A — Combat and contact audit
 
@@ -170,7 +170,7 @@ Separate optional support height and permissions for selected shallow water, mar
 | Behemoth | 6 | Six-legged siege walker; potential higher cap subject to visual design. |
 | Colossal walker | 6–7+ | Could exempt smaller vehicles as well as infantry via authored cap; still separates from other opted-in walkers initially. |
 
-All geometry, tiers, caps, health, slope, damage, prices, rating and availability remain provisional. See [unit ideas](../Unit%20ideas/README.md). The first Strider uses a 3.55-unit height, Tier 5, a Tier 2 pass-over cap and a 45° slope limit. Its shared faceted LOD meshes and strategic symbol are registered. The first model uses a fixed leg pose; WALKER1 covers gait separately.
+All geometry, tiers, caps, health, slope, damage, prices, rating and availability remain provisional. See [unit ideas](../Unit%20ideas/README.md). The first Strider uses a 3.55-unit height, Tier 5, a Tier 2 pass-over cap and a 45° slope limit. Its shared faceted LOD meshes and strategic symbol are registered. The first model now has a movement-driven cosmetic gait (WALKER1 Strider pass, source implemented; owner validation pending).
 
 ## 7. Performance and implementation guardrails
 

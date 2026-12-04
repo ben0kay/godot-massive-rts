@@ -153,6 +153,8 @@ public static class FacetedSoldierMeshes
         bool assault = visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId;
         bool prism = visuals.UsePrismLanceMesh && id == RuntimeUnitCatalog.PrismLanceId;
         bool ram = id == RuntimeUnitCatalog.SiegeRamId;
+        bool strider = id == RuntimeUnitCatalog.StriderId;
+        material.SetShaderParameter("strider_walk", strider && visuals.AnimateStriderWalk);
         material.SetShaderParameter("obliterator_assault", assault);
         material.SetShaderParameter("prism_lance", prism);
         material.SetShaderParameter("siege_ram", ram);
@@ -171,7 +173,8 @@ public static class FacetedSoldierMeshes
             (archer && visuals.AnimateTriangleWalk) || (elite && visuals.AnimatePentagonWalk) ||
             (cavalry && visuals.AnimateDiamondGallop) || (breacher && visuals.AnimateHBreacherWalk) ||
             (marksman && visuals.AnimateLongMarksmanWalk) || (pikeman && visuals.AnimatePikemanWalk) ||
-            (assault && visuals.AnimateObliteratorWalk) || (prism && visuals.AnimatePrismWalk));
+            (assault && visuals.AnimateObliteratorWalk) || (prism && visuals.AnimatePrismWalk) ||
+            (strider && visuals.AnimateStriderWalk));
         material.SetShaderParameter("long_marksman", marksman);
         material.SetShaderParameter("pikeman", pikeman);
         material.SetShaderParameter("h_breacher", breacher);
@@ -214,6 +217,7 @@ public static class FacetedSoldierMeshes
         // Masked surfaces use UVs for material kind/brightness. Optional legacy mounts
         // are emitted first so their zero UV remains intact on a mixed surface.
         if (twoToneArmor) surface.SetUV(Vector2.Zero);
+        if (unit.Id == RuntimeUnitCatalog.StriderId) surface.SetUV2(Vector2.Zero);
         foreach (var mount in unit.RocketMounts ?? new())
         {
             if (mount == null || (mount.IndependentAim && (mount.ReplacePrimaryWeapon || mount.AttachToPrimaryTurret)) ||
@@ -1439,6 +1443,9 @@ public static class FacetedSoldierMeshes
         Color charcoal = masked ? new(.57f, 0, 0) : new(.46f, .46f, .46f);
         Color paint = masked ? new(0, .96f, 0) : Colors.White;
         int bodySides = detail == 0 ? 8 : detail == 1 ? 6 : 4;
+        // UV2 holds the diagonal gait group and piece ID; UV retains the armor mask.
+        // 0 body, 1 upper, 2 lower, 3 knee, 4 foot, 5 minimal straight link.
+        surface.SetUV2(Vector2.Zero);
         AppendPrism(surface, bodySides, x * .51f, z * .57f, height * .23f, Mathf.Pi * .25f,
             Vector3.Up * (height * .385f), paint, sideShade: SoldierSideShade, armorMask: masked);
 
@@ -1448,19 +1455,31 @@ public static class FacetedSoldierMeshes
             Vector3 hip = new(side * x * .34f, height * .31f, end * z * .31f);
             Vector3 knee = new(side * x * .62f, height * .02f, end * z * .43f);
             Vector3 foot = new(side * x * .64f, -height * .5f + x * .055f, end * z * .64f);
-            if (detail == 2) Link(hip, foot, x * .055f, steel);
+            float group = side * end;
+            if (detail == 2)
+            {
+                surface.SetUV2(new Vector2(group, 5f));
+                Link(hip, foot, x * .055f, steel);
+            }
             else
             {
+                surface.SetUV2(new Vector2(group, 1f));
                 Link(hip, knee, x * .078f, steel);
+                surface.SetUV2(new Vector2(group, 2f));
                 Link(knee, foot, x * .049f, charcoal);
                 if (detail == 0)
+                {
+                    surface.SetUV2(new Vector2(group, 3f));
                     AppendPrism(surface, 6, x * .11f, z * .10f, x * .13f, 0, knee, paint,
                         sideShade: SoldierSideShade, armorMask: masked);
+                }
             }
+            surface.SetUV2(new Vector2(group, 4f));
             AppendPrism(surface, 4, x * .10f, z * .12f, x * .11f, Mathf.Pi * .25f, foot, charcoal,
                 sideShade: SoldierSideShade, armorMask: masked);
         }
 
+        surface.SetUV2(Vector2.Zero);
         if (detail == 0)
             AppendPrism(surface, 6, x * .25f, z * .30f, height * .12f, 0,
                 new Vector3(0, height * .30f, -z * .46f), steel, sideShade: SoldierSideShade, armorMask: masked);

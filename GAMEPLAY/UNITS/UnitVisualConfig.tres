@@ -43,6 +43,7 @@ UseEnhancedTankMesh = true
 UseEnhancedDreadnaughtMesh = true
 AnimatePrismWeapon = true
 AnimatePrismWalk = true
+AnimateStriderWalk = true
 UseEnhancedVWingMesh = true
 UseEnhancedBomberMesh = true
 UseEnhancedBomberBombVisuals = true

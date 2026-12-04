@@ -1504,3 +1504,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — CLEARANCE3A. Restored Movement Lab to its pre-pass-over state and integrated the default-off walker pass-over experiment into Test Clash. Source implemented; owner validation awaits an authored walker.
 
 - 2026-12-04 — Strider. Authored a 3.55-unit tall Tier 5 melee walker with a Tier 2 pass-over cap and 45° slope limit. Registered the canonical preview mesh, two lower mesh LODs, strategic symbol and vehicle placement card. Owner Test Clash and visual validation pending.
+
+- 2026-12-04 — Strider walking animation (WALKER1 first reference). Reused the existing batched movement-distance gait and shared unit shader; added alternating diagonal articulated leg motion, subtle hull bob, idle settling and animation tags across all three mesh LODs. Added AnimateStriderWalk (default on, battle reload); static previews/wrecks and gameplay untouched. Source reviewed; Godot visual/FPS validation pending.
