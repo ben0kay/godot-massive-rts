@@ -1,6 +1,6 @@
 # MOVE-PROD — Experimental production movement optimization roadmap
 
-**2026-12-04 · MOVE-PROD0 Source Implemented — Awaiting Owner Validation.** Later milestones remain planned.
+**2026-12-04 · MOVE-PROD0 source implemented; first owner deep capture received. MOVE-PROD1 next.** Performance acceptance and later milestones remain open.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
 ## 1. Direction and scope
@@ -28,13 +28,24 @@ Verify the actual code and source ownership. The list is a starting point, not a
 
 Put the controls in the owner's **actual** visible Test Clash menu: **Debug → Simulation & Combat → Experimental Movement**, near Physical Separation and Autonomous Engagement. The existing Test Clash entry is AddClashLightingDebug in BenchmarkArena.Lighting.cs. Do not repeat SEP-PRODUCTION1's original mistake of adding controls only to the hidden benchmark panel.
 
-- Original / Reset to Original button disables all experimental movement options, not separation or engagement. Original is the permanent baseline; all experiments default off.
+- Add a visible **Enable Movement Experiments** master switch (default OFF) and **Open-space clearance (PROD1)** independent toggle (default OFF). Original / Reset to Original clears experimental options, not separation or engagement. Master OFF suspends all experimental work and preserves selected child preferences; show requested/effective state. A master ON with no child enabled still uses Original. Original remains permanent; no dummy future controls.
+- In the same PROD1 task, tidy the actual Test Clash debug panel with existing collapsible section helpers and compact scrollable layout. Group Experimental Movement, Physical Separation, Autonomous Engagement, existing Terrain Navigation and Combat/Targeting controls under Simulation & Combat; keep lighting/environment and rendering/effects separate, move capture/selected-unit diagnostics into Diagnostics & Profiling where appropriate. Only relocate real controls; preserve visibility, bindings, defaults, shortcuts, restart semantics, and shared state. No duplicate UI or gameplay refactor. Show obvious expand/collapse affordances and active status even when subsections are collapsed where practical.
 - Add one independently selectable control per implemented compatible optimization. Alternative algorithms for the same operation use a mutually exclusive selector. Explicitly show prerequisite dependencies and prevent incompatible combinations. Do not offer nonfunctional future options or an All Experimental preset before compatibility is established.
 - Maintain one authoritative battle-owned requested/active configuration, with relevant defaults in existing SimulationSettings or the appropriate owner. Avoid duplicate independent UI state or unrelated settings frameworks. Keep existing modes and saves compatible.
 - Apply requests at a safe simulation tick boundary; never switch while jobs or authoritative writes are in flight. Preserve unit state, targets, orders, routes, health and positions. Turning off cannot undo already accepted motion. For cache-dependent experiments, show Pending / Preparing / Active / Fallback / Error and continue using the safe baseline until ready. If hot activation cannot safely be supported, document the specific restart requirement rather than pretend it is live.
 - Inactive variants do no query, dispatch, buffer clearing, background cache build or per-unit diagnostic work. Bound memory and preparation; dispose or retire unused resources safely. Avoid per-unit nodes, tasks or per-pair allocations.
 - Keep separation backend and worker count, and engagement preset, independent. Original movement must work with Original separation or SEP-A.3. Optimized 2 Hz is a restart-applied engagement preset; do not change that system here.
 - Other modes remain on their existing defaults. Audit common call paths; do not silently activate an experiment in Campaign, Skirmishes or Fortress Defense.
+
+## 2026-12-04 — Owner deep capture and revised priority
+
+PERF-MOVEMENT-DEEP1, 256 map seed 12345, 1,495 → 914 soldiers, 1,138 ticks in 18.96 s, 102.5 FPS, SIM60 zero skipped, camera 42.0 → 79.6, Original movement, SEP-A.3/4, Legacy engagement (master OFF), walker pass-over ON. Tick CPU 9.427 ms; movement 5.953, separation 1.835 (apply/clearance 1.392, scan .245), queued routing .591. Sampled movement steering 2.475 (nested direct approach 1.409, detour/following .864), clipping 1.403, range .720, slope .276, profile .172 ms/tick. Estimated phase sum exceeds measured movement by .566 ms/tick; deep profiling overhead unisolated. No matched standard capture or 4k deep run yet. Do not treat these as precise normal-game costs.
+
+- Voluntary clip 1,178,556 calls; 18,387 samples, 12.8 average BVH nodes, only 44 exact leaf tests and zero sampled blocked returns. At least 99.76% of sampled requests needed no exact leaf test.
+- Separation clip 989,738 calls; 15,416 samples, 13.5 average nodes, 127 leaf tests; 15,314 clear (99.34%). Deep estimated movement/separation clip costs 1.473/1.300 ms/tick; these overlap parent timings. Broadphase traversal on clear steps is a promising target, not proven avoidable by any specific certificate.
+- Direct pursuit corridor 712,433 calls, estimated 1.442 ms/tick; route-following corridor 399,637, .811; sampled blocked returns 5,770/11,222 and 3,312/6,356. Long corridors require different proof coverage from short clips.
+- Geometry before profile filtering: 628 natural slope, 280 dense forest, 52 water, 30 rock rectangles; no live field refresh. Sampled leaf tests by source: slopes 7,120, rocks 5,347, forest 1,655, water 71; not CPU attribution. 2,584,016 profile lookups, 2,532,158 consecutive same-field/profile; small measured phase, no new cache justified alone. Observed exact clip repeats near zero with lossy 1/64 sampling; not proof of no repeats. Basic infantry dominates aggregate movement; refinement 950/963 solved, not proof all navigation problems solved.
+- Proceed with bounded, reversible MOVE-PROD1 as the next experiment on this evidence. Keep Legacy engagement OFF for first A/B; engagement and separation remain independent. Obtain matched Shift+F6 off/on captures and optional Shift+F7 evidence, especially on the earlier ~4,039-unit preset, before accepting performance or advancing. Do not require a full quadtree or full-map cache before testing a small safe proof.
 
 ## 4. Ordered milestones
 
@@ -43,14 +54,14 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | ID | Scope | Gate |
 | --- | --- | --- |
 | MOVE-PROD0 | Experimental foundation and detailed movement attribution | Source Implemented — Awaiting Owner Validation |
-| MOVE-PROD1 | Conservative open-space fast paths | Attribution supports meaningful clearance work; exact proof |
+| MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Next; first deep evidence supports bounded proof experiment |
 | MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
 | MOVE-PROD4 | Separation correction clearance reuse | Only reuse accepted query improvements; preserve pair solver |
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Sequence is provisional after MOVE-PROD0. If the evidence favors query reuse before precomputation or identifies a different hot loop, revise the roadmap instead of forcing the proposed algorithm. Avoid parallelizing work that can be removed more cheaply. The existing master roadmap controls shared prerequisites and implementation ownership.
+Revised execution priority (IDs remain stable): PROD0 → PROD1 → conditional PROD4 (reuse the accepted proof for separation, independently toggled) → PROD2/NAV-CACHE1/NAV-QT1 shared proof expansion and measured steering/corridor investigation → conditional PROD3 only if evidence supports it → PROD5 only after a fresh profile → PROD6. PROD4 may move earlier only when PROD1's exact proof and lifecycle suffice; otherwise complete necessary PROD2/NAV-PERF2A/B dependencies first. Full quadtree routing remains separately approved. NAV-CACHE1 owns shared substrate and invalidation; no competing proof system. Prioritize proven elimination over threads.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
@@ -59,7 +70,7 @@ Sequence is provisional after MOVE-PROD0. If the evidence favors query reuse bef
 - **Shift+F6** starts/stops the standard **PERF-CAPTURE2** report. The existing metrics and clipboard workflow are preserved.
 - **Shift+F7** starts/stops **PERF-MOVEMENT-DEEP1**, which includes the standard context and adds voluntary movement phase/role attribution, query caller and traversal samples, obstacle source counts, bounded exact-repeat observations and separation acceptance counts.
 - One recording owns the shared profiler at a time. The shortcut that started it stops it, removes the timing override and copies the report. Reset finishes the active recording and scene exit cancels it. Both modes show elapsed time.
-- Future backend selection belongs to the battle owner at the fixed-step boundary before dispatching movement. MOVE-PROD0 has one backend, so there is no pending change or reset button. Profiling does not select separation or engagement settings.
+- Future backend selection belongs to the battle owner at the fixed-step boundary before dispatching movement. MOVE-PROD0 has one backend, so there is no pending change or reset button. PROD1 introduces the actual movement master and first child toggle. Profiling does not select separation or engagement settings.
 
 Use the [capture guide](../../BENCHMARK/README.md#movement-diagnostics) for sampling, definitions and limitations. Run matched saved deployments on flat ground and then on rocks, rolling slopes, dense forest, or a river crossing. Keep speed, camera, roster, engagement and separation fixed and match simulation ticks. Preserve detailed reports from a mixed infantry/archer/heavy-vehicle run to compare per-unit, profile and refinement costs. Owner validation determines the next milestone.
 
@@ -67,7 +78,9 @@ Use the [capture guide](../../BENCHMARK/README.md#movement-diagnostics) for samp
 
 Optimize a measured hot exact query or movement acceptance path, not the entire solver. If the full swept footprint is provably inside a region clear for the actual field/profile/revision, return the same result the original query would produce. Otherwise use the original exact path. A centre or endpoint being free is not proof of a free segment. Preserve boundary clipping, slope restrictions and penalties, bridge/trench openings, water, tier-dependent forest/terrain permissions, interior-escape semantics and dynamic blockers. Do not use visual distance/LOD or distance from enemies as a proxy for clearance. Reuse existing index/bounds if feasible; any new static proof data must share the NAV-CACHE1 owner, not a competing field. Include full footprint and numerical tolerances, including diagonal/near-edge/zero-length segments.
 
-Independent toggle; report attempts, certified hits, exact fallbacks, verification mismatches and total elapsed including preparation. Compare original and optimized on identical query inputs in a small bounded verification mode. On discrepancy, prefer original, surface it and investigate. No weaker collision precision in exchange for speed.
+Limit PROD1 to voluntary movement's final short ClipMove acceptance; leave separation, corridors, range/LOS, route search and other callers unchanged. Prefer a simple conservative bounded certificate from current immutable effective field geometry (e.g. sparse/tiled clearance lower bounds or empty-region certificates); only implement if exact proof and cheap lookup are defensible. A lower bound must account for whole swept disc, cell extent, map edge, contact tolerance and escape semantics; never infer a free segment from a free center. Bind proof to actual field identity/revision and radius/permissions, not tier alone. A fully compiled field proof is safe only for that exact field and while its geometry is current; immediately invalidate/disable on any mutation/replacement; dynamic/unknown/missing profiles use original exact path. Do not add an incomplete static-only proof without dynamic checks. Reuse NAV-CACHE1 ownership/lifecycle or a minimal field-owned pilot explicitly intended to become that substrate; do not require full preflight or quadtree. Bound preparation and memory, make pending state visible, no synchronous large rebuild on toggle; baseline while unavailable. No background work while master OFF.
+
+Report attempts, certified hits, exact fallbacks by reason, verification mismatches, bypassed BVH calls, lookup cost, preparation time/memory and effective state in F6/F7. Optional bounded verification compares identical inputs against original ClipMove, preserving diagnostic accounting and authoritative result; mismatch fails closed and disables offending proof/experiment with visible status. Include adversarial near-edge/diagonal/contact/inside escape cases in one focused check where practical. Keep both settings independent of engagement and separation. No weaker collision precision in exchange for speed.
 
 ### MOVE-PROD2 — Shared traversability and clearance caching
 
@@ -79,7 +92,7 @@ Audit repeated queries within/between movement stages and existing route/corrido
 
 ### MOVE-PROD4 — Separation terrain acceptance
 
-Apply only successful, compatible proof/query improvements to the existing separation Apply/clearance path; separate enable switch so movement and separation effects can be isolated. The A.3 parallel pair scanner is not the target. Keep original normal/strong-enemy/hard modes, contact damping, tier shove, trample, allied yield, gap/budget/caps, correction order and existing legal terrain clipping. Maintain grounding, wreck handling, dirty flags and authoritative writes. Preserve serial application semantics; positions may have changed since voluntary movement, so a previous accepted move does not certify a separation displacement. Validate mixed-footprint pushing at walls, bridge edges, slopes and dynamic wrecks. Capture application clearance cost separately for Original and A.3.
+After PROD1 owner acceptance, prioritize this milestone if the same certificate and lifecycle suffice; otherwise satisfy PROD2 dependencies first. Apply only successful, compatible proof/query improvements to the existing separation Apply/clearance path; separate enable switch under the movement master so movement and separation effects can be isolated. The A.3 parallel pair scanner is not the target. Keep original normal/strong-enemy/hard modes, contact damping, tier shove, trample, allied yield, gap/budget/caps, correction order and existing legal terrain clipping. Maintain grounding, wreck handling, dirty flags and authoritative writes. Preserve serial application semantics; positions may have changed since voluntary movement, so a previous accepted move does not certify a separation displacement. Validate mixed-footprint pushing at walls, bridge edges, slopes and dynamic wrecks. Capture application clearance cost separately for Original and A.3.
 
 ### MOVE-PROD5 — Parallel movement (conditional)
 
