@@ -1514,3 +1514,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — Added a per-unit uphill penalty multiplier. The default is 100% of the usual tier-based loss; Strider uses 50%. Slope permissions and downhill behavior are unchanged.
 
 - 2026-12-04 · MOVE-PROD0 · Preserved Shift+F6 PERF-CAPTURE2 and added Shift+F7 PERF-MOVEMENT-DEEP1 plus Test Clash Experimental Movement controls, with scoped movement, routing, separation and sampled BVH attribution. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 · MOVE-PROD1 · Added opt-in Test Clash voluntary open-space clearance with bounded field proofs, exact fallback, verification and capture counters. Reorganized the live Debug panel into collapsible groups. Source Implemented — Awaiting Owner Validation.

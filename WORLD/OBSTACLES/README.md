@@ -21,3 +21,8 @@ Painted faction walls use `IndustrialWall.gdshader` with the existing faction la
 Painted Blue and Red walls reuse their merged rectangle transforms at every tier. Full retains the WALL-VIS1 shader, recessed profile and cached light spill. Reduced uses fewer subdivisions, large panel divisions, satin and simpler LEDs. Minimal uses an unsubdivided barrier and basic faction shading. Strategic uses a thin, flat-color strip at each wall's existing visible top, retaining gaps, corners and ownership. Ground spill is visible at Full only.
 
 Only mesh/material and spill visibility change on a tier transition. Wall height, placement, navigation, cover and projectile blocking are unaffected. Neutral authored/painted industrial walls, light barricades and basin trim retain their own visuals. The existing combined wall contact shadows remain. Settings use the shared `StructureLodSettings.tres` resource and the existing strategic camera.
+
+
+## MOVE-PROD1 voluntary clearance proof
+
+`OpenSpaceClearance` builds a bounded summed-area occupancy grid from an effective field's immutable rectangles, including its compiled dynamic blockers. It certifies only whole swept bounding boxes with footprint and float guard margin, entirely inside allowable bounds. Occupied tiles and uncertain inputs use exact BVH clipping. Test Clash owns the grid lifecycle and passes it only to voluntary movement. [Controls and limits](../../BENCHMARK/README.md#experimental-movement-in-test-clash).

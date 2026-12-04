@@ -935,7 +935,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		Refresh();
 	}
 
-	internal static VBoxContainer Section(VBoxContainer parent, string title, bool open, out Button header, bool alignRight = false)
+	internal static VBoxContainer Section(VBoxContainer parent, string title, bool open, out Button header, bool alignRight = false, bool compact = false)
 	{
 		var button = new Button
 		{
@@ -945,7 +945,7 @@ public partial class BenchmarkPanel : CanvasLayer
 		button.Text = (open ? "▾ " : "▸ ") + title;
 		if (!alignRight)
 		{
-			button.AddThemeFontSizeOverride("font_size", 15);
+			button.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
 			button.AddThemeColorOverride("font_color", new Color("#D5EDFC"));
 			button.AddThemeStyleboxOverride("normal", SectionStyle(new Color("#24374B")));
 			button.AddThemeStyleboxOverride("hover", SectionStyle(new Color("#304B62")));
@@ -960,13 +960,13 @@ public partial class BenchmarkPanel : CanvasLayer
 			background.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color("#1C2735") });
 			parent.AddChild(background);
 			var inset = new MarginContainer();
-			inset.AddThemeConstantOverride("margin_left", 10);
-			inset.AddThemeConstantOverride("margin_right", 10);
-			inset.AddThemeConstantOverride("margin_top", 8);
-			inset.AddThemeConstantOverride("margin_bottom", 10);
+			inset.AddThemeConstantOverride("margin_left", compact ? 4 : 10);
+			inset.AddThemeConstantOverride("margin_right", compact ? 4 : 10);
+			inset.AddThemeConstantOverride("margin_top", compact ? 4 : 8);
+			inset.AddThemeConstantOverride("margin_bottom", compact ? 4 : 10);
 			background.AddChild(inset);
 			inset.AddChild(body);
-			body.AddThemeConstantOverride("separation", 7);
+			body.AddThemeConstantOverride("separation", compact ? 3 : 7);
 			button.Toggled += expanded =>
 			{
 				background.Visible = expanded;

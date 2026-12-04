@@ -1,6 +1,6 @@
 # MOVE-PROD — Experimental production movement optimization roadmap
 
-**2026-12-04 · MOVE-PROD0 source implemented; first owner deep capture received. MOVE-PROD1 next.** Performance acceptance and later milestones remain open.
+**2026-12-04 · MOVE-PROD1 Source Implemented — Awaiting Owner Validation.** Performance acceptance and later milestones remain open.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
 ## 1. Direction and scope
@@ -54,7 +54,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | ID | Scope | Gate |
 | --- | --- | --- |
 | MOVE-PROD0 | Experimental foundation and detailed movement attribution | Source Implemented — Awaiting Owner Validation |
-| MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Next; first deep evidence supports bounded proof experiment |
+| MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Source Implemented — Awaiting Owner Validation |
 | MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
 | MOVE-PROD4 | Separation correction clearance reuse | Only reuse accepted query improvements; preserve pair solver |
@@ -65,7 +65,7 @@ Revised execution priority (IDs remain stable): PROD0 → PROD1 → conditional 
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
-**Source Implemented — Awaiting Owner Validation.** Open **Level Editor → Test Clash → Debug → Simulation & Combat → Experimental Movement**. Original is the sole active movement backend. The menu mirrors the recording state and offers both shortcuts.
+**Source Implemented — Awaiting Owner Validation.** Open **Level Editor → Test Clash → Debug → Simulation & Combat → Experimental Movement**. The original recorder and backend remain available. The current Test Clash panel exposes capture buttons under Diagnostics & Profiling.
 
 - **Shift+F6** starts/stops the standard **PERF-CAPTURE2** report. The existing metrics and clipboard workflow are preserved.
 - **Shift+F7** starts/stops **PERF-MOVEMENT-DEEP1**, which includes the standard context and adds voluntary movement phase/role attribution, query caller and traversal samples, obstacle source counts, bounded exact-repeat observations and separation acceptance counts.
@@ -75,6 +75,10 @@ Revised execution priority (IDs remain stable): PROD0 → PROD1 → conditional 
 Use the [capture guide](../../BENCHMARK/README.md#movement-diagnostics) for sampling, definitions and limitations. Run matched saved deployments on flat ground and then on rocks, rolling slopes, dense forest, or a river crossing. Keep speed, camera, roster, engagement and separation fixed and match simulation ticks. Preserve detailed reports from a mixed infantry/archer/heavy-vehicle run to compare per-unit, profile and refinement costs. Owner validation determines the next milestone.
 
 ### MOVE-PROD1 — Conservative open-space fast path
+
+**Source Implemented — Awaiting Owner Validation.** [Test Clash controls and owner procedure](../../BENCHMARK/README.md#experimental-movement-in-test-clash).
+
+The pilot uses one coarse occupancy prefix grid per immutable effective obstacle field. Each accepted swept bounding box includes the actual footprint and a rounding margin. The live battle prepares up to one demanded field per tick and clears its proofs on field replacement or disable. Shared queries outside voluntary final clipping continue through their existing paths. Verification is optional and fails closed.
 
 Optimize a measured hot exact query or movement acceptance path, not the entire solver. If the full swept footprint is provably inside a region clear for the actual field/profile/revision, return the same result the original query would produce. Otherwise use the original exact path. A centre or endpoint being free is not proof of a free segment. Preserve boundary clipping, slope restrictions and penalties, bridge/trench openings, water, tier-dependent forest/terrain permissions, interior-escape semantics and dynamic blockers. Do not use visual distance/LOD or distance from enemies as a proxy for clearance. Reuse existing index/bounds if feasible; any new static proof data must share the NAV-CACHE1 owner, not a competing field. Include full footprint and numerical tolerances, including diagonal/near-edge/zero-length segments.
 

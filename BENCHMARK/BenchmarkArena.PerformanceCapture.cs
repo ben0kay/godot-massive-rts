@@ -17,6 +17,7 @@ public partial class BenchmarkArena
         internal CaptureCosts Baseline, Total;
         internal readonly DetailedRecording Details = new();
         internal DeepMovementCapture Deep;
+        internal MovementExperiments.Snapshot MovementStart;
         internal DeepMovementCapture.CompositePopulation GroundStart;
         internal bool PreviousEngagementRecording;
         internal EngagementPlanner.AlternativeCounters AlternativesStart;
@@ -39,27 +40,24 @@ public partial class BenchmarkArena
 
     private BattleRecording recording;
     private CanvasLayer recordingLayer;
-    private Label recordingIndicator, experimentalMovementStatus;
+    private Label recordingIndicator, recordingStatus;
     private int lastRecordingSecond;
 
-    private void AddExperimentalMovementControls(VBoxContainer simulation)
+    private void AddPerformanceCaptureControls(VBoxContainer diagnostics)
     {
-        var movement = BenchmarkPanel.Section(simulation, "Experimental Movement", false, out _);
-        experimentalMovementStatus = new Label { Text = "Original · profiler idle" };
-        movement.AddChild(experimentalMovementStatus);
-        var standard = new Button { Text = "Start / stop standard capture (Shift+F6)", FocusMode = Control.FocusModeEnum.None };
-        var deep = new Button { Text = "Start / stop deep capture (Shift+F7)", FocusMode = Control.FocusModeEnum.None };
-        movement.AddChild(standard);
-        movement.AddChild(deep);
-        standard.Pressed += () => TogglePerformanceRecording(false);
-        deep.Pressed += () => TogglePerformanceRecording(true);
+        recordingStatus = new Label { Text = "Profiler idle" };
+        diagnostics.AddChild(recordingStatus);
+        diagnostics.AddChild(UIButtonFactory.Create("Standard capture · Shift+F6",
+            () => TogglePerformanceRecording(false), UIButtonStyle.Compact));
+        diagnostics.AddChild(UIButtonFactory.Create("Deep movement capture · Shift+F7",
+            () => TogglePerformanceRecording(true), UIButtonStyle.Compact));
     }
 
     private void UpdateMovementRecordingStatus()
     {
-        if (experimentalMovementStatus == null) return;
-        experimentalMovementStatus.Text = recording == null ? "Original · profiler idle" :
-            recording.Deep == null ? "Original · standard recording" : "Original · deep recording";
+        if (recordingStatus == null) return;
+        recordingStatus.Text = recording == null ? "Profiler idle" :
+            recording.Deep == null ? "Standard recording" : "Deep movement recording";
     }
 
     private void ReleaseRecordingIndicator()
@@ -124,6 +122,7 @@ public partial class BenchmarkArena
             SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
             Deep = deep ? new DeepMovementCapture() : null,
+            MovementStart = movementExperiments?.Read() ?? default,
             GroundStart = deep ? new DeepMovementCapture.CompositePopulation(units) : null,
             PreviousEngagementRecording = units.Engagement?.Recording == true,
             AlternativesStart = units.Engagement?.CaptureAlternatives() ?? default,
@@ -237,10 +236,12 @@ public partial class BenchmarkArena
             report += "\n" + EngagementPlanner.DescribePartial(partialPlanner.CapturePartial(), capture.PartialStart);
         report += "\n\n" + DescribeSeparationCapture(capture, tickCount, costs.Separation);
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
+        if (movementExperiments != null)
+            report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
         if (capture.Deep != null)
         {
             var wrecks = units.Wrecks?.DiagnosticCounts ?? default;
-            report += $"\n\nMovement backend Original · end barricades {units.Barricades?.Count ?? 0:N0} · wrecks {wrecks.Units:N0} ({wrecks.UnitBlockers:N0} enabled for collision) · husks {wrecks.Husks:N0} · tower wrecks {wrecks.Towers:N0}\n";
+            report += $"\n\nEnd barricades {units.Barricades?.Count ?? 0:N0} · wrecks {wrecks.Units:N0} ({wrecks.UnitBlockers:N0} enabled for collision) · husks {wrecks.Husks:N0} · tower wrecks {wrecks.Towers:N0}\n";
             report += capture.Deep.Describe(catalog, capture.GroundStart,
                 new DeepMovementCapture.CompositePopulation(units), capture.Steps, costs.Movement, obstacles);
         }

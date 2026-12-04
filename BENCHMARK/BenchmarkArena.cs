@@ -135,6 +135,12 @@ public partial class BenchmarkArena : Node3D
             return;
         }
 
+        CopyTerrainNavigationReport();
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void CopyTerrainNavigationReport()
+    {
         string terrainReport = ObstacleNavigation.DescribeTerrain(obstacles, navigation, autoBattlerPaint, UseBoundedTerrainNavigation);
         DisplayServer.ClipboardSet(string.Join("\n\n", panel.CpuMetrics.Text, panel.ObstacleMetrics.Text,
             panel.EngineMetrics.Text, terrainReport, units?.Engagement?.Describe(), lastRouteTiming,
@@ -145,7 +151,6 @@ public partial class BenchmarkArena : Node3D
         if (campaignHud != null) campaignHud.Report(copied);
         else panel.Status.Text = copied;
         GD.Print(copied);
-        GetViewport().SetInputAsHandled();
     }
 
     public override void _Ready()
@@ -364,6 +369,8 @@ public partial class BenchmarkArena : Node3D
     private void Clear(bool keepBattleLoading)
     {
         StopPerformanceRecording();
+        movementExperiments?.EndBattle();
+        RefreshMovementExperimentStatus();
         if (!keepBattleLoading) ResetBattleLoading();
         weather?.Lightning.ClearStrike();
         AudioManager.Instance?.StopOwnedBy(this);
@@ -1251,6 +1258,7 @@ public partial class BenchmarkArena : Node3D
     private void Step(float dt)
     {
         var deep = recording?.Deep;
+        var clearance = movementExperiments?.BeginTick(obstacles, recording != null);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
@@ -1355,7 +1363,9 @@ public partial class BenchmarkArena : Node3D
         using (deep?.Attribute(DeepMovementCapture.Caller.Movement) ?? default)
             MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
                 Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
-                BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
+                BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches,
+                obstacleHeight: Config.ObstacleHeight, experiments: clearance);
+        RefreshMovementExperimentStatus();
         if (guards != null)
         {
             using var guardScope = deep?.Attribute(DeepMovementCapture.Caller.Guards) ?? default;

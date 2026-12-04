@@ -13,6 +13,11 @@ public partial class SimulationSettings : Resource
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
 
+    [ExportGroup("Experimental Movement · Test Clash")]
+    [Export] public bool EnableMovementExperiments { get; set; }
+    [Export] public bool EnableOpenSpaceClearance { get; set; }
+    [Export] public bool VerifyOpenSpaceClearance { get; set; }
+
     [ExportGroup("Physical Separation")]
     [Export] public bool EnableTestClashWalkerPassOver { get; set; }
     [Export] public SeparationBackend DefaultSeparationBackend { get; set; } = SeparationBackend.Original;

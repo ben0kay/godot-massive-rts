@@ -13,7 +13,7 @@ public static class MovementSystem
         ref MovementProfile profile, int samplePhase, byte[] voluntaryMovement, float meleeRampSeconds, float rangedRampSeconds, TrampleSystem trample = null,
         ObstacleField obstacles = null, ObstacleNavigation navigation = null, SpatialGrid grid = null, MeleeSteering melee = null, int end = -1, int[] activeIds = null, StructureCombat structureCombat = null,
         ObstacleField separateSight = null, bool useSeparateSight = false, bool deferWreckCrush = false,
-        bool weaponAwareApproaches = false, float obstacleHeight = 0f)
+        bool weaponAwareApproaches = false, float obstacleHeight = 0f, MovementExperiments experiments = null)
     {
         var catalog = units.Catalog;
         var sight = useSeparateSight ? separateSight : obstacles;
@@ -300,7 +300,7 @@ public static class MovementSystem
             {
                 Vector2 from = ObstacleField.Xz(units.Position[i]);
                 Vector2 desired = ObstacleField.Xz(next);
-                Vector2 safe = movementField.ClipMove(from, desired, type.Footprint);
+                Vector2 safe = movementField.ClipMove(from, desired, type.Footprint, experiments, units.Type[i]);
                 if (safe != desired)
                 {
                     measured.Clip(safe == from);

@@ -10,7 +10,7 @@ internal static class BattlefieldVisualDebug
     // =========================================================
     internal static HSlider AddTo(Node parent, float top, BattlefieldWeather weather, DirectionalLight3D sun,
         Basis defaultBasis, BattlefieldLightSettings lightingSettings, Action<float> setDarkness,
-        Action applyLight, out VBoxContainer sections)
+        Action applyLight, out VBoxContainer sections, bool groupEnvironment = false)
     {
         var box = new PanelContainer();
         parent.AddChild(box);
@@ -51,17 +51,21 @@ internal static class BattlefieldVisualDebug
         box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
         sliders.MinimumSizeChanged += ResizeDebugPanel;
         scroll.VisibilityChanged += ResizeDebugPanel;
+        if (groupEnvironment) sliders.AddThemeConstantOverride("separation", 3);
+        var environment = groupEnvironment
+            ? BenchmarkPanel.Section(sliders, "Lighting & Environment", false, out _, compact: true)
+            : sliders;
         var startingLighting = new List<(HSlider Slider, double Value)>();
-        BattlefieldWeatherControls.AddPresets(sliders, weather, () =>
+        BattlefieldWeatherControls.AddPresets(environment, weather, () =>
         {
             foreach (var (slider, value) in startingLighting) slider.Value = value;
         });
         sections = sliders;
-        var lighting = BenchmarkPanel.Section(sliders, "Lighting & Time of Day", true, out _);
-        BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(sliders, "Clouds", false, out _), weather);
-        BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(sliders, "Fog & Atmosphere", false, out _), weather);
-        BattlefieldWeatherControls.AddRain(BenchmarkPanel.Section(sliders, "Rain & Weather", false, out _), weather);
-        BattlefieldWeatherControls.AddLightning(BenchmarkPanel.Section(sliders, "Lightning & Storms", false, out _), weather);
+        var lighting = BenchmarkPanel.Section(environment, "Lighting & Time of Day", true, out _, compact: groupEnvironment);
+        BattlefieldWeatherControls.AddClouds(BenchmarkPanel.Section(environment, "Clouds", false, out _, compact: groupEnvironment), weather);
+        BattlefieldWeatherControls.AddFog(BenchmarkPanel.Section(environment, "Fog & Atmosphere", false, out _, compact: groupEnvironment), weather);
+        BattlefieldWeatherControls.AddRain(BenchmarkPanel.Section(environment, "Rain & Weather", false, out _, compact: groupEnvironment), weather);
+        BattlefieldWeatherControls.AddLightning(BenchmarkPanel.Section(environment, "Lightning & Storms", false, out _, compact: groupEnvironment), weather);
         HSlider Slider(string label, float value, float maximum, string suffix, string tooltip, Action<float> update)
         {
             var row = new HBoxContainer();

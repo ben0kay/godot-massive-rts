@@ -373,12 +373,21 @@ public sealed class ObstacleField
         FindSightHit(node.Right, from, delta, own, ref nearest, sample);
     }
 
-    public Vector2 ClipMove(Vector2 from, Vector2 to, float radius)
+    public Vector2 ClipMove(Vector2 from, Vector2 to, float radius) =>
+        ClipMove(from, to, radius, null, 0);
+
+    internal Vector2 ClipMove(Vector2 from, Vector2 to, float radius, MovementExperiments experiments, byte type)
     {
         long start = BeginSample(Query.Clip);
         var deep = DeepMovementCapture.Current;
         var sample = deep?.BeginQuery(this, Query.Clip, 0, DeepPoint(from), DeepPoint(to), radius, default);
-        Vector2 result = ClipMoveCore(from, to, radius, sample);
+        Vector2 result;
+        if (experiments != null && experiments.Certify(this, type, from, to, radius, out bool verify))
+        {
+            result = verify ? ClipMoveCore(from, to, radius, sample) : to;
+            if (verify) experiments.Compare(result, to);
+        }
+        else result = ClipMoveCore(from, to, radius, sample);
         if (sample != null) deep.EndQuery(result != to);
         EndSample(Query.Clip, start);
         return result;

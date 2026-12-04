@@ -20,6 +20,8 @@
 
 **2026-12-04 deep capture update:** 1,495 → 914 soldiers, Original movement, Legacy engagement OFF, SEP-A.3/4; 9.427 ms/tick, movement 5.953, sampled steering 2.475 and clip 1.403; separation application/clearance 1.392. 18,387 voluntary clip samples visited 12.8 BVH nodes on average but needed only 44 exact leaf tests; 99.34% of sampled separation clips clear. This supports a bounded MOVE-PROD1 voluntary short-step proof pilot before broad NAV-CACHE1 rollout, followed by conditional PROD4 after acceptance if dependencies permit. Reuse the same field/proof ownership; no duplicate cache. Full static/dynamic expansion and quadtree remain separately gated. Deep timing overhead not isolated; no measured optimization gain. See [revised MOVE-PROD roadmap](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) and handoff. Master movement experiments default OFF; first child OFF; independent of separation/engagement; compact collapsible Test Clash controls included in PROD1.
 
+**MOVE-PROD1 · Source Implemented — Awaiting Owner Validation.** Test Clash can toggle a per-effective-field occupancy proof for final voluntary clipping, with exact fallback and optional bounded verification. Both movement switches default off. Compare matched Shift+F6 captures before advancing any movement or separation clearance optimization. [Benchmark instructions](BENCHMARK/README.md#experimental-movement-in-test-clash).
+
 ### Ordered implementation and ownership
 
 | Order | Milestone | Scope / gate |

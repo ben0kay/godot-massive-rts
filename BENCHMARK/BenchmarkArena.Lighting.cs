@@ -136,9 +136,10 @@ public partial class BenchmarkArena
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
         debugTimeOfDay = BattlefieldVisualDebug.AddTo(layer, 48f, weather, sun, defaultBasis, lightingSettings,
-            SetDarkness, ApplyBattlefieldLight, out var sliders);
-        var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", false, out _);
-        var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _);
+            SetDarkness, ApplyBattlefieldLight, out var sliders, groupEnvironment: true);
+        var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", true, out _, compact: true);
+        var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _, compact: true);
+        var diagnostics = BenchmarkPanel.Section(sliders, "Diagnostics & Profiling", false, out _, compact: true);
         unitDebugToggle = new CheckButton
         {
             Text = "Selected Unit Debug Visuals",
@@ -147,10 +148,16 @@ public partial class BenchmarkArena
             FocusMode = Control.FocusModeEnum.None
         };
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
-        simulation.AddChild(unitDebugToggle);
+        diagnostics.AddChild(unitDebugToggle);
+        AddPerformanceCaptureControls(diagnostics);
+        AddExperimentalMovementControls(simulation);
         panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);
-        AddExperimentalMovementControls(simulation);
+        var terrain = BenchmarkPanel.Section(simulation, "Terrain Navigation", false, out _, compact: true);
+        terrain.AddChild(UIButtonFactory.Create("Copy navigation report · Shift+F4",
+            CopyTerrainNavigationReport, UIButtonStyle.Compact));
+        var combat = BenchmarkPanel.Section(simulation, "Combat & Targeting", false, out _, compact: true);
+        var animation = BenchmarkPanel.Section(rendering, "Animation & Visual Effects", false, out _, compact: true);
         unitDebugToggle.Toggled += SetUnitDebugVisuals;
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);
@@ -162,7 +169,7 @@ public partial class BenchmarkArena
             ButtonPressed = DamageRules.DamageClassificationEnabled
         };
         classification.AddThemeFontSizeOverride("font_size", 13);
-        simulation.AddChild(classification);
+        combat.AddChild(classification);
         classification.Toggled += enabled => DamageRules.DamageClassificationEnabled = enabled;
         var smoothMotion = new CheckButton
         {
@@ -172,7 +179,7 @@ public partial class BenchmarkArena
             FocusMode = Control.FocusModeEnum.None
         };
         smoothMotion.AddThemeFontSizeOverride("font_size", 13);
-        rendering.AddChild(smoothMotion);
+        animation.AddChild(smoothMotion);
         smoothMotion.Toggled += enabled => panel.SmoothMotion = enabled;
         var damageNumbers = new CheckButton
         {
@@ -180,7 +187,7 @@ public partial class BenchmarkArena
             TooltipText = panel.ProjectileDamageNumbers.TooltipText, FocusMode = Control.FocusModeEnum.None
         };
         damageNumbers.AddThemeFontSizeOverride("font_size", 13);
-        rendering.AddChild(damageNumbers);
+        animation.AddChild(damageNumbers);
         damageNumbers.Toggled += enabled => panel.ProjectileDamageNumbers.ButtonPressed = enabled;
         panel.ProjectileDamageNumbers.Toggled += enabled => damageNumbers.SetPressedNoSignal(enabled);
     }

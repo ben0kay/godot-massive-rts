@@ -5,6 +5,9 @@
 [resource]
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
+EnableMovementExperiments = false
+EnableOpenSpaceClearance = false
+VerifyOpenSpaceClearance = false
 DefaultSeparationBackend = 0
 DefaultSeparationWorkers = 0
 EnableForestCrushing = true
