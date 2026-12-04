@@ -46,6 +46,7 @@ public sealed class ObstacleField
         return report.ToString().TrimEnd();
     }
 
+    internal int BvhNodeCount => nodeCount;
     public int RectangleCount => rectangles.Length;
     public ReadOnlySpan<ObstacleRectangle> Rectangles => rectangles;
     private readonly ObstacleRectangle[] rectangles;

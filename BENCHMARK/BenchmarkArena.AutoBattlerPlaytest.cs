@@ -257,9 +257,10 @@ public partial class BenchmarkArena
         return rectangles.Length == 0 ? null : new ObstacleField(rectangles, autoBattlerPlaytestMap.MapSize * 0.5f, bridges);
     }
 
-    private void RefreshAutoBattlerFields()
+    private void RefreshAutoBattlerFields(bool profileStartup = false)
     {
         long fieldStart = recording == null ? 0 : Stamp();
+        long phase = profileStartup ? LoadingStamp() : 0;
         var survivingDefenses = defenseSystem?.Structures.Where(structure => structure?.Destroyed == false)
             .Select(structure => structure.Area with { Source = ObstacleSource.Structure }) ?? Enumerable.Empty<ObstacleRectangle>();
         var cover = autoBattlerCover.Concat(survivingDefenses).ToArray();
@@ -267,8 +268,11 @@ public partial class BenchmarkArena
         var denseSight = forest?.DenseEnabled == true ? forest.DenseSight : autoBattlerPaint?.DenseForestSight;
         var denseMovement = forest?.DenseMovement ?? autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>();
         autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), denseSight);
+        LoadingPhase("Cover assembly and sight field / BVH", phase);
+        phase = profileStartup ? LoadingStamp() : 0;
         SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
             .Concat(denseMovement).Concat(autoBattlerSlopeBlockers), autoBattlerPaint?.BridgeAreas), null, measureField: false);
+        LoadingPhase("Base movement field / BVH (water, bridges, trenches, slopes, dense forest)", phase);
         if (fieldStart != 0) recording.Details.FieldMs += Elapsed(fieldStart);
     }
 }

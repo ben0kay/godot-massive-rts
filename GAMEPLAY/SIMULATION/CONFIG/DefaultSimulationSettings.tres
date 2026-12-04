@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://GAMEPLAY/SIMULATION/CONFIG/SimulationSettings.cs" id="1"]
 
 [resource]
+EnableBattleLoadingProfiling = true
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
 EnableMovementExperiments = false

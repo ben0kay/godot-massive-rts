@@ -4,7 +4,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1/2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
 **Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 then LOAD2 and NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
@@ -83,9 +83,16 @@ Stage names should reflect actual work, and measured counts should be displayed 
 
 **Dependency:** LOAD0; reuse completed NAV-TERRAIN1A.
 
-Add one low-overhead startup timing snapshot with Stopwatch, starting at accepted Fight (optionally separately report validation), ending at battle-ready. Reuse the loading stage boundaries and existing Shift+F4 report; retain the last startup report across normal in-battle diagnostic sampling. Report total wall-clock time separately from CPU phase time, number of rendered preparation frames, and any large blocking slice. Do not log per soldier, run continuously or force lazy graphs to build for reporting.
+**Status:** Source Implemented — Awaiting Owner Validation.
 
-Break down: deployment validation/snapshot, unit arrays and initialization, terrain/paint/forest/structure field assembly, exact movement and sight fields, tier filters, authored wrecks, unit spawning, grid and initial target acquisition, eager graph construction (aggregate and NAV-TERRAIN1A per-type details), army mesh/material/buffer initialization, aircraft/projectile/effect initialization, other finalization. Capture counts of deployed/reserve types vs catalogue types, blockers by source, graph candidates/edge checks/memory, and any reused/deferred data. Avoid double counting nested durations; explicitly label inclusive vs exclusive.
+`PERF-BATTLE-LOAD1` reports elapsed wall time, measured slices, process frames,
+between-frame time, unattributed time, phase timings, and calling-thread
+managed allocations. It records deployed and known reserve rosters against
+catalogue graph costs, filtered field sharing and obstacle provenance. It
+reuses the existing loading stages and graph timing. Legacy eager and bounded
+on-demand scheduling continue to follow the current router settings.
+
+See [report controls, configuration and limitations](../../BENCHMARK/README.md#battle-load1--retained-fight-startup-report).
 
 Owner compares 256/512/768/1024 with 1k vs 1k on open and obstacle-heavy maps, identical roster, settings and repeatable seeds; include retry on unchanged map. Distinguish first-use shader/asset costs from warm starts. Do not infer timings from map area. Confirm principal blocker before choosing next optimization; if not navigation, prioritize measured bottleneck within separately authorized scope. No game behavior changes.
 

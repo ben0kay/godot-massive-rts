@@ -307,8 +307,35 @@ Use **Rendering → Forest Rendering** in Benchmark or **DEBUG → Rendering & E
 
 ## BATTLE-LOAD0 — Fight loading progress
 
-Painted battles (including Campaign, Skirmish and Level Editor Test Clash) use a shared modal navy/cyan progress overlay. It appears after deployment validation, before the frame-driven preparation begins. Ground unit and initial target counts are real; overall percent is approximate weighted stage progress, not a time estimate. Legacy navigation graphs are prepared one per frame; NAV-TERRAIN1B's bounded opt-in keeps its on-demand graphs. The existing normal benchmark Spawn path remains unchanged. Fight input is locked until successful startup or cleanup; invalid spawn returns to deployment with its existing error. No new combat steps occur while loading. Individual synchronous field/graph/renderer operations can still stall the bar. LOAD1 diagnostics and LOAD2 optimization remain separate. Source implemented, awaiting owner validation.
+Painted battles (including Campaign, Skirmish and Level Editor Test Clash) use a shared modal navy/cyan progress overlay. It appears after deployment validation, before the frame-driven preparation begins. Ground unit and initial target counts are real; overall percent is approximate weighted stage progress, not a time estimate. Legacy navigation graphs are prepared one per frame; NAV-TERRAIN1B's bounded opt-in keeps its on-demand graphs. The existing normal benchmark Spawn path remains unchanged. Fight input is locked until successful startup or cleanup; invalid spawn returns to deployment with its existing error. No new combat steps occur while loading. Individual synchronous field/graph/renderer operations can still stall the bar. LOAD1 adds diagnostics; LOAD2 remains planned. Source implemented, awaiting owner validation.
 
+
+### BATTLE-LOAD1 — Retained Fight startup report
+
+After Fight, press **Shift+F4** to copy the combined navigation and startup
+report. In Test Clash, **Debug → Diagnostics & Profiling → Copy Last Battle
+Loading Report** copies just `PERF-BATTLE-LOAD1`. The snapshot belongs to the
+painted battle attempt and stays fixed while live simulation runs. Deployment
+validation that rejects Fight produces no startup snapshot. Spawn failures
+after acceptance can be copied after returning to deployment. Plain Benchmark
+Spawn and Fortress Defense use separate startup paths.
+
+**Enable Battle Loading Profiling** defaults on in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+Reopen the arena after editing the resource. Profiling records accepted
+Fight-to-ready wall time, preparation slices, frame gaps, available stage
+timings and managed allocations on the calling thread. Graph diagnostics
+report existing filtered field sharing, eager and deferred graph states, and
+the costs of eager graphs for unused types. Graph constructor time is nested
+within the graph slice and matrix bytes measure the float payload. Preview
+terrain/scenery costs, individual graph subphase timings and native/GPU
+allocations are outside the report.
+
+For owner validation, compare a saved 256 terrain-heavy mixed battle with the
+same-map retry, then repeat on a 768/1024 map and with infantry only. Keep
+settings and seed fixed across repeats. Compare total elapsed, largest slice,
+router/field stages and unused eager graphs. Interpret retry measurements in
+the context of engine and asset cache state.
 
 ### NAV-PERF-REFINEMENT1A
 

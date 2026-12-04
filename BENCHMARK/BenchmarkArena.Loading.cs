@@ -24,6 +24,7 @@ public partial class BenchmarkArena
 
     private void BeginBattleLoading(int startingSoldiers, Action prepare)
     {
+        long phase = LoadingStamp();
         EnsureBattleLoadingView();
         loadingSummary.Text = $"{BattleBoundary * 2f:0} × {BattleBoundary * 2f:0} map   ·   {startingSoldiers:N0} starting ground units";
         loadingProgress.Value = 0;
@@ -36,6 +37,9 @@ public partial class BenchmarkArena
         loadingLayer.Show();
         SetDeploymentEditing(false);
         campaignHud?.ShowPreparing();
+        LoadingPhase("Loading overlay and deployment input lock", phase);
+        loadingProfile?.EndSlice();
+        loadingProfile?.EndFrame();
     }
 
     private bool AdvancePendingBattleStart()
@@ -46,6 +50,7 @@ public partial class BenchmarkArena
         if (loadingWaitFrames-- > 0) return true;
         Action prepare = pendingBattleStart;
         pendingBattleStart = null;
+        loadingProfile?.BeginSlice();
         try
         {
             prepare();
@@ -55,6 +60,10 @@ public partial class BenchmarkArena
         catch (Exception error)
         {
             FailBattleLoading(error);
+        }
+        finally
+        {
+            loadingProfile?.EndSlice();
         }
         return true;
     }
@@ -86,8 +95,12 @@ public partial class BenchmarkArena
             if (!loadingNavigationInitialized)
             {
                 loadingNavigationInitialized = true;
+                long phase = LoadingStamp();
                 if (grid != null) trample = TrampleSystem.Create(units, autoAttackCount);
+                LoadingPhase("Trample setup", phase);
+                phase = LoadingStamp();
                 if (mode != BenchmarkMode.RenderingOnly) RebuildBattleNavigation(deferGraphs: true);
+                LoadingPhase("Router, movement permission filtering, BVHs and graph registration", phase);
                 // The current bounded routing opt-in deliberately builds graphs
                 // on demand. Do not introduce eager work for that configuration.
                 int total = navigation?.StartupGraphCount ?? 0;
@@ -103,7 +116,9 @@ public partial class BenchmarkArena
             {
                 // One complete legacy graph per frame. Individual graph builds
                 // may still stall; fine-grained slicing belongs to LOAD2.
+                long phase = LoadingStamp();
                 navigation.PrepareStartupGraph(loadingGraphIndex++);
+                LoadingPhase("Eager navigation graph build", phase);
                 SetBattleLoadingStage(BattleLoadingStage.Navigation, "Building navigation graphs…",
                     65 + 25 * loadingGraphIndex / (float)graphCount,
                     $"{loadingGraphIndex:N0} / {graphCount:N0} unit-type graphs");
@@ -129,16 +144,17 @@ public partial class BenchmarkArena
     {
         loadingProgress.Value = 100;
         loadingPercent.Text = "100%";
-        ResetBattleLoading();
+        ResetBattleLoading(completed: true);
     }
 
-    private void ResetBattleLoading()
+    private void ResetBattleLoading(bool completed = false)
     {
         pendingBattleStart = null;
         loadingStage = BattleLoadingStage.None;
         loadingWaitFrames = loadingGraphIndex = 0;
         loadingNavigationInitialized = false;
         if (GodotObject.IsInstanceValid(loadingLayer)) loadingLayer.Hide();
+        FinishLoadingProfile(completed ? "Completed" : "Canceled", captureNavigation: completed);
     }
 
     private void ReportBattleLoadingError(string message)
@@ -150,8 +166,11 @@ public partial class BenchmarkArena
     private void FailBattleLoading(Exception error)
     {
         GD.PushError(error.ToString());
+        FinishLoadingProfile("Failed · " + error.Message, captureNavigation: true);
+        var failed = lastLoadingProfile;
         ResetBattleLoading();
         EnterDeployment();
+        lastLoadingProfile = failed;
         ReportBattleLoadingError("Battle preparation failed: " + error.Message);
     }
 

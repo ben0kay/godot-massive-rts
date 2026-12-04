@@ -150,6 +150,8 @@ public partial class BenchmarkArena
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         diagnostics.AddChild(unitDebugToggle);
         AddPerformanceCaptureControls(diagnostics);
+        diagnostics.AddChild(UIButtonFactory.Create("Copy Last Battle Loading Report",
+            CopyLastBattleLoadingReport, UIButtonStyle.Compact));
         AddExperimentalMovementControls(simulation);
         panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);

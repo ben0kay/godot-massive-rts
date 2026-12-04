@@ -1522,3 +1522,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 · MOVE-PROD4 · Added default-off shared open-space clearance for Normal separation corrections with Original and SEP-A.3. Verification and capture stats are independent per caller, with shared proof preparation and fail-closed invalidation. Source Implemented — Awaiting Owner Validation.
 
 - 2026-12-04 — Per-unit cosmetic terrain tilt multiplier. Added TerrainTiltPercent (100% default) to unit definitions, compiled catalogue and both unit editors; Strider uses 25% of the original capped tilt. Shared hull/Dreadnaught mount visual path preserves legacy rotation at 100%, skips gradient sampling at zero and interpolates only partial values. No tags, movement, combat or leg-grounding changes. Source reviewed; Godot build and owner visual validation pending.
+
+- 2026-12-04 · BATTLE-LOAD1 · Added retained painted-battle startup timing, phase and allocation summaries, and existing graph costs by deployed, reserve-only and unused unit type. Shift+F4 and Test Clash Diagnostics & Profiling expose the snapshot. Source Implemented — Awaiting Owner Validation.

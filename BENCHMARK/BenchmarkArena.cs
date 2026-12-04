@@ -146,7 +146,7 @@ public partial class BenchmarkArena : Node3D
             panel.EngineMetrics.Text, terrainReport, units?.Engagement?.Describe(), lastRouteTiming,
             $"Router refreshes this battle: {routerRefreshCount} · last: {routerRefreshReason ?? "—"}",
             $"Seed {battleSeed} · map width {BattleBoundary * 2:F0} · speed {BattleSpeed:F2}× · slope rectangles {autoBattlerSlopeBlockers.Length}",
-            unitDebugBox?.Visible == true ? unitDebugText.Text : "").Trim());
+            unitDebugBox?.Visible == true ? unitDebugText.Text : "", lastLoadingProfile?.Format(catalog)).Trim());
         const string copied = "Performance and terrain navigation report copied.";
         if (campaignHud != null) campaignHud.Report(copied);
         else panel.Status.Text = copied;
@@ -371,7 +371,11 @@ public partial class BenchmarkArena : Node3D
         StopPerformanceRecording();
         movementExperiments?.EndBattle();
         RefreshMovementExperimentStatus();
-        if (!keepBattleLoading) ResetBattleLoading();
+        if (!keepBattleLoading)
+        {
+            lastLoadingProfile = null;
+            ResetBattleLoading();
+        }
         weather?.Lightning.ClearStrike();
         AudioManager.Instance?.StopOwnedBy(this);
         ResetSupport();
@@ -679,11 +683,15 @@ public partial class BenchmarkArena : Node3D
     {
         if (BattleLoading) return;
         if (naturalSlopeLoadError != null) { ReportStartError(naturalSlopeLoadError); return; }
+        bool profileStartup = forestSettings.EnableBattleLoadingProfiling;
+        long snapshotStart = profileStartup ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         // Freeze authoring inputs during the staged start. Copy roster and settings
         // before yielding; layout metadata is read under the same input lock.
         settings = settings with { Orders = (GuardOrder[])settings.Orders.Clone() };
         IReadOnlyList<SoldierPlacement> placements = layout.Placements.ToArray();
         IReadOnlyList<BuildingPlacement> defenses = layout.Defenses.ToArray();
+        long snapshotEnd = profileStartup ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+        long reserveTicks = 0, mergeTicks = 0;
         ReserveWave plannedBlue = null, plannedRed = null;
         if (autoBattlerPlaytestMap != null)
         {
@@ -700,16 +708,20 @@ public partial class BenchmarkArena : Node3D
                 ReportStartError("Starting troops and reinforcements exceed soldier capacity.");
                 return;
             }
+            long reserveStart = profileStartup ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             if (!PrepareReserveWaves(out string error))
             {
                 blueWave = redWave = null;
                 ReportStartError(error);
                 return;
             }
+            if (profileStartup) reserveTicks = System.Diagnostics.Stopwatch.GetTimestamp() - reserveStart;
+            long mergeStart = profileStartup ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             plannedBlue = blueWave;
             plannedRed = redWave;
             placements = placements.Concat(autoBattlerEnemies).ToArray();
             defenses = autoBattlerDefenses.ToArray();
+            if (profileStartup) mergeTicks = System.Diagnostics.Stopwatch.GetTimestamp() - mergeStart;
         }
         int factionMask = 0;
         bool ranged = false;
@@ -732,6 +744,29 @@ public partial class BenchmarkArena : Node3D
             return;
         }
         if ((HasCitadelObjective || autoBattlerPlaytestMap?.AutoBattlerRules?.MultiFactionDeployment == true) && campaignMapError != null) { ReportStartError(campaignMapError); return; }
+        lastLoadingProfile = null;
+        if (profileStartup)
+        {
+            long accepted = System.Diagnostics.Stopwatch.GetTimestamp();
+            string battlefield = battleCampaignId ?? autoBattlerPlaytestMap?.SceneFilePath;
+            var movement = movementExperiments?.Requested;
+            loadingProfile = new BattleLoadingProfile(accepted,
+                $"Map {BattleBoundary * 2:0} × {BattleBoundary * 2:0} · battle seed {settings.Seed} · {(
+                    string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {++loadingAttempt}\n" +
+                $"Starting aircraft Blue/Red {BlueAircraftCount}/{RedAircraftCount} · bounded routing {UseBoundedTerrainNavigation} · shared routes {forestSettings.EnableSharedRouteReuse} · independent scheduling {forestSettings.EnableIndependentRouteScheduling} · corridor/waypoint reuse {panel.ReuseCorridors}/{panel.ReuseWaypoints}\n" +
+                $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
+                catalog.Count);
+            loadingProfile.BeginSlice(accepted);
+            loadingProfile.Add("Deployment validation/checks (pre-acceptance)", accepted - snapshotEnd - reserveTicks - mergeTicks);
+            loadingProfile.Add("Deployment input snapshot (pre-acceptance)", snapshotEnd - snapshotStart + mergeTicks);
+            if (autoBattlerPlaytestMap != null) loadingProfile.Add("Reserve preparation (pre-acceptance)", reserveTicks);
+            foreach (var placement in placements) loadingProfile.Deployed[placement.Faction, placement.Type]++;
+            if (plannedBlue != null)
+                foreach (var placement in plannedBlue.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
+            if (plannedRed != null)
+                foreach (var placement in plannedRed.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
+        }
+        long ordersStart = LoadingStamp();
         var orders = settings.Orders;
         if (IsOffense)
         {
@@ -758,9 +793,13 @@ public partial class BenchmarkArena : Node3D
             if (AutoAttack(placement))
                 snapshot[attackerCount++] = placement;
 
+        LoadingPhase("Army snapshot and opening orders", ordersStart);
         BeginBattleLoading(snapshot.Length, () =>
         {
+            long phase = LoadingStamp();
             Clear(keepBattleLoading: true);
+            LoadingPhase("Previous battle cleanup", phase);
+            phase = LoadingStamp();
             blueWave = plannedBlue;
             redWave = plannedRed;
             reserveClock = 0;
@@ -806,6 +845,8 @@ public partial class BenchmarkArena : Node3D
                 }
                 guards = guardGroups.ToArray();
             }
+            LoadingPhase("Army composition and guard groups", phase);
+            phase = LoadingStamp();
             mode = ranged ? BenchmarkMode.Ranged : BenchmarkMode.Melee;
             if (autoBattlerPlaytestMap == null) SetBattleObstacles(layout.CollisionField, wallMesh);
             else
@@ -814,6 +855,8 @@ public partial class BenchmarkArena : Node3D
                 ShowAircraftPreviews(false);
                 terrain = autoBattlerPlaytestMap.GetNodeOrNull<CommandTerrain>("Terrain")?.Field;
             }
+            LoadingPhase("Battlefield binding / base obstacle setup", phase);
+            phase = LoadingStamp();
             if (defenses.Count > 0)
             {
                 defenseRenderer = new DefenseRenderer();
@@ -824,14 +867,22 @@ public partial class BenchmarkArena : Node3D
             }
             if (HasCitadelObjective && defenseSystem != null && offenseCitadelSlot >= 0 && offenseCitadelSlot < defenseSystem.Structures.Count)
                 offenseCitadel = defenseSystem.Structures[offenseCitadelSlot];
+            LoadingPhase("Structures and defense visuals", phase);
+            phase = LoadingStamp();
             units = CreateUnitState((uint)settings.Seed);
+            LoadingPhase("Unit arrays and simulation state", phase);
+            phase = LoadingStamp();
             units.ForestCrushing = ForestCrushing.Create(autoBattlerForest, forestSettings, BattleBoundary);
-            if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields();
+            LoadingPhase("Forest and dense forest preparation", phase);
+            if (autoBattlerPlaytestMap != null) RefreshAutoBattlerFields(profileStartup: true);
+            phase = LoadingStamp();
             if (autoBattlerPlaytestMap != null && units.Wrecks is { } authoredWrecks)
             {
                 authoredWrecks.SeedAuthored(autoBattlerPlaytestMap, terrain);
                 obstacles = authoredWrecks.Combine(baseMovementObstacles, BattleBoundary);
+                LoadingPhase("Authored wrecks and combined movement field", phase);
             }
+            phase = LoadingStamp();
             if (autoBattlerPlaytestMap != null && (openingOverlay != null || redOrders?.Count > 0))
                 units.OpeningOrders = OpeningOrders.Create(snapshot, attackerCount, OrderFor, autoBattlerPlaytestMap.MapSize * 0.5f, catalog);
             if (campaignHud != null && (CampaignCatalog.IsSkirmish(battleCampaignId)
@@ -858,9 +909,15 @@ public partial class BenchmarkArena : Node3D
             if (redTraps != null && (redTraps.Count > 0 || blueDisruptors.Count > 0))
                 units.Disruptors = new DisruptorGrid(blueDisruptors, redTraps);
             if (defenseSystem != null) defenseCombat = new StructureCombat(units, defenseSystem.Structures);
+            LoadingPhase("Terrain effects, opening orders and combat setup", phase);
+            phase = LoadingStamp();
             SetBattleSpatialGrid(new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null));
             ApplyDarknessDetection();
+            LoadingPhase("Spatial grid and darkness setup", phase);
+            phase = LoadingStamp();
             projectiles = new ProjectileSystem(Config.MaxProjectiles, catalog.Projectiles, projectileLifetime);
+            LoadingPhase("Projectile simulation state", phase);
+            phase = LoadingStamp();
             // Resolve the same heading used in the placement preview only after
             // opening-order and targeting lookups have consumed the original placement keys.
             // Authored enemy headings and ordinary benchmark deployments are unchanged.
@@ -869,6 +926,7 @@ public partial class BenchmarkArena : Node3D
                     if (snapshot[id].Faction == Factions.Blue)
                         snapshot[id] = snapshot[id] with { AuthoredFacing = painter.FacingFor(snapshot[id]) };
             deployment = new DeploymentFactory(snapshot, (ulong)settings.Seed);
+            LoadingPhase("Deployment headings and spawn factory", phase);
             spawning = true;
         });
 
@@ -882,7 +940,13 @@ public partial class BenchmarkArena : Node3D
     // =========================================================
     public override void _Process(double delta)
     {
-        if (AdvancePendingBattleStart()) return;
+        var startup = loadingProfile;
+        startup?.BeginFrame();
+        if (AdvancePendingBattleStart())
+        {
+            startup?.EndFrame();
+            return;
+        }
         // Decide once before SIM60 steps; no camera or string work at wide zoom.
         if (damageNumberRenderer != null)
         {
@@ -928,12 +992,18 @@ public partial class BenchmarkArena : Node3D
         {
             try
             {
+                startup?.BeginSlice();
                 if (!AdvanceSpawning()) return;
             }
             catch (Exception error) when (BattleLoading)
             {
                 FailBattleLoading(error);
                 return;
+            }
+            finally
+            {
+                startup?.EndSlice();
+                startup?.EndFrame();
             }
         }
         else if (units != null && !paused && mode != BenchmarkMode.RenderingOnly && (units.Alive > 0 || projectiles.Count > 0 || ReservesPending || airSquadron != null || battleSupport?.Active == true))
@@ -1073,13 +1143,21 @@ public partial class BenchmarkArena : Node3D
     {
         if (units.Count < targetCount)
         {
+            long phase = LoadingStamp();
             int first = units.Count;
             deployment.Append(units, Config.SpawnPerFrame);
-            if ((obstacles != null || campaignRoster != null) && !ValidateSpawn(first))
+            LoadingPhase("Soldier spawning and state initialization", phase);
+            phase = LoadingStamp();
+            bool valid = (obstacles == null && campaignRoster == null) || ValidateSpawn(first);
+            LoadingPhase("Spawn clearance validation", phase);
+            if (!valid)
             {
                 if (campaignHud != null || BattleLoading)
                 {
+                    FinishLoadingProfile("Failed · invalid spawn clearance", captureNavigation: true);
+                    var failed = lastLoadingProfile;
                     EnterDeployment();
+                    lastLoadingProfile = failed;
                     ReportBattleLoadingError("A starting soldier overlaps an obstruction or the map edge. Check the authored positions or move the deployment.");
                     return false;
                 }
@@ -1091,7 +1169,9 @@ public partial class BenchmarkArena : Node3D
             if (BattleLoading) ShowUnitLoadingProgress();
             if (units.Count < targetCount) return false;
             if (guards == null) autoAttackCount = units.Count;
+            phase = LoadingStamp();
             grid?.Rebuild(units);
+            LoadingPhase("Initial spatial grid population", phase);
         }
         if (BattleLoading && loadingStage == BattleLoadingStage.Units)
         {
@@ -1101,10 +1181,12 @@ public partial class BenchmarkArena : Node3D
         }
         if (grid != null && preparedTargets < autoAttackCount)
         {
+            long phase = LoadingStamp();
             int end = Math.Min(autoAttackCount, preparedTargets + InitialTargetsPerFrame);
             grid.PrunePursuitCells = panel.PrunePursuitCells;
             CombatSystem.PrepareTargets(units, grid, preparedTargets, end,
                 localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1);
+            LoadingPhase("Initial target acquisition", phase);
             preparedTargets = end;
             panel.Status.Text = $"Preparing targets {preparedTargets:N0} / {autoAttackCount:N0}";
             if (BattleLoading) ShowTargetLoadingProgress();
@@ -1121,6 +1203,7 @@ public partial class BenchmarkArena : Node3D
                 if (grid != null) trample = TrampleSystem.Create(units, autoAttackCount);
                 if (mode != BenchmarkMode.RenderingOnly) RebuildBattleNavigation();
             }
+            long phase = LoadingStamp();
             CreateArmyRenderer();
             if (units.Morale != null)
             {
@@ -1128,10 +1211,16 @@ public partial class BenchmarkArena : Node3D
                 badges.Initialize(units, camera);
                 armyRenderer.AddChild(badges);
             }
+            LoadingPhase("Army renderer, meshes, materials and instance buffers", phase);
+            phase = LoadingStamp();
             StartAirSquadron();
+            LoadingPhase("Aircraft setup", phase);
+            phase = LoadingStamp();
             projectileRenderer = new ProjectileRenderer(); AddChild(projectileRenderer);
             projectileRenderer.Initialize(Config.MaxProjectiles, catalog.Projectiles, projectiles,
                 autoBattlerPlaytestMap?.LevelSettings?.SmokeWind ?? MuzzleSmoke.DefaultWind, terrain, autoBattlerPaint);
+            LoadingPhase("Projectile renderer and effects", phase);
+            phase = LoadingStamp();
             dreadnaughts = DreadnaughtCombat.Create(units);
             if (dreadnaughts != null)
             {
@@ -1154,6 +1243,7 @@ public partial class BenchmarkArena : Node3D
             }
             supportControls?.Show();
             panel.Summary.ResetSamples();
+            LoadingPhase("Specialist combat and battle presentation finalization", phase);
             if (BattleLoading) CompleteBattleLoading();
         }
         return true;

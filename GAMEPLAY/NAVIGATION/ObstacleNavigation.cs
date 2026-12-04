@@ -308,6 +308,29 @@ public sealed partial class ObstacleNavigation
         graphs[type] ??= new Graph(fields[type], catalog[type].Footprint, false);
     }
 
+    internal readonly record struct StartupProfile(int FieldId, int Rectangles, int Nodes,
+        double? GraphMs, int Candidates, long PairChecks, long MatrixBytes);
+
+    internal StartupProfile[] ReadStartupProfiles()
+    {
+        var identities = new Dictionary<ObstacleField, int>();
+        var result = new StartupProfile[fields.Length];
+        for (int type = 0; type < fields.Length; type++)
+        {
+            var field = fields[type];
+            if (!identities.TryGetValue(field, out int id))
+            {
+                id = identities.Count + 1;
+                identities.Add(field, id);
+            }
+            var graph = graphs[type];
+            int count = graph?.CandidateCount ?? 0;
+            result[type] = new StartupProfile(id, field.RectangleCount, field.BvhNodeCount,
+                graph?.BuildMs, count, (long)count * (count - 1) / 2, (long)count * count * sizeof(float));
+        }
+        return result;
+    }
+
     public void ResetCounters()
     {
         CacheHits = CacheMisses = FailedRoutes = RoutesBuilt = MaxWaitFrames = CorridorReuses = WaypointReuses = 0;
@@ -333,17 +356,7 @@ public sealed partial class ObstacleNavigation
         var report = new System.Text.StringBuilder(boundedOptIn
             ? "Terrain navigation · bounded routing enabled\n" : "Terrain navigation · legacy routing\n");
         if (!string.IsNullOrEmpty(paint?.NavigationPaintReport)) report.AppendLine(paint.NavigationPaintReport);
-        if (field != null)
-        {
-            var sources = Enum.GetValues<ObstacleSource>();
-            var counts = new int[sources.Length];
-            foreach (var area in field.Rectangles) counts[(int)area.Source]++;
-            report.Append($"Live movement field: {field.RectangleCount:N0} rectangles · {field.Bridges.Length:N0} bridges");
-            foreach (var source in sources)
-                if (counts[(int)source] > 0) report.Append($" · {source} {counts[(int)source]:N0}");
-            report.AppendLine();
-        }
-        else report.AppendLine("No live movement field.");
+        report.AppendLine(ReadMovementField(field)?.Format("Live movement field") ?? "No live movement field.");
         if (navigation == null) return report.Append("No live route graph or queue.").ToString();
         report.AppendLine($"Cache hit / miss {navigation.CacheHits:N0} / {navigation.CacheMisses:N0} · completed / failed {navigation.RoutesBuilt:N0} / {navigation.FailedRoutes:N0}");
         report.AppendLine(navigation.DescribeQueue());
@@ -358,6 +371,25 @@ public sealed partial class ObstacleNavigation
             report.AppendLine($"{navigation.catalog[i].Id}: {count:N0} / {graph.UniqueCandidateCount():N0} · {(long)count * (count - 1) / 2:N0} · {(long)count * count * sizeof(float):N0} · {graph.BuildMs:F3}{(graph.PortalOnly ? " · refinement fallback (candidate budget)" : "")}");
         }
         return report.Append($"Graphs built: {built} / {navigation.graphs.Length}").ToString();
+    }
+
+    internal readonly record struct MovementFieldSummary(int Rectangles, int Bridges, int[] SourceCounts)
+    {
+        internal string Format(string title = "Movement field")
+        {
+            var report = new System.Text.StringBuilder($"{title}: {Rectangles:N0} rectangles · {Bridges:N0} bridges");
+            foreach (var source in Enum.GetValues<ObstacleSource>())
+                if (SourceCounts[(int)source] > 0) report.Append($" · {source} {SourceCounts[(int)source]:N0}");
+            return report.ToString();
+        }
+    }
+
+    internal static MovementFieldSummary? ReadMovementField(ObstacleField field)
+    {
+        if (field == null) return null;
+        var counts = new int[Enum.GetValues<ObstacleSource>().Length];
+        foreach (var area in field.Rectangles) counts[(int)area.Source]++;
+        return new MovementFieldSummary(field.RectangleCount, field.Bridges.Length, counts);
     }
 
     public void AdvanceFrame() => frame++;

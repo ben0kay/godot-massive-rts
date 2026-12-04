@@ -10,6 +10,8 @@ public partial class SimulationSettings : Resource
     public const string DefaultPath = "res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres";
     private const float DefaultMovementSpeedMultiplier = 0.8f;
 
+    [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
+
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
 
