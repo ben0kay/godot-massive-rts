@@ -1,7 +1,9 @@
 # MOVE-PROD — Experimental production movement optimization roadmap
 
-**2026-12-04 · MOVE-PROD1 promising owner performance evidence; correctness acceptance pending. MOVE-PROD4 Source Implemented — Awaiting Owner Validation.** All experiments remain optional and default OFF.
+**2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
+
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 then LOAD2 and NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
 
 ## 1. Direction and scope
 
@@ -80,11 +82,11 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Source implemented; promising owner A/B; correctness acceptance pending |
 | MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
-| MOVE-PROD4 | Separation correction clearance reuse | Source Implemented — Awaiting Owner Validation |
+| MOVE-PROD4 | Separation correction clearance reuse | Source implemented; strong preliminary owner results; correctness pending |
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Revised execution priority (IDs remain stable): PROD0 → PROD1 → conditional PROD4 (reuse the accepted proof for separation, independently toggled) → PROD2/NAV-CACHE1/NAV-QT1 shared proof expansion and measured steering/corridor investigation → conditional PROD3 only if evidence supports it → PROD5 only after a fresh profile → PROD6. PROD4 is next based on owner A/B evidence, gated on the exact proof/lifecycle audit and focused parity checks. If those fail, stop and report rather than implementing unsafe reuse; satisfy necessary PROD2/NAV-PERF2A/B dependencies only with separate authorization. Full quadtree routing remains separately approved. NAV-CACHE1 owns shared substrate and invalidation; no competing proof system. Prioritize proven elimination over threads.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; next BATTLE-LOAD1, then LOAD2, NAV-CACHE1/NAV-QT1, NAV-PERF2A/B as needed, heavy-profile NAV-REGIONS1 pilot, then PROD2 corridor consumers. Conditional PROD3/5/6 and quadtree stages remain separately gated.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 

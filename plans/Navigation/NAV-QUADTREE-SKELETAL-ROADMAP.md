@@ -5,6 +5,10 @@
 **Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  
 **Scope:** Plan a BAR-inspired adaptive traversability graph as the intended long-term replacement for rectangle-based terrain navigation, carrying forward existing navigation and combat optimizations. Keep existing gameplay and collision semantics. Final migration remains gated on owner acceptance.
 
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 then LOAD2 and NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+
+The initial NAV-QT1 substrate is the same selective preflight as NAV-CACHE1, not a separate layer. NAV-REGIONS1 may use a simple validated grid/portal pilot; only build adaptive leaves if measurements justify them, carrying forward connectivity and cache ownership. No false unreachable result from conservative graph omission.
+
 ## 0. Design distinction — BAR reference, Massive RTS auto-battle workload
 
 Owner direction: imitate BAR's useful terrain/navigation architecture, but design for Massive RTS's own predominantly autonomous mass-battle workload and potentially much larger simultaneous armies. BAR is a conventional command-driven RTS with autonomous unit behavior too; Massive RTS must not assume that BAR's usual route-demand patterns, search budgets, update rates, memory choices or performance targets transfer directly.

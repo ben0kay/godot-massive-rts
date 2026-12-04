@@ -7,11 +7,13 @@
 **Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1/2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 then LOAD2 and NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+
 ## Objective
 
-Owner reports approximately 60 seconds between pressing Fight and battle start on a 768 × 768 map with 1,000 soldiers per faction; 256 × 256 is much faster. No timing capture yet. First expose honest loading progress, then diagnose and eliminate unnecessary startup work, preserve simulation correctness, and improve scaling to 1024 maps and 10k–25k units. Do not confuse loading latency with live FPS.
+Owner reports approximately 60 seconds between pressing Fight and battle start on a 768 × 768 map with 1,000 soldiers per faction; 256 × 256 is much faster. No timing capture yet. First expose honest loading progress, then diagnose and eliminate unnecessary startup work, preserve simulation correctness, and improve scaling to 1024 maps and approximately 5,000 active soldiers (larger counts optional stress only). Do not confuse loading latency with live FPS.
 
-## Order and dependencies
+## Local milestone index (master roadmap governs execution)
 
 | Order | Milestone | Scope |
 | --- | --- | --- |

@@ -143,8 +143,36 @@ Remaining target: F7 PROD1 separation clip 1,095,981 requests, 17,120 samples, 1
 
 **Source Implemented — Awaiting Owner Validation.** Normal separation's serial final correction clip uses the same immutable-field proof as PROD1 with a separate default-off switch. Both consumers have independent verification budgets. A mismatch discards shared data and uses exact clipping for both until reset. Compare PROD1-only with combined PROD1 and PROD4 first and check the Original separation backend as well. [Matched and verification capture procedure](../../BENCHMARK/README.md#experimental-movement-in-test-clash).
 
+### 2026-12-04 — PROD4 evidence and selective navigation preflight decision
+
+Two combined PROD1+PROD4 deep captures on 256 seed 12345, camera 132.7 fixed, SEP-A.3/4, Walker ON, Legacy engagement OFF, Normal separation. Compare historical PROD1-only F7 (2,018 start, camera 116.8) cautiously: army compositions/deployment and route workload differ; not a controlled FPS comparison.
+
+| Metric | PROD1 only | Combined A | Combined B |
+| --- | ---: | ---: | ---: |
+| Start soldiers | 2018 | 1884 | 2066 |
+| Sim ticks | 1195 | 1075 | 1196 |
+| Skipped ticks | 0 | 3 | 0 |
+| FPS | 44.6 | 72.9 | 69.5 |
+| Tick CPU ms | 10.875 | 8.439 | 8.949 |
+| Separation ms/tick | 2.094 | 1.114 | 1.124 |
+| Application ms/tick | 1.515 | .545 | .525 |
+| Pair scan ms/tick | .288 | .286 | .296 |
+| Correction attempts | 1095981 | 949991 | 1052620 |
+| Application us/correction | 1.652 | .617 | .597 |
+| Sampled separation clip ms/tick | 1.378 | .267 | .241 |
+| Mean BVH nodes/clip | 12.8 | .9 | .7 |
+| PROD4 certificate hits | n/a | 94.1% | 95.2% |
+
+Combined B bypassed 1,827,195 voluntary and 991,977 separation BVH traversals; 8 shared fields, 532,512 bytes payload. Application per attempted correction fell ~64% relative to historical PROD1-only. Strong targeted performance evidence, not final acceptance. All captures have zero verification comparisons (verification OFF), no live field replacement, and preparation outside capture; matched standard A/B and correctness/dynamic/large-map tests remain open. Retain independent default-OFF experiments.
+
+Remaining combined B query estimates: refinement corridors 1.918, direct pursuit 1.489, route-following .229 ms/tick; all corridors 3.662, overlapping subsystem CPU. Refinement total 2799.295 ms; eight tanks 1340.936 and two tank destroyers 1086.539 (86.7% combined); 1892 basic infantry 197.844 (7.1%). Infantry 455/455 refinements solved, tanks 43/83, destroyers 2/41; inconclusive/expired searches do not prove physical disconnection. Tank/TD 30-degree slope limits and radii 2.04/2.193, versus basic infantry 50 degrees/.40, in this capture; effective fields 543 vs 163 rectangles. Do not change authored values for performance. Prioritize expensive heavy profiles for advanced preflight, not all tier 1 soldiers; infantry can still benefit from inexpensive clearance and direct pursuit improvements.
+
+## Next direction
+
+Owner explicitly wants toggleable pre-battle navigation preparation and one combined roadmap. Use the [unified master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) for sequence, not historical next-step text above. BATTLE-LOAD1 next, followed by LOAD2 and selective NAV-CACHE1/NAV-QT1 heavy-profile substrate. Prepare only needed expensive profiles first; tier 1 retains cheap routing and shared clearance. Keep original navigation, live-safe toggles where possible, restart-required backend changes clearly labeled. No all-pairs route precomputation; unknown connectivity falls back, not definitive no-route. PROD2 follows regional/preflight foundation.
+
 ## Resume instructions for new chat
 
-Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md plus claude-optimize.md. Continue production movement optimization. Review matched MOVE-PROD1 captures and the 2026-12-04 deep baseline; preserve separation and engagement options." Further optimization requires explicit milestone authorization. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
+Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md plus claude-optimize.md. Continue the unified master sequence; review PROD1/4 owner evidence and implement only the next explicitly authorized milestone (BATTLE-LOAD1 first). Preserve separation and engagement options." Further optimization requires explicit milestone authorization. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
 
 **Open questions:** precise expensive movement phases/callers; fast-path coverage and exactness; static/dynamic proof reuse and invalidation; performance overhead of profiling; worker contention and whether movement can be safely parallelized without altered sequential semantics. Saved terrain-heavy preset name and exact map terrain composition were not supplied. Owner gameplay and performance validation is pending.

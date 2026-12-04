@@ -2,6 +2,10 @@
 
 Roadmaps, experiments and design proposals, organized by owning feature. Original filenames and milestone IDs remain unchanged. Read the relevant current source and [AGENTS.md](../AGENTS.md) before implementing any approved milestone. A plan is not implementation authorization; existing source and owner acceptance take precedence over historical status notes.
 
+## Unified performance roadmap
+
+- [Master movement, navigation and battle-loading roadmap](../claude-optimize.md#ordered-implementation-and-ownership) — authoritative order, current owner benchmarks, selective profile preflight and toggle requirements. The feature plans below remain detailed specifications, not competing sequences.
+
 ## Battle
 
 - [BATTLE-LOAD-ROADMAP.md](Battle/BATTLE-LOAD-ROADMAP.md)
@@ -11,7 +15,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 - [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — Test Clash integration source implemented, awaiting validation with an authored walker.
 - [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
-- [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments, next MOVE-PROD0 (planned).
+- [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments; PROD0/1/4 source implemented, next BATTLE-LOAD1 per unified master.
 - [MOVEMENT-OPTIMIZATION-HANDOFF.md](Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md) — owner decisions and benchmark history for resuming in a new chat.
 - [NAV-AND-NATURAL-TERRAIN-ROADMAP.md](Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md)
 - [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md)
