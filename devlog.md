@@ -1516,3 +1516,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 · MOVE-PROD0 · Preserved Shift+F6 PERF-CAPTURE2 and added Shift+F7 PERF-MOVEMENT-DEEP1 plus Test Clash Experimental Movement controls, with scoped movement, routing, separation and sampled BVH attribution. Source Implemented — Awaiting Owner Validation.
 
 - 2026-12-04 · MOVE-PROD1 · Added opt-in Test Clash voluntary open-space clearance with bounded field proofs, exact fallback, verification and capture counters. Reorganized the live Debug panel into collapsible groups. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 — Added Walker classification at stable tag bit 9 (512), registered in shared Unit Class presentation and assigned to Strider (98 → 610). Existing tag targeting and damage-bonus logic reused; no other unit tags, mechanics or tilt settings changed. Source reviewed; editor/runtime validation pending.

@@ -15,5 +15,6 @@ public enum UnitTags : ushort
     Ranged = 1 << 5,
     Fighter = 1 << 6,
     Support = 1 << 7,
-    AntiAir = 1 << 8
+    AntiAir = 1 << 8,
+    Walker = 1 << 9
 }
