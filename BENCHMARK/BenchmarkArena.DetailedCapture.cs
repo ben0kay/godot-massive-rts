@@ -82,9 +82,11 @@ public partial class BenchmarkArena
 
     private void ConnectCaptureFields()
     {
-        if (recording?.Details is not { } detail) return;
+        if (recording is not { } active) return;
+        var detail = active.Details;
         if (detail.MovementField == obstacles && detail.BaseField == baseMovementObstacles && detail.SightField == BattleSight) return;
         SetCaptureFields(detail, null);
+        active.Deep?.GeometryChanged();
         detail.MovementField = obstacles;
         detail.BaseField = baseMovementObstacles;
         detail.SightField = BattleSight;
@@ -157,10 +159,9 @@ public partial class BenchmarkArena
     {
         if (recording is not { } active) return;
         EndDetailedCapture(active.Details);
-        if (units?.Engagement != null) units.Engagement.Recording = false;
+        if (units?.Engagement != null) units.Engagement.Recording = active.PreviousEngagementRecording;
         recording = null;
-        recordingLayer?.QueueFree();
-        recordingLayer = null;
+        ReleaseRecordingIndicator();
     }
 
     private void AccumulateDetailedCapture()

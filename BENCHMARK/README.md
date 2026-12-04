@@ -69,6 +69,14 @@ seed and camera. Repeat with manual profiling initially on and off. Check
 consecutive recordings, dynamic obstacle/router replacements and a battle
 reset during recording. Confirm Shift+F4 still works.
 
+**PERF-MOVEMENT-DEEP1 · Shift+F7** starts/stops a deep movement recording in the same arena. Use **Debug → Simulation & Combat → Experimental Movement** in Level Editor Test Clash to see the Original backend and invoke either recording. The recording indicator shows its shortcut and elapsed time. Stop with the same shortcut before starting the other mode. Deep uses the same reset, exit and clipboard lifecycle as the standard recording and includes all standard context.
+
+Deep diagnostics count instrumented requests and sample about 1 in 64 queries and 1 in 32 eligible voluntary unit-visits using capture-local sampling. Query timing includes sampled traversal bookkeeping and overlaps the owning phase. Estimated phase totals and their residual are subject to sampling noise. The report includes logarithmic p50/p95 node ranges, exact maxima among samples, tested and hit leaf sources, and clipped/rejected/applied normal separation corrections. Grounding and pair/worker reduction remain in the existing subsystem timing. Live field/router refreshes are in the standard context.
+
+The repeat observation table has 8,192 slots and an eight-tick window. It uses exact effective arguments and immutable field identity. It can miss repeats through sampling or slot replacement, and it does not drive gameplay reuse. Circle overlay checks and standalone rectangle tests for crushing are outside BVH query totals. A leaf test may represent multiple geometric primitives. Source totals do not estimate per-source CPU. The base field snapshot describes compiled geometry at stop time. Dynamic refreshes can change which geometry was sampled earlier.
+
+Run comparable flat, rocky, mountainous, forested and river crossings with a fixed deployment, camera, speed, engagement and separation settings. Include a mixed roster. Compare equal simulated tick counts. Use standard captures for A/B FPS and deep captures to investigate movement cost. Deep collection overhead is included in measured durations and has not been isolated.
+
 ## Pursuit diagnostics
 
 In the CPU overlay, **Scheduled acquisition causes** splits global searches by whether the soldier had a previous target. Loss rows use the distance to the retained dead target **at search time**, compared with that soldier's local search radius. Rows show searches per real second and CPU ms per simulation tick.

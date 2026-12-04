@@ -446,6 +446,7 @@ public sealed partial class SeparationSystem
     private void Apply(UnitState units, int alive, float cap, ObstacleField obstacles)
     {
         float capSquared = cap * cap;
+        var deep = DeepMovementCapture.Current;
         for (int s = 0; s < alive; s++)
         {
             float px = slotPushX[s], pz = slotPushZ[s];
@@ -474,16 +475,22 @@ public sealed partial class SeparationSystem
             Vector3 position = units.Position[id];
             position.X += px;
             position.Z += pz;
+            bool clipped = false;
             if (obstacles != null)
             {
-                Vector2 safe = obstacles.ForUnit(units.Catalog[units.Type[id]])
-                    .ClipMove(ObstacleField.Xz(units.Position[id]), ObstacleField.Xz(position),
+                long fieldStart = deep?.BeginSeparationField() ?? 0;
+                var field = obstacles.ForUnit(units.Catalog[units.Type[id]]);
+                deep?.EndSeparationField(fieldStart);
+                Vector2 safe = field.ClipMove(ObstacleField.Xz(units.Position[id]), ObstacleField.Xz(position),
                     footprintByType[units.Type[id]]);
+                if (deep != null) clipped = safe != ObstacleField.Xz(position);
                 position.X = safe.X;
                 position.Z = safe.Y;
             }
             units.Wrecks?.CrushAlong(ObstacleField.Xz(units.Position[id]), ObstacleField.Xz(position), units.Catalog[units.Type[id]]);
-            MovedSoldiers |= position != units.Position[id];
+            bool applied = position != units.Position[id];
+            deep?.Correction(clipped, applied);
+            MovedSoldiers |= applied;
             units.Position[id] = position;
             units.Grounding?.MarkMoved(id);
             units.Dirty[id] = true;

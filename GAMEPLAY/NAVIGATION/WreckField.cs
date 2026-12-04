@@ -18,6 +18,9 @@ internal sealed partial class WreckField : Node3D
     // Actual destroyed defenses retain their original footprint for the battle.
     // These replace existing tower obstacles rather than using the heavy casualty budget.
     private readonly List<ObstacleRectangle> towerWrecks = new();
+    internal (int Units, int Husks, int Towers, int UnitBlockers) DiagnosticCounts =>
+        (wrecks.Count, husks.Count, towerWrecks.Count, unitCollision ? wrecks.Count : 0);
+
     private MultiMesh huskMesh;
     private static Mesh sharedHuskMesh;
     private record struct Husk(ObstacleRectangle Area, Transform3D Pose, float Remaining);

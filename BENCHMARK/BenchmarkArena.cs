@@ -116,9 +116,9 @@ public partial class BenchmarkArena : Node3D
     public override void _UnhandledKeyInput(InputEvent input)
     {
         if (panel != null && input is InputEventKey
-            { PhysicalKeycode: Key.F6, ShiftPressed: true, Pressed: true, Echo: false })
+            { PhysicalKeycode: Key.F6 or Key.F7, ShiftPressed: true, Pressed: true, Echo: false } captureKey)
         {
-            TogglePerformanceRecording();
+            TogglePerformanceRecording(captureKey.PhysicalKeycode == Key.F7);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -938,7 +938,8 @@ public partial class BenchmarkArena : Node3D
                 else
                 {
                     long routeStart = Stamp();
-                    navigation.BuildQueuedRoutes();
+                    using (new DeepMovementCapture.Scope(recording?.Deep, DeepMovementCapture.Caller.Routing, tick))
+                        navigation.BuildQueuedRoutes();
                     double routeElapsed = Elapsed(routeStart);
                     routeBuildMs += routeElapsed;
                     peakRouteBuildMs = Math.Max(peakRouteBuildMs, routeElapsed);
@@ -1249,6 +1250,8 @@ public partial class BenchmarkArena : Node3D
 
     private void Step(float dt)
     {
+        var deep = recording?.Deep;
+        using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
         deathFeedback.BeginTick();
@@ -1277,6 +1280,7 @@ public partial class BenchmarkArena : Node3D
                 start = Stamp();
                 grid.PrunePursuitCells = panel.PrunePursuitCells;
                 units.LivingAirTags = airSquadron?.LivingTags;
+                using var targetingScope = deep?.Attribute(DeepMovementCapture.Caller.Targeting) ?? default;
                 CombatSystem.Acquire(units, grid, Config, acquisitionStep, targetingStepSeconds, BattleSight,
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,
@@ -1287,6 +1291,7 @@ public partial class BenchmarkArena : Node3D
                 targetingMs += Elapsed(start);
             }
             start = Stamp();
+            using var earlyCombat = deep?.Attribute(DeepMovementCapture.Caller.Combat) ?? default;
             airSquadron?.Step(dt, units, grid, projectiles, shockwaves);
             defenseSystem?.StepAir(airSquadron, projectiles, dt);
             units.HitFeedback?.Advance(units, dt);
@@ -1311,6 +1316,7 @@ public partial class BenchmarkArena : Node3D
             if (recording is { } hardRecording) hardRecording.UsedHardSeparation = true;
             hardSeparation ??= new HardSeparation(units.Position.Length);
             const string packingFailure = "Hard separation could not make room. Allow more overlap, spread units out, or switch mode.";
+            using var hardPacking = deep?.Attribute(DeepMovementCapture.Caller.HardSeparation) ?? default;
             bool ready = hardSeparation.Begin(units, obstacles, boundary, panel.HardOverlap, out bool repacked);
             separationMs += Elapsed(start);
             if (!ready)
@@ -1336,7 +1342,8 @@ public partial class BenchmarkArena : Node3D
         int samplePhase = profileMovement ? tick % MovementProfile.SampleStride : -1;
         start = Stamp();
         var activeTrample = hard ? null : trample;
-        activeTrample?.BeginTick(units, dt, obstacles);
+        using (deep?.Attribute(DeepMovementCapture.Caller.Trample) ?? default)
+            activeTrample?.BeginTick(units, dt, obstacles);
         byte[] movementFlags = separate && !hard && panel.AlliedYield
             ? (voluntaryMovement ??= new byte[units.Position.Length]) : null;
         bool holdMelee = grid != null && panel.MeleeHold;
@@ -1345,15 +1352,22 @@ public partial class BenchmarkArena : Node3D
         else if (meleeSteering == null || !meleeSteering.Matches(holdMelee, sidestepMelee))
             meleeSteering = new MeleeSteering(units.Position.Length, holdMelee, sidestepMelee);
         units.Engagement?.BeginStep(dt, obstacles, BattleSight, units.Grounding?.Field);
-        MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
-            Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
-            BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
+        using (deep?.Attribute(DeepMovementCapture.Caller.Movement) ?? default)
+            MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
+                Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
+                BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
         if (guards != null)
+        {
+            using var guardScope = deep?.Attribute(DeepMovementCapture.Caller.Guards) ?? default;
             foreach (GuardGroup group in guards)
                 group?.Move(units, dt, separate ? Config.SeparationGap : 0f, obstacles, navigation, movementFlags, deferWreckCrush: hard, sight: BattleSight,
                     weaponAwareApproaches: weaponAwareApproaches, obstacleHeight: Config.ObstacleHeight);
-        units.Morale?.Move(units, navigation, obstacles, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary, dt);
-        float tramplePadding = activeTrample?.MoveCharges(units, grid, dt, obstacles, shockwaves, stopOnSurvivors: strongEnemies) ?? 0f;
+        }
+        using (deep?.Attribute(DeepMovementCapture.Caller.Morale) ?? default)
+            units.Morale?.Move(units, navigation, obstacles, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary, dt);
+        float tramplePadding;
+        using (deep?.Attribute(DeepMovementCapture.Caller.Trample) ?? default)
+            tramplePadding = activeTrample?.MoveCharges(units, grid, dt, obstacles, shockwaves, stopOnSurvivors: strongEnemies) ?? 0f;
         double movementElapsed = Elapsed(start);
         movementMs += movementElapsed;
         if (profileMovement)
@@ -1367,7 +1381,8 @@ public partial class BenchmarkArena : Node3D
             start = Stamp();
             if (hard)
             {
-                hardSeparation.End(units, obstacles, boundary);
+                using (deep?.Attribute(DeepMovementCapture.Caller.HardSeparation) ?? default)
+                    hardSeparation.End(units, obstacles, boundary);
                 if (grid != null) grid.Rebuild(units);
             }
             else
@@ -1376,10 +1391,11 @@ public partial class BenchmarkArena : Node3D
                     separation = new SeparationSystem(units.Position.Length);
                 separation.ConfigureBackend(panel.RequestedSeparationBackend, panel.RequestedSeparationWorkers, applicable: true);
                 separationPadding = separationPushPerStep;
-                separation.Step(units, 1, Config.SeparationGap,
-                    Config.SeparationNeighbourBudget, separationPadding, tick, movementFlags, alliedYieldSettings,
-                    trample, obstacles, panel.WeightedSeparation, strongEnemyContact: strongEnemies,
-                    regularSeparation: separationMode == SeparationMode.Normal, profile: recording != null);
+                using (deep?.Attribute(DeepMovementCapture.Caller.Separation) ?? default)
+                    separation.Step(units, 1, Config.SeparationGap,
+                        Config.SeparationNeighbourBudget, separationPadding, tick, movementFlags, alliedYieldSettings,
+                        trample, obstacles, panel.WeightedSeparation, strongEnemyContact: strongEnemies,
+                        regularSeparation: separationMode == SeparationMode.Normal, profile: recording != null);
                 if (recording?.Details is { } detail)
                 {
                     detail.SeparationPairs += separation.OverlapPairs;
@@ -1414,11 +1430,18 @@ public partial class BenchmarkArena : Node3D
         if (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged)
         {
             start = Stamp();
+            using var combat = deep?.Attribute(DeepMovementCapture.Caller.Combat) ?? default;
             CombatSystem.Step(units, grid, projectiles, (float)panel.FireRate.Value, dt, extraMovementPadding, separate ? Config.SeparationGap : 0f, activeTrample, BattleSight, shockwaves, HasDefenseAttackers ? defenseCombat : null, useDreadnaughtContact: dreadnaughts != null, meleeObstacles: obstacles);
             dreadnaughts?.Step(grid, projectiles, BattleSight, dt, units.MaximumTravelSpeed * dt + extraMovementPadding, (float)panel.FireRate.Value, movementObstacles: obstacles);
             AttackDefenses(dt);
             combatMs += Elapsed(start);
-            if (mode == BenchmarkMode.Ranged || dreadnaughts != null || projectiles.Count > 0) { start = Stamp(); projectiles.Step(units, grid, Config, dt, extraMovementPadding, BattleSight, shockwaves); projectileMs += Elapsed(start); }
+            if (mode == BenchmarkMode.Ranged || dreadnaughts != null || projectiles.Count > 0)
+            {
+                start = Stamp();
+                using (deep?.Attribute(DeepMovementCapture.Caller.Projectiles) ?? default)
+                    projectiles.Step(units, grid, Config, dt, extraMovementPadding, BattleSight, shockwaves);
+                projectileMs += Elapsed(start);
+            }
         }
         // Commit the objective result before destruction cleanup / navigation rebuilding.
         // A finished Offense battle needs no new route graph or additional simulation ticks.

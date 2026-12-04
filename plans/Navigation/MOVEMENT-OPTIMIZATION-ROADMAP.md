@@ -1,6 +1,6 @@
 # MOVE-PROD — Experimental production movement optimization roadmap
 
-**2026-12-03 · Planned · Owner requested roadmap and handoff, not implementation of all milestones.**
+**2026-12-04 · MOVE-PROD0 Source Implemented — Awaiting Owner Validation.** Later milestones remain planned.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
 ## 1. Direction and scope
@@ -38,11 +38,11 @@ Put the controls in the owner's **actual** visible Test Clash menu: **Debug → 
 
 ## 4. Ordered milestones
 
-All milestones planned as of this handoff. Implement one explicitly authorized milestone at a time. The owner tests each, records the results, then chooses keep/refine/retire before the next. Never turn experimental movement on by default based on build success.
+Implement one explicitly authorized milestone at a time. The owner tests each, records the results, then chooses keep/refine/retire before the next. Never turn experimental movement on by default based on build success.
 
 | ID | Scope | Gate |
 | --- | --- | --- |
-| MOVE-PROD0 | Experimental foundation and detailed movement attribution | First; instrumentation only, behavior unchanged |
+| MOVE-PROD0 | Experimental foundation and detailed movement attribution | Source Implemented — Awaiting Owner Validation |
 | MOVE-PROD1 | Conservative open-space fast paths | Attribution supports meaningful clearance work; exact proof |
 | MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
@@ -54,15 +54,14 @@ Sequence is provisional after MOVE-PROD0. If the evidence favors query reuse bef
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
-**Next recommended Codex task.** No optimization algorithm, terrain cache, query semantics change or new threading in this milestone.
+**Source Implemented — Awaiting Owner Validation.** Open **Level Editor → Test Clash → Debug → Simulation & Combat → Experimental Movement**. Original is the sole active movement backend. The menu mirrors the recording state and offers both shortcuts.
 
-1. Audit the production movement pipeline and all important call sites for movement field selection, steering, route following and corridor revalidation, direct pursuit, final clipping, height/slope/speed adjustment, position application, melee hold/sidestep, opening orders, trample and grounding. Identify which callers contribute to total obstacle queries, including separation application, routing and sight. Separate actual measured costs from guesses. Check existing cached proofs and repeat tracking before proposing new ones.
-2. Add the minimal Test Clash Experimental Movement section and shared requested/active config foundation described in section 3. Initially expose Original baseline and a meaningful optional detailed attribution control/status; no dummy backend. Make the instrumentation opt-in or capture-scoped and restore pre-capture settings afterwards. Preserve existing Shift+F6 behavior.
-3. Extend PERF-CAPTURE2 with movement phase totals in ms/sim tick, raw totals, relevant call/sample counts and ownership. Attribute route following/corridor validation, movement intent and range math, field/profile lookup, clipping and alternative motion, terrain/slope calculation, final state writes, and residual cost where source boundaries permit. Preserve existing sidestep, melee hold, cavalry, engagement and grounding measurements; clearly mark nested costs, avoid double counting. Report calls by movement, separation, navigation and other relevant stages, distinguishing logical requests from underlying exact tests. Prefer bounded sampled timing or phase timers over a stopwatch per hot query. Do not claim uninstrumented residual is one particular operation.
-4. Record requested/effective movement options, profiling mode, existing separation backend/workers and engagement mode in capture metadata. Mark captures mixed/invalid for A/B if behavior-affecting settings change. Report sampled versus exact counts/costs, overhead, capture duration/ticks and skipped ticks. Show useful active/pending status without per-frame expensive rebuilds.
-5. Document call graph, known reuse and mutation points, top remaining hotspots from owner follow-up captures, and candidate safe boundary for next optimization. Include actual test menu path and capture instructions. Stop after this milestone; wait for owner reports before proposing a specific fast-path representation.
+- **Shift+F6** starts/stops the standard **PERF-CAPTURE2** report. The existing metrics and clipboard workflow are preserved.
+- **Shift+F7** starts/stops **PERF-MOVEMENT-DEEP1**, which includes the standard context and adds voluntary movement phase/role attribution, query caller and traversal samples, obstacle source counts, bounded exact-repeat observations and separation acceptance counts.
+- One recording owns the shared profiler at a time. The shortcut that started it stops it, removes the timing override and copies the report. Reset finishes the active recording and scene exit cancels it. Both modes show elapsed time.
+- Future backend selection belongs to the battle owner at the fixed-step boundary before dispatching movement. MOVE-PROD0 has one backend, so there is no pending change or reset button. Profiling does not select separation or engagement settings.
 
-Acceptance: with experiments absent/off, movement rules, ordering, budgets and gameplay remain unchanged. Existing captures continue working. A flat and terrain-heavy saved battle produce interpretable phase attribution, without claiming a performance win from instrumentation. Owner will test; one build if practical, otherwise focused source review per CodePreferences.
+Use the [capture guide](../../BENCHMARK/README.md#movement-diagnostics) for sampling, definitions and limitations. Run matched saved deployments on flat ground and then on rocks, rolling slopes, dense forest, or a river crossing. Keep speed, camera, roster, engagement and separation fixed and match simulation ticks. Preserve detailed reports from a mixed infantry/archer/heavy-vehicle run to compare per-unit, profile and refinement costs. Owner validation determines the next milestone.
 
 ### MOVE-PROD1 — Conservative open-space fast path
 

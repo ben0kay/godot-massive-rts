@@ -8,8 +8,8 @@ namespace MassiveRts;
 public sealed class ObstacleField
 {
     private readonly record struct Box(Vector2 Min, Vector2 Max);
-    private readonly record struct Leaf(Box Bounds, Vector2? AirborneHeightRange, bool AllowInteriorEscape);
-    private readonly record struct Node(Box Bounds, int Left, int Right, bool AllowInteriorEscape = false);
+    private readonly record struct Leaf(Box Bounds, Vector2? AirborneHeightRange, bool AllowInteriorEscape, ObstacleSource Source);
+    private readonly record struct Node(Box Bounds, int Left, int Right, bool AllowInteriorEscape = false, ObstacleSource Source = default);
     private readonly Node[] nodes;
     private int nodeCount;
     private readonly float lowestWreckTier;
@@ -21,6 +21,31 @@ public sealed class ObstacleField
     private System.Collections.Generic.Dictionary<(float Tier, float Angle), ObstacleField> movementProfiles;
     private readonly Vector2?[] airborneHeights;
     internal bool HasDynamicDenseForest => lowestMaximumBlockingTier < float.PositiveInfinity;
+    internal string DescribeDeepGeometry(System.Collections.Generic.IEnumerable<(float Tier, float Slope)> profiles)
+    {
+        var report = new System.Text.StringBuilder("End movement geometry (compiled rectangles; source counts before profile filtering)");
+        var counts = new int[Enum.GetValues<ObstacleSource>().Length];
+        foreach (var area in rectangles) counts[(int)area.Source]++;
+        for (int i = 0; i < counts.Length; i++)
+            if (counts[i] > 0) report.Append($" · {(ObstacleSource)i} {counts[i]:N0}");
+        report.AppendLine($" · bridge openings {Bridges.Length:N0}");
+        foreach (var (tier, slope) in profiles)
+        {
+            ObstacleField field = this;
+            if (HasNaturalSlopes)
+                field = movementProfiles?.TryGetValue((tier, slope), out var profileField) == true ? profileField : null;
+            else if (tierFields?.TryGetValue(tier, out var filtered) == true)
+                field = filtered;
+            if (field == null) continue;
+            int natural = 0;
+            foreach (var area in field.rectangles)
+                if (area.Source == ObstacleSource.NaturalSlope) natural++;
+            int depth = field.RectangleCount <= 1 ? 0 : 1 + System.Numerics.BitOperations.Log2((uint)(field.RectangleCount - 1));
+            report.AppendLine($"  Tier {tier}, slope {slope}° · BVH nodes/leaves {field.nodeCount:N0}/{field.RectangleCount:N0} · max depth {depth} · natural slope leaves {natural:N0}");
+        }
+        return report.ToString().TrimEnd();
+    }
+
     public int RectangleCount => rectangles.Length;
     public ReadOnlySpan<ObstacleRectangle> Rectangles => rectangles;
     private readonly ObstacleRectangle[] rectangles;
@@ -134,7 +159,7 @@ public sealed class ObstacleField
             if (area.MaximumBlockingTierExclusive > 0f)
                 lowestMaximumBlockingTier = Mathf.Min(lowestMaximumBlockingTier, area.MaximumBlockingTierExclusive);
             if (area.WreckTier > 0f) lowestWreckTier = Mathf.Min(lowestWreckTier, area.WreckTier);
-            leaves[i] = new Leaf(new Box(area.Min, area.Max), area.AirborneHeightRange, area.AllowInteriorEscape);
+            leaves[i] = new Leaf(new Box(area.Min, area.Max), area.AirborneHeightRange, area.AllowInteriorEscape, area.Source);
             hasInteriorEscape |= area.AllowInteriorEscape;
             hasCustomAirborneHeight |= area.AirborneHeightRange.HasValue;
         }
@@ -161,6 +186,7 @@ public sealed class ObstacleField
 
     internal ObstacleField ForMovementProfile(float tier, float angle)
     {
+        DeepMovementCapture.Current?.FieldLookup(this, tier, HasNaturalSlopes ? angle : 90f);
         if (!HasNaturalSlopes) return ForLegacyTier(tier);
         movementProfiles ??= new();
         var key = (tier, angle);
@@ -191,7 +217,7 @@ public sealed class ObstacleField
             bounds = new Box(bounds.Min.Min(leaves[i].Bounds.Min), bounds.Max.Max(leaves[i].Bounds.Max));
         if (count == 1)
         {
-            nodes[index] = new Node(bounds, -1, -1, leaves[start].AllowInteriorEscape);
+            nodes[index] = new Node(bounds, -1, -1, leaves[start].AllowInteriorEscape, leaves[start].Source);
             if (airborneHeights != null) airborneHeights[index] = leaves[start].AirborneHeightRange;
         }
         else
@@ -214,12 +240,17 @@ public sealed class ObstacleField
         LosQueries = LosBlocks = ClippedMoves = 0;
         Array.Clear(samples);
     }
+    private static Vector3 DeepPoint(Vector2 point) => new(point.X, 0f, point.Y);
+
     public static Vector2 Xz(Vector3 point) => new(point.X, point.Z);
 
     public bool IntersectsCircle(Vector2 point, float radius)
     {
         long start = BeginSample(Query.Circle);
-        bool hit = IntersectsCircleUnprofiled(point, radius);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Circle, 0, DeepPoint(point), default, radius, default);
+        bool hit = nodeCount > 0 && IntersectsCircle(0, point, radius * radius, sample);
+        if (sample != null) deep.EndQuery(hit);
         EndSample(Query.Circle, start);
         return hit;
     }
@@ -228,20 +259,36 @@ public sealed class ObstacleField
     internal bool IntersectsCircleUnprofiled(Vector2 point, float radius) =>
         nodeCount > 0 && IntersectsCircle(0, point, radius * radius);
 
-    private bool IntersectsCircle(int index, Vector2 point, float radiusSquared)
+    private bool IntersectsCircle(int index, Vector2 point, float radiusSquared, DeepMovementCapture.Traversal sample = null)
     {
         ref readonly Node node = ref nodes[index];
         Vector2 closest = point.Max(node.Bounds.Min).Min(node.Bounds.Max);
-        if (point.DistanceSquaredTo(closest) > radiusSquared) return false;
-        return node.Left < 0 || IntersectsCircle(node.Left, point, radiusSquared) ||
-            IntersectsCircle(node.Right, point, radiusSquared);
+        bool leaf = node.Left < 0;
+        sample?.Visit(leaf);
+        bool hit = !(point.DistanceSquaredTo(closest) > radiusSquared);
+        if (leaf) sample?.Test(node.Source, hit);
+        if (!hit)
+        {
+            if (sample != null) sample.Rejections++;
+            return false;
+        }
+        if (leaf) return true;
+        if (IntersectsCircle(node.Left, point, radiusSquared, sample))
+        {
+            if (sample != null) sample.Early++;
+            return true;
+        }
+        return IntersectsCircle(node.Right, point, radiusSquared, sample);
     }
 
     public bool BlocksSight(Vector3 from, Vector3 to)
     {
         LosQueries++;
         long start = BeginSample(Query.Sight);
-        bool blocked = Trace(Xz(from), Xz(to), 0f, true, out _);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Sight, 0, DeepPoint(Xz(from)), DeepPoint(Xz(to)), 0f, default);
+        bool blocked = Trace(Xz(from), Xz(to), 0f, true, out _, sample: sample);
+        if (sample != null) deep.EndQuery(blocked);
         EndSample(Query.Sight, start);
         if (blocked)
         {
@@ -257,7 +304,11 @@ public sealed class ObstacleField
     {
         LosQueries++;
         long start = BeginSample(Query.Sight);
-        bool blocked = nodeCount > 0 && BlocksSightExcept(0, Xz(from), Xz(to - from), new Box(own.Min, own.Max));
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Sight, 1, DeepPoint(Xz(from)), DeepPoint(Xz(to - from)), 0f,
+            new Vector4(own.Min.X, own.Min.Y, own.Max.X, own.Max.Y));
+        bool blocked = nodeCount > 0 && BlocksSightExcept(0, Xz(from), Xz(to - from), new Box(own.Min, own.Max), sample);
+        if (sample != null) deep.EndQuery(blocked);
         EndSample(Query.Sight, start);
         if (blocked)
         {
@@ -267,52 +318,83 @@ public sealed class ObstacleField
         return blocked;
     }
 
-    private bool BlocksSightExcept(int index, Vector2 from, Vector2 delta, Box own)
+    private bool BlocksSightExcept(int index, Vector2 from, Vector2 delta, Box own, DeepMovementCapture.Traversal sample)
     {
         ref readonly Node node = ref nodes[index];
-        if (!EnterBox(from, delta, node.Bounds.Min, node.Bounds.Max, out _)) return false;
-        if (node.Left < 0) return node.Bounds != own;
-        return BlocksSightExcept(node.Left, from, delta, own) || BlocksSightExcept(node.Right, from, delta, own);
+        bool leaf = node.Left < 0;
+        sample?.Visit(leaf);
+        if (!EnterBox(from, delta, node.Bounds.Min, node.Bounds.Max, out _))
+        {
+            if (sample != null) sample.Rejections++;
+            return false;
+        }
+        if (leaf)
+        {
+            bool hit = node.Bounds != own;
+            sample?.Test(node.Source, hit);
+            return hit;
+        }
+        if (BlocksSightExcept(node.Left, from, delta, own, sample))
+        {
+            if (sample != null) sample.Early++;
+            return true;
+        }
+        return BlocksSightExcept(node.Right, from, delta, own, sample);
     }
 
     internal float FirstSightHitExcept(Vector3 from, Vector3 segment, ObstacleRectangle own)
     {
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Sight, 2, DeepPoint(Xz(from)), DeepPoint(Xz(segment)), 0f,
+            new Vector4(own.Min.X, own.Min.Y, own.Max.X, own.Max.Y));
         float nearest = 1f;
-        if (nodeCount > 0) FindSightHit(0, Xz(from), Xz(segment), new Box(own.Min, own.Max), ref nearest);
+        if (nodeCount > 0) FindSightHit(0, Xz(from), Xz(segment), new Box(own.Min, own.Max), ref nearest, sample);
+        if (sample != null) deep.EndQuery(nearest < 1f);
         return nearest;
     }
 
-    private void FindSightHit(int index, Vector2 from, Vector2 delta, Box own, ref float nearest)
+    private void FindSightHit(int index, Vector2 from, Vector2 delta, Box own, ref float nearest, DeepMovementCapture.Traversal sample)
     {
         ref readonly Node node = ref nodes[index];
-        if (!EnterBox(from, delta, node.Bounds.Min, node.Bounds.Max, out float entry) || entry >= nearest) return;
-        if (node.Left < 0)
+        sample?.Visit(node.Left < 0);
+        if (!EnterBox(from, delta, node.Bounds.Min, node.Bounds.Max, out float entry) || entry >= nearest)
         {
-            if (node.Bounds != own) nearest = entry;
+            if (sample != null) sample.Rejections++;
             return;
         }
-        FindSightHit(node.Left, from, delta, own, ref nearest);
-        FindSightHit(node.Right, from, delta, own, ref nearest);
+        if (node.Left < 0)
+        {
+            bool hit = node.Bounds != own;
+            sample?.Test(node.Source, hit);
+            if (hit) nearest = entry;
+            return;
+        }
+        FindSightHit(node.Left, from, delta, own, ref nearest, sample);
+        FindSightHit(node.Right, from, delta, own, ref nearest, sample);
     }
 
     public Vector2 ClipMove(Vector2 from, Vector2 to, float radius)
     {
         long start = BeginSample(Query.Clip);
-        Vector2 result = ClipMoveCore(from, to, radius);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Clip, 0, DeepPoint(from), DeepPoint(to), radius, default);
+        Vector2 result = ClipMoveCore(from, to, radius, sample);
+        if (sample != null) deep.EndQuery(result != to);
         EndSample(Query.Clip, start);
         return result;
     }
 
-    private Vector2 ClipMoveCore(Vector2 from, Vector2 to, float radius)
+    private Vector2 ClipMoveCore(Vector2 from, Vector2 to, float radius, DeepMovementCapture.Traversal sample)
     {
         if (from == to) return to;
         float edge = Boundary - radius;
         Vector2 delta = to - from;
         float limit = Mathf.Min(BoundaryFraction(from.X, to.X, delta.X, edge),
             BoundaryFraction(from.Y, to.Y, delta.Y, edge));
-        bool hitWall = Trace(from, to, radius, false, out float hit) && hit <= limit;
+        bool hitWall = Trace(from, to, radius, false, out float hit, sample: sample) && hit <= limit;
+        if (sample != null && limit < 1f && !hitWall) sample.Boundary++;
         if (!hitWall && limit >= 1f) return to;
-        if (hitWall && hit == 0f && limit >= 1f && CanExitClearance(from, to, radius)) return to;
+        if (hitWall && hit == 0f && limit >= 1f && CanExitClearanceCore(from, to, radius, sample)) return to;
 
         ClippedMoves++;
         if (captureQueries is { Active: true } capture) capture.MovesClipped++;
@@ -330,7 +412,10 @@ public sealed class ObstacleField
     public bool FirstHit(Vector2 from, Vector2 to, float radius, out float fraction)
     {
         long start = BeginSample(Query.Sweep);
-        bool hit = Trace(from, to, radius, false, out fraction);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Sweep, 0, DeepPoint(from), DeepPoint(to), radius, default);
+        bool hit = Trace(from, to, radius, false, out fraction, sample: sample);
+        if (sample != null) deep.EndQuery(hit);
         EndSample(Query.Sweep, start);
         return hit;
     }
@@ -339,37 +424,51 @@ public sealed class ObstacleField
     // Reuse the XZ tree while clipping the sweep to the walls' shared vertical span.
     public float AirborneHit(Vector3 from, Vector3 delta, float wallHeight)
     {
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Sweep, 1, from, delta, wallHeight, default);
         float enter = 0f, exit = 1f, first = float.PositiveInfinity;
         if (nodeCount > 0 && (airborneHeights != null || Axis(from.Y, delta.Y, 0f, wallHeight, ref enter, ref exit)))
-            SearchAirborne(0, from, delta, wallHeight, enter, exit, ref first);
+            SearchAirborne(0, from, delta, wallHeight, enter, exit, ref first, sample);
+        if (sample != null) deep.EndQuery(first <= 1f);
         return first;
     }
 
-    private void SearchAirborne(int index, Vector3 from, Vector3 delta, float wallHeight, float enter, float exit, ref float first)
+    private void SearchAirborne(int index, Vector3 from, Vector3 delta, float wallHeight, float enter, float exit, ref float first, DeepMovementCapture.Traversal sample)
     {
         ref readonly Node node = ref nodes[index];
         Box box = node.Bounds;
+        sample?.Visit(node.Left < 0);
         if (!Axis(from.X, delta.X, box.Min.X, box.Max.X, ref enter, ref exit) || enter >= first ||
-            !Axis(from.Z, delta.Z, box.Min.Y, box.Max.Y, ref enter, ref exit) || enter >= first) return;
+            !Axis(from.Z, delta.Z, box.Min.Y, box.Max.Y, ref enter, ref exit) || enter >= first)
+        {
+            if (sample != null) sample.Rejections++;
+            return;
+        }
         if (node.Left < 0)
         {
             if (airborneHeights == null)
             {
+                sample?.Test(node.Source, true);
                 first = enter;
                 return;
             }
             Vector2 height = airborneHeights[index] ?? new Vector2(0f, wallHeight);
-            if (Axis(from.Y, delta.Y, height.X, height.Y, ref enter, ref exit) && enter < first) first = enter;
+            bool hit = Axis(from.Y, delta.Y, height.X, height.Y, ref enter, ref exit);
+            sample?.Test(node.Source, hit);
+            if (hit && enter < first) first = enter;
             return;
         }
-        SearchAirborne(node.Left, from, delta, wallHeight, enter, exit, ref first);
-        SearchAirborne(node.Right, from, delta, wallHeight, enter, exit, ref first);
+        SearchAirborne(node.Left, from, delta, wallHeight, enter, exit, ref first, sample);
+        SearchAirborne(node.Right, from, delta, wallHeight, enter, exit, ref first, sample);
     }
 
     public bool BlocksCorridor(Vector2 from, Vector2 to, float radius)
     {
         long start = BeginSample(Query.Corridor);
-        bool hit = Trace(from, to, radius, true, out _);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Corridor, 0, DeepPoint(from), DeepPoint(to), radius, default);
+        bool hit = Trace(from, to, radius, true, out _, sample: sample);
+        if (sample != null) deep.EndQuery(hit);
         EndSample(Query.Corridor, start);
         return hit;
     }
@@ -378,19 +477,42 @@ public sealed class ObstacleField
     public bool CrossesWallInterior(Vector2 from, Vector2 to, float inset)
     {
         long start = BeginSample(Query.Corridor);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Corridor, 1, DeepPoint(from), DeepPoint(to), inset, default);
         var margin = new Vector2(inset, inset);
-        bool blocked = nodeCount > 0 && CrossesWallInterior(0, from, to - from, margin);
+        bool blocked = nodeCount > 0 && CrossesWallInterior(0, from, to - from, margin, sample);
+        if (sample != null) deep.EndQuery(blocked);
         EndSample(Query.Corridor, start);
         return blocked;
     }
 
-    private bool CrossesWallInterior(int index, Vector2 from, Vector2 delta, Vector2 margin)
+    private bool CrossesWallInterior(int index, Vector2 from, Vector2 delta, Vector2 margin, DeepMovementCapture.Traversal sample)
     {
         ref readonly Node node = ref nodes[index];
         Vector2 min = node.Bounds.Min + margin, max = node.Bounds.Max - margin;
-        if (min.X > max.X || min.Y > max.Y || !EnterBox(from, delta, min, max, out _)) return false;
-        return node.Left < 0 || CrossesWallInterior(node.Left, from, delta, margin) ||
-            CrossesWallInterior(node.Right, from, delta, margin);
+        bool leaf = node.Left < 0;
+        sample?.Visit(leaf);
+        if (min.X > max.X || min.Y > max.Y)
+        {
+            if (sample != null) { sample.Rejections++; sample.SkippedBounds++; }
+            return false;
+        }
+        if (!EnterBox(from, delta, min, max, out _))
+        {
+            if (sample != null) sample.Rejections++;
+            return false;
+        }
+        if (leaf)
+        {
+            sample?.Test(node.Source, true);
+            return true;
+        }
+        if (CrossesWallInterior(node.Left, from, delta, margin, sample))
+        {
+            if (sample != null) sample.Early++;
+            return true;
+        }
+        return CrossesWallInterior(node.Right, from, delta, margin, sample);
     }
 
     // Rectangle expansion and closest-point distance round differently in float XZ.
@@ -438,33 +560,50 @@ public sealed class ObstacleField
 
     internal bool CanExitClearance(Vector2 from, Vector2 to, float radius)
     {
-        float edge = Boundary - radius;
-        return Mathf.Abs(to.X) <= edge && Mathf.Abs(to.Y) <= edge &&
-            !Trace(from, to, radius, true, out _, allowExit: true);
+        var deep = DeepMovementCapture.Current;
+        var sample = deep?.BeginQuery(this, Query.Corridor, 2, DeepPoint(from), DeepPoint(to), radius, default);
+        bool clear = CanExitClearanceCore(from, to, radius, sample);
+        if (sample != null) deep.EndQuery(!clear);
+        return clear;
     }
 
-    private bool Trace(Vector2 from, Vector2 to, float radius, bool anyHit, out float fraction, bool allowExit = false)
+    private bool CanExitClearanceCore(Vector2 from, Vector2 to, float radius, DeepMovementCapture.Traversal sample)
+    {
+        if (sample != null) sample.Escape++;
+        float edge = Boundary - radius;
+        return Mathf.Abs(to.X) <= edge && Mathf.Abs(to.Y) <= edge &&
+            !Trace(from, to, radius, true, out _, allowExit: true, sample: sample);
+    }
+
+    private bool Trace(Vector2 from, Vector2 to, float radius, bool anyHit, out float fraction, bool allowExit = false, DeepMovementCapture.Traversal sample = null)
     {
         fraction = float.PositiveInfinity;
-        if (nodeCount > 0) Search(0, from, to - from, radius, anyHit, ref fraction, allowExit);
+        if (nodeCount > 0) Search(0, from, to - from, radius, anyHit, ref fraction, allowExit, sample);
         return fraction <= 1f;
     }
 
-    private void Search(int index, Vector2 from, Vector2 delta, float radius, bool anyHit, ref float first, bool allowExit)
+    private void Search(int index, Vector2 from, Vector2 delta, float radius, bool anyHit, ref float first, bool allowExit, DeepMovementCapture.Traversal sample)
     {
         ref readonly Node node = ref nodes[index];
         Box box = node.Bounds;
         var padding = new Vector2(radius, radius);
-        if (!EnterBox(from, delta, box.Min - padding, box.Max + padding, out float entry) || entry >= first) return;
+        sample?.Visit(node.Left < 0);
+        if (!EnterBox(from, delta, box.Min - padding, box.Max + padding, out float entry) || entry >= first)
+        {
+            if (sample != null) sample.Rejections++;
+            return;
+        }
         if (node.Left >= 0)
         {
-            Search(node.Left, from, delta, radius, anyHit, ref first, allowExit);
+            Search(node.Left, from, delta, radius, anyHit, ref first, allowExit, sample);
             if (!anyHit || first > 1f)
-                Search(node.Right, from, delta, radius, anyHit, ref first, allowExit);
+                Search(node.Right, from, delta, radius, anyHit, ref first, allowExit, sample);
+            else if (sample != null) sample.Early++;
             return;
         }
         if (radius == 0f)
         {
+            sample?.Test(node.Source, true);
             first = entry;
             return;
         }
@@ -481,7 +620,15 @@ public sealed class ObstacleField
                 away.Dot(delta) > 0f) return;
         }
 
-        TraceRoundedBox(box, from, delta, radius, ref first);
+        if (sample == null)
+            TraceRoundedBox(box, from, delta, radius, ref first);
+        else
+        {
+            float leafHit = float.PositiveInfinity;
+            TraceRoundedBox(box, from, delta, radius, ref leafHit);
+            sample.Test(node.Source, leafHit <= 1f);
+            if (leafHit <= 1f) first = Mathf.Min(first, leafHit);
+        }
     }
 
     private static void TraceRoundedBox(Box box, Vector2 from, Vector2 delta, float radius, ref float first)

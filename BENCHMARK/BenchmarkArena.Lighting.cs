@@ -150,6 +150,7 @@ public partial class BenchmarkArena
         simulation.AddChild(unitDebugToggle);
         panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);
+        AddExperimentalMovementControls(simulation);
         unitDebugToggle.Toggled += SetUnitDebugVisuals;
         BenchmarkPanel.AddForestRenderingControls(rendering, () => autoBattlerForest);
         BenchmarkPanel.AddSceneryRenderingControls(rendering, () => autoBattlerPaint);

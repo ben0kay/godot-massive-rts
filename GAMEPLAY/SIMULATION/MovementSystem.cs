@@ -1,6 +1,7 @@
 // Shared movement pass for live combat targets and movement-only march lanes.
 using System.Diagnostics;
 using Godot;
+using static MassiveRts.DeepMovementCapture;
 namespace MassiveRts;
 
 public static class MovementSystem
@@ -21,11 +22,14 @@ public static class MovementSystem
         float meleeRampRate = meleeRampSeconds > 0f ? 1f / meleeRampSeconds : 0f;
         float rangedRampRate = rangedRampSeconds > 0f ? 1f / rangedRampSeconds : 0f;
         int count = end < 0 ? units.Count : end;
+        var deep = DeepMovementCapture.Current;
+        deep?.BeginMovement();
         for (int slot = 0; slot < count; slot++)
         {
             int i = activeIds == null ? slot : activeIds[slot];
             if (voluntaryMovement != null) voluntaryMovement[i] = 0;
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            using var measured = deep?.TrackUnit(units.Type[i]) ?? default;
             if (units.LiveOrders?.Holding(i) == true)
             {
                 units.MoveSpeed[i] = 0f;
@@ -37,8 +41,10 @@ public static class MovementSystem
                 melee?.Reset(i);
                 continue;
             }
+            measured.Mark(Phase.Profile);
             var movementField = obstacles?.ForUnit(catalog[units.Type[i]]);
             ref readonly UnitStats type = ref catalog[units.Type[i]];
+            measured.Mark(Phase.Intent);
             var opening = units.OpeningOrders;
             bool hasOrder = opening?.Active(i) == true;
             int target = units.Target[i];
@@ -79,6 +85,7 @@ public static class MovementSystem
                 ? structureCombat.ApproachGoal(i) : followRoute ? (liveRoute ? liveGoal : opening.Goal(i, units.Position[i], type.Footprint, out finalWaypoint)) : units.Position[target];
             if (hasStructure && structureCombat.CanHit(i, type, structure, StructureCombat.Sight(type, units, sight)))
             {
+                measured.Hold();
                 units.MoveSpeed[i] = 0f;
                 continue;
             }
@@ -87,6 +94,7 @@ public static class MovementSystem
             float stop = exitingForest || hasStructure || passingWaypoint ? 0f : followRoute ? Mathf.Max(0.2f, type.Footprint * 0.7f) : 0.2f;
             if (liveRoute && finalWaypoint && followRoute)
                 stop = units.LiveOrders.ArrivalStop(i, stop);
+            measured.Mark(Phase.Range);
             bool hasClearShot = false, firingPoint = false;
             if (hasTarget)
             {
@@ -111,40 +119,50 @@ public static class MovementSystem
                 float sightRange = steerMelee ? reach + 0.075f : reach;
                 // Water is transparent to projectile sight but still separates melee targets.
                 var attackSight = type.Ranged ? sight : movementField ?? sight?.WithoutDenseForest;
-                bool blockedInRange = !openShot && attackSight != null && distanceSquared <= sightRange * sightRange &&
-                    (type.DirectFire(units.Catalog.Projectiles)) &&
-                    (hasTarget && units.BlockedSight != null
-                        ? units.BlockedSight.Blocks(units, i, target, attackSight)
-                        : attackSight.BlocksSight(units.Position[i], destination));
-                bool terrainBlocked = !openShot && rangedCombat && !inside && !blockedInRange &&
-                    ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
-                    !ProjectileSystem.HasTerrainSight(units, i, target, type);
+                bool blockedInRange, terrainBlocked;
+                using (deep?.Attribute(Caller.WeaponVisibility) ?? default)
+                {
+                    blockedInRange = !openShot && attackSight != null && distanceSquared <= sightRange * sightRange &&
+                        (type.DirectFire(units.Catalog.Projectiles)) &&
+                        (hasTarget && units.BlockedSight != null
+                            ? units.BlockedSight.Blocks(units, i, target, attackSight)
+                            : attackSight.BlocksSight(units.Position[i], destination));
+                    terrainBlocked = !openShot && rangedCombat && !inside && !blockedInRange &&
+                        ObstacleField.Xz(offset).LengthSquared() <= reach * reach &&
+                        !ProjectileSystem.HasTerrainSight(units, i, target, type);
+                }
                 hasClearShot = !inside && inRange && !blockedInRange && !terrainBlocked;
                 stop = !hasTarget || inside || terrainBlocked ? 0f :
                     rangedCombat ? reach - Mathf.Min(RangedStandOffBuffer, reach * 0.15f) : reach - 0.02f;
                 if (observe)
                     navigation.ObserveEngagement(i, Mathf.Sqrt(distanceSquared), reach, stop,
                         inRange, blockedInRange, terrainBlocked, inside, false);
+                measured.Mark(Phase.Hold);
                 bool holding = false;
                 if (steerMelee)
                 {
                     bool sample = (i & (MovementProfile.SampleStride - 1)) == samplePhase;
                     long start = sample ? Stopwatch.GetTimestamp() : 0;
-                    holding = melee.Hold(i, target, distanceSquared, reach, blockedInRange);
+                    using (deep?.Attribute(Caller.Melee) ?? default)
+                        holding = melee.Hold(i, target, distanceSquared, reach, blockedInRange);
                     if (sample) profile.HoldTicks += Stopwatch.GetTimestamp() - start;
                 }
                 if (holding)
                 {
+                    measured.Hold();
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
+                measured.Mark(Phase.Approach);
                 if (engagement != null)
                 {
                     bool trouble = blockedInRange || terrainBlocked ||
                         (!hasClearShot && engagement.RouteObstructed(i, target));
+                    using var pursuit = deep?.Attribute(Caller.DirectPursuit) ?? default;
                     var intent = engagement.StraightApproach(units, i, target, type, movementField, sight,
                         reach - Mathf.Min(RangedStandOffBuffer, reach * .15f), obstacleHeight,
                         hasClearShot, trouble, out var point);
+                    deep?.Approach(intent);
                     if (intent == EngagementIntent.FiringPoint)
                     {
                         destination = point;
@@ -157,6 +175,7 @@ public static class MovementSystem
                 if (rangedCombat && hasClearShot &&
                     (units.MoveSpeed[i] == 0f || (type.PrismBeam.Enabled && units.PrismCharge(i) > 0f)))
                 {
+                    measured.Hold();
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
@@ -167,11 +186,13 @@ public static class MovementSystem
                 units.MoveSpeed[i] = 0;
                 continue;
             }
+            measured.Mark(Phase.Steering);
             bool detouring = false, routeCorner = false;
             if (navigation != null)
             {
                 if (hasClearShot && offset.X * offset.X + offset.Z * offset.Z <= stop * stop)
                 {
+                    measured.Hold();
                     if (steerMelee) melee.ResetSidestep(i);
                     units.MoveSpeed[i] = 0f;
                     continue;
@@ -179,6 +200,7 @@ public static class MovementSystem
                 Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
                     ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f,
                     out detouring, out routeCorner, out var routeStatus, firingPoint);
+                measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
                 if (firingPoint) units.Engagement?.ObserveFiringRoute(units, i, target, ObstacleField.Xz(destination), routeStatus.Outcome);
@@ -187,6 +209,7 @@ public static class MovementSystem
                     if (steerMelee) melee.ResetSidestep(i);
                     if (hasClearShot)
                     {
+                        measured.Hold();
                         units.MoveSpeed[i] = 0f;
                         continue;
                     }
@@ -194,12 +217,14 @@ public static class MovementSystem
                     stop = 0f;
                 }
             }
+            measured.Mark(Phase.Direction);
             offset.Y = 0f;
             bool marchingInLane = movementMode && offset.Z == 0f;
             float distance = marchingInLane ? Mathf.Abs(offset.X) : offset.Length();
             bool finishingRoute = followRoute && finalWaypoint && !detouring && distance <= stop + OpeningArrivalMargin;
             if (distance <= stop || finishingRoute)
             {
+                if (hasClearShot) measured.Hold();
                 if (finishingRoute)
                 {
                     if (liveRoute) units.LiveOrders.Arrive(i);
@@ -211,6 +236,7 @@ public static class MovementSystem
                 else units.MoveSpeed[i] = 0f;
                 continue;
             }
+            measured.Request();
             bool keepMoving = routeCorner || (passingWaypoint && !detouring);
             float remaining = distance - stop;
             float topSpeed = units.TravelSpeed(i, type);
@@ -231,13 +257,15 @@ public static class MovementSystem
             Vector3 direction = marchingInLane
                 ? (offset.X < 0f ? Vector3.Left : Vector3.Right)
                 : offset / distance;
+            measured.Mark(Phase.Sidestep);
             if (steerMelee)
             {
                 if (!detouring && distance > stop + 0.10f)
                 {
                     bool sample = (i & (MovementProfile.SampleStride - 1)) == samplePhase;
                     long start = sample ? Stopwatch.GetTimestamp() : 0;
-                    direction = melee.Steer(units, grid, movementField, i, direction, type.Footprint, travel, units.MaximumTravelSpeed * dt);
+                    using (deep?.Attribute(Caller.Melee) ?? default)
+                        direction = melee.Steer(units, grid, movementField, i, direction, type.Footprint, travel, units.MaximumTravelSpeed * dt);
                     if (sample)
                     {
                         profile.SidestepTicks += Stopwatch.GetTimestamp() - start;
@@ -252,6 +280,7 @@ public static class MovementSystem
                     continue;
                 }
             }
+            measured.Mark(Phase.Facing);
             float headingFactor = 1f;
             if (type.Outline.IsDreadnaught)
             {
@@ -262,9 +291,11 @@ public static class MovementSystem
                 direction = new Vector3(heading.X, 0f, heading.Y);
                 units.Dirty[i] = true;
             }
+            measured.Mark(Phase.Slope);
             float slopeFactor = units.SlopeSpeedFactor(i, type, ObstacleField.Xz(direction));
             travel = Mathf.Min(speed * dt * slopeFactor, remaining) * headingFactor;
             Vector3 next = units.Position[i] + direction * travel;
+            measured.Mark(Phase.Clip);
             if (movementField != null)
             {
                 Vector2 from = ObstacleField.Xz(units.Position[i]);
@@ -272,12 +303,14 @@ public static class MovementSystem
                 Vector2 safe = movementField.ClipMove(from, desired, type.Footprint);
                 if (safe != desired)
                 {
+                    measured.Clip(safe == from);
                     travel = from.DistanceTo(safe);
                     speed = travel / (dt * slopeFactor);
                     next.X = safe.X;
                     next.Z = safe.Y;
                 }
             }
+            measured.Mark(Phase.Apply);
             if (!movementMode) units.MoveSpeed[i] = !keepMoving && travel >= remaining ? 0f : speed;
             if (voluntaryMovement != null && travel > 0.00001f && (type.Ranged || travel >= advanceSpeed * dt * slopeFactor * 0.5f))
                 voluntaryMovement[i] = 1;
@@ -286,6 +319,7 @@ public static class MovementSystem
                 next.DistanceSquaredTo(destination) > (stop + 0.35f) * (stop + 0.35f));
             if (travel > 0.00001f && (type.Shape != UnitShape.Circle || turnCircle) && !type.Outline.IsDreadnaught)
                 SoldierFacing.Turn(units, i, new Vector2(direction.X, direction.Z), turnSteps[units.Type[i]]);
+            measured.Mark(Phase.Barricades);
             if (units.Barricades is { } barricades)
             {
                 Vector2 adjusted = barricades.Traverse(units.Faction[i], type.SizeTier, type.Footprint,
@@ -293,8 +327,12 @@ public static class MovementSystem
                 next.X = adjusted.X;
                 next.Z = adjusted.Y;
             }
+            measured.Mark(Phase.Wrecks);
             if (!deferWreckCrush) units.Wrecks?.CrushAlong(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type);
+            measured.Mark(Phase.Forest);
             units.ForestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
+            measured.Mark(Phase.Apply);
+            if (deep != null && next != units.Position[i]) measured.Moved();
             units.Position[i] = next;
             units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;

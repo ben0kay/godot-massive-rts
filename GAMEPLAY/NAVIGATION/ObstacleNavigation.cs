@@ -527,6 +527,7 @@ public sealed partial class ObstacleNavigation
 
     private void StartRefinement(RefinementWork work)
     {
+        using var attribution = DeepMovementCapture.Current?.Attribute(DeepMovementCapture.Caller.Refinement) ?? default;
         activeRefinement = work;
         byte type = work.Request.Key.Type;
         var stats = refinementCapture == null ? null : RefinementProfile(work.Request);
@@ -557,6 +558,7 @@ public sealed partial class ObstacleNavigation
         partial = null;
         int before = refinement.Popped;
         long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
+        using var attribution = DeepMovementCapture.Current?.Attribute(DeepMovementCapture.Caller.Refinement) ?? default;
         bool finished = refinement.Step(popAllowance, out points);
         long elapsed = started == 0 ? 0 : Stopwatch.GetTimestamp() - started;
         if (started != 0) CaptureRefinementTicks += elapsed;
@@ -639,6 +641,7 @@ public sealed partial class ObstacleNavigation
         bool observe = observedUnit == id;
         if (observe) cacheRejectedDetail = -1;
         routeCorner = false;
+        var deep = DeepMovementCapture.Current;
         var result = new RouteSteeringStatus(RouteOutcome.Following);
         if (follower.ClearanceExit is Vector2 exit)
         {
@@ -658,6 +661,8 @@ public sealed partial class ObstacleNavigation
             return Finish(id, goal, new(RouteOutcome.Direct), out status);
         }
 
+        using var followingSample = deep?.MeasureRouting(following: true) ?? default;
+        using var following = deep?.Attribute(DeepMovementCapture.Caller.RouteFollowing) ?? default;
         detouring = true;
         Record("Following detour");
         Vector2I goalSector = Sector(goal, sectorSize);
@@ -676,9 +681,12 @@ public sealed partial class ObstacleNavigation
             while (follower.Next < points.Length &&
                 start.DistanceSquaredTo(points[follower.Next]) <= ArrivalDistance * ArrivalDistance)
             {
+                if (deep != null) deep.WaypointsAdvanced++;
                 follower.Next++;
                 follower.WaypointVerified = false;
             }
+            if (deep != null && ReuseWaypoints && follower.WaypointVerified && follower.Next < points.Length)
+                deep.WaypointAttempts++;
             if (ReuseWaypoints && follower.WaypointVerified && follower.Next < points.Length &&
                 CanReuseWaypoint(follower, start, points[follower.Next]))
             {
@@ -982,7 +990,11 @@ public sealed partial class ObstacleNavigation
 
     private bool CanApproachSoldier(ObstacleField field, int id, Vector2 start, Vector2 goal, float radius, float stop)
     {
+        var deep = DeepMovementCapture.Current;
+        using var directSample = deep?.MeasureRouting(following: false) ?? default;
+        using var attribution = deep?.Attribute(DeepMovementCapture.Caller.DirectPursuit) ?? default;
         if (!ReuseCorridors) return CanApproach(field, start, goal, radius, stop);
+        if (deep != null) deep.CorridorAttempts++;
         ref ApproachMemo memo = ref approachMemos[id];
         if (memo.Valid &&
             ((memo.Start == start && memo.Goal == goal && memo.Stop == stop) ||

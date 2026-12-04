@@ -16,6 +16,9 @@ public partial class BenchmarkArena
         internal readonly double[] FrameSums = new double[4096];
         internal CaptureCosts Baseline, Total;
         internal readonly DetailedRecording Details = new();
+        internal DeepMovementCapture Deep;
+        internal DeepMovementCapture.CompositePopulation GroundStart;
+        internal bool PreviousEngagementRecording;
         internal EngagementPlanner.AlternativeCounters AlternativesStart;
         internal EngagementPlanner.PartialCounters PartialStart;
         internal readonly long Started = Stamp();
@@ -36,6 +39,36 @@ public partial class BenchmarkArena
 
     private BattleRecording recording;
     private CanvasLayer recordingLayer;
+    private Label recordingIndicator, experimentalMovementStatus;
+    private int lastRecordingSecond;
+
+    private void AddExperimentalMovementControls(VBoxContainer simulation)
+    {
+        var movement = BenchmarkPanel.Section(simulation, "Experimental Movement", false, out _);
+        experimentalMovementStatus = new Label { Text = "Original · profiler idle" };
+        movement.AddChild(experimentalMovementStatus);
+        var standard = new Button { Text = "Start / stop standard capture (Shift+F6)", FocusMode = Control.FocusModeEnum.None };
+        var deep = new Button { Text = "Start / stop deep capture (Shift+F7)", FocusMode = Control.FocusModeEnum.None };
+        movement.AddChild(standard);
+        movement.AddChild(deep);
+        standard.Pressed += () => TogglePerformanceRecording(false);
+        deep.Pressed += () => TogglePerformanceRecording(true);
+    }
+
+    private void UpdateMovementRecordingStatus()
+    {
+        if (experimentalMovementStatus == null) return;
+        experimentalMovementStatus.Text = recording == null ? "Original · profiler idle" :
+            recording.Deep == null ? "Original · standard recording" : "Original · deep recording";
+    }
+
+    private void ReleaseRecordingIndicator()
+    {
+        recordingLayer?.QueueFree();
+        recordingLayer = null;
+        recordingIndicator = null;
+        UpdateMovementRecordingStatus();
+    }
 
     private CaptureCosts ReadCaptureCosts() => new(movementMs, separationMs, targetingMs, routeBuildMs, projectileMs);
 
@@ -69,11 +102,12 @@ public partial class BenchmarkArena
         return result.ToString().TrimEnd();
     }
 
-    private void TogglePerformanceRecording()
+    private void TogglePerformanceRecording(bool deep)
     {
         if (recording != null)
         {
-            StopPerformanceRecording();
+            if ((recording.Deep != null) == deep) StopPerformanceRecording();
+            else panel.Status.Text = "Stop the active capture with its original shortcut first.";
             return;
         }
         if (units == null || spawning || mode == BenchmarkMode.RenderingOnly)
@@ -89,6 +123,9 @@ public partial class BenchmarkArena
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
             SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
+            Deep = deep ? new DeepMovementCapture() : null,
+            GroundStart = deep ? new DeepMovementCapture.CompositePopulation(units) : null,
+            PreviousEngagementRecording = units.Engagement?.Recording == true,
             AlternativesStart = units.Engagement?.CaptureAlternatives() ?? default,
             PartialStart = units.Engagement?.CapturePartial() ?? default
         };
@@ -97,17 +134,28 @@ public partial class BenchmarkArena
         if (units.Engagement != null) units.Engagement.Recording = true;
         recordingLayer = new CanvasLayer { Layer = 25 };
         AddChild(recordingLayer);
-        var indicator = new Label { Text = "● REC  Shift+F6", Position = new Vector2(12, 12),
+        recordingIndicator = new Label { Text = RecordingText(recording, 0), Position = new Vector2(12, 12),
             MouseFilter = Control.MouseFilterEnum.Ignore };
-        indicator.AddThemeColorOverride("font_color", new Color(1f, .45f, .42f));
-        recordingLayer.AddChild(indicator);
+        recordingIndicator.AddThemeColorOverride("font_color", new Color(1f, .45f, .42f));
+        recordingLayer.AddChild(recordingIndicator);
+        lastRecordingSecond = 0;
+        UpdateMovementRecordingStatus();
         SampleCaptureQueue();
     }
+
+    private static string RecordingText(BattleRecording capture, int seconds) =>
+        $"● REC {(capture.Deep == null ? "Shift+F6" : "DEEP Shift+F7")}  {seconds / 60:D2}:{seconds % 60:D2}";
 
     private void SampleCaptureFrame()
     {
         if (recording is not { } capture) return;
         long now = Stamp();
+        int seconds = (int)((now - capture.Started) / System.Diagnostics.Stopwatch.Frequency);
+        if (seconds != lastRecordingSecond)
+        {
+            lastRecordingSecond = seconds;
+            recordingIndicator.Text = RecordingText(capture, seconds);
+        }
         double ms = (now - capture.PreviousFrame) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         capture.PreviousFrame = now;
         int bin = (int)Math.Min(capture.FrameTimes.Length - 1, ms * BattleRecording.BinsPerMs);
@@ -147,11 +195,10 @@ public partial class BenchmarkArena
         AccumulateDetailedCapture();
         EndDetailedCapture(capture.Details);
         recording = null;
-        recordingLayer?.QueueFree();
-        recordingLayer = null;
+        ReleaseRecordingIndicator();
 
         var end = units.Engagement?.CaptureCounters() ?? default;
-        if (units.Engagement != null) units.Engagement.Recording = false;
+        if (units.Engagement != null) units.Engagement.Recording = capture.PreviousEngagementRecording;
         var start = capture.EngagementStart;
         long tail = (long)Math.Ceiling(capture.Frames * .01);
         long left = tail;
@@ -168,7 +215,7 @@ public partial class BenchmarkArena
         var costs = capture.Total;
         double frameCount = Math.Max(1, capture.Frames);
         double tickCount = Math.Max(1, capture.Steps);
-        string report = $"PERF-CAPTURE2 · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
+        string report = $"{(capture.Deep == null ? "PERF-CAPTURE2" : "PERF-MOVEMENT-DEEP1")} · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
             $"Start army\n{capture.StartingArmy}\nEnd army\n{CaptureArmy()}\n" +
             $"Start camera · {capture.StartingCamera}\nEnd camera · {CaptureCamera()}\n" +
             $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · worst frame {capture.WorstFrameMs:F2} ms · frames {capture.Frames:N0}\n" +
@@ -190,6 +237,13 @@ public partial class BenchmarkArena
             report += "\n" + EngagementPlanner.DescribePartial(partialPlanner.CapturePartial(), capture.PartialStart);
         report += "\n\n" + DescribeSeparationCapture(capture, tickCount, costs.Separation);
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
+        if (capture.Deep != null)
+        {
+            var wrecks = units.Wrecks?.DiagnosticCounts ?? default;
+            report += $"\n\nMovement backend Original · end barricades {units.Barricades?.Count ?? 0:N0} · wrecks {wrecks.Units:N0} ({wrecks.UnitBlockers:N0} enabled for collision) · husks {wrecks.Husks:N0} · tower wrecks {wrecks.Towers:N0}\n";
+            report += capture.Deep.Describe(catalog, capture.GroundStart,
+                new DeepMovementCapture.CompositePopulation(units), capture.Steps, costs.Movement, obstacles);
+        }
         DisplayServer.ClipboardSet(report);
         const string copied = "Performance recording copied.";
         if (campaignHud != null) campaignHud.Report(copied);

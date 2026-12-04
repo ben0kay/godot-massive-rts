@@ -19,6 +19,7 @@ internal sealed class BarricadeField
     private static Mesh mesh;
     private readonly Dictionary<Vector2I, Segment> cells = new();
     private readonly List<Segment> slots = new();
+    internal int Count => slots.Count;
     private readonly MultiMesh batch;
     private readonly float traversalDamage, lightSpeed, crushSpeed, crushTier;
     private Vector2I minCell, maxCell;

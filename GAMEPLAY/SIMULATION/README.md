@@ -2,6 +2,10 @@
 
 `UnitState.cs` owns stable-ID, world-space soldier arrays and the flat-ground height seam. `MovementSystem.cs` performs shared marching; `SpatialGrid.cs` reuses linked-cell storage with faction-separated heads and bounded queries. BENCHMARK configuration supplies limits. Dead IDs remain allocated until reset, but are excluded from simulation/indexing and removed from rendering. Positions are authoritative; there are no per-unit scene nodes. Terrain elevation uses a flat placeholder.
 
+## MOVE-PROD0 profiling
+
+The [battle recorder](../../BENCHMARK/README.md#movement-diagnostics) owns the Shift+F6 PERF-CAPTURE2 and Shift+F7 PERF-MOVEMENT-DEEP1 lifecycles. Deep instrumentation is present only inside synchronous battle and queued-routing scopes. The voluntary pass records timing and responsiveness, the router identifies pursuit/following/refinement, and obstacle queries sample actual BVH traversal and leaf provenance. Normal separation records correction outcomes during its serial application after worker reduction. Guard and morale movement, force effects and routing jobs contribute to aggregate reports without per-unit voluntary timing. Phase and query samples overlap. Original is the active movement backend, and the simulation tick boundary is the seam for future backend configuration.
+
 ## SEP1 — Soldier separation
 
 The [SEP1 plan](SEPARATION/SEP1_IMPLEMENTATION_PLAN.md) is source implemented and awaiting owner validation. After movement, a shared XZ grid indexes living soldiers from both teams. Each pass counting-sorts living soldiers into padded cells and reads neighbouring candidates from two contiguous ranges. Cells align to world coordinates at a given width. Sparse spreads widen the cells to bound the grid scan. Over-budget searches sample a deterministic rotating window. The solver accumulates pushes, damps corrections with multiple contacts, then applies the results together. Normal uses one pass. Strong rebuilds the grid for its second pass and shares the same per-tick push cap. Off bypasses the solver.
