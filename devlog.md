@@ -1502,3 +1502,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-03 — CLEARANCE1A. Added optional mutual pass-over in Movement Lab, walker proxies, a solid-blocker preset, matched captures, and separate final overlap counts. Owner gameplay and timing validation pending.
 
 - 2026-12-04 — CLEARANCE3A. Restored Movement Lab to its pre-pass-over state and integrated the default-off walker pass-over experiment into Test Clash. Source implemented; owner validation awaits an authored walker.
+
+- 2026-12-04 — Strider. Authored a 3.55-unit tall Tier 5 melee walker with a Tier 2 pass-over cap and 45° slope limit. Registered the canonical preview mesh, two lower mesh LODs, strategic symbol and vehicle placement card. Owner Test Clash and visual validation pending.

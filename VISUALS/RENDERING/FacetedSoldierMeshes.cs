@@ -184,7 +184,7 @@ public static class FacetedSoldierMeshes
     }
 
     internal static bool UsesTwoToneArmor(string id, UnitOutline outline, UnitVisualConfig visuals) =>
-        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.RallyCommanderId ||
+        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.StriderId || id == RuntimeUnitCatalog.RallyCommanderId ||
         id == RuntimeUnitCatalog.MobileGeneratorId ||
         (visuals.UseEnhancedDreadnaughtMesh && id == RuntimeUnitCatalog.DreadnaughtId) ||
         (visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId) ||
@@ -239,6 +239,12 @@ public static class FacetedSoldierMeshes
         if (turretMount != null && RoofMount(unit) is RocketMount roof)
             AppendRoofMinigun(surface, roof, turretMount, UnitOutline.EffectiveSize(unit));
         surface.SetUV(Vector2.Zero);
+
+        if (unit.Id == RuntimeUnitCatalog.StriderId)
+        {
+            AppendStrider(surface, outline, height, 0, twoToneArmor);
+            return surface.Commit();
+        }
 
         if (twoToneArmor)
         {
@@ -1414,6 +1420,61 @@ public static class FacetedSoldierMeshes
     // =========================================================
     // Jackal's compact wheeled hull. The existing compact primary turret is
     // appended by the canonical mesh factory; the lower tiers retain its pose.
+    internal static Mesh CreateStriderLod(UnitStats type, Material material, bool minimal)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        bool masked = material is ShaderMaterial armor && armor.GetShaderParameter("use_two_tone_armor").AsBool();
+        AppendStrider(surface, type.Outline, type.Height, minimal ? 2 : 1, masked);
+        return surface.Commit();
+    }
+
+    // =========================================================
+    // Keep the legs grounded at -half height and the raised armor under +half height.
+    private static void AppendStrider(SurfaceTool surface, UnitOutline outline, float height, int detail, bool masked)
+    {
+        float x = outline.RadiusX, z = outline.RadiusZ;
+        Color steel = masked ? new(.83f, 0, 0) : new(.66f, .66f, .66f);
+        Color charcoal = masked ? new(.57f, 0, 0) : new(.46f, .46f, .46f);
+        Color paint = masked ? new(0, .96f, 0) : Colors.White;
+        int bodySides = detail == 0 ? 8 : detail == 1 ? 6 : 4;
+        AppendPrism(surface, bodySides, x * .51f, z * .57f, height * .23f, Mathf.Pi * .25f,
+            Vector3.Up * (height * .385f), paint, sideShade: SoldierSideShade, armorMask: masked);
+
+        for (int side = -1; side <= 1; side += 2)
+        for (int end = -1; end <= 1; end += 2)
+        {
+            Vector3 hip = new(side * x * .34f, height * .31f, end * z * .31f);
+            Vector3 knee = new(side * x * .62f, height * .02f, end * z * .43f);
+            Vector3 foot = new(side * x * .64f, -height * .5f + x * .055f, end * z * .64f);
+            if (detail == 2) Link(hip, foot, x * .055f, steel);
+            else
+            {
+                Link(hip, knee, x * .078f, steel);
+                Link(knee, foot, x * .049f, charcoal);
+                if (detail == 0)
+                    AppendPrism(surface, 6, x * .11f, z * .10f, x * .13f, 0, knee, paint,
+                        sideShade: SoldierSideShade, armorMask: masked);
+            }
+            AppendPrism(surface, 4, x * .10f, z * .12f, x * .11f, Mathf.Pi * .25f, foot, charcoal,
+                sideShade: SoldierSideShade, armorMask: masked);
+        }
+
+        if (detail == 0)
+            AppendPrism(surface, 6, x * .25f, z * .30f, height * .12f, 0,
+                new Vector3(0, height * .30f, -z * .46f), steel, sideShade: SoldierSideShade, armorMask: masked);
+
+        void Link(Vector3 from, Vector3 to, float thickness, Color color)
+        {
+            Vector3 axis = from - to;
+            var orientation = new Basis(new Quaternion(Vector3.Up, axis.Normalized()));
+            AppendPrism(surface, 4, thickness, thickness, axis.Length(), Mathf.Pi * .25f,
+                (from + to) * .5f, color, sideShade: SoldierSideShade, armorMask: masked, orientation: orientation);
+        }
+    }
+
+    // =========================================================
     internal static Mesh CreateJackalLod(UnitStats type, UnitDefinition unit, Material material, bool minimal)
     {
         if (unit == null || material is not ShaderMaterial armor ||

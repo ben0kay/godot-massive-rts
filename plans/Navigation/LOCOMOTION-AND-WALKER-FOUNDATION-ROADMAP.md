@@ -138,7 +138,7 @@ Source review for CLEARANCE3A found that melee reach, targeting, projectile logi
 
 ### CLEARANCE3A — Test Clash integration
 
-Source implemented. In Level Editor **Test Clash → Debug → Simulation & Combat → Physical Separation**, set **Walker pass-over** and start a new battle. The default is off. The battle snapshots the toggle at initialization and reports the requested and effective state in debug and Shift+F6. Normal separation supports Original, Parallel A.3 and its Original fallback. Hard and Off do not apply exemptions. Authored caps apply symmetrically in both factions; tanks above the cap and opted-in walkers remain solid. Terrain, placement and intentional attacks use their existing rules. No new production unit is included.
+Source implemented. In Level Editor **Test Clash → Debug → Simulation & Combat → Physical Separation**, set **Walker pass-over** and start a new battle. The default is off. The battle snapshots the toggle at initialization and reports the requested and effective state in debug and Shift+F6. Normal separation supports Original, Parallel A.3 and its Original fallback. Hard and Off do not apply exemptions. Authored caps apply symmetrically in both factions; tanks above the cap and opted-in walkers remain solid. Terrain, placement and intentional attacks use their existing rules. The first authored Strider is now available for the Test Clash trial.
 
 ### CLEARANCE3B — Hard separation / conditional compatibility extension
 
@@ -170,7 +170,7 @@ Separate optional support height and permissions for selected shallow water, mar
 | Behemoth | 6 | Six-legged siege walker; potential higher cap subject to visual design. |
 | Colossal walker | 6–7+ | Could exempt smaller vehicles as well as infantry via authored cap; still separates from other opted-in walkers initially. |
 
-All geometry, tiers, caps, health, slope, damage, prices, rating and availability remain provisional. See [unit ideas](../Unit%20ideas/README.md). Actual Strider creation is separately approved under the Unit Creation Standard.
+All geometry, tiers, caps, health, slope, damage, prices, rating and availability remain provisional. See [unit ideas](../Unit%20ideas/README.md). The first Strider uses a 3.55-unit height, Tier 5, a Tier 2 pass-over cap and a 45° slope limit. Its shared faceted LOD meshes and strategic symbol are registered. The first model uses a fixed leg pose; WALKER1 covers gait separately.
 
 ## 7. Performance and implementation guardrails
 
@@ -182,7 +182,7 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 ## 8. Recommended order and open decisions
 
-**Current status:** Test Clash integration is source implemented. Author the first real Strider and run CLEARANCE2.
+**Current status:** Test Clash integration is source implemented. The first Strider is source implemented. Run CLEARANCE2 in Test Clash.
 
 **Core:** LOCOMOTION1 → CLEARANCE3A in Test Clash → CLEARANCE2 with an authored walker. CLEARANCE3B is conditional.
 
