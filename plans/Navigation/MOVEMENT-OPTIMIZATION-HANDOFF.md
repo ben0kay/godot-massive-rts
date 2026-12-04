@@ -116,6 +116,29 @@ PERF-MOVEMENT-DEEP1, 256 map seed 12345, 1,495 → 914 soldiers, 1,138 ticks in 
 
 **Source Implemented — Awaiting Owner Validation.** Use **Debug → Simulation & Combat → Experimental Movement** to enable the movement master and Open-Space Clearance (PROD1). Both default off. Tick-boundary switching preserves the battle. The panel reports readiness or exact fallback. The standard/deep controls are under Diagnostics & Profiling, and both shortcuts include movement experiment state and interval counters. Keep Autonomous Engagement off and SEP-A.3 at four workers for the first matched A/B. [Test protocol and proof limits](../../BENCHMARK/README.md#experimental-movement-in-test-clash).
 
+## 2026-12-04 — PROD1 owner A/B evidence and next gate
+
+Four captures on 256 map seed 12345, identical 2,018 starting roster, camera 116.8 fixed, speed 1x, Legacy engagement OFF, SEP-A.3/4, Normal one pass/budget 32. No skipped ticks, no live field refreshes; verification OFF in all four. Capture duration/population and route workload vary.
+
+| Metric | F6 Original | F6 PROD1 | F7 Original | F7 PROD1 |
+| --- | ---: | ---: | ---: | ---: |
+| Ticks | 1267 | 1236 | 1199 | 1195 |
+| Ending count | 1430 | 1442 | 1480 | 1423 |
+| Avg FPS | 40.2 | 45.0 | 31.2 | 44.6 |
+| 1% low FPS | 17.5 | 22.9 | 12.4 | 17.9 |
+| Tick CPU ms | 11.300 | 10.316 | 12.304 | 10.875 |
+| Movement ms/tick | 6.947 | 5.722 | 7.834 | 6.396 |
+| Separation ms/tick | 1.994 | 2.116 | 2.099 | 2.094 |
+| Separation application ms/tick | 1.414 | 1.536 | 1.520 | 1.515 |
+| Queued route work ms/tick | 1.490 | 1.815 | 1.337 | 1.628 |
+| Walker pass-over | ON | OFF | ON | ON |
+
+F6 movement -17.6%, tick -8.7%, FPS +11.9% observed; not controlled for walker pass-over. F7 movement -18.4%, tick -11.6%, sampled voluntary clip phase 1.986 → .592 ms/tick (-70.2%); steering 3.096 → 3.025, slope .420 → .412. F7 voluntary clip query mean nodes 11.8 → .7, estimated query CPU 2.109 → .440 ms/tick; query timings nested, not additive to phase savings. F7 measurement overhead unisolated and estimated phase residual negative in both. Strong evidence for the targeted shortcut, not a guaranteed overall gain or correctness acceptance.
+
+PROD1 F6 certified 1,696,079/1,802,332 (94.1%), F7 1,684,252/1,779,807 (94.6%), all reported fallback due occupied tiles; F7 lookup .203 estimated ms/tick, 10 fields, 665,640-byte proof array payload. Both captures started ready: zero builds inside capture is not zero preparation cost. Original reports zero proof arrays and attempts. All verification comparisons 0, mismatches 0: no runtime equivalence test yet. No dynamic invalidation observed. Keep optional and default OFF; owner still needs bounded verification, near-obstacle/dynamic checks, matched F6 walker settings and larger-map/army validation.
+
+Remaining target: F7 PROD1 separation clip 1,095,981 requests, 17,120 samples, 17,012 clear (99.37%), mean 12.8 nodes, estimated 1.378 ms/tick (nested in 1.515 application), pair scan .288. Direct pursuit corridor estimated 2.364 ms/tick, refinement corridor 1.355, route-following .294; many blocked, not equivalent to short-step proof workload. Prioritize PROD4 normal correction clearance using the existing certificate before wider corridor/steering work. No separate separation grid or solver. Owner requests next Codex plan; code remains separately authorized through that prompt. Preliminary performance evidence suffices to plan an independent OFF-by-default PROD4, but first audit proof correctness/lifecycle and perform bounded exact parity checks for PROD1 and PROD4; if unsafe or dependencies missing, stop and report blocker, do not bypass. No final acceptance or default change.
+
 ## Resume instructions for new chat
 
 Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md plus claude-optimize.md. Continue production movement optimization. Review matched MOVE-PROD1 captures and the 2026-12-04 deep baseline; preserve separation and engagement options." Further optimization requires explicit milestone authorization. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
