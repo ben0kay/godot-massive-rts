@@ -147,6 +147,7 @@ public partial class BenchmarkArena : Node3D
             $"Router refreshes this battle: {routerRefreshCount} · last: {routerRefreshReason ?? "—"}",
             $"Seed {battleSeed} · map width {BattleBoundary * 2:F0} · speed {BattleSpeed:F2}× · slope rectangles {autoBattlerSlopeBlockers.Length}",
             unitDebugBox?.Visible == true ? unitDebugText.Text : "", lastLoadingProfile?.Format(catalog)).Trim());
+        ShowCaptureToolbarFeedback("Navigation report copied.");
         const string copied = "Performance and terrain navigation report copied.";
         if (campaignHud != null) campaignHud.Report(copied);
         else panel.Status.Text = copied;
@@ -447,6 +448,7 @@ public partial class BenchmarkArena : Node3D
         accumulator = 0; tick = 0; preparedTargets = 0; skippedSteps = 0; paused = false; panel.PauseButton.Text = "Pause";
         timeSinceArmySync = 0; smoothingWasEnabled = false;
         panel.Summary.ResetSamples(); ResetTimings(); panel.Status.Text = "Cleared";
+        UpdateMovementRecordingStatus();
     }
     private void Spawn()
     {
@@ -1123,6 +1125,7 @@ public partial class BenchmarkArena : Node3D
         measuredFrames++; hudClock += delta;
         if (hudClock >= 0.3)
         {
+            if (recordingStatus?.IsVisibleInTree() == true) UpdateMovementRecordingStatus();
             armyBalanceHud?.RefreshCounts();
             tacticalHud?.Refresh();
             if (campaignBattleRunning && tacticalHud?.Visible == true && ReserveCapacity > 0)
@@ -1245,6 +1248,7 @@ public partial class BenchmarkArena : Node3D
             panel.Summary.ResetSamples();
             LoadingPhase("Specialist combat and battle presentation finalization", phase);
             if (BattleLoading) CompleteBattleLoading();
+            UpdateMovementRecordingStatus();
         }
         return true;
     }

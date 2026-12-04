@@ -136,7 +136,8 @@ public partial class BenchmarkArena
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
         debugTimeOfDay = BattlefieldVisualDebug.AddTo(layer, 48f, weather, sun, defaultBasis, lightingSettings,
-            SetDarkness, ApplyBattlefieldLight, out var sliders, groupEnvironment: true);
+            SetDarkness, ApplyBattlefieldLight, out var sliders, groupEnvironment: true,
+            buildPinnedControls: AddPerformanceCaptureControls);
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", true, out _, compact: true);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _, compact: true);
         var diagnostics = BenchmarkPanel.Section(sliders, "Diagnostics & Profiling", false, out _, compact: true);
@@ -149,15 +150,9 @@ public partial class BenchmarkArena
         };
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         diagnostics.AddChild(unitDebugToggle);
-        AddPerformanceCaptureControls(diagnostics);
-        diagnostics.AddChild(UIButtonFactory.Create("Copy Last Battle Loading Report",
-            CopyLastBattleLoadingReport, UIButtonStyle.Compact));
         AddExperimentalMovementControls(simulation);
         panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);
-        var terrain = BenchmarkPanel.Section(simulation, "Terrain Navigation", false, out _, compact: true);
-        terrain.AddChild(UIButtonFactory.Create("Copy navigation report · Shift+F4",
-            CopyTerrainNavigationReport, UIButtonStyle.Compact));
         var combat = BenchmarkPanel.Section(simulation, "Combat & Targeting", false, out _, compact: true);
         var animation = BenchmarkPanel.Section(rendering, "Animation & Visual Effects", false, out _, compact: true);
         unitDebugToggle.Toggled += SetUnitDebugVisuals;

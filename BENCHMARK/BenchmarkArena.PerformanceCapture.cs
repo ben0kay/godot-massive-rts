@@ -42,22 +42,83 @@ public partial class BenchmarkArena
     private CanvasLayer recordingLayer;
     private Label recordingIndicator, recordingStatus;
     private int lastRecordingSecond;
+    private Button standardCaptureButton, deepCaptureButton, loadingReportButton;
+    private string captureToolbarFeedback;
+    private long captureToolbarFeedbackUntil;
 
-    private void AddPerformanceCaptureControls(VBoxContainer diagnostics)
+    // =========================================================
+    // Pinned Test Clash controls share the existing recorder and clipboard handlers.
+    private void AddPerformanceCaptureControls(VBoxContainer toolbar)
     {
-        recordingStatus = new Label { Text = "Profiler idle" };
-        diagnostics.AddChild(recordingStatus);
-        diagnostics.AddChild(UIButtonFactory.Create("Standard capture · Shift+F6",
-            () => TogglePerformanceRecording(false), UIButtonStyle.Compact));
-        diagnostics.AddChild(UIButtonFactory.Create("Deep movement capture · Shift+F7",
-            () => TogglePerformanceRecording(true), UIButtonStyle.Compact));
+        var heading = new Label { Text = "PERFORMANCE & DIAGNOSTICS" };
+        heading.AddThemeFontSizeOverride("font_size", 12);
+        toolbar.AddChild(heading);
+        var buttons = new GridContainer { Columns = 2 };
+        toolbar.AddChild(buttons);
+
+        Button AddButton(string title, Action action, string tooltip)
+        {
+            var button = UIButtonFactory.Create(title, action, UIButtonStyle.Compact);
+            UIButtonFactory.ApplyDeploymentCompact(button);
+            button.AddThemeFontSizeOverride("font_size", UIMasterConfig.Current.TextSize);
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            button.FocusMode = Control.FocusModeEnum.None;
+            button.TooltipText = tooltip;
+            buttons.AddChild(button);
+            return button;
+        }
+
+        standardCaptureButton = AddButton("Record Performance", () => TogglePerformanceRecording(false),
+            "Start or stop a standard performance recording. Stop copies the report. Shortcut: Shift+F6.");
+        deepCaptureButton = AddButton("Record Deep Profile", () => TogglePerformanceRecording(true),
+            "Start or stop detailed movement profiling. Stop copies the report. Shortcut: Shift+F7.");
+        loadingReportButton = AddButton("Copy Loading Report", CopyLastBattleLoadingReport,
+            "Copy the retained Fight preparation report, when available for this attempt.");
+        AddButton("Copy Navigation Report", CopyTerrainNavigationReport,
+            "Copy current navigation and performance diagnostics. Shortcut: Shift+F4.");
+
+        recordingStatus = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        recordingStatus.AddThemeFontSizeOverride("font_size", 12);
+        toolbar.AddChild(recordingStatus);
+        toolbar.VisibilityChanged += UpdateMovementRecordingStatus;
+        UpdateMovementRecordingStatus();
     }
+
+    private bool CanStartPerformanceRecording =>
+        units != null && !spawning && !BattleLoading && mode != BenchmarkMode.RenderingOnly;
 
     private void UpdateMovementRecordingStatus()
     {
-        if (recordingStatus == null) return;
-        recordingStatus.Text = recording == null ? "Profiler idle" :
-            recording.Deep == null ? "Standard recording" : "Deep movement recording";
+        if (recordingStatus == null || !GodotObject.IsInstanceValid(recordingStatus)) return;
+        bool active = recording != null;
+        bool deep = recording?.Deep != null;
+        bool canStart = CanStartPerformanceRecording;
+        SetButton(standardCaptureButton, active && !deep ? "Stop & Copy" : "Record Performance",
+            active ? deep : !canStart);
+        SetButton(deepCaptureButton, active && deep ? "Stop & Copy" : "Record Deep Profile",
+            active ? !deep : !canStart);
+        bool loadingUnavailable = lastLoadingProfile == null || BattleLoading;
+        if (loadingReportButton.Disabled != loadingUnavailable) loadingReportButton.Disabled = loadingUnavailable;
+        if (captureToolbarFeedback != null && Stamp() >= captureToolbarFeedbackUntil)
+            captureToolbarFeedback = null;
+        string status = active ? RecordingText(recording, lastRecordingSecond) :
+            canStart ? "Ready to record" : "Start a battle to record";
+        if (captureToolbarFeedback != null) status += "\n" + captureToolbarFeedback;
+        if (recordingStatus.Text != status) recordingStatus.Text = status;
+
+        static void SetButton(Button button, string text, bool disabled)
+        {
+            if (button.Text != text) button.Text = text;
+            if (button.Disabled != disabled) button.Disabled = disabled;
+        }
+    }
+
+    private void ShowCaptureToolbarFeedback(string message)
+    {
+        if (recordingStatus == null || !GodotObject.IsInstanceValid(recordingStatus)) return;
+        captureToolbarFeedback = message;
+        captureToolbarFeedbackUntil = Stamp() + 3L * System.Diagnostics.Stopwatch.Frequency;
+        UpdateMovementRecordingStatus();
     }
 
     private void ReleaseRecordingIndicator()
@@ -105,15 +166,16 @@ public partial class BenchmarkArena
         if (recording != null)
         {
             if ((recording.Deep != null) == deep) StopPerformanceRecording();
-            else panel.Status.Text = "Stop the active capture with its original shortcut first.";
+            else panel.Status.Text = "Stop the active capture first.";
             return;
         }
-        if (units == null || spawning || mode == BenchmarkMode.RenderingOnly)
+        if (!CanStartPerformanceRecording)
         {
             panel.Status.Text = "Start a battle before recording performance.";
             return;
         }
 
+        captureToolbarFeedback = null;
         var startArmy = CaptureArmy();
         recording = new BattleRecording
         {
@@ -143,7 +205,7 @@ public partial class BenchmarkArena
     }
 
     private static string RecordingText(BattleRecording capture, int seconds) =>
-        $"● REC {(capture.Deep == null ? "Shift+F6" : "DEEP Shift+F7")}  {seconds / 60:D2}:{seconds % 60:D2}";
+        $"● REC {(capture.Deep == null ? "Performance" : "Deep Profile")}  {seconds / 60:D2}:{seconds % 60:D2}";
 
     private void SampleCaptureFrame()
     {
@@ -154,6 +216,7 @@ public partial class BenchmarkArena
         {
             lastRecordingSecond = seconds;
             recordingIndicator.Text = RecordingText(capture, seconds);
+            if (recordingStatus?.IsVisibleInTree() == true) UpdateMovementRecordingStatus();
         }
         double ms = (now - capture.PreviousFrame) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         capture.PreviousFrame = now;
@@ -246,6 +309,7 @@ public partial class BenchmarkArena
                 new DeepMovementCapture.CompositePopulation(units), capture.Steps, costs.Movement, obstacles);
         }
         DisplayServer.ClipboardSet(report);
+        ShowCaptureToolbarFeedback(capture.Deep == null ? "Performance report copied." : "Deep profile copied.");
         const string copied = "Performance recording copied.";
         if (campaignHud != null) campaignHud.Report(copied);
         else panel.Status.Text = copied;

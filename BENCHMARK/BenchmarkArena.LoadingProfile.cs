@@ -165,6 +165,7 @@ public partial class BenchmarkArena
             return;
         }
         DisplayServer.ClipboardSet(lastLoadingProfile.Format(catalog));
+        ShowCaptureToolbarFeedback("Loading report copied.");
         ReportBattleLoadingError("Battle loading report copied.");
     }
 }

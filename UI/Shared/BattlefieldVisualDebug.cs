@@ -10,7 +10,8 @@ internal static class BattlefieldVisualDebug
     // =========================================================
     internal static HSlider AddTo(Node parent, float top, BattlefieldWeather weather, DirectionalLight3D sun,
         Basis defaultBasis, BattlefieldLightSettings lightingSettings, Action<float> setDarkness,
-        Action applyLight, out VBoxContainer sections, bool groupEnvironment = false)
+        Action applyLight, out VBoxContainer sections, bool groupEnvironment = false,
+        Action<VBoxContainer> buildPinnedControls = null)
     {
         var box = new PanelContainer();
         parent.AddChild(box);
@@ -33,6 +34,15 @@ internal static class BattlefieldVisualDebug
         var header = UIButtonFactory.Create("▸ DEBUG", () => scroll.Visible = !scroll.Visible, UIButtonStyle.Compact);
         UIButtonFactory.ApplyDeploymentCompact(header);
         column.AddChild(header);
+        // Optional toolbar stays outside the scroll area, but closes with Debug.
+        VBoxContainer pinned = null;
+        if (buildPinnedControls != null)
+        {
+            pinned = new VBoxContainer { Visible = false };
+            pinned.AddThemeConstantOverride("separation", 3);
+            column.AddChild(pinned);
+            buildPinnedControls(pinned);
+        }
         column.AddChild(scroll);
         scroll.AddChild(sliders);
 
@@ -40,8 +50,10 @@ internal static class BattlefieldVisualDebug
         void ResizeDebugPanel()
         {
             header.Text = scroll.Visible ? "▾ DEBUG" : "▸ DEBUG";
+            float pinnedHeight = pinned != null && scroll.Visible
+                ? pinned.GetCombinedMinimumSize().Y + column.GetThemeConstant("separation") : 0f;
             float available = viewport.GetVisibleRect().Size.Y - box.OffsetTop
-                - header.GetCombinedMinimumSize().Y - 28f;
+                - header.GetCombinedMinimumSize().Y - pinnedHeight - 28f;
             scroll.CustomMinimumSize = new Vector2(0f,
                 Mathf.Clamp(sliders.GetCombinedMinimumSize().Y, 0f, Mathf.Max(0f, available)));
             box.ResetSize();
@@ -50,7 +62,12 @@ internal static class BattlefieldVisualDebug
         viewport.SizeChanged += ResizeDebugPanel;
         box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
         sliders.MinimumSizeChanged += ResizeDebugPanel;
-        scroll.VisibilityChanged += ResizeDebugPanel;
+        if (pinned != null) pinned.MinimumSizeChanged += ResizeDebugPanel;
+        scroll.VisibilityChanged += () =>
+        {
+            if (pinned != null) pinned.Visible = scroll.Visible;
+            ResizeDebugPanel();
+        };
         if (groupEnvironment) sliders.AddThemeConstantOverride("separation", 3);
         var environment = groupEnvironment
             ? BenchmarkPanel.Section(sliders, "Lighting & Environment", false, out _, compact: true)

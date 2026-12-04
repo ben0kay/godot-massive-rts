@@ -69,7 +69,7 @@ seed and camera. Repeat with manual profiling initially on and off. Check
 consecutive recordings, dynamic obstacle/router replacements and a battle
 reset during recording. Confirm Shift+F4 still works.
 
-**PERF-MOVEMENT-DEEP1 · Shift+F7** starts/stops a deep movement recording in the same arena. Use **Debug → Diagnostics & Profiling** in Level Editor Test Clash to invoke either recording. The recording indicator shows its shortcut and elapsed time. Stop with the same shortcut before starting the other mode. Deep uses the same reset, exit and clipboard lifecycle as the standard recording and includes all standard context.
+**PERF-MOVEMENT-DEEP1 · Shift+F7** starts/stops a deep movement recording in the same arena. In Level Editor Test Clash, open **Debug** and use the pinned **Record Performance** or **Record Deep Profile** button at the top. The active button becomes **Stop & Copy**, the other is disabled, and the recording indicator shows the recording type and elapsed time. The existing shortcuts remain optional. Stop the active recording before starting the other mode. Deep uses the same reset, exit and clipboard lifecycle as the standard recording and includes all standard context.
 
 Deep diagnostics count instrumented requests and sample about 1 in 64 queries and 1 in 32 eligible voluntary unit-visits using capture-local sampling. Query timing includes sampled traversal bookkeeping and overlaps the owning phase. Estimated phase totals and their residual are subject to sampling noise. The report includes logarithmic p50/p95 node ranges, exact maxima among samples, tested and hit leaf sources, and clipped/rejected/applied normal separation corrections. Grounding and pair/worker reduction remain in the existing subsystem timing. Live field/router refreshes are in the standard context.
 
@@ -85,7 +85,7 @@ The pilot rasterizes complete compiled ground blocker rectangles into a 128 × 1
 
 **Verify sampled clearance steps** (`VerifyOpenSpaceClearance`, default off) compares every 128th certified step, starting with the first, up to 512 comparisons per consumer per battle. A mismatch names the caller, uses the exact position, discards the shared proofs and latches Original for both consumers until Reset to Original is applied or the battle is restarted. Verification reads the exact clip for those samples, which are excluded from BVH bypass counts.
 
-**Diagnostics & Profiling** contains the capture buttons and selected-unit debug visual toggle. **Shift+F6** and **Shift+F7** both report per-consumer interval counts and sampled lookup estimates at a 1-in-64 stride. They list shared preparation elapsed and proof array payload once, with ready-field counts at both ends of the capture. Counts exclude zero-length, empty-field and disabled requests. A setting change during recording marks the run mixed. Initial proof preparation is visible in the report and can be excluded from steady-state comparisons by waiting for Active before recording.
+The pinned toolbar at the top of **Debug** contains the two capture buttons, **Copy Loading Report** and **Copy Navigation Report**. These stay visible while scrolling settings and show brief clipboard confirmation. **Diagnostics & Profiling** retains the selected-unit debug visual toggle. **Shift+F6** and **Shift+F7** both report per-consumer interval counts and sampled lookup estimates at a 1-in-64 stride. They list shared preparation elapsed and proof array payload once, with ready-field counts at both ends of the capture. Counts exclude zero-length, empty-field and disabled requests. A setting change during recording marks the run mixed. Initial proof preparation is visible in the report and can be excluded from steady-state comparisons by waiting for Active before recording.
 
 Start with a separate verification run near walls, narrow gaps, slopes, bridge edges and after an obstacle change. Capture from early in the battle so both callers report nonzero comparisons. For timing, turn verification off and compare PROD1 only against PROD1 + PROD4 on the same saved deployment. Start around 2,000 soldiers, then repeat at 4,000–5,000 with Normal separation, SEP-A.3/four workers, Walker pass-over on, Autonomous Engagement off, 1× and fixed zoom. Match simulated ticks. Compare separation apply/clearance in Shift+F6 and check the Separation/Clip traversal row in Shift+F7. Also test Original separation and the master-off and PROD4-only configurations.
 
@@ -313,8 +313,8 @@ Painted battles (including Campaign, Skirmish and Level Editor Test Clash) use a
 ### BATTLE-LOAD1 — Retained Fight startup report
 
 After Fight, press **Shift+F4** to copy the combined navigation and startup
-report. In Test Clash, **Debug → Diagnostics & Profiling → Copy Last Battle
-Loading Report** copies just `PERF-BATTLE-LOAD1`. The snapshot belongs to the
+report. In Test Clash, **Debug → Copy Loading Report** at the top of the menu
+copies just `PERF-BATTLE-LOAD1`. The snapshot belongs to the
 painted battle attempt and stays fixed while live simulation runs. Deployment
 validation that rejects Fight produces no startup snapshot. Spawn failures
 after acceptance can be copied after returning to deployment. Plain Benchmark
