@@ -185,6 +185,8 @@ Claude's source review recommends separating decision and integration, scheduled
 
 **Direction:** PROD1/4 and SEP-A.3 remain intact; PROD2A/B optional, mixed results, recommend OFF as the marching baseline; do not remove or widen its certificates blindly. Pause PROD2C, new pathfinders, flow fields, GPU compute, quadtree, and further engagement milestones unless later measurements justify separate work. Flow fields may be useful for static shared objectives, but thousands of moving individual targets are not the same workload; multi-source/region alternatives are not ruled out forever. Keep the previously demonstrated disconnected-route rejection and exact fallback. No new default changes.
 
+**Latest owner evidence (2026-12-05):** CRUISE2 is source implemented at `ee8296e`. F6 ~1.16k movement3.029 ms/tick, FPS214.3; paired F7 3175 Original→CRUISE2 movement9.399→8.056 ms/tick (-14.3%), tick13.072→11.676, Steer1,802,703→500,335, intent1,849,920→547,905, profiles1,948,315→99,816. Direct corridor calls nearly unchanged (433,863→428,371); skips4→9, 1% lows10.4→8.8, both below strict SIM60. Different zoom/F7 overhead limit comparisons. Retain CRUISE2 provisionally; next CRUISE3 planned, not implemented or approved by this documentation change. Full evidence and contract in [movement roadmap](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-cruise3--parallel-integration-existing-move-prod5) and [handoff](plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md). Do not repeat earlier narrow steering experiments or begin SIM30.
+
 ### Ordered implementation and ownership
 
 **Authoritative revised order (owner 2026-12-05).** Historical sequences are evidence, not active instructions. Each implementation requires separate owner approval.
@@ -196,8 +198,8 @@ Claude's source review recommends separating decision and integration, scheduled
 | Optional / hold | MOVE-PROD2A/B | Source implemented, mixed performance; OFF for marching baseline. C paused. |
 | Gate met | MOVE-CRUISE0 | Owner Deep marching capture: 53.7% decision share (47.5% normalized sampled sum). PROD2 ON caveat; matched OFF baseline for acceptance. |
 | Awaiting owner validation | MOVE-CRUISE1 | Source implemented. Legacy certified direct pursuit for Basic Infantry in Test Clash. Matched PROD2-off A/B pending. |
-| Awaiting owner validation | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
-| 3 | MOVE-PROD5 / MOVE-CRUISE3 | Conditional parallel integration of proven independent work, snapshots and deterministic serial effects; no new worker framework. |
+| Preliminary owner performance evidence; correctness/5k pending | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
+| Next (planned) | MOVE-PROD5 / MOVE-CRUISE3 | Parallel integration of proven independent CRUISE2 execution; see updated movement roadmap. Separate implementation approval required. |
 | 4 | SIM30-PILOT | Conditional alternate fixed-step frequency with interpolation and audited tick/time semantics, SIM60 retained. |
 | Later | MOVE-PROD6 | Consolidate accepted experiments; evaluate merging clearance representations only on matched whole-game evidence and owner approval. |
 | Deferred | MOVE-PROD2C/3, NAV-REGIONS2/1B, NAV-ENGAGEMENT extensions, LOS grid, WORLD-ACTIVITY1, other NAV-PERF work | Revisit only measured residual costs / correctness needs. No new flow-field, quadtree or GPU rewrite now. |
