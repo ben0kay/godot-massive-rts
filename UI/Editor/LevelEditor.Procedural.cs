@@ -1291,16 +1291,11 @@ public partial class LevelEditor
                 RefreshHabitatLegend(settings.HabitatView, settings.PreviewTraversability, result.NaturalSlopeMask != null);
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
-                int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
-                int forestCount = regularCount + denseCount;
-                float forestCoverage = forestCount / mapCells;
-                float denseShare = forestCount == 0 ? 0f : denseCount / (float)forestCount;
-                float rockCoverage = result.Paint.RockCells.Count / mapCells;
+                int denseCount = result.Paint.DenseForestCells.Count;
+                int forestCount = result.Paint.ForestCells.Count + denseCount;
                 message.Text = $"{result.Size} × {result.Size} · Seed {settings.Seed}\n" +
                     $"Flat base terrain samples ~{result.FlatBaseShare:P0} (target {settings.FlatCoverage:P0})\n" +
-                    $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
-                    $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
-                    $"Regular {regularCount / mapCells:P1} of map";
+                    BattlefieldMapPreview.Coverage(result.Size, result.Paint);
                 int visualRegular = result.VisualTrees.Sum(species => species.Regular);
                 int visualDense = result.VisualTrees.Sum(species => species.Dense);
                 message.Text += $"\nVisual trees {visualRegular + visualDense:N0} · {visualRegular:N0} regular · {visualDense:N0} dense";
@@ -1392,7 +1387,7 @@ public partial class LevelEditor
                         message.Text += $"\nRiver profile simplified to fit {limit}.";
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
                 }
-                if (forestCoverage + 0.0001f < settings.Forest)
+                if (forestCount / mapCells + 0.0001f < settings.Forest)
                     message.Text += Mathf.RoundToInt(mapCells * settings.Forest) > ForestBatchSettings.ForestCellLimit
                         ? "\nForest request exceeds Maximum Forest Cells in ForestBatchSettings.tres."
                         : "\nForest coverage limited by available land.";

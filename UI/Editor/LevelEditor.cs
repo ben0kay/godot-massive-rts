@@ -83,9 +83,10 @@ public partial class LevelEditor : Node
         layer.AddChild(interfaceRoot);
         interfaceRoot.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        var home = Panel(interfaceRoot, Control.LayoutPreset.Center, -405, -270, 405, 270);
-        start = new VBoxContainer { CustomMinimumSize = new Vector2(750, 0) };
-        home.AddChild(start);
+        BuildLevelPicker();
+        start = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        levelPickerColumns.AddChild(start);
         Heading(start, "Level Editor", 34);
         Heading(start, "Choose a mode", 18);
         var sections = new HBoxContainer();
@@ -110,7 +111,12 @@ public partial class LevelEditor : Node
         start.AddChild(campaignButtons);
         Heading(start, "Available levels", 18);
         levelGrid = new GridContainer { Columns = 3, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        start.AddChild(levelGrid);
+        var levels = new ScrollContainer { CustomMinimumSize = new Vector2(0, 130),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            FollowFocus = true };
+        start.AddChild(levels);
+        levelGrid.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        levels.AddChild(levelGrid);
         var creation = new HBoxContainer();
         start.AddChild(creation);
         Heading(creation, "Base Terrain", 15);
@@ -134,6 +140,7 @@ public partial class LevelEditor : Node
         returnToLevel = Button(actions, "Return to current level", ShowEditor);
         returnToLevel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         AddMovementLabButton(actions);
+        BuildLevelPickerPreview();
 
         var bar = Panel(interfaceRoot, Control.LayoutPreset.TopWide, 12, 12, -12, 124);
         toolbar = new VBoxContainer();
@@ -228,7 +235,7 @@ public partial class LevelEditor : Node
         if (runningTest != null) return;
         EndPaint();
         cursor?.Hide();
-        start.GetParent<Control>().Show();
+        levelPicker.Show();
         toolbar.GetParent<Control>().Hide();
         toolSidebar.Hide();
         placementPalette.Hide();
@@ -280,6 +287,8 @@ public partial class LevelEditor : Node
 
     private void RefreshLevelList()
     {
+        ResetLevelPickerPreview();
+        var selectionGroup = new ButtonGroup { AllowUnpress = false };
         foreach (Node child in levelGrid.GetChildren())
         {
             levelGrid.RemoveChild(child);
@@ -296,12 +305,14 @@ public partial class LevelEditor : Node
             : CampaignCatalog.OrderedLevels(selected).Select(level => (Campaign: selected, Level: level)).ToArray();
         var duplicateIds = available.GroupBy(entry => entry.Level.Id)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
-        // Expand columns for larger campaigns so every saved level stays visible without scrolling.
-        levelGrid.Columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(available.Length)), 3, 10);
+        // Keep level buttons readable and scroll longer lists.
+        levelGrid.Columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(available.Length)), 3, 5);
         foreach (var (owner, level) in available)
         {
             string label = duplicateIds.Contains(level.Id) ? $"{level.Id} · {owner.DisplayName}" : level.Id;
-            var button = Button(levelGrid, label, () => Open(level, owner.Id));
+            var button = Button(levelGrid, label, () => PreviewSavedLevel(level, owner.Id));
+            button.ToggleMode = true;
+            button.ButtonGroup = selectionGroup;
             button.TooltipText = level.MenuName == level.Id ? level.Id : $"{level.Id} · {level.MenuName}";
             button.CustomMinimumSize = new Vector2(0, 29);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -390,7 +401,7 @@ public partial class LevelEditor : Node
     private void ShowEditor()
     {
         if (map == null) return;
-        start.GetParent<Control>().Hide();
+        levelPicker.Hide();
         toolbar.GetParent<Control>().Show();
         toolSidebar.Visible = !previewing && runningTest == null;
         placementPalette.Visible = toolSidebar.Visible && mode.IsAutoBattler;

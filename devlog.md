@@ -1558,3 +1558,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-05 · BATTLE-PRESET1 — Fixed the blank Preset Maps browser by sizing its runtime root to the viewport.
 
 - 2026-12-05 · MOVE-PROD2A/B · Added optional shared conservative EDT clearance fields and full direct-pursuit corridor certificates with variable-margin reuse, exact verification and retained preparation diagnostics. Source Implemented — Awaiting Owner Validation.
+- 2026-12-05 · Level Editor — Added saved-level tactical previews and Map Intelligence before Load, reusing the procedural preview renderer.
