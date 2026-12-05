@@ -11,7 +11,8 @@ public partial class LevelEditor
     private PanelContainer levelPicker;
     private BoxContainer levelPickerColumns;
     private TextureRect savedLevelImage;
-    private Label savedLevelTitle, savedLevelIntelligence;
+    private Label savedLevelTitle, savedLevelIntelligence, savedArmyIntelligence;
+    private VBoxContainer savedArmyPanel;
     private Button loadSelectedLevel;
     private LevelDefinition selectedLevel;
     private string selectedLevelOwner;
@@ -53,13 +54,29 @@ public partial class LevelEditor
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         backdrop.AddChild(savedLevelImage);
-        Heading(preview, "Map Intelligence", 18).AddThemeColorOverride("font_color", ProceduralAccent);
-        var details = new ScrollContainer { CustomMinimumSize = new Vector2(0, 122),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        preview.AddChild(details);
-        savedLevelIntelligence = Heading(details, "", 15);
-        savedLevelIntelligence.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        savedLevelIntelligence.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var intelligence = new BoxContainer();
+        intelligence.AddThemeConstantOverride("separation", 16);
+        preview.AddChild(intelligence);
+        savedLevelIntelligence = AddIntelligence("Map Intelligence", out _);
+        savedArmyIntelligence = AddIntelligence("Army Intelligence", out savedArmyPanel);
+        void ResizeIntelligence() => intelligence.Vertical = intelligence.Size.X < 480f;
+        intelligence.Resized += ResizeIntelligence;
+        ResizeIntelligence();
+
+        Label AddIntelligence(string title, out VBoxContainer column)
+        {
+            column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            intelligence.AddChild(column);
+            Heading(column, title, 18).AddThemeColorOverride("font_color", ProceduralAccent);
+            var details = new ScrollContainer { CustomMinimumSize = new Vector2(0, 122),
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            column.AddChild(details);
+            var label = Heading(details, "", 15);
+            label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            return label;
+        }
+
         loadSelectedLevel = UIButtonFactory.Create("Load", () =>
         {
             if (selectedLevel != null) Open(selectedLevel, selectedLevelOwner);
@@ -75,6 +92,8 @@ public partial class LevelEditor
         savedLevelImage.Texture = null;
         savedLevelTitle.Text = "Map Preview";
         savedLevelIntelligence.Text = "Select a saved level to preview it.";
+        savedArmyIntelligence.Text = "";
+        savedArmyPanel.Hide();
         loadSelectedLevel.Disabled = true;
     }
 
@@ -135,12 +154,10 @@ public partial class LevelEditor
                 autumn, Mathf.Clamp(saved.SnowCoverage, 0f, 1f), layers, definition.Snowy, onCliff: cliffs.Count == 0 ? null : OnCliff);
             savedLevelImage.Texture = ImageTexture.CreateFromImage(image);
 
-            int enemies = saved.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren().OfType<CommandUnitPlacement>()
-                .Where(group => group.IsAuthoredEnemy).Sum(group => group.SoldierCount) ?? 0;
+            ShowSavedArmy(saved);
             savedLevelIntelligence.Text = $"{settings.MapSize:0} × {settings.MapSize:0} · {definition.Name}\n" +
                 BattlefieldMapPreview.Coverage(settings.MapSize, paint) +
                 $"\nPainted cells · rock {paint.RockCells.Count:N0} · water {paint.WaterCells.Count:N0} · dense forest {paint.DenseForestCells.Count:N0}" +
-                $"\nAuthored enemy ground units · {enemies:N0}" +
                 $"\nRoad cells {paint.RoadCells.Count:N0} · marsh cells {paint.MarshCells.Count:N0} · bridges {paint.Bridges.Count:N0}";
             selectedLevel = level;
             selectedLevelOwner = owner;
@@ -156,4 +173,39 @@ public partial class LevelEditor
         }
         finally { saved?.Free(); }
     }
+
+    // =========================================================
+    private void ShowSavedArmy(CommandSandbox saved)
+    {
+        var formations = saved.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren()
+            .OfType<CommandUnitPlacement>().Where(group => group.Unit != null)
+            .Select(group => (group.Faction, group.Unit.Id, Name: group.Unit.DisplayName, Count: group.SoldierCount))
+            ?? Enumerable.Empty<(CommandUnitPlacement.Team Faction, string Id, string Name, int Count)>();
+        if (saved.AutoBattlerRules is { } rules)
+        {
+            var flights = new[] { Factions.Red, Factions.Blue }.SelectMany(faction => aircraft.Select(unit =>
+            {
+                int painted = rules.ReadAircraftStarts(faction, unit.Id).Length;
+                int count = painted > 0 ? painted : rules.ReadLegacyFlightCount(faction, unit.Id);
+                return (Faction: (CommandUnitPlacement.Team)faction, unit.Id, Name: unit.DisplayName, Count: count);
+            })).Where(flight => flight.Count > 0);
+            formations = formations.Concat(flights);
+        }
+
+        var factions = formations.GroupBy(group => group.Faction)
+            .OrderBy(faction => faction.Key == CommandUnitPlacement.Team.Red ? -1 : (int)faction.Key);
+        var sections = new List<string>();
+        foreach (var faction in factions)
+        {
+            string heading = $"{faction.Key} · {faction.Sum(group => group.Count):N0} units";
+            var rows = faction.GroupBy(group => group.Id)
+                .Select(type => (Name: type.First().Name, Count: type.Sum(group => group.Count)))
+                .OrderByDescending(type => type.Count).ThenBy(type => type.Name)
+                .Select(type => $"{type.Count:N0} × {type.Name}");
+            sections.Add(heading + "\n" + string.Join("\n", rows));
+        }
+        savedArmyIntelligence.Text = string.Join("\n\n", sections);
+        savedArmyPanel.Visible = sections.Count > 0;
+    }
+
 }
