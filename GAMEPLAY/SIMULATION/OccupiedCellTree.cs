@@ -83,21 +83,21 @@ internal sealed class OccupiedCellTree
 
     // Use the existing tree and a shared candidate budget across enemy factions.
     public int FindFiltered(UnitState units, int[] next, Vector3 origin, int seeker, int previous,
-        float maximumSquared, ref int budget)
+        float maximumSquared, ref int budget, ObstacleNavigation.AttackProbe attack = default, bool useTags = true, int excluded = -1)
     {
         int best = previous;
-        int rank = best >= 0 && units.IsCombatant(best) ? units.TagPriority(seeker, best) : -1;
+        int rank = best >= 0 && units.IsCombatant(best) ? (useTags ? units.TagPriority(seeker, best) : 0) : -1;
         float distance = rank >= 0 ? origin.DistanceSquaredTo(units.Position[best]) : maximumSquared;
         if (distance >= maximumSquared) rank = -1;
         if (rank < 0) { best = -1; distance = maximumSquared; }
-        int maximumRank = units.TagTargetingFor(seeker).MaximumRank(units.TargetPriority(seeker));
+        int maximumRank = useTags ? units.TagTargetingFor(seeker).MaximumRank(units.TargetPriority(seeker)) : 0;
         if (nodes.Count > 0)
-            SearchFiltered(0, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref distance);
+            SearchFiltered(0, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref distance, attack, useTags, excluded);
         return best;
     }
 
     private void SearchFiltered(int index, UnitState units, int[] next, Vector3 origin, int seeker,
-        float maximumSquared, int maximumRank, ref int budget, ref int best, ref int rank, ref float bestDistance)
+        float maximumSquared, int maximumRank, ref int budget, ref int best, ref int rank, ref float bestDistance, ObstacleNavigation.AttackProbe attack, bool useTags, int excluded)
     {
         if (budget == 0) return;
         Node node = nodes[index];
@@ -106,8 +106,8 @@ internal sealed class OccupiedCellTree
         {
             int near = node.Left, far = node.Right;
             if (Bound(nodes[far], origin) < Bound(nodes[near], origin)) (near, far) = (far, near);
-            SearchFiltered(near, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref bestDistance);
-            SearchFiltered(far, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref bestDistance);
+            SearchFiltered(near, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref bestDistance, attack, useTags, excluded);
+            SearchFiltered(far, units, next, origin, seeker, maximumSquared, maximumRank, ref budget, ref best, ref rank, ref bestDistance, attack, useTags, excluded);
             return;
         }
 
@@ -118,11 +118,12 @@ internal sealed class OccupiedCellTree
             for (int id = cell.Head; id >= 0 && budget > 0; id = next[id])
             {
                 budget--;
-                if (!units.IsCombatant(id) || !units.CanDetectGroundTarget(origin, id)) continue;
-                int candidateRank = units.TagPriority(seeker, id);
+                if (id == excluded || !units.IsCombatant(id) || !units.CanDetectGroundTarget(origin, id)) continue;
+                int candidateRank = useTags ? units.TagPriority(seeker, id) : 0;
                 if (candidateRank < 0 || candidateRank < rank) continue;
                 float distance = origin.DistanceSquaredTo(units.Position[id]);
                 if (distance >= maximumSquared || (candidateRank == rank && distance >= bestDistance)) continue;
+                if (attack.Rejects(id)) continue;
                 (best, rank, bestDistance) = (id, candidateRank, distance);
             }
         }

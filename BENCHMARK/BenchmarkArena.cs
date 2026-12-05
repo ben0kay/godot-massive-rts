@@ -439,7 +439,9 @@ public partial class BenchmarkArena : Node3D
         }
         if (units?.ForestCrushing != null) autoBattlerPaint?.RebuildForest();
         WreckField.RestoreAuthoringPreview(autoBattlerPlaytestMap);
-        routerRefreshCount = 0;
+        routerRefreshCount = connectivityInvalidations = 0;
+        retiredConnectivity = default;
+        connectivityAttemptRequested = false;
         routerRefreshReason = lastRouteTiming = null;
         baseMovementObstacles = obstacles = null; navigation = null; battleWalls.Mesh = null; battleObstacleShadows.Mesh = null;
         meleeSteering = null;
@@ -769,9 +771,10 @@ public partial class BenchmarkArena : Node3D
             if (plannedRed != null)
                 foreach (var placement in plannedRed.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
         }
-        if (navigationPreparationRequested)
+        if (navigationPreparationRequested || terrainConnectivityRequested)
         {
-            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll, forestSettings);
+            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll,
+                navigationPreparationRequested, terrainConnectivityRequested, forestSettings);
             navigationPreparation.Count(placements, plannedBlue, plannedRed);
         }
         long ordersStart = LoadingStamp();
@@ -1018,6 +1021,7 @@ public partial class BenchmarkArena : Node3D
         {
             if (navigation != null)
             {
+                navigation.Connectivity?.BeginFrame();
                 SampleCaptureQueue();
                 if (navigation.QueueDepth == 0) navigation.AdvanceFrame();
                 else
@@ -1395,7 +1399,8 @@ public partial class BenchmarkArena : Node3D
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,
                     localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1,
-                    noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds);
+                    noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds,
+                    navigation: navigation?.Connectivity != null ? navigation : null);
                 if (guards != null) AcquireGuards(acquisitionStep);
                 AcquireDefenseTargets(acquisitionStep);
                 targetingMs += Elapsed(start);

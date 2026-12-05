@@ -9,7 +9,8 @@ internal sealed class RallyPulse
     internal const float Radius = 14.4f;
     private const float Duration = 5f;
     private const float Cooldown = 8f;
-    private const float Boost = 1.15f;
+    internal const float MaximumMultiplier = 1.15f;
+    private const float Boost = MaximumMultiplier;
 
     private readonly record struct Commander(int Id, float ReadyAt);
     private readonly List<Commander> commanders = new();

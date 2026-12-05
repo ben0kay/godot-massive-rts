@@ -13,6 +13,9 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
     [Export] public bool EnableExperimentalNavigationPreparation { get; set; }
     [Export] public bool PrepareAllParticipatingNavigationProfiles { get; set; }
+    [Export] public bool EnableTerrainConnectivity { get; set; }
+    [Export(PropertyHint.Range, "1,5000,1")] public int TerrainConnectivityElapsedMs { get; set; } = 1500;
+    [Export(PropertyHint.Range, "1,64,1")] public int TerrainConnectivityMemoryMiB { get; set; } = 24;
     [Export(PropertyHint.Range, "1,150,1")] public int CertificatePreparationWorkMs { get; set; } = 100;
 
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]

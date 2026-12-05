@@ -9,11 +9,14 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private bool navigationPreparationRequested, navigationPreparationAll;
+    private bool navigationPreparationRequested, navigationPreparationAll, terrainConnectivityRequested;
     private NavigationPreparation navigationPreparation;
     private Label navigationPreparationStatus;
+    private TerrainConnectivity.Counts retiredConnectivity;
+    private int connectivityInvalidations;
+    private bool connectivityAttemptRequested;
 
-    private sealed class NavigationPreparation(int types, bool all, SimulationSettings settings)
+    private sealed class NavigationPreparation(int types, bool all, bool certificates, bool connectivity, SimulationSettings settings)
     {
         // One bounded certificate build per loading frame. Check elapsed budgets
         // between builds; an individual build has the existing fixed work cap.
@@ -29,6 +32,18 @@ public partial class BenchmarkArena
         private long started;
         private double selectionMs, workMs, largestMs, wallMs;
         private int next;
+        private ObstacleNavigation preparationRouter;
+        private readonly TerrainConnectivity regionMaps = connectivity ? new() : null;
+        private (TerrainConnectivity.Profile Profile, string Names)[] regionDemand;
+        private TerrainConnectivity.Builder regionBuild;
+        private readonly List<string> regionResults = connectivity ? new() : null;
+        private int regionIndex, regionPeak;
+        private long regionStarted;
+        private double regionWorkMs, regionElapsedMs, regionMaxSliceMs;
+        private string regionOutcome;
+        internal bool WantsConnectivity => connectivity;
+        internal string RegionProgress => $"Terrain connectivity · {regionIndex}/{regionDemand?.Length ?? 0} profiles checked";
+        internal string RegionStatus => !connectivity ? "" : $" · {regionMaps.Ready} connectivity maps ({regionOutcome})";
         private bool finished;
         internal int Ready { get; private set; }
         internal int Total => fields.Count;
@@ -51,6 +66,7 @@ public partial class BenchmarkArena
         {
             started = Stopwatch.GetTimestamp();
             root = obstacles;
+            preparationRouter = router;
             var demand = new Dictionary<Profile, (int Deployed, int Reserve, string Names)>();
             for (int type = 0; type < deployed.Length; type++)
             {
@@ -75,6 +91,7 @@ public partial class BenchmarkArena
             }
             selectionMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (!profiles.Any(profile => profile.Selected)) Finish("No participating profiles matched the policy");
+            else if (!certificates) Finish("Certificate prewarm disabled");
             else if (!consumerEnabled) Finish("No enabled clearance consumer");
             else if (fields.Count == 0) Finish("No existing effective movement field");
             else Outcome = "Preparing clearance certificates";
@@ -111,6 +128,60 @@ public partial class BenchmarkArena
             return finished = true;
         }
 
+        internal bool AdvanceConnectivity(ObstacleNavigation router, ObstacleField obstacles, bool permanentForest)
+        {
+            if (!connectivity) return true;
+            if (root != obstacles || router != preparationRouter) return FinishRegions("field or router changed");
+            if (router == null) return FinishRegions("no movement router");
+            long slice = Stopwatch.GetTimestamp();
+            if (regionStarted == 0)
+            {
+                regionStarted = slice;
+                regionDemand = profiles.Where(row => row.Selected && row.Key.Field != null)
+                    .GroupBy(row => new TerrainConnectivity.Profile(row.Key.Field, row.Key.Radius))
+                    .Select(group => (group.Key, string.Join(", ", group.Select(row => row.Names)))).ToArray();
+            }
+            int cap = Math.Clamp(settings.TerrainConnectivityMemoryMiB, 1, 64) * 1024 * 1024;
+            long end = regionStarted + (long)Math.Clamp(settings.TerrainConnectivityElapsedMs, 1, 5000) * Stopwatch.Frequency / 1000;
+            long deadline = Math.Min(end, slice + Stopwatch.Frequency * 4 / 1000);
+            while (regionIndex < regionDemand.Length && Stopwatch.GetTimestamp() < deadline)
+            {
+                var (profile, names) = regionDemand[regionIndex];
+                int size = TerrainConnectivity.Builder.Size(profile);
+                int allocation = TerrainConnectivity.Builder.AllocationBytes(size);
+                if (size == 0 || allocation > cap - regionMaps.Payload)
+                {
+                    regionIndex++;
+                    regionResults.Add($"{names} · {(size == 0 ? "unsupported bounds or radius" : "memory budget")}");
+                    continue;
+                }
+                regionBuild ??= new TerrainConnectivity.Builder(profile, size, permanentForest);
+                regionPeak = Math.Max(regionPeak, regionMaps.Payload + allocation);
+                if (!regionBuild.Advance(deadline)) break;
+                regionMaps.Publish(profile, regionBuild);
+                regionResults.Add($"{names} · {size} × {size} · {regionBuild.Components:N0} components · " +
+                    $"{regionBuild.Excluded:N0} excluded cells · {regionBuild.Rasterized:N0} rasterized rectangles · {regionBuild.Payload:N0} B");
+                regionBuild = null;
+                regionIndex++;
+            }
+            double elapsed = Stopwatch.GetElapsedTime(slice).TotalMilliseconds;
+            regionWorkMs += elapsed;
+            regionMaxSliceMs = Math.Max(regionMaxSliceMs, elapsed);
+            if (regionIndex != regionDemand.Length && Stopwatch.GetTimestamp() < end) return false;
+
+            if (regionMaps.Ready > 0) router.Connectivity = regionMaps;
+            return FinishRegions(regionIndex < regionDemand.Length ? "elapsed budget exhausted" :
+                regionMaps.Ready == 0 ? "no completed profiles" : "finished");
+        }
+
+        private bool FinishRegions(string reason)
+        {
+            regionBuild = null;
+            regionOutcome = reason;
+            regionElapsedMs = regionStarted == 0 ? 0 : Stopwatch.GetElapsedTime(regionStarted).TotalMilliseconds;
+            return true;
+        }
+
         internal string Describe()
         {
             var report = new System.Text.StringBuilder(
@@ -130,6 +201,17 @@ public partial class BenchmarkArena
                     results.GetValueOrDefault(key.Field, "not built");
                 report.AppendLine($"  {names} · deployed/reserve {deployedCount}/{reserveCount} · tier {key.Tier:0.##} · slope {key.Slope:0.##}° · radius {key.Radius:0.###} · field {(id == 0 ? "unavailable" : $"#{id}")} · {result}");
             }
+            if (!connectivity) report.AppendLine("Terrain connectivity · requested OFF");
+            else
+            {
+                report.AppendLine($"Terrain connectivity · requested ON · {regionOutcome ?? "stage incomplete"} · " +
+                    $"{regionMaps.Ready}/{regionDemand?.Length ?? 0} maps ready · {regionMaps.Payload:N0} B retained · {regionPeak:N0} B peak array payload");
+                report.AppendLine($"  {regionWorkMs:F3} ms work · {regionElapsedMs:F3} ms elapsed · {regionMaxSliceMs:F3} ms largest slice");
+                foreach (var row in regionResults) report.AppendLine("  " + row);
+                if (regionDemand != null)
+                    for (int i = regionIndex; i < regionDemand.Length; i++)
+                        report.AppendLine($"  {regionDemand[i].Names} · unavailable; incomplete");
+            }
             return report.ToString().TrimEnd();
         }
     }
@@ -138,6 +220,7 @@ public partial class BenchmarkArena
     {
         navigationPreparationRequested = forestSettings.EnableExperimentalNavigationPreparation;
         navigationPreparationAll = forestSettings.PrepareAllParticipatingNavigationProfiles;
+        terrainConnectivityRequested = forestSettings.EnableTerrainConnectivity;
         var section = BenchmarkPanel.Section(simulation, "Navigation Preparation", false, out _, compact: true);
         var enabled = new CheckButton
         {
@@ -154,6 +237,18 @@ public partial class BenchmarkArena
         navigationPreparationStatus = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         section.AddChild(enabled);
         section.AddChild(all);
+        var connectivity = new CheckButton
+        {
+            Text = "Enable Terrain Connectivity",
+            ButtonPressed = terrainConnectivityRequested,
+            TooltipText = "Build selected optimistic movement components on the next Fight. Independent of certificate prewarm."
+        };
+        section.AddChild(connectivity);
+        connectivity.Toggled += requested =>
+        {
+            terrainConnectivityRequested = requested;
+            RefreshNavigationPreparationStatus();
+        };
         section.AddChild(navigationPreparationStatus);
         enabled.Toggled += requested =>
         {
@@ -168,7 +263,7 @@ public partial class BenchmarkArena
     private void RefreshNavigationPreparationStatus()
     {
         if (navigationPreparationStatus == null) return;
-        navigationPreparationStatus.Text = $"Requested {(navigationPreparationRequested ? "ON" : "OFF")} for next Fight\n" +
+        navigationPreparationStatus.Text = $"Requested {(navigationPreparationRequested ? "ON" : "OFF")} for next Fight · terrain connectivity {(terrainConnectivityRequested ? "ON" : "OFF")}\n" +
             (lastNavigationPreparationOutcome ?? "Effective: OFF until prepared at Fight");
     }
 }

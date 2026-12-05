@@ -9,7 +9,7 @@ namespace MassiveRts;
 internal enum RouteOutcome : byte
 {
     Direct, Following, ClearanceExit, Pending, QueueFull,
-    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed, PartialFollowing, PartialHolding
+    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed, PartialFollowing, PartialHolding, TerrainDisconnected
 }
 
 internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false,
@@ -667,7 +667,7 @@ public sealed partial class ObstacleNavigation
         Steer(id, type, start, goal, stop, out detouring, out routeCorner, out _);
 
     internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false)
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -872,6 +872,13 @@ public sealed partial class ObstacleNavigation
 
         void RequestRoute(RouteKey key, bool fineGrid = false)
         {
+            if (Connectivity != null && pursuit != null && !firingPoint && !pending.ContainsKey(key) &&
+                ConnectivityAttack(pursuit, id).Rejects(pursuitTarget, route: true, stop: stop))
+            {
+                result = new(RouteOutcome.TerrainDisconnected);
+                Record("Terrain connectivity · attack area disconnected", key);
+                return;
+            }
             bool admitted = QueueRoute(key, start, goal, stop, fineGrid);
             result = new(admitted ? RouteOutcome.Pending : RouteOutcome.QueueFull);
             Record(admitted ? "Waiting for route" : "Route queue full", key);

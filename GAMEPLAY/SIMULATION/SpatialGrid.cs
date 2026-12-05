@@ -294,8 +294,14 @@ public sealed class SpatialGrid
 
     // Long-range queries share a tree built once per tick, only when needed.
     public int FindPursuitEnemy(UnitState units, int id, int previous, PursuitReason reason,
-        int retainedTarget = -1, float localRadius = 0f, bool searchedLocally = false)
+        int retainedTarget = -1, float localRadius = 0f, bool searchedLocally = false) =>
+        FindPursuitEnemy(units, id, previous, reason, retainedTarget, localRadius, searchedLocally, default, out _);
+
+    internal int FindPursuitEnemy(UnitState units, int id, int previous, PursuitReason reason,
+        int retainedTarget, float localRadius, bool searchedLocally, ObstacleNavigation.AttackProbe attack,
+        out bool disconnectedPrevious)
     {
+        disconnectedPrevious = false;
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
         int enemies = EnemiesOf(units.Faction[id]);
         if (enemies == 0) return -1;
@@ -314,6 +320,11 @@ public sealed class SpatialGrid
         float maximum = Mathf.Max(localRadius, nightPursuitRange);
         int best = FindNearestEnemy(units, units.Position[id], enemies, previous,
             concealment: true, maximumSquared: maximum * maximum, seeker: id);
+        if (attack.Rejects(best))
+        {
+            disconnectedPrevious = best == retainedTarget;
+            best = FindConnectedReplacement(units, id, enemies, maximum * maximum, attack, best);
+        }
         if (measure)
         {
             long elapsed = Stopwatch.GetTimestamp() - start;
@@ -342,6 +353,20 @@ public sealed class SpatialGrid
                 ref PursuitSample scheduled = ref scheduledPursuitSamples[(int)cause];
                 scheduled = new PursuitSample(scheduled.Queries + 1, scheduled.SearchTicks + elapsed, 0);
             }
+        }
+        return best;
+    }
+
+    private int FindConnectedReplacement(UnitState units, int id, int enemies, float maximumSquared,
+        ObstacleNavigation.AttackProbe attack, int excluded)
+    {
+        int best = -1, budget = 128;
+        bool useTags = units.HasTagTargeting(id);
+        for (int mask = enemies; mask != 0 && budget > 0; mask &= mask - 1)
+        {
+            int faction = BitOperations.TrailingZeroCount(mask);
+            best = pursuitTrees[faction].FindFiltered(units, next, units.Position[id], id, best,
+                maximumSquared, ref budget, attack, useTags, excluded);
         }
         return best;
     }

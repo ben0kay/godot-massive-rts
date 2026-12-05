@@ -366,6 +366,51 @@ Test PROD1 alone, PROD4 alone in Normal mode, both disabled, retry and a dynamic
 field replacement. The pilot prepares short-step clearance for movement and
 separation. Heavy-unit corridor and refinement improvements remain future work.
 
+### NAV-REGIONS1 — Optimistic terrain connectivity
+
+At Test Clash deployment, open **Debug → Simulation & Combat → Navigation
+Preparation** and turn on **Enable Terrain Connectivity**, then press Fight.
+The option defaults off and works independently of certificate prewarm,
+PROD1/PROD4, separation and engagement. It uses the existing restricted or
+all-participating profile policy. Loaded map and reinforcement rosters supply
+the demand. The setting and the default **1,500 ms elapsed / 24 MiB array**
+preparation limits live in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+Work yields at approximately 4 ms per slice. Incomplete maps are unavailable,
+while already finished profiles can still be used.
+
+The builder uses effective movement rectangles, scans row ranges contained
+by an inward-margined rounded footprint expansion, and labels all remaining
+closed cells with 8-neighbor flood fill. Every excluded cell lies wholly
+inside one blocker for that footprint. Leaving a narrow or ambiguous cell
+open can reduce rejection coverage and preserves legal continuous paths.
+Labels share only the same effective field and exact footprint. Static dense
+forest uses its effective tier/permission-filtered geometry. Crushable
+dense forest, wrecks and destructible structures are omitted from negative
+proofs. Marsh remains a speed modifier. The exact obstacle field and original
+pathfinder remain authoritative. Any router replacement drops battle-local
+connectivity data with no live rebuild or retry reuse.
+
+Supported ordinary ground ranged pursuit can decline a new queue request
+when the entire possible attack area is disconnected. On scheduled legacy
+pursuit acquisition and replacement the same check can skip an impossible
+target and search for an alternative within the existing tree. The envelope
+allows for stopping distance, maximum weapon range, target footprint, rally,
+mount offsets and the roof weapon where applicable. LOS stays in its existing
+combat path. Initial target preparation, local attack selection, guards,
+explicit orders, melee, indirect or special weapons and firing-point partial
+approaches use their existing paths. Exact clearance-contact checks protect
+escape starts before issuing a negative result. Uncertainty and spent query
+budgets preserve the original behavior.
+
+Use **Copy Load** to compare completed profiles, components, elapsed and memory
+cost. **Record Perf** and **Record Deep** show route/attack checks and rejections,
+unknown reasons and invalidation alongside the existing refinement metrics.
+Start with matched OFF/ON runs on the mountainous 512 map with about 2,000
+soldiers, tanks, plateau enemies and reachable alternatives. Check that tanks
+keep valid shots from below, then try a narrow bridge, trenches, static and
+crushable forest, a 768/1024 map and a dynamic obstacle replacement.
+
 ### NAV-PERF-REFINEMENT1A
 
 Shift+F6 attributes refinement CPU, pops, stale entries, bridge checks,

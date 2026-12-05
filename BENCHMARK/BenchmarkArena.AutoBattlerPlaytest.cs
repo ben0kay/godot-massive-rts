@@ -90,6 +90,13 @@ public partial class BenchmarkArena
     private void RebuildBattleNavigation(bool deferGraphs = false, string reason = "battle setup")
     {
         long started = BeginCapturedRouterReplacement();
+        if (navigation?.Connectivity is { } oldConnectivity)
+        {
+            retiredConnectivity = oldConnectivity.Read();
+            connectivityInvalidations++;
+            lastNavigationPreparationOutcome = $"Effective: connectivity invalidated · {reason}";
+            RefreshNavigationPreparationStatus();
+        }
         navigation = offenseBattleEnded || obstacles == null ? null :
             new ObstacleNavigation(obstacles, catalog, units.Position.Length, Config.RouteSectorSize,
                 Mathf.Clamp(Config.RouteCacheCapacity, 64, 8192), Mathf.Clamp(Config.RoutesPerFrame, 1, 64), deferGraphs, UseBoundedTerrainNavigation,

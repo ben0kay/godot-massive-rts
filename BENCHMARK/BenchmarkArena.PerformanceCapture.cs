@@ -28,7 +28,8 @@ public partial class BenchmarkArena
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
         internal string StartingArmy, StartingCamera;
-        internal int RouterRefreshesAtStart;
+        internal int RouterRefreshesAtStart, ConnectivityInvalidationsAtStart;
+        internal TerrainConnectivity.Counts ConnectivityStart;
         internal SeparationCaptureSettings SeparationSettings;
         internal SeparationSystem.PassProfile SeparationProfile;
         internal bool SeparationChanged, UsedHardSeparation, UsedOriginalSeparation, UsedA3Separation;
@@ -182,6 +183,8 @@ public partial class BenchmarkArena
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
             RouterRefreshesAtStart = routerRefreshCount,
+            ConnectivityStart = navigation?.Connectivity?.Read() ?? retiredConnectivity,
+            ConnectivityInvalidationsAtStart = connectivityInvalidations,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
             SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
@@ -304,6 +307,12 @@ public partial class BenchmarkArena
         if (movementExperiments != null)
             report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
         report += $"\n\nArena attempt {loadingAttempt} · router refreshes {routerRefreshCount - capture.RouterRefreshesAtStart}";
+        if (connectivityAttemptRequested)
+        {
+            report += "\n" + TerrainConnectivity.Counts.Describe(capture.ConnectivityStart,
+                navigation?.Connectivity?.Read() ?? retiredConnectivity) +
+                $" · invalidations {connectivityInvalidations - capture.ConnectivityInvalidationsAtStart} · maps ready {navigation?.Connectivity?.Ready ?? 0}";
+        }
         if (capture.Deep != null)
         {
             var wrecks = units.Wrecks?.DiagnosticCounts ?? default;
