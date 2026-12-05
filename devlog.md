@@ -1532,3 +1532,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 · BATTLE-LOAD2 · Added optional Test Clash prewarm of existing PROD1/PROD4 clearance certificates for participating profiles, with bounded loading slices and retained diagnostics. Source Implemented — Awaiting Owner Validation.
 
 - 2026-12-04 · NAV-CACHE1 / NAV-QT1 · Added optional bounded Test Clash preparation of exact tiled ground-profile nodes and directed links, capture-only refinement shadow comparisons, and corrected LOAD2 certificate timing. Source Implemented — Awaiting Owner Validation.
+- 2026-12-04 — Debug dock layout: kept compact capture buttons visible when settings collapse, added a draggable header handle and viewport-clamped responsive layout with scrolling fallback for narrow windows. Existing capture handlers and simulation unchanged; source implemented, awaiting owner UI validation.

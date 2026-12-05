@@ -13,33 +13,54 @@ internal static class BattlefieldVisualDebug
         Action applyLight, out VBoxContainer sections, bool groupEnvironment = false,
         Action<VBoxContainer> buildPinnedControls = null)
     {
-        var box = new PanelContainer();
+        const float margin = 12f;
+        var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
         parent.AddChild(box);
-        box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        box.OffsetLeft = -372;
+        // Use viewport-local placement rather than a right anchor that can grow
+        // beyond the screen when a nested control raises its minimum width.
+        box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
         box.MouseForcePassScrollEvents = false;
-        box.OffsetRight = -12;
-        box.OffsetTop = top;
-        box.OffsetBottom = top + 32;
-        box.AddThemeStyleboxOverride("panel", UIButtonFactory.Box(new Color("#172432ed"), new Color("#40586b"), 6));
+        var panelStyle = UIButtonFactory.Box(new Color("#172432ed"), new Color("#40586b"), 6);
+        box.AddThemeStyleboxOverride("panel", panelStyle);
 
         var column = new VBoxContainer();
         box.AddChild(column);
         var scroll = new ScrollContainer
         {
-            Visible = false, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            Visible = false,
+            // Normally the panel fits the controls. On narrow viewports allow
+            // horizontal scrolling instead of clipping the right-hand switches.
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
             MouseForcePassScrollEvents = false
         };
         var sliders = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var headerRow = new HBoxContainer();
+        column.AddChild(headerRow);
         var header = UIButtonFactory.Create("▸ DEBUG", () => scroll.Visible = !scroll.Visible, UIButtonStyle.Compact);
         UIButtonFactory.ApplyDeploymentCompact(header);
-        column.AddChild(header);
-        // Optional toolbar stays outside the scroll area, but closes with Debug.
+        header.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        header.FocusMode = Control.FocusModeEnum.None;
+        headerRow.AddChild(header);
+        var dragHandle = new Label
+        {
+            Text = "↔ Drag",
+            CustomMinimumSize = new Vector2(48f, 0f),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = Control.CursorShape.Move,
+            TooltipText = "Drag to move the Debug panel."
+        };
+        dragHandle.AddThemeFontSizeOverride("font_size", 11);
+        headerRow.AddChild(dragHandle);
+
+        // The capture dock stays visible when settings are collapsed.
         VBoxContainer pinned = null;
         if (buildPinnedControls != null)
         {
-            pinned = new VBoxContainer { Visible = false };
-            pinned.AddThemeConstantOverride("separation", 3);
+            pinned = new VBoxContainer();
+            pinned.AddThemeConstantOverride("separation", 2);
             column.AddChild(pinned);
             buildPinnedControls(pinned);
         }
@@ -47,27 +68,86 @@ internal static class BattlefieldVisualDebug
         scroll.AddChild(sliders);
 
         var viewport = box.GetViewport();
-        void ResizeDebugPanel()
+        bool moved = false, dragging = false, resizeQueued = false;
+        Vector2 dragOffset = Vector2.Zero;
+
+        Vector2 ClampPosition(Vector2 position)
         {
-            header.Text = scroll.Visible ? "▾ DEBUG" : "▸ DEBUG";
-            float pinnedHeight = pinned != null && scroll.Visible
-                ? pinned.GetCombinedMinimumSize().Y + column.GetThemeConstant("separation") : 0f;
-            float available = viewport.GetVisibleRect().Size.Y - box.OffsetTop
-                - header.GetCombinedMinimumSize().Y - pinnedHeight - 28f;
-            scroll.CustomMinimumSize = new Vector2(0f,
-                Mathf.Clamp(sliders.GetCombinedMinimumSize().Y, 0f, Mathf.Max(0f, available)));
-            box.ResetSize();
+            var bounds = viewport.GetVisibleRect();
+            Vector2 min = bounds.Position + Vector2.One * margin;
+            Vector2 max = bounds.End - box.Size - Vector2.One * margin;
+            return new Vector2(Mathf.Clamp(position.X, min.X, Mathf.Max(min.X, max.X)),
+                Mathf.Clamp(position.Y, min.Y, Mathf.Max(min.Y, max.Y)));
         }
 
-        viewport.SizeChanged += ResizeDebugPanel;
-        box.TreeExiting += () => viewport.SizeChanged -= ResizeDebugPanel;
-        sliders.MinimumSizeChanged += ResizeDebugPanel;
-        if (pinned != null) pinned.MinimumSizeChanged += ResizeDebugPanel;
+        void ResizeDebugPanel()
+        {
+            resizeQueued = false;
+            if (!GodotObject.IsInstanceValid(box) || !box.IsInsideTree()) return;
+            var bounds = viewport.GetVisibleRect();
+            Vector2 padding = panelStyle.GetMinimumSize();
+            Vector2 content = sliders.GetCombinedMinimumSize();
+            Vector2 dock = pinned?.GetCombinedMinimumSize() ?? Vector2.Zero;
+            Vector2 heading = headerRow.GetCombinedMinimumSize();
+            float separation = column.GetThemeConstant("separation");
+            float baseHeight = padding.Y + heading.Y + (pinned != null ? dock.Y + separation : 0f);
+            float maxWidth = Mathf.Max(0f, bounds.Size.X - 2f * margin);
+            float dockWidth = Mathf.Max(heading.X, dock.X) + padding.X;
+            float preferred = scroll.Visible
+                ? Mathf.Max(360f, content.X + padding.X + scroll.GetVScrollBar().GetCombinedMinimumSize().X + 4f)
+                : pinned != null ? 260f : 360f;
+            float width = Mathf.Min(maxWidth, Mathf.Max(dockWidth, Mathf.Min(preferred, 540f)));
+            float horizontalBar = content.X > width - padding.X - scroll.GetVScrollBar().GetCombinedMinimumSize().X
+                ? scroll.GetHScrollBar().GetCombinedMinimumSize().Y : 0f;
+            float available = Mathf.Max(0f, bounds.Size.Y - Mathf.Max(top, margin) - margin - baseHeight - separation);
+            var scrollMinimum = new Vector2(0f, scroll.Visible ? Mathf.Min(content.Y + horizontalBar, available) : 0f);
+            if (scroll.CustomMinimumSize != scrollMinimum) scroll.CustomMinimumSize = scrollMinimum;
+            box.Size = new Vector2(width, box.GetCombinedMinimumSize().Y);
+            Vector2 desired = moved ? box.GlobalPosition :
+                new Vector2(bounds.End.X - margin - box.Size.X, bounds.Position.Y + top);
+            box.GlobalPosition = ClampPosition(desired);
+        }
+
+        // Coalesce layout changes (including nested section toggles) and wait
+        // until minimum-size propagation has completed. No per-frame layout work.
+        void QueueResize()
+        {
+            if (resizeQueued || !GodotObject.IsInstanceValid(box)) return;
+            resizeQueued = true;
+            Callable.From(ResizeDebugPanel).CallDeferred();
+        }
+
+        dragHandle.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton mouse && mouse.ButtonIndex == MouseButton.Left)
+            {
+                dragging = mouse.Pressed;
+                if (dragging)
+                {
+                    moved = true;
+                    dragOffset = box.GetGlobalMousePosition() - box.GlobalPosition;
+                }
+                dragHandle.AcceptEvent();
+            }
+            else if (input is InputEventMouseMotion motion && dragging)
+            {
+                if ((motion.ButtonMask & MouseButtonMask.Left) == 0) dragging = false;
+                else box.GlobalPosition = ClampPosition(box.GetGlobalMousePosition() - dragOffset);
+                dragHandle.AcceptEvent();
+            }
+        };
+        box.VisibilityChanged += () => { if (!box.IsVisibleInTree()) dragging = false; else QueueResize(); };
+        viewport.SizeChanged += QueueResize;
+        box.TreeExiting += () => viewport.SizeChanged -= QueueResize;
+        sliders.MinimumSizeChanged += QueueResize;
+        box.MinimumSizeChanged += QueueResize;
+        if (pinned != null) pinned.MinimumSizeChanged += QueueResize;
         scroll.VisibilityChanged += () =>
         {
-            if (pinned != null) pinned.Visible = scroll.Visible;
-            ResizeDebugPanel();
+            header.Text = scroll.Visible ? "▾ DEBUG" : "▸ DEBUG";
+            QueueResize();
         };
+        QueueResize();
         if (groupEnvironment) sliders.AddThemeConstantOverride("separation", 3);
         var environment = groupEnvironment
             ? BenchmarkPanel.Section(sliders, "Lighting & Environment", false, out _, compact: true)
