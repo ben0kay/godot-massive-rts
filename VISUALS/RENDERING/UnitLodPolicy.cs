@@ -31,6 +31,7 @@ internal readonly record struct UnitLodThresholds(float FullExit, float FullEnte
 
 internal static class UnitLodPolicy
 {
+    internal static bool ReduceOffscreenBatches { get; set; }
     internal static UnitLodOverride MeshOverride { get; set; }
     internal static float PixelsPerUnit(Viewport viewport)
     {

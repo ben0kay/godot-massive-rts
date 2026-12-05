@@ -72,6 +72,7 @@ public partial class ArmyRenderer : Node3D
     internal string EffectLodStats => effectLod?.Stats() ?? "";
     private UnitLodThresholds meshThresholds;
     private float lodPixelsPerUnit = float.NaN;
+    private int offscreenLodBatches;
 
     private sealed class MeshLod
     {
@@ -87,16 +88,23 @@ public partial class ArmyRenderer : Node3D
             var stats = new System.Text.StringBuilder();
             stats.Append($"Unit mesh LOD · {UnitLodPolicy.MeshOverride} · {lodPixelsPerUnit:F2} px/unit · {meshLods.Count} opted-in types\n");
             stats.Append($"Thresholds · full {meshThresholds.FullExit:F0}/{meshThresholds.FullEnter:F0} px · minimal {meshThresholds.MinimalEnter:F0}/{meshThresholds.MinimalExit:F0} px\n");
+            stats.Append($"Off-screen mesh downgrade · {offscreenLodBatches:N0} batches\n");
             int full = InstanceCount, reduced = 0, minimal = 0;
             foreach (var entry in meshLods)
             {
                 int live = 0;
-                for (int batch = entry.Type; batch < counts.Length; batch += typeCount) live += counts[batch];
-                if (entry.Effective != UnitLodTier.Full) full -= live;
-                if (entry.Effective == UnitLodTier.Reduced) reduced += live;
-                if (entry.Effective == UnitLodTier.Minimal) minimal += live;
+                for (int batch = entry.Type; batch < counts.Length; batch += typeCount)
+                {
+                    live += counts[batch];
+                    var tier = strategic || batches[batch] == null ? entry.Effective :
+                        batches[batch].Mesh == entry.Assets.Minimal ? UnitLodTier.Minimal :
+                        batches[batch].Mesh == entry.Assets.Reduced ? UnitLodTier.Reduced : UnitLodTier.Full;
+                    if (tier != UnitLodTier.Full) full -= counts[batch];
+                    if (tier == UnitLodTier.Reduced) reduced += counts[batch];
+                    if (tier == UnitLodTier.Minimal) minimal += counts[batch];
+                }
                 stats.Append($"Triangles / mesh · LOD0 {TriangleCount(batchShapes[entry.Type]):N0} · LOD1 {TriangleCount(entry.Assets.Reduced):N0} · LOD2 {TriangleCount(entry.Assets.Minimal):N0}\n");
-                stats.Append($"{units.Catalog[entry.Type].Id} · {lodPixelsPerUnit * entry.Assets.ReferenceSize:F1} px · requested {entry.Requested} · effective {entry.Effective} · {live:N0} instances\n");
+                stats.Append($"{units.Catalog[entry.Type].Id} · {lodPixelsPerUnit * entry.Assets.ReferenceSize:F1} px · requested {entry.Requested} · zoom tier {entry.Effective} · {live:N0} instances\n");
             }
             stats.Append($"Live instances · LOD0 {full:N0} · LOD1 {reduced:N0} · LOD2 {minimal:N0}\n");
             return stats.ToString();
@@ -114,8 +122,8 @@ public partial class ArmyRenderer : Node3D
     // Changing a MultiMesh's mesh preserves its allocated instance data and format.
     public override void _Process(double delta)
     {
-        UpdateVisualLod();
         UpdateStrategicView();
+        UpdateVisualLod();
     }
 
     private void UpdateVisualLod()
@@ -124,20 +132,64 @@ public partial class ArmyRenderer : Node3D
         lodPixelsPerUnit = UnitLodPolicy.PixelsPerUnit(GetViewport());
         effectLod?.Update(lodPixelsPerUnit);
         units.Wrecks?.UpdateMeshLod(meshThresholds, lodConfig.EnableAdaptiveUnitMeshLOD, lodPixelsPerUnit);
+        bool restoreOffscreen = offscreenLodBatches > 0;
+        offscreenLodBatches = 0;
+        var camera = GetViewport().GetCamera3D();
+        bool useOffscreen = UnitLodPolicy.ReduceOffscreenBatches && lodConfig.EnableAdaptiveUnitMeshLOD &&
+            UnitLodPolicy.MeshOverride == UnitLodOverride.Automatic && !strategic &&
+            camera?.Projection == Camera3D.ProjectionType.Orthogonal;
+        var planes = useOffscreen ? camera.GetFrustum() : null;
+        Vector3 inside = useOffscreen
+            ? camera.ProjectPosition(GetViewport().GetVisibleRect().Size * .5f, (camera.Near + camera.Far) * .5f)
+            : default;
+        float padding = useOffscreen ? Mathf.Max(4f, camera.Size * .12f) : 0f;
         foreach (var entry in meshLods)
         {
             entry.Requested = meshThresholds.Select(entry.Requested, UnitLodPolicy.MeshOverride,
                 lodConfig.EnableAdaptiveUnitMeshLOD, lodPixelsPerUnit * entry.Assets.ReferenceSize);
             var effective = entry.Assets.Effective(entry.Requested);
-            if (entry.Effective == effective) continue;
+            if (!useOffscreen && !restoreOffscreen && entry.Effective == effective) continue;
             entry.Effective = effective;
-            Mesh mesh = entry.Assets.Resolve(effective, batchShapes[entry.Type]);
-            activeBatchShapes[entry.Type] = mesh;
+            Mesh full = batchShapes[entry.Type];
+            Mesh normal = entry.Assets.Resolve(entry.Effective, full);
+            activeBatchShapes[entry.Type] = normal;
             if (strategic) continue;
+            Mesh lowest = useOffscreen ? entry.Assets.Resolve(entry.Assets.Effective(UnitLodTier.Minimal), full) : normal;
             for (int batch = entry.Type; batch < batches.Length; batch += typeCount)
-                if (batches[batch] != null) batches[batch].Mesh = mesh;
+            {
+                var multimesh = batches[batch];
+                if (multimesh == null) continue;
+                Mesh wanted = normal;
+                if (lowest != normal && counts[batch] > 0)
+                {
+                    var bounds = unitViews[batch].GlobalTransform * multimesh.GetAabb();
+                    // Allow for the difference between the current mesh and the full model.
+                    float margin = padding + full.GetAabb().Size.Length();
+                    if (multimesh.Mesh != lowest) margin += padding * .5f;
+                    if (bounds.Size.LengthSquared() > 0f && OutsidePaddedView(bounds.Grow(margin), planes, inside))
+                    {
+                        wanted = lowest;
+                        offscreenLodBatches++;
+                    }
+                }
+                if (multimesh.Mesh != wanted) multimesh.Mesh = wanted;
+            }
         }
     }
+
+    // =========================================================
+    private static bool OutsidePaddedView(Aabb bounds, Godot.Collections.Array<Plane> planes, Vector3 inside)
+    {
+        Vector3 center = bounds.GetCenter(), half = bounds.Size * .5f;
+        foreach (var plane in planes)
+        {
+            float distance = plane.DistanceTo(center);
+            if (plane.DistanceTo(inside) > 0f) distance = -distance;
+            if (distance > plane.Normal.Abs().Dot(half)) return true;
+        }
+        return false;
+    }
+
     private Material batchMaterialOverride;
     private Material[] lightingMaterials;
     private MultiMeshInstance3D[] unitViews;

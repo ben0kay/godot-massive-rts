@@ -809,6 +809,15 @@ public partial class BenchmarkPanel : CanvasLayer
 		var section = Section(parent, "Unit Mesh LOD", false, out _);
 		AddUnitLodChoice(section, "Mesh tier", new[] { "Automatic", "Force LOD0", "Force LOD1", "Force LOD2" },
 			() => UnitLodPolicy.MeshOverride, mode => UnitLodPolicy.MeshOverride = mode);
+		var offscreen = new CheckButton
+		{
+			Text = "Reduce fully off-screen batches",
+			TooltipText = "Automatic ground mesh LOD only. Batches outside the padded camera view use their lowest available mesh."
+		};
+		offscreen.SetPressedNoSignal(UnitLodPolicy.ReduceOffscreenBatches);
+		offscreen.Toggled += enabled => UnitLodPolicy.ReduceOffscreenBatches = enabled;
+		section.VisibilityChanged += () => offscreen.SetPressedNoSignal(UnitLodPolicy.ReduceOffscreenBatches);
+		section.AddChild(offscreen);
 		var effects = Section(parent, "Unit Effect LOD", false, out _);
 		AddUnitLodChoice(effects, "Effect quality", new[] { "Automatic", "Force Full", "Force Reduced", "Force Minimal" },
 			() => UnitEffectLod.Override, mode => UnitEffectLod.Override = mode);

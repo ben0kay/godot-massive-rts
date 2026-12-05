@@ -101,3 +101,7 @@ V-wing and Heavy Bomber share the existing AirframeMeshes builder, +Z nose, orig
 ### AIRFRAME-VISUALS1 / AIR-LOD2B — Six-channel palette and stricter aircraft LOD budgets
 
 AIRFRAME-VISUALS1 / AIR-LOD2B: Enhanced deployable aircraft now reuse Tank Destroyer's six shared UV armor channels (steel, charcoal, exposed steel, primary paint, secondary paint, emissive trim). LOD0 geometry and gameplay attachment locations are unchanged; lower tiers are independently composed from the original outlines, merged parts and single-ring convex plates with 4*n-4 triangles. Source-derived triangles Full/Reduced/Minimal: V-wing 570/220/96; Heavy Bomber 834/216/108. The aircraft cache rejects tiers above half the preceding tier or with mismatched canonical AABB. Custom/legacy meshes, support actors, ground units, effects and simulation remain unchanged. Owner build, actual mesh diagnostics, visual and FPS checks pending.
+
+### Off-screen ground batch LOD
+
+In **Unit Mesh LOD**, enable **Reduce fully off-screen batches** for an opt-in comparison. With Automatic mesh LOD and an orthographic camera, each living ground faction/type batch whose bounds are fully outside the padded frustum uses its lowest available mesh. A wider exit margin keeps the batch stable around the edge. The option is off by default, applies live, and leaves forced LOD choices and strategic icons in control. Shift+F4 reports the number of downgraded batches and instance counts by actual mesh tier. Mixed batches spanning the view retain their zoom-based mesh. This option changes mesh selection only.

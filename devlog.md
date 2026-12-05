@@ -1569,3 +1569,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-05 · Level Editor — Added Army Intelligence to the saved-level picker, with per-faction starting totals and unit composition.
 
 - 2026-12-05 — MOVE-CRUISE2: Added the Test Clash scheduled decision backend for certified direct and waypoint infantry movement, with shared SIM60 execution, bounded prepared movement inputs and capture attribution. Source implemented; owner A/B and gameplay validation pending.
+
+- 2026-12-05 · Unit Mesh LOD — Added an opt-in lowest-mesh tier for fully off-screen ground batches with padded frustum hysteresis and diagnostics.
