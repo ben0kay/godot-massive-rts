@@ -9,6 +9,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 ## Battle
 
 - [BATTLE-LOAD-ROADMAP.md](Battle/BATTLE-LOAD-ROADMAP.md)
+- [BATTLE-PRESET-ROADMAP.md](Battle/BATTLE-PRESET-ROADMAP.md)
 - [BATTLE-PACING1-SKELETAL-ROADMAP.md](Battle/BATTLE-PACING1-SKELETAL-ROADMAP.md)
 
 ## Navigation

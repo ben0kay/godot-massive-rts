@@ -166,6 +166,36 @@ public partial class IsometricCamera : Camera3D
     }
 
 
+    // =========================================================
+    internal sealed record PresetView(ClashPresetPoint Focus, float Size, float Yaw, float Tilt,
+        bool TopDown, bool FreeRoam, ClashPresetPoint Position, ClashPresetPoint Rotation, float Fov)
+    {
+        internal bool Valid => Focus.Vector.IsFinite() && Position.Vector.IsFinite() && Rotation.Vector.IsFinite() &&
+            float.IsFinite(Yaw) && float.IsFinite(Tilt) && float.IsFinite(Size) && Size >= MinimumZoomSize &&
+            float.IsFinite(Fov) && Fov is > 0f and < 180f;
+    }
+
+    internal PresetView CapturePresetView() => new(new(focus), Size, yawDegrees, tiltDegrees,
+        TopDown, FreeRoam, new(Position), new(Rotation), Fov);
+
+    internal void RestorePresetView(PresetView view)
+    {
+        focus = view.Focus.Vector;
+        TopDown = view.TopDown;
+        velocity = Vector3.Zero;
+        zoomCursor = null;
+        Size = targetSize = Mathf.Clamp(view.Size, MinimumZoomSize, MaximumZoomSize);
+        SetTiltDegrees(view.Tilt);
+        SetYawDegrees(view.Yaw);
+        Fov = view.Fov;
+        SetFreeRoam(view.FreeRoam);
+        if (FreeRoam)
+        {
+            Position = view.Position.Vector;
+            Rotation = view.Rotation.Vector;
+        }
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (FreeRoam)

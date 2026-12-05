@@ -121,7 +121,9 @@ public partial class BenchmarkArena
             () => { painter.Clear(); if (IsEditorClashTest) ClearTestAircraft(); }, StartCampaignBattle, () => EnterDeployment(),
             ReturnFromCampaignBattle, MaxReserve, Reserved, SetReserve, seconds => blueReserveSeconds = seconds,
             spread => painter.SoldierBrushSpread = spread, CreateCircleMeshToggle(),
-            skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties);
+            skirmish: CampaignCatalog.IsSkirmish(battleCampaignId), battlefieldReport: CollectCasualties,
+            initialReserveSeconds: loadedClashPreset?.Setup.ReserveSeconds ?? blueReserveSeconds,
+            returnLabel: loadedClashPreset != null ? "Return from Test" : null);
         AddChild(campaignHud);
         string dialoguePath = autoBattlerPlaytestMap.LevelSettings.MissionDialoguePath;
         if (CampaignCatalog.IsMission(battleCampaignId) && !string.IsNullOrWhiteSpace(dialoguePath))
@@ -277,7 +279,7 @@ public partial class BenchmarkArena
         string error = CampaignStartError();
         if (error != null) { campaignHud.Report(error); return; }
         campaignInitialBlue = painter.Layout.Placements.Count;
-        var settings = new DeploymentPainter.BattleSettings(12345, new GuardOrder[Factions.Count], 0);
+        var settings = new DeploymentPainter.BattleSettings(loadedClashPreset?.Setup.Seed ?? DefaultCampaignBattleSeed, new GuardOrder[Factions.Count], 0);
         StartPaintedBattle(painter.Layout, settings, painter.ObstacleMesh);
     }
 

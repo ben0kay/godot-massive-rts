@@ -83,6 +83,12 @@ Choose **Scenery → Geothermal Vent** in the bottom placement palette (legacy F
 
 Choose **Terrain → Trench**, set floor width, depth and ramp length, then click the start and end or drag and release. The line snaps to the nearest map axis. The preview shows the narrow floor and two side ramps, one near each end on opposite sides. Steel panels line the trench and asphalt marks the ramps. Right-click cancels the draft or removes a trench under the cursor. Save, undo and redo use the normal object workflow.
 
+### Save a Test Clash preset
+
+During Test Clash deployment, paint Blue and open **DEBUG → Preset Maps → Save Preset Map**. Enter a unique name and an optional description. This works with unsaved and procedural maps. Starting counts include ground units and aircraft already deployed. Reserves are saved separately.
+
+Open **Game Editor → Preset Maps** to reopen the battlefield and both armies, rename a preset, or delete it. The preset opens in editable deployment. Use **Return from Test** to return to the browser. To save after a fight, first return to deployment. See the [Test Clash preset roadmap](../../plans/Battle/BATTLE-PRESET-ROADMAP.md).
+
 ### Clash support sandbox
 
 Open **Test Clash**, deploy Blue troops and start the painted battle. The bottom

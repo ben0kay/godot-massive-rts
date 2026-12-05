@@ -708,8 +708,10 @@ public partial class DeploymentPainter : Node3D
                 }
                 foreach (SavedPlacement placement in saved.Placements)
                 {
-                    if (placement == null || !catalog.TryResolve(placement.UnitId, out byte type) ||
-                        !TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4,
+                    if (placement == null) return "Saved deployment contains invalid placements.";
+                    if (!catalog.TryResolve(placement.UnitId, out byte type))
+                        return $"Saved deployment uses unavailable ground unit ID '{placement.UnitId}'.";
+                    if (!TryLoadPlacement(validated, placement.X, placement.Z, placement.Faction, type, saved.Version >= 4,
                             placement.TargetPriority, new TagTargeting(placement.SelectedTags, placement.ExcludedTags, placement.TargetMode)))
                         return "Saved deployment contains invalid placements.";
                 }

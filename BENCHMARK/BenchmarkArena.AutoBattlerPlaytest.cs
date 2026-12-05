@@ -135,8 +135,6 @@ public partial class BenchmarkArena
         var map = autoBattlerPlaytestMap;
         playtestSun = BattlefieldLighting.AddSun(map);
         var defaultBasis = playtestSun.Basis;
-        if (IsEditorClashTest)
-            AddClashLightingDebug(playtestSun, defaultBasis);
         panel.PlaytestLightingChanged += (strength, fill, direction) =>
         {
             lightingSettings.DayStrength = strength;
@@ -173,6 +171,11 @@ public partial class BenchmarkArena
         autoBattlerWater = water;
         weather.SetWater(paint?.MovementWater ?? water);
         autoBattlerForest = paint?.Forest;
+        if (IsEditorClashTest)
+        {
+            RestoreClashPresetEnvironment(defaultBasis);
+            AddClashLightingDebug(playtestSun, defaultBasis);
+        }
 
         var enemies = new List<SoldierPlacement>();
         foreach (var child in map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren() ?? new Godot.Collections.Array<Node>())

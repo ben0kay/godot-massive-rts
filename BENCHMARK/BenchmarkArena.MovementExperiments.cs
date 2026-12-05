@@ -13,7 +13,7 @@ public partial class BenchmarkArena
     // =========================================================
     private void AddExperimentalMovementControls(VBoxContainer simulation)
     {
-        movementExperiments = new MovementExperiments(new(forestSettings.EnableMovementExperiments,
+        movementExperiments = new MovementExperiments(PresetDebugPreferences?.Movement ?? new(forestSettings.EnableMovementExperiments,
             forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance));
         movementExperimentStatus = new Label
         {

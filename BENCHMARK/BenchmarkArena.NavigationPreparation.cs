@@ -236,9 +236,10 @@ public partial class BenchmarkArena
 
     private void AddNavigationPreparationControls(VBoxContainer simulation)
     {
-        navigationPreparationRequested = forestSettings.EnableExperimentalNavigationPreparation;
-        navigationPreparationAll = forestSettings.PrepareAllParticipatingNavigationProfiles;
-        terrainConnectivityRequested = forestSettings.EnableTerrainConnectivity;
+        navigationPreparationRequested = PresetDebugPreferences?.NavigationPreparation ??
+            forestSettings.EnableExperimentalNavigationPreparation;
+        navigationPreparationAll = PresetDebugPreferences?.PrepareAll ?? forestSettings.PrepareAllParticipatingNavigationProfiles;
+        terrainConnectivityRequested = PresetDebugPreferences?.Connectivity ?? forestSettings.EnableTerrainConnectivity;
         var section = BenchmarkPanel.Section(simulation, "Navigation Preparation", false, out _, compact: true);
         var enabled = new CheckButton
         {

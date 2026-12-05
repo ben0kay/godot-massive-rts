@@ -11,7 +11,7 @@ internal static class BattlefieldVisualDebug
     internal static HSlider AddTo(Node parent, float top, BattlefieldWeather weather, DirectionalLight3D sun,
         Basis defaultBasis, BattlefieldLightSettings lightingSettings, Action<float> setDarkness,
         Action applyLight, out VBoxContainer sections, bool groupEnvironment = false,
-        Action<VBoxContainer> buildPinnedControls = null)
+        Action<VBoxContainer> buildPinnedControls = null, float lightDirection = 0f)
     {
         const float margin = 12f;
         var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -217,7 +217,7 @@ internal static class BattlefieldVisualDebug
             lightingSettings.MoonScale = value / 100f;
             applyLight();
         });
-        Slider("Direction", 0f, 360f, "°", "Rotate the sun and moon direction around the battlefield.", value =>
+        Slider("Direction", lightDirection, 360f, "°", "Rotate the sun and moon direction around the battlefield.", value =>
         {
             sun.Basis = defaultBasis.Rotated(Vector3.Up, Mathf.DegToRad(value));
             BattlefieldLighting.SetLightDirection(sun);

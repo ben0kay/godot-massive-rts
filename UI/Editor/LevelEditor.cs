@@ -521,16 +521,17 @@ public partial class LevelEditor : Node
         }
         if (mode.IsAutoBattler)
         {
+            BenchmarkArena arena = null;
             try
             {
-                var arena = MenuNavigation.LoadScene("res://BENCHMARK/BenchmarkArena.tscn").Instantiate<BenchmarkArena>();
-                arena.Config = (BenchmarkConfig)arena.Config.Duplicate();
+                arena = BenchmarkArena.CreateEditorPlaytestArena();
                 test.LevelSettings = metadata;
                 arena.EnableSupportTest = test.AutoBattlerRules?.Objective == AutoBattlerRules.ObjectiveType.EliminateEnemy;
                 if (testSkirmishClash || previewDialogue)
                     arena.ConfigureEditorClashTest(test, mode.CampaignId, StopTest);
                 else
                     arena.ConfigureAutoBattlerPlaytest(test);
+                if (testSkirmishClash) arena.SetClashPresetBattlefield(packed);
                 var container = new SubViewportContainer { Stretch = true };
                 var viewport = new SubViewport { OwnWorld3D = true };
                 container.AddChild(viewport);
@@ -539,7 +540,8 @@ public partial class LevelEditor : Node
             }
             catch (Exception error)
             {
-                test.Free();
+                if (test.GetParent() == null) test.Free();
+                arena?.Free();
                 SetStatus(error.Message);
                 return;
             }
