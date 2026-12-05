@@ -602,6 +602,33 @@ public partial class LevelEditor
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
         var rockOptions = Section(rockForm, "Rock settings", expanded: true);
+        var rockType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        Field(rockOptions, "Rock appearance").AddChild(rockType);
+        void PopulateRockTypes()
+        {
+            string previous = rockType.Selected >= 0 ? (string)rockType.GetItemMetadata(rockType.Selected) : "";
+            rockType.Clear();
+            rockType.AddItem("Original Rock Outcrop");
+            rockType.SetItemMetadata(0, "");
+            int selectedRock = 0;
+            foreach (var rock in ClimateCatalog.Eligible(SelectedClimate(), SceneryCategory.Rocks))
+            {
+                if (rock.Rock == null || rock.Id == SceneryCatalog.RockOutcrop) continue;
+                int index = rockType.ItemCount;
+                rockType.AddItem(rock.Name);
+                rockType.SetItemMetadata(index, rock.Id);
+                if (rock.Id == previous) selectedRock = index;
+            }
+            if (rockType.ItemCount > 1)
+            {
+                int index = rockType.ItemCount;
+                rockType.AddItem("Mixed formations");
+                rockType.SetItemMetadata(index, "*");
+                if (previous == "*") selectedRock = index;
+            }
+            rockType.Select(selectedRock);
+        }
+        PopulateRockTypes();
         var rockPattern = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         rockPattern.AddItem("Natural Pockets", (int)RockPocketDistribution.Pattern.NaturalPockets);
         rockPattern.AddItem("Clustered Pockets", (int)RockPocketDistribution.Pattern.ClusteredPockets);
@@ -1037,6 +1064,7 @@ public partial class LevelEditor
             PopulateSpecies();
             PopulateSpeciesPool();
             PopulatePlants();
+            PopulateRockTypes();
             RefreshAppearanceControls();
             Invalidate();
         };
@@ -1086,6 +1114,7 @@ public partial class LevelEditor
         }
         trees.ItemSelected += _ => Invalidate();
         rockPattern.ItemSelected += _ => Invalidate();
+        rockType.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
         naturalCliffs.Toggled += enabled =>
@@ -1196,6 +1225,7 @@ public partial class LevelEditor
                     SelectedPool().Select(tree => tree.Id).ToArray()) : null;
                 DecorativeScatter.Settings ScatterSettings(HSlider coverage, HSlider clustering, OptionButton asset) =>
                     coverage.Value > 0 ? new((float)coverage.Value / 100f, (float)clustering.Value / 100f, AssetId(asset)) : null;
+                string rockSelection = (string)rockType.GetItemMetadata(rockType.Selected);
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
@@ -1236,7 +1266,8 @@ public partial class LevelEditor
                      Fields: fieldControls.Where(field => field.Amount.Editable && field.Amount.Value > 0)
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
                              (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f,
-                             field.ReadAppearance())).ToArray());
+                             field.ReadAppearance())).ToArray(),
+                    RockType: rockSelection == "*" ? null : rockSelection, MixedRockTypes: rockSelection == "*");
                 float[] slopeAngles = Array.Empty<float>();
                 if (settings.AnalyzeNaturalCliffs)
                 {

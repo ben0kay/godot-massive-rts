@@ -22,7 +22,7 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
     Func<int, Mesh> MeshProvider = null, TreeAppearance Tree = null, int UndergrowthPreset = -1,
     ClimateTags Climates = ClimateTags.Unrestricted, TreeRole Role = TreeRole.Living,
     string UnsnowedId = null, Color? PreviewColor = null, DecorativeAppearance Decoration = null,
-    SceneryFieldDefinition Field = null)
+    SceneryFieldDefinition Field = null, RockAppearance Rock = null)
 {
     internal SceneryGameplay Gameplay => Placement is SceneryPlacement.UndergrowthCell or SceneryPlacement.DecorativeCell or SceneryPlacement.FieldCell
         ? SceneryGameplay.Decorative : SceneryGameplay.AffectsBattlefield;
@@ -42,7 +42,12 @@ internal sealed record SceneryDefinition(string Id, string Name, SceneryCategory
 internal static class SceneryCatalog
 {
     internal const string Pine = "pine", Oak = "oak", Birch = "birch", Dead = "dead-tree";
+    internal const string RockOutcrop = "rock-outcrop";
     internal const int LegacyTreeCount = 7;
+
+    private static readonly RockAppearance Outcrop = new(WorldPaintMeshBuilder.BuildOutcrop, LooseStones: true);
+    private static readonly RockAppearance LayeredOutcrop = new(WorldPaintMeshBuilder.BuildLayeredOutcrop,
+        new Color("#807668"), HeightScale: .82f, WidthScale: 1.16f, HeightVariation: .58f);
 
     internal static IReadOnlyList<SceneryDefinition> All { get; } = new SceneryDefinition[]
     {
@@ -62,7 +67,12 @@ internal static class SceneryCatalog
                 BaseHeight: 1.15f, HeightVariation: .52f, CrownRadius: .78f, CrownOffset: .23f,
                 CrownHeightScale: .79f, TrunkWidthScale: .74f, TrunkProvider: BirchTreeMesh.BuildTrunk,
                 BoundsRadius: 5.5f, Palette: BirchTreeMesh.Palette), Climates: ClimateTags.Temperate | ClimateTags.Boreal),
-        new("rock-outcrop", "Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell, "Faceted boulders and smaller stones.", "Rocks", MeshProvider: RockPreview),
+        new(RockOutcrop, "Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell,
+            "Faceted boulders and smaller stones.", "Rocks", MeshProvider: lod => RockPreview(Outcrop, lod), Rock: Outcrop),
+        new("layered-rock-outcrop", "Layered Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell,
+            "Angular sedimentary formations with muted stone bands.", "Layered Rock Outcrop",
+            MeshProvider: lod => RockPreview(LayeredOutcrop, lod), Rock: LayeredOutcrop,
+            Climates: ClimateTags.Temperate | ClimateTags.Boreal | ClimateTags.Arid, PreviewColor: new Color("#81766c")),
         new("ground-grass-tuft", "Grass Tuft", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
             "Short olive grass with an open silhouette.", "Grass Tuft", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#788348"),
@@ -146,10 +156,17 @@ internal static class SceneryCatalog
     internal static TreeAppearance Appearance(int variant) => Tree(variant).Tree ?? TreeAppearance.Woodland;
     internal static int TreeVariantCount => TreeVariants.Length;
 
-    private static Mesh RockPreview(int lod)
+    internal static readonly SceneryDefinition[] RockBrushes = All.Where(item =>
+        item.Placement == SceneryPlacement.RockCell && item.Rock != null && item.Brush != null).ToArray();
+    private static readonly Dictionary<string, SceneryDefinition> Rocks = All.Where(item => item.Rock != null)
+        .ToDictionary(item => item.Id, StringComparer.Ordinal);
+    internal static SceneryDefinition ResolveRock(string id) =>
+        id != null && Rocks.TryGetValue(id, out var item) ? item : Rocks[RockOutcrop];
+
+    private static Mesh RockPreview(RockAppearance appearance, int lod)
     {
         var cells = new HashSet<Vector2I> { Vector2I.Zero, Vector2I.Right, Vector2I.Down, Vector2I.One };
-        return new WorldPaintMeshBuilder.RockLayout(cells, null, 3f, new Color("#535861"))
+        return new WorldPaintMeshBuilder.RockLayout(cells, null, 3f, new Color("#535861"), appearance)
             .Build(cells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToList(), (SceneryTier)Mathf.Clamp(lod, 0, 2));
     }
 }

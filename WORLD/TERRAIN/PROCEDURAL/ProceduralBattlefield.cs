@@ -37,7 +37,8 @@ internal static class ProceduralBattlefield
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
         float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
         ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f,
-        bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null);
+        bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null,
+        string RockType = null, bool MixedRockTypes = false);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -198,6 +199,7 @@ internal static class ProceduralBattlefield
 
         var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, rectangleLimit, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
+        RockAppearanceDistribution.Assign(paint, rocks, climate, settings.Seed, settings.RockType, settings.MixedRockTypes);
         int rockRectangles = ObstacleCellCompiler.Merge(rocks, Cell, rectangleLimit - waterRectangles)?.Length
             ?? throw new InvalidOperationException($"Generated terrain exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
 
@@ -551,7 +553,8 @@ internal static class ProceduralBattlefield
                     paint.NaturalShoreWidth, distance);
                 color = color.Lerp(new Color("#b5a17b"), alpha);
             }
-            if (rocks.Contains(cell)) color = new Color("#626b75");
+            if (rocks.Contains(cell)) color = paint.DefaultRockType == SceneryCatalog.RockOutcrop && paint.RockTypes.Count == 0
+                ? RockPreviewColor : SceneryCatalog.ResolveRock(paint.RockTypeAt(cell)).PreviewColor ?? RockPreviewColor;
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);

@@ -227,6 +227,40 @@ The procedural Forests tab has a Scattered trees density slider (default 0). A s
 
 The procedural Forests tab retains the original Scattered Groves and Large Forest patterns and adds Mixed Woodland, Twin Woodlands, Forest Belt and Peripheral Woodland. The new patterns rank eligible cells using a seeded, smoothly warped normalized map field; the existing whole-map coverage target and obstacle filtering still determine which cells are selected. Mixed uses a dominant region and five smaller satellite peaks, Twin uses two separated peaks, Belt follows a sinuous crossing, and Peripheral favours the map boundary with varying depth. High coverage or terrain restrictions can join/split regions; these are distribution preferences, not guaranteed component counts. All woodland membership, dense-core selection, regional species, visual spacing and decorative scattered trees use the unchanged downstream providers. Legacy patterns preserve their score and RNG sequence. No per-frame work or saved-resource changes. Source implemented; owner visual acceptance pending.
 
+## Author rock formations
+
+Register a stable `RockCell` entry in `SceneryCatalog` with a brush label and a
+`RockAppearance`. The provider appends geometry to the chunk's shared stone and
+contact-shadow surfaces. Each stamp supplies the cell, terrain, footprint mode
+(single cell or broad 2×2), height, tint and LOD. The mesh supplies its own
+culling bounds from its generated vertices. Keep geometry grounded and inside
+the stamp's footprint at every tier. Full detail may add contact shadows,
+Simplified retains a raised silhouette, and Distant sits close to the terrain.
+Use the shared natural-stone finish. Use the same provider through the
+catalogue's contiguous rock preview for the Entity Editor and paint cards.
+
+The profile can supply tint, height and width response, seeded height variation,
+and a relative mixed-generation weight. The two shipped providers share the
+seeded boulder geometry helpers. A distinct provider can author its own
+silhouette and variants. Register compatible climate tags for generation.
+Manually painted assets remain available across climates.
+
+`WorldPaintData.DefaultRockType` falls back to the original outcrop.
+`RockTypes` is a sparse dictionary of stable IDs for cells that differ from the
+default. Generated assignments are saved in the same dictionary that painting
+edits. Erase and water paint remove the override, and undo restores it. Unknown
+IDs render using the original outcrop and are kept in the save. Rock occupancy
+remains in `RockCells`. A broad boulder only uses a 2×2 footprint whose cells
+resolve to the same appearance. Different appearances can share one chunk
+mesh and lighting material.
+
+The procedural Rocks tab offers the original outcrop, a compatible single
+type, or mixed formations when the climate has multiple eligible types.
+Mixed generation chooses one appearance per four-connected formation with an
+independent seeded stream after rock placement. Preview and finalization use the
+stored assignment. Verify paint, save/reload, all three preview LODs, and
+day/night appearance before accepting a new asset.
+
 ## Rock pocket generation (ROCK-PRESETS1 / ROCK-SHAPES1)
 
 See [terrain README](../TERRAIN/README.md#rock-presets1--rock-shapes1--rock-pockets) for the procedural distribution, shape, isolated and fringe controls. All generated pockets and their detached rocks are authoritative rock paint cells, using existing obstacle and rock render providers. Decorative small stones remain independent and non-blocking. No scenery mesh or material changes.

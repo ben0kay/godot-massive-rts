@@ -299,6 +299,8 @@ public partial class RuntimeEntityEditor
             };
             info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? item.LodCount == 2 ? "Full / simplified" : "Full / simplified / distant" : "Full")}\n" +
                 $"{surfaces} surfaces · {materials.Count} materials · {triangles:N0} triangles\nBatched in battle";
+            if (item.Rock is { } rock)
+                info.Text += $"\nHeight ×{rock.HeightScale:0.##} · Width ×{rock.WidthScale:0.##} · Height variation {rock.HeightVariation:P0}";
             ApplyPose();
         }
 
