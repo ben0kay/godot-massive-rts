@@ -1556,3 +1556,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-05 — ROCKS-SNOW1: Added reusable baked rock snow profiles, climate-aware coverage and saved generator/Entity Editor controls for both rock formations; existing mesh topology, batches, shaders and navigation unchanged. Source implemented; owner visual/compile validation pending.
 
 - 2026-12-05 · BATTLE-PRESET1 — Fixed the blank Preset Maps browser by sizing its runtime root to the viewport.
+
+- 2026-12-05 · MOVE-PROD2A/B · Added optional shared conservative EDT clearance fields and full direct-pursuit corridor certificates with variable-margin reuse, exact verification and retained preparation diagnostics. Source Implemented — Awaiting Owner Validation.

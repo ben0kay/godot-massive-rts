@@ -1,4 +1,4 @@
-// Optional painted-battle prewarm of the existing short-step clearance certificates.
+// Optional painted-battle preparation of clearance certificates and optimistic connectivity.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,9 +14,10 @@ public partial class BenchmarkArena
     private Label navigationPreparationStatus;
     private TerrainConnectivity.Counts retiredConnectivity;
     private int connectivityInvalidations;
-    private bool connectivityAttemptRequested;
+    private bool connectivityAttemptRequested, corridorAttemptRequested;
+    private ObstacleNavigation.CorridorExperiment.Counts retiredCorridors;
 
-    private sealed class NavigationPreparation(int types, bool all, bool certificates, bool connectivity, SimulationSettings settings)
+    private sealed class NavigationPreparation(int types, bool all, bool certificates, bool connectivity, bool corridors, SimulationSettings settings)
     {
         // One bounded certificate build per loading frame. Check elapsed budgets
         // between builds; an individual build has the existing fixed work cap.
@@ -200,6 +201,92 @@ public partial class BenchmarkArena
             return true;
         }
 
+        private const int CorridorMemoryCap = 32 * 1024 * 1024;
+        private const int CorridorElapsedMs = 2000;
+        private (ObstacleField Field, string Names)[] corridorDemand;
+        private readonly List<string> corridorResults = corridors ? new() : null;
+        private ObstacleNavigation.CorridorExperiment corridorExperiment;
+        private CorridorClearanceField.Builder corridorBuild;
+        private int corridorIndex, corridorBytes, corridorPeak;
+        private long corridorStart;
+        private double corridorWork, corridorLargest, corridorWall;
+        private string corridorOutcome;
+        internal bool WantsCorridors => corridors;
+        internal string CorridorProgress => $"{corridorIndex}/{corridorDemand?.Length ?? 0} movement fields checked";
+
+        internal bool AdvanceCorridors(ObstacleNavigation router, ObstacleField obstacles, MovementExperiments owner)
+        {
+            if (router == null || router != preparationRouter || root != obstacles || owner?.WantsCorridors != true)
+                return FinishCorridors("router or field unavailable");
+
+            long slice = Stopwatch.GetTimestamp();
+            if (corridorStart == 0)
+            {
+                corridorStart = slice;
+                // Independent of restricted connectivity and short-step
+                // preparation. Prioritize shared fields with the most soldiers.
+                corridorDemand = profiles.Where(row => row.Key.Field != null)
+                    .GroupBy(row => row.Key.Field)
+                    .OrderByDescending(group => group.Sum(row => row.Deployed + row.Reserve))
+                    .Select(group => (group.Key, string.Join(", ", group.Select(row => row.Names)))).ToArray();
+                corridorExperiment = new ObstacleNavigation.CorridorExperiment(owner);
+            }
+
+            long end = corridorStart + CorridorElapsedMs * Stopwatch.Frequency / 1000;
+            long deadline = Math.Min(end, slice + 4 * Stopwatch.Frequency / 1000);
+            while (corridorIndex < corridorDemand.Length && Stopwatch.GetTimestamp() < deadline)
+            {
+                var (field, names) = corridorDemand[corridorIndex];
+                int size = CorridorClearanceField.Builder.Size(field);
+                int peak = CorridorClearanceField.Builder.PeakBytes(size);
+                if (size == 0 || peak > CorridorMemoryCap - corridorBytes)
+                {
+                    corridorResults.Add($"{names} · {(size == 0 ? "unsupported bounds" : "memory budget")}");
+                    corridorIndex++;
+                    continue;
+                }
+                corridorBuild ??= new CorridorClearanceField.Builder(field, size);
+                corridorPeak = Math.Max(corridorPeak, corridorBytes + peak);
+                if (!corridorBuild.Advance(deadline)) break;
+                corridorExperiment.Add(field, corridorBuild.Completed);
+                corridorBytes += corridorBuild.Payload;
+                corridorResults.Add($"{names} · {size} × {size} · pitch 1 · {corridorBuild.Payload:N0} B");
+                corridorBuild = null;
+                corridorIndex++;
+            }
+            double elapsed = Stopwatch.GetElapsedTime(slice).TotalMilliseconds;
+            corridorWork += elapsed;
+            corridorLargest = Math.Max(corridorLargest, elapsed);
+            if (corridorIndex < corridorDemand.Length && Stopwatch.GetTimestamp() < end) return false;
+
+            if (corridorExperiment.Ready > 0)
+            {
+                router.CorridorCertificates = corridorExperiment;
+                owner.NotifyCorridorStatus();
+            }
+            return FinishCorridors(corridorIndex == corridorDemand.Length ? "finished" : "elapsed budget exhausted");
+        }
+
+        private bool FinishCorridors(string outcome)
+        {
+            corridorBuild = null;
+            corridorOutcome = outcome;
+            corridorWall = corridorStart == 0 ? 0 : Stopwatch.GetElapsedTime(corridorStart).TotalMilliseconds;
+            return true;
+        }
+
+        private void DescribeCorridors(System.Text.StringBuilder report)
+        {
+            if (!corridors) return;
+            report.AppendLine($"PROD2 · {corridorOutcome ?? "stage incomplete"} · fields ready/selected " +
+                $"{corridorExperiment?.Ready ?? 0}/{corridorDemand?.Length ?? 0} · {corridorBytes:N0} B retained · {corridorPeak:N0} B peak array payload");
+            report.AppendLine($"  {corridorWork:F3} ms work · {corridorWall:F3} ms elapsed · {corridorLargest:F3} ms largest slice");
+            foreach (string result in corridorResults) report.AppendLine("  " + result);
+            if (corridorDemand != null)
+                for (int i = corridorIndex; i < corridorDemand.Length; i++)
+                    report.AppendLine($"  {corridorDemand[i].Names} · incomplete, exact fallback");
+        }
+
         internal string Describe()
         {
             var report = new System.Text.StringBuilder(
@@ -230,6 +317,7 @@ public partial class BenchmarkArena
                     for (int i = regionIndex; i < regionDemand.Length; i++)
                         report.AppendLine($"  {regionDemand[i].Names} · unavailable; incomplete");
             }
+            DescribeCorridors(report);
             return report.ToString().TrimEnd();
         }
     }

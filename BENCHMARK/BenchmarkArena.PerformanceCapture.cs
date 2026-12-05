@@ -30,6 +30,7 @@ public partial class BenchmarkArena
         internal string StartingArmy, StartingCamera;
         internal int RouterRefreshesAtStart, ConnectivityInvalidationsAtStart;
         internal TerrainConnectivity.Counts ConnectivityStart;
+        internal ObstacleNavigation.CorridorExperiment.Counts CorridorStart;
         internal SeparationCaptureSettings SeparationSettings;
         internal SeparationSystem.PassProfile SeparationProfile;
         internal bool SeparationChanged, UsedHardSeparation, UsedOriginalSeparation, UsedA3Separation;
@@ -184,6 +185,7 @@ public partial class BenchmarkArena
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
             RouterRefreshesAtStart = routerRefreshCount,
             ConnectivityStart = navigation?.Connectivity?.Read() ?? retiredConnectivity,
+            CorridorStart = navigation?.CorridorCertificates?.Read() ?? retiredCorridors,
             ConnectivityInvalidationsAtStart = connectivityInvalidations,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
             SeparationSettings = ReadSeparationCaptureSettings(),
@@ -313,6 +315,10 @@ public partial class BenchmarkArena
                 navigation?.Connectivity?.Read() ?? retiredConnectivity) +
                 $" · invalidations {connectivityInvalidations - capture.ConnectivityInvalidationsAtStart} · maps ready {navigation?.Connectivity?.Ready ?? 0}";
         }
+        if (corridorAttemptRequested)
+            report += "\n" + ObstacleNavigation.CorridorExperiment.Counts.Describe(capture.CorridorStart,
+                navigation?.CorridorCertificates?.Read() ?? retiredCorridors) +
+                $" · effective {navigation?.CorridorCertificates?.Status ?? "exact fallback"}";
         if (capture.Deep != null)
         {
             var wrecks = units.Wrecks?.DiagnosticCounts ?? default;

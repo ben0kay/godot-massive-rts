@@ -441,6 +441,44 @@ refinement starts by admission, routing CPU and sampled query time. Then check
 tanks that can fire from below a slope, narrow bridge/trench crossings, dense
 forest and a router refresh after obstacle removal.
 
+### MOVE-PROD2A/B — Direct pursuit corridor certificates
+
+In Test Clash deployment, open **Debug → Simulation & Combat → Experimental
+Movement**. Enable **Enable Movement Experiments** and **Direct Pursuit
+Corridor Certificates (PROD2)** before Fight. PROD2 defaults off in
+`GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` as
+`EnableDirectPursuitCorridorCertificates`. Switching the child or master
+off discards the prepared fields. Re-enabling applies on the next Fight.
+The existing verification switch samples PROD2 positives as well.
+
+Preparation groups participating units and reserves by actual effective
+obstacle field, including infantry and archers regardless of the restricted
+connectivity policy. Every touched one-unit cell is marked from the complete
+effective snapshot. The separable Euclidean distance transform finds the
+nearest occupied center. Subtracting both cell half-diagonals covers the
+obstacle extent and the query point's offset. Values are rounded down to
+1/16 world unit in a 16-bit array and capped by distance to the raster edge.
+The stage uses approximately 4 ms slices with a 2,000 ms elapsed limit and
+32 MiB peak array-payload cap. Only completed fields are installed.
+
+The certificate supports ordinary direct pursuit up to 96 world units and
+radius 16. Each step advances at most 75% of available clearance after the
+footprint and safety allowance. The reusable margin is the minimum residual
+across the covered intervals, including the last endpoint. The existing
+approach memo keeps its original anchors, and both endpoints must remain
+strictly within that margin for the same router and catalogue type.
+Missing or uncertain proofs run the original exact full and shortened
+approaches. Field or router replacement discards the experiment data.
+Sampled mismatches disable the pilot for that battle.
+
+**Copy Load** shows fields, pitch, time and array bytes. **Record Perf** and
+**Record Deep** show proofs, memo hits, fallback reasons, steps, sampled
+lookup time including misses, and exact comparisons. Compare matched
+BENCH-MOUNTAIN1 runs, then open and rolling terrain (~2,000 soldiers and
+a representative 5,000). Run verification separately from timing. Look
+for lower net direct-pursuit CPU and valid movement and firing. Waypoint
+and route-following certificates are a separate milestone.
+
 ### NAV-PERF-REFINEMENT1A
 
 Shift+F6 attributes refinement CPU, pops, stale entries, bridge checks,

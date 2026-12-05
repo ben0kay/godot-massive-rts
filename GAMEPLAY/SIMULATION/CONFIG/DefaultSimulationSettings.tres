@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://GAMEPLAY/SIMULATION/CONFIG/SimulationSettings.cs" id="1"]
 
 [resource]
+EnableDirectPursuitCorridorCertificates = false
 EnableBattleLoadingProfiling = true
 EnableExperimentalNavigationPreparation = false
 PrepareAllParticipatingNavigationProfiles = false

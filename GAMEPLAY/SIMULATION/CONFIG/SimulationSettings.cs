@@ -24,6 +24,7 @@ public partial class SimulationSettings : Resource
     [ExportGroup("Experimental Movement · Test Clash")]
     [Export] public bool EnableMovementExperiments { get; set; }
     [Export] public bool EnableOpenSpaceClearance { get; set; }
+    [Export] public bool EnableDirectPursuitCorridorCertificates { get; set; }
     [Export] public bool EnableSeparationClearance { get; set; }
     [Export] public bool VerifyOpenSpaceClearance { get; set; }
 

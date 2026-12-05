@@ -14,7 +14,8 @@ public partial class BenchmarkArena
     private void AddExperimentalMovementControls(VBoxContainer simulation)
     {
         movementExperiments = new MovementExperiments(PresetDebugPreferences?.Movement ?? new(forestSettings.EnableMovementExperiments,
-            forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance));
+            forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance,
+            forestSettings.EnableDirectPursuitCorridorCertificates));
         movementExperimentStatus = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -27,6 +28,8 @@ public partial class BenchmarkArena
         var master = Toggle("Enable Movement Experiments");
         var clearance = Toggle("Open-Space Clearance (PROD1)");
         var separationClearance = Toggle("Separation Clearance (PROD4)");
+        var corridors = Toggle("Direct Pursuit Corridor Certificates (PROD2)");
+        corridors.TooltipText = "Prepare fields at the next Fight. Requires the movement experiments master.";
         var verify = Toggle("Verify sampled clearance steps");
         clearance.TooltipText = "Use certified open space for voluntary movement. Requires the master switch.";
         separationClearance.TooltipText = "Use the shared proof for Normal separation corrections with Original or SEP-A.3.";
@@ -34,11 +37,13 @@ public partial class BenchmarkArena
         section.AddChild(UIButtonFactory.Create("Reset to Original", () =>
         {
             movementExperiments.ResetToOriginal();
+            navigation?.CorridorCertificates?.ReleaseFields();
             SyncToggles();
         }, UIButtonStyle.Compact));
         master.Toggled += enabled => Request(movementExperiments.Requested with { Master = enabled });
         clearance.Toggled += enabled => Request(movementExperiments.Requested with { Clearance = enabled });
         separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
+        corridors.Toggled += enabled => Request(movementExperiments.Requested with { Corridors = enabled });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -53,6 +58,7 @@ public partial class BenchmarkArena
         void Request(MovementExperiments.Settings requested)
         {
             movementExperiments.Request(requested);
+            if (!movementExperiments.WantsCorridors) navigation?.CorridorCertificates?.ReleaseFields();
             SyncToggles();
         }
 
@@ -62,6 +68,7 @@ public partial class BenchmarkArena
             master.SetPressedNoSignal(requested.Master);
             clearance.SetPressedNoSignal(requested.Clearance);
             separationClearance.SetPressedNoSignal(requested.Separation);
+            corridors.SetPressedNoSignal(requested.Corridors);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }
@@ -74,6 +81,8 @@ public partial class BenchmarkArena
         if (revision == movementStatusRevision && field == movementFieldStatus) return;
         movementStatusRevision = revision;
         movementFieldStatus = field;
-        movementExperimentStatus.Text = "Movement · " + movementExperiments.Status;
+        var corridor = navigation?.CorridorCertificates;
+        movementExperimentStatus.Text = "Movement · " + movementExperiments.Status + "\nPROD2 · " +
+            (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off");
     }
 }

@@ -449,6 +449,8 @@ public partial class BenchmarkArena : Node3D
         WreckField.RestoreAuthoringPreview(autoBattlerPlaytestMap);
         routerRefreshCount = connectivityInvalidations = 0;
         retiredConnectivity = default;
+        retiredCorridors = default;
+        corridorAttemptRequested = false;
         connectivityAttemptRequested = false;
         routerRefreshReason = lastRouteTiming = null;
         baseMovementObstacles = obstacles = null; navigation = null; battleWalls.Mesh = null; battleObstacleShadows.Mesh = null;
@@ -769,7 +771,7 @@ public partial class BenchmarkArena : Node3D
                 $"Map {BattleBoundary * 2:0} × {BattleBoundary * 2:0} · battle seed {settings.Seed} · {(
                     string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {loadingAttempt}\n" +
                 $"Starting aircraft Blue/Red {BlueAircraftCount}/{RedAircraftCount} · bounded routing {UseBoundedTerrainNavigation} · shared routes {forestSettings.EnableSharedRouteReuse} · independent scheduling {forestSettings.EnableIndependentRouteScheduling} · corridor/waypoint reuse {panel.ReuseCorridors}/{panel.ReuseWaypoints}\n" +
-                $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
+                $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · PROD2 {movement?.Corridors == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
                 catalog.Count);
             loadingProfile.BeginSlice(accepted);
             loadingProfile.Add("Deployment validation/checks (pre-acceptance)", accepted - snapshotEnd - reserveTicks - mergeTicks);
@@ -781,10 +783,11 @@ public partial class BenchmarkArena : Node3D
             if (plannedRed != null)
                 foreach (var placement in plannedRed.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
         }
-        if (navigationPreparationRequested || terrainConnectivityRequested)
+        bool prepareCorridors = movementExperiments?.WantsCorridors == true;
+        if (navigationPreparationRequested || terrainConnectivityRequested || prepareCorridors)
         {
             navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll,
-                navigationPreparationRequested, terrainConnectivityRequested, forestSettings);
+                navigationPreparationRequested, terrainConnectivityRequested, prepareCorridors, forestSettings);
             navigationPreparation.Count(placements, plannedBlue, plannedRed);
         }
         long ordersStart = LoadingStamp();
