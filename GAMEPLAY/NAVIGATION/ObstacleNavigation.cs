@@ -42,6 +42,9 @@ public sealed partial class ObstacleNavigation
         // Zero expiry means the memo has no active cruise. The anchors remain
         // owned by the original corridor proof.
         public int CruiseExpiry, CruiseVisit, CruiseTarget;
+        public int ScheduledAt;
+        public Vector2 CruiseDestination, CruisePrevious;
+        public bool CruiseWaypoint;
         public bool Valid, Clear, HasMargin;
         public byte CertificateType;
     }
@@ -75,6 +78,7 @@ public sealed partial class ObstacleNavigation
     }
 
     private readonly ObstacleField[] fields;
+    private readonly ObstacleField sourceField;
     private readonly Graph[] graphs;
     private readonly RuntimeUnitCatalog catalog;
     internal EngagementPlanner PartialEngagement { private get; set; }
@@ -278,6 +282,7 @@ public sealed partial class ObstacleNavigation
         bool independentRouteScheduling = false, bool reuseSharedRoutes = true, bool engagementDiagnostics = false)
     {
         this.catalog = catalog;
+        sourceField = field;
         if (engagementDiagnostics)
         {
             engagementOutcomes = new long[Enum.GetValues<RouteOutcome>().Length];
@@ -675,6 +680,94 @@ public sealed partial class ObstacleNavigation
         out bool detouring, out bool routeCorner) =>
         Steer(id, type, start, goal, stop, out detouring, out routeCorner, out _);
 
+    internal ObstacleField[] PreparedFields(ObstacleField source) => source == sourceField ? fields : null;
+
+    internal bool HasScheduledGuidance(int id) => approachMemos[id].CruiseExpiry != 0;
+
+    internal void ScheduleGuidance(int id, int target, byte type, Vector2 start, Vector2 goal,
+        RouteOutcome outcome, MovementExperiments cruise)
+    {
+        ref ApproachMemo memo = ref approachMemos[id];
+        float radius = catalog[type].Footprint + ProofInset;
+        var field = fields[type];
+        ref Follower follower = ref followers[id];
+        bool waypoint = outcome == RouteOutcome.Following;
+        if (observedUnit == id) return;
+        if (waypoint)
+        {
+            if (!ReuseWaypoints || !CanScheduleWaypoint(in follower) ||
+                !InsideBoundary(field, follower.VerifiedStart, radius) ||
+                !InsideBoundary(field, follower.Route.Points[follower.Next], radius) ||
+                !CanReuseWaypoint(follower, start, follower.Route.Points[follower.Next])) return;
+        }
+        else if (outcome != RouteOutcome.Direct || !ReuseCorridors ||
+            memo.CertificateType != 0 || !memo.Valid || !memo.Clear || !memo.HasMargin ||
+            !WithinLegacyMargin(in memo, start, goal) ||
+            !InsideBoundary(field, memo.Start, radius) || !InsideBoundary(field, memo.Goal, radius)) return;
+
+        memo.CruiseTarget = target;
+        memo.CruiseVisit = memo.ScheduledAt = cruise.CruiseTick;
+        memo.CruiseExpiry = cruise.CruiseTick + MaxCruiseTicks - (id & 7);
+        memo.CruiseWaypoint = waypoint;
+        memo.CruiseDestination = goal;
+        memo.CruisePrevious = start;
+        cruise.RecordCruiseRenewal();
+    }
+
+    private static bool CanScheduleWaypoint(in Follower follower) =>
+        follower.WaypointVerified && follower.WaypointHasMargin && !follower.FiringPoint &&
+        follower.ClearanceExit == null && follower.Route is { Points: { } points, EndsAtAttackPoint: false } &&
+        follower.Next < points.Length;
+
+    internal bool TryScheduledGuidance(int id, int target, Vector2 start, Vector2 goal,
+        MovementExperiments cruise, out Vector2 waypoint, out bool detouring)
+    {
+        ref ApproachMemo memo = ref approachMemos[id];
+        waypoint = goal;
+        detouring = memo.CruiseWaypoint;
+        int tick = cruise.CruiseTick;
+        bool due = tick >= memo.CruiseExpiry;
+        bool hit = !due && ReuseCorridors && memo.ScheduledAt >= cruise.CruiseStartTick &&
+            memo.CruiseVisit == tick - 1 && memo.CruiseTarget == target && observedUnit != id;
+        if (hit && detouring)
+        {
+            ref Follower follower = ref followers[id];
+            hit = ReuseWaypoints && CanScheduleWaypoint(in follower) &&
+                goal.DistanceSquaredTo(memo.CruiseDestination) < CorridorMargin * CorridorMargin &&
+                follower.GoalSector == Sector(goal, sectorSize);
+            if (hit)
+            {
+                waypoint = follower.Route.Points[follower.Next];
+                hit = start.DistanceSquaredTo(waypoint) > ArrivalDistance * ArrivalDistance &&
+                    CanReuseWaypoint(follower, start, waypoint);
+            }
+        }
+        else if (hit)
+        {
+            ref Follower follower = ref followers[id];
+            hit = follower.Route == null && follower.ClearanceExit == null &&
+                WithinLegacyMargin(in memo, start, goal);
+        }
+
+        // Include crowd corrections in the observed progress. A blocked or pushed-back
+        // soldier re-enters normal routing instead of waiting for its scheduled refresh.
+        hit = hit && (start - memo.CruisePrevious).Dot(waypoint - start) > 0f;
+        cruise.RecordCruiseAttempt(hit, !hit && !due);
+        cruise.RecordScheduled(hit, detouring, hit ? 0 : tick - memo.ScheduledAt, due);
+        if (!hit)
+        {
+            memo.CruiseExpiry = 0;
+            return false;
+        }
+
+        memo.CruiseVisit = tick;
+        memo.CruisePrevious = start;
+        if (detouring) WaypointReuses++;
+        else CorridorReuses++;
+        Finish(id, waypoint, new(detouring ? RouteOutcome.Following : RouteOutcome.Direct), out _);
+        return true;
+    }
+
     internal bool CruiseMatchesField(byte type, ObstacleField field) =>
         ReuseCorridors && fields[type] == field;
 
@@ -708,6 +801,8 @@ public sealed partial class ObstacleNavigation
     {
         ref ApproachMemo memo = ref approachMemos[id];
         if (memo.CruiseExpiry == 0) return;
+        if (cruise.UseScheduled)
+            cruise.RecordScheduled(false, false, cruise.CruiseTick - memo.ScheduledAt, false);
         memo.CruiseExpiry = 0;
         cruise.RecordCruiseExit();
     }

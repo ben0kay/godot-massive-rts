@@ -87,7 +87,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 | MOVE-CRUISE0 | Deep phase measurement gate | Gate met; owner Deep evidence below |
 | MOVE-CRUISE1 | Scheduled cruise | Source implemented; direct-only pilot awaiting owner validation |
-| MOVE-CRUISE2 | Prepared terrain and reusable decision inputs | Profile-gated; may precede Cruise1 |
+| MOVE-CRUISE2 | Scheduled movement decisions and prepared inputs | Source implemented; owner A/B pending |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Conditional after split |
 | SIM30-PILOT | Optional 30 Hz with interpolation | Last, separate authorization |
 
@@ -170,7 +170,23 @@ The broader design below remains the eventual direction, not authorization to im
 - Extend to already verified waypoint guidance only after initial direct cruise acceptance, preserving progress, waypoint arrival, attachment/finish legality and fallback; use existing follower proof, not separate path storage. Independent default-OFF Cruise child under existing Movement Experiments master; apply safely at tick boundary or next Fight, clear state on disable/reset, original path dormant-free, independent of PROD1/4, SEP and engagement. Expose status and expiry tuning only if useful; initially cap expiry at proposed 30 ticks (0.5 s SIM60). No changes to base tick rate.
 - Measure entries/eligible visits, active cruise fraction, renewals and lifetime distribution, exits by reason, avoided Steer/intent calls, fallback/guard/proof CPU and total movement CPU, actual active and moving visits, preparation/memory and safety/behavior. Separate counters from normal timing as appropriate. Claude's hypotheses: movement ~1–1.2 us per active unit visit (~5–6 ms at 5k), Steer calls below ~5% of eligible moving visits on open-ground workload. These are research targets not guaranteed acceptance or a reason to force unsafe shortcuts; if >~2.5 us after Steer reduction, revisit phase data rather than extend blindly.
 
-### MOVE-CRUISE2 — Prepared movement inputs and measured simplification
+### MOVE-CRUISE2 — Scheduled movement decisions and prepared inputs
+
+**Source implemented, awaiting owner validation.** This milestone expands the
+earlier prepared-input scope. Original, CRUISE1 and CRUISE2 are mutually
+exclusive under the existing Test Clash experiment master. CRUISE2 evaluates
+distant autonomous Circle and Square guidance before the full movement decision
+path. It shares the SIM60 integrator and reuses the router’s positive direct
+and waypoint evidence. Refreshes are staggered and cap at 30 fixed ticks.
+Proof drift, missed progress, changed intent and contact can wake units sooner.
+Normal steering handles waypoint arrival and changes in route attachment.
+Ranged and special movement remain on full decisions.
+
+CRUISE2 also reuses the router’s per-type fields and reads target detection
+facts by fixed tick and live target position. Fight prepares bounded static
+surface flags and exact triangle gradients, with live forest, trench and
+disruption checks. See [benchmark setup](../../BENCHMARK/README.md#move-cruise2--scheduled-movement-decisions).
+Follow-up opportunities from the earlier plan:
 
 - Claude identified MovementSystem profile lookup (ForUnit), UnitState.CanDetectGroundTarget (target retreat/dense forest/trench), repeated forest queries/RangedReach, TravelSpeed terrain HashSet lookups/disruptors, SlopeSpeedFactor/heightfield Grade, and repeated ranged visibility/terrain sight. Audit actual methods, boundaries and mutation order. Prepare per-type effective field references once per Step/snapshot where immutable and invalidated correctly. Use stamped per-target-per-tick shared target-side facts where ordering is safe; observer-specific eligibility, faction/detection, moving target cell/position and same-tick changes still matter. Cache only facts with stable dependencies; do not silently change target selection.
 - Prepared surface byte/flag maps per existing terrain cells for static road, marsh, forest, trench and other relevant terrain cost information; use actual predicates, authored overlaps, tier modifiers, dynamic forest changes, disruptions and buffs. Prepare exact-equivalent directional grade/gradient sampling only if heightfield interpolation, cell/triangle boundaries and direction semantics permit; otherwise exact sample or proven safe equivalent. Do not approximate steep terrain or change road/forest speed, slope permission, bridge clearance or combat range. Inspect source before choosing representation; use current terrain owner and map revisions. Static preparation at map/deployment/Fight using existing bounded loading owner, complete-only publication, timing/memory and fallback; no duplicate loader. Owner accepts up to ~10 s useful preparation, not a required delay.

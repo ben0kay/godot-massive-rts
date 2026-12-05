@@ -1567,3 +1567,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-05 — MOVE-CRUISE1: Added a default-off, fixed-tick direct steering bypass for distant Basic Infantry in Test Clash using the existing positive corridor memo. Added F6/F7 bypass metrics. Source implemented; owner gameplay and performance comparison pending.
 
 - 2026-12-05 · Level Editor — Added Army Intelligence to the saved-level picker, with per-faction starting totals and unit composition.
+
+- 2026-12-05 — MOVE-CRUISE2: Added the Test Clash scheduled decision backend for certified direct and waypoint infantry movement, with shared SIM60 execution, bounded prepared movement inputs and capture attribution. Source implemented; owner A/B and gameplay validation pending.

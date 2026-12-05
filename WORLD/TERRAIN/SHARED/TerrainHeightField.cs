@@ -198,15 +198,59 @@ public sealed class TerrainHeightField
     }
 
     // Use the gradient of the same terrain triangle used for grounding.
-    internal float Grade(Vector3 position, Vector2 direction) => HeightGradient(position).Dot(direction) / Spacing;
+    internal float Grade(Vector3 position, Vector2 direction,
+        Dictionary<Vector2I, Vector2[]> prepared = null) => HeightGradient(position, prepared).Dot(direction) / Spacing;
+
+    internal Dictionary<Vector2I, Vector2[]> PrepareMovementGradients(out int payloadBytes)
+    {
+        const int bytesPerChunk = ChunkCells * ChunkCells * 2 * 2 * sizeof(float);
+        const int budget = 16 * 1024 * 1024;
+        payloadBytes = 0;
+        if (!hasNonzeroSamples || chunks.Count > budget / bytesPerChunk) return null;
+
+        var result = new Dictionary<Vector2I, Vector2[]>(chunks.Count);
+        foreach (var (chunk, heights) in chunks)
+        {
+            var gradients = new Vector2[ChunkCells * ChunkCells * 2];
+            for (int row = 0; row < ChunkCells; row++)
+            for (int col = 0; col < ChunkCells; col++)
+            {
+                int sample = row * Stride + col;
+                int index = (row * ChunkCells + col) * 2;
+                gradients[index] = TriangleGradient(heights, sample, true);
+                gradients[index + 1] = TriangleGradient(heights, sample, false);
+            }
+            result.Add(chunk, gradients);
+        }
+        payloadBytes = result.Count * bytesPerChunk;
+        return result;
+    }
 
     // Height change along the two axes across an entire cell.
-    internal Vector2 HeightGradient(Vector3 position)
+    internal Vector2 HeightGradient(Vector3 position, Dictionary<Vector2I, Vector2[]> prepared = null)
     {
         if (plateaus.Length != 0 && TryPlateau(ObstacleField.Xz(position), out _)) return Vector2.Zero;
-        if (!TryCell(position.X, position.Z, out var heights, out int a, out float u, out float v)) return Vector2.Zero;
-        float near = heights[a], east = heights[a + 1], south = heights[a + Stride];
-        if (u + v <= 1f) return new Vector2(east - near, south - near);
+        if (prepared == null)
+        {
+            if (!TryCell(position.X, position.Z, out var heights, out int sample, out float u, out float v))
+                return Vector2.Zero;
+            return TriangleGradient(heights, sample, u + v <= 1f);
+        }
+
+        var chunk = ChunkAt(ObstacleField.Xz(position));
+        if (!prepared.TryGetValue(chunk, out var gradients)) return Vector2.Zero;
+        CellCoordinates(position.X, position.Z, chunk, out int col, out int row, out float localX, out float localZ);
+        return gradients[(row * ChunkCells + col) * 2 + (localX + localZ <= 1f ? 0 : 1)];
+    }
+
+    private static Vector2 TriangleGradient(float[] heights, int a, bool nearTriangle)
+    {
+        float east = heights[a + 1], south = heights[a + Stride];
+        if (nearTriangle)
+        {
+            float near = heights[a];
+            return new Vector2(east - near, south - near);
+        }
         float far = heights[a + Stride + 1];
         return new Vector2(far - south, far - east);
     }
@@ -315,12 +359,19 @@ public sealed class TerrainHeightField
         a = 0;
         u = v = 0f;
         if (!chunks.TryGetValue(chunk, out heights)) return false;
-        float localX = Mathf.Clamp(x / Spacing - chunk.X * ChunkCells, 0f, ChunkCells);
-        float localZ = Mathf.Clamp(z / Spacing - chunk.Y * ChunkCells, 0f, ChunkCells);
-        int col = Mathf.Min((int)localX, ChunkCells - 1), row = Mathf.Min((int)localZ, ChunkCells - 1);
-        u = localX - col;
-        v = localZ - row;
+        CellCoordinates(x, z, chunk, out int col, out int row, out u, out v);
         a = row * Stride + col;
         return true;
+    }
+
+    private static void CellCoordinates(float x, float z, Vector2I chunk, out int col, out int row,
+        out float u, out float v)
+    {
+        float localX = Mathf.Clamp(x / Spacing - chunk.X * ChunkCells, 0f, ChunkCells);
+        float localZ = Mathf.Clamp(z / Spacing - chunk.Y * ChunkCells, 0f, ChunkCells);
+        col = Mathf.Min((int)localX, ChunkCells - 1);
+        row = Mathf.Min((int)localZ, ChunkCells - 1);
+        u = localX - col;
+        v = localZ - row;
     }
 }

@@ -6,14 +6,17 @@ using Godot;
 
 namespace MassiveRts;
 
-internal sealed class MovementExperiments
+internal sealed partial class MovementExperiments
 {
+    internal enum MovementBackend { Original, Cruise1, Cruise2 }
     internal enum Consumer { Voluntary, Separation }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false)
     {
+        internal MovementBackend Backend => !Master ? MovementBackend.Original :
+            Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
-        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · CRUISE1 {Flag(Cruise)} · verification {Flag(Verify)}";
+        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
     }
 
@@ -25,7 +28,7 @@ internal sealed class MovementExperiments
 
     internal struct CruiseCounts
     {
-        internal long Attempts, Bypasses, Exits, Renewals;
+        internal long Attempts, Bypasses, Exits, Renewals, Decisions, Waypoints, Refreshes, CompletedTicks, CompletedIntervals;
     }
 
     private struct ConsumerState
@@ -37,7 +40,7 @@ internal sealed class MovementExperiments
 
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
-        long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise);
+        long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -56,7 +59,25 @@ internal sealed class MovementExperiments
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
     private CruiseCounts cruiseCounts;
-    internal bool UseCruise => Active.Master && Active.Cruise;
+    internal bool UseCruise => Active.Backend != MovementBackend.Original;
+    internal bool UseScheduled => Active.Backend == MovementBackend.Cruise2;
+
+    internal void RecordScheduled(bool hit, bool waypoint, int interval, bool refresh)
+    {
+        if (!collecting) return;
+        if (hit && waypoint) cruiseCounts.Waypoints++;
+        if (interval > 0)
+        {
+            cruiseCounts.CompletedTicks += interval;
+            cruiseCounts.CompletedIntervals++;
+        }
+        if (refresh) cruiseCounts.Refreshes++;
+    }
+
+    internal void RecordFullDecision()
+    {
+        if (collecting) cruiseCounts.Decisions++;
+    }
     internal int CruiseTick { get; private set; }
     internal int CruiseStartTick { get; private set; }
 
@@ -128,6 +149,7 @@ internal sealed class MovementExperiments
         separationApplicable = false;
         Array.Clear(consumers);
         cruiseCounts = default;
+        ClearPreparedInputs();
         prepTicks = builds = invalidations = 0;
         Active = default;
         revision++;
@@ -159,10 +181,10 @@ internal sealed class MovementExperiments
     internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick)
     {
         collecting = capture;
-        if (Requested.Master && Requested.Cruise)
+        if (Requested.Backend != MovementBackend.Original)
         {
             CruiseTick = tick;
-            if (!UseCruise || resetPending) CruiseStartTick = tick;
+            if (Requested.Backend != Active.Backend || resetPending) CruiseStartTick = tick;
         }
         if (resetPending)
         {
@@ -286,7 +308,7 @@ internal sealed class MovementExperiments
     internal Snapshot Read() => new(Requested, Active, revision, ready,
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
-        prepTicks, builds, invalidations, cruiseCounts);
+        prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
     {
@@ -300,10 +322,14 @@ internal sealed class MovementExperiments
             $"  Synchronous build elapsed {Ms(end.PrepTicks - start.PrepTicks):F3} ms · builds attempted {end.Builds - start.Builds:N0} · field replacements {end.Invalidations - start.Invalidations:N0} · end unit types with proof lookups {end.Profiles:N0}\n" +
             DescribeConsumer(Consumer.Voluntary, start.Voluntary, end.Voluntary, steps) + "\n" +
             DescribeConsumer(Consumer.Separation, start.Separation, end.Separation, steps) + "\n" +
-            $"  CRUISE1 attempts {cruiseAttempts:N0} · full Steer calls avoided {cruiseHits:N0} " +
+            $"  Cruise attempts {cruiseAttempts:N0} · full Steer calls avoided {cruiseHits:N0} " +
             $"({cruiseHits / (double)Math.Max(1, cruiseAttempts):P1} of eligible visits) · " +
             $"exits at steering or integration {end.Cruise.Exits - start.Cruise.Exits:N0} · " +
-            $"proof starts/renewals {end.Cruise.Renewals - start.Cruise.Renewals:N0}";
+            $"proof starts/renewals {end.Cruise.Renewals - start.Cruise.Renewals:N0}\n" +
+            $"  CRUISE2 full decisions {end.Cruise.Decisions - start.Cruise.Decisions:N0} · waypoint execution {end.Cruise.Waypoints - start.Cruise.Waypoints:N0} · " +
+            $"scheduled refreshes {end.Cruise.Refreshes - start.Cruise.Refreshes:N0} · " +
+            $"mean completed decision interval {(end.Cruise.CompletedTicks - start.Cruise.CompletedTicks) / (double)Math.Max(1, end.Cruise.CompletedIntervals - start.Cruise.CompletedIntervals):F1} ticks\n" +
+            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms";
     }
 
     private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)

@@ -298,6 +298,17 @@ Recent owner captures (file names as supplied; not committed benchmark assets):
 
 **Next owner test only:** reload 512 marching preset, keep PROD1/4 ON and PROD2 OFF, record Deep Shift+F7 for ~20 s, same camera/roster/settings. Decide cruise versus measured terrain-input work after inspecting phases; no code implementation authorized yet. Keep existing controls and correctness validation. No flow-field/GPU/quadtree rewrite; defer PROD2C and grid A* until measured need. SIM60 stays baseline; SIM30 is a separately gated future experiment.
 
+## 2026-12-05 — MOVE-CRUISE2 implementation
+
+Source implemented, awaiting owner validation. The Test Clash backend selector
+preserves Original and CRUISE1 for comparison. CRUISE2 bypasses full decisions
+for distant Circle and Square infantry with valid direct or waypoint guidance.
+The normal router handles waypoint advancement. Both modes share the existing
+SIM60 integration and combat paths. CRUISE2 adds battle-prepared terrain surface
+flags and exact triangle gradients when selected before Fight, uses the router’s
+per-type fields, and shares target-side detection facts. Details and the
+controlled test matrix are in [the benchmark guide](../../BENCHMARK/README.md#move-cruise2--scheduled-movement-decisions).
+
 ## 2026-12-05 — MOVE-CRUISE0 owner Deep gate
 
 **MOVE-CRUISE0 — Owner measurement gate met (2026-12-05).** Owner report `Pasted text(20261205-180509).txt`: 512 seed12345, 1164→968 units, 1198 ticks in 19.99 s, fixed camera285.8, 1x, 59.9 Hz, zero skips, FPS171.2 / 1% low51.0, tick5.970 ms, movement4.290, separation.570, targeting.266, queue.363, refinement.347, GPU viewport.92. PROD1/2/4 ON (PROD2 was intended OFF but explicitly reported active with 7 fields), verification OFF, SEP-A.3/4, legacy engagement OFF, walker ON. Steering1.996 + Intent.265 + Approach.042 = 2.303 estimated ms/tick, 53.7% of measured movement, or 47.5% of summed sampled phases (4.845 ms/tick; residual -.555). Both exceed Claude's heuristic 40%. Range .694, Clip .335, Slope .244, Profile .166. Nested direct approach1.325 and detour/following .490 are not additive to Steering. 1,134,758 direct approach calls, 325,673 waypoint proof checks vs 56 advancements, 1,521,507 movement-profile lookups (1,497,094 consecutive same field/profile), 0 clipped moves. Basic Infantry 992→861, avg active886, 1,054,464 move requests, 730,269 direct / 324,195 following outcome counts (other outcomes overlap), sampled 4.49 us/active visit. No conclusion that every decision is redundant or that all soldiers qualify for cruise. PROD2 mixed evidence remains; this Deep capture is not a matched F6 A/B and does not establish a speedup or correctness. Obtain matched PROD2-OFF baseline for Cruise1 testing, not another mandatory pre-implementation capture. Owner explicitly wants less total work, not more code/overlapping layers. Next: MOVE-CRUISE1 only; prepared inputs, parallelism, SIM30 remain deferred.

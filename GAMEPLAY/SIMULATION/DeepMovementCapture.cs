@@ -13,7 +13,7 @@ internal sealed class DeepMovementCapture
     internal enum Caller { Other, Movement, DirectPursuit, RouteFollowing, Routing, Refinement, Melee,
         Separation, HardSeparation, Targeting, Combat, WeaponVisibility, Trample, Projectiles, Guards, Morale, Count }
     internal enum Phase { Eligibility, Profile, Intent, Range, Hold, Approach, Steering, Direction,
-        Sidestep, Slope, Clip, Facing, Barricades, Wrecks, Forest, Apply, Count }
+        Sidestep, Slope, Clip, Facing, Barricades, Wrecks, Forest, Apply, CruiseGuard, Count }
 
     internal const int QueryStride = 64;
     internal const int MovementStride = 32;

@@ -30,8 +30,12 @@ public partial class BenchmarkArena
         var separationClearance = Toggle("Separation Clearance (PROD4)");
         var corridors = Toggle("Direct Pursuit Corridor Certificates (PROD2)");
         corridors.TooltipText = "Prepare fields at the next Fight. Requires the movement experiments master.";
-        var cruise = Toggle("Cruise Movement (CRUISE1)");
-        cruise.TooltipText = "Reuse a clear direct corridor for distant autonomous Basic Infantry. Applies on the next simulation tick.";
+        var cruise = new OptionButton();
+        cruise.AddItem("Movement: Original");
+        cruise.AddItem("Movement: CRUISE1");
+        cruise.AddItem("Movement: CRUISE2");
+        cruise.TooltipText = "Requires the Movement Experiments master. Applies on the next simulation tick.";
+        section.AddChild(cruise);
         var verify = Toggle("Verify sampled clearance steps");
         clearance.TooltipText = "Use certified open space for voluntary movement. Requires the master switch.";
         separationClearance.TooltipText = "Use the shared proof for Normal separation corrections with Original or SEP-A.3.";
@@ -46,7 +50,7 @@ public partial class BenchmarkArena
         clearance.Toggled += enabled => Request(movementExperiments.Requested with { Clearance = enabled });
         separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
         corridors.Toggled += enabled => Request(movementExperiments.Requested with { Corridors = enabled });
-        cruise.Toggled += enabled => Request(movementExperiments.Requested with { Cruise = enabled });
+        cruise.ItemSelected += index => Request(movementExperiments.Requested with { Cruise = index == 1, Scheduled = index == 2 });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -72,7 +76,7 @@ public partial class BenchmarkArena
             clearance.SetPressedNoSignal(requested.Clearance);
             separationClearance.SetPressedNoSignal(requested.Separation);
             corridors.SetPressedNoSignal(requested.Corridors);
-            cruise.SetPressedNoSignal(requested.Cruise);
+            cruise.Select(requested.Scheduled ? 2 : requested.Cruise ? 1 : 0);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }
@@ -88,8 +92,8 @@ public partial class BenchmarkArena
         var corridor = navigation?.CorridorCertificates;
         movementExperimentStatus.Text = "Movement · " + movementExperiments.Status + "\nPROD2 · " +
             (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off") +
-            "\nCRUISE1 · " + (movementExperiments.UseCruise ? "on" : "off") +
-            (movementExperiments.UseCruise != (movementExperiments.Requested.Master && movementExperiments.Requested.Cruise)
+            "\nMovement backend · " + movementExperiments.Active.Backend +
+            (movementExperiments.Active.Backend != movementExperiments.Requested.Backend
                 ? " · applies on next simulation tick" : "");
     }
 }

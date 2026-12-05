@@ -196,7 +196,7 @@ Claude's source review recommends separating decision and integration, scheduled
 | Optional / hold | MOVE-PROD2A/B | Source implemented, mixed performance; OFF for marching baseline. C paused. |
 | Gate met | MOVE-CRUISE0 | Owner Deep marching capture: 53.7% decision share (47.5% normalized sampled sum). PROD2 ON caveat; matched OFF baseline for acceptance. |
 | Awaiting owner validation | MOVE-CRUISE1 | Source implemented. Legacy certified direct pursuit for Basic Infantry in Test Clash. Matched PROD2-off A/B pending. |
-| 2 (or first after gate) | MOVE-CRUISE2 | Measured terrain surface/gradient preparation, per-type field lookup, per-target detection reuse; selectively cache LOS or specialize absent features only if justified. |
+| Awaiting owner validation | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
 | 3 | MOVE-PROD5 / MOVE-CRUISE3 | Conditional parallel integration of proven independent work, snapshots and deterministic serial effects; no new worker framework. |
 | 4 | SIM30-PILOT | Conditional alternate fixed-step frequency with interpolation and audited tick/time semantics, SIM60 retained. |
 | Later | MOVE-PROD6 | Consolidate accepted experiments; evaluate merging clearance representations only on matched whole-game evidence and owner approval. |

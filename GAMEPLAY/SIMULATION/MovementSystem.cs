@@ -7,6 +7,7 @@ namespace MassiveRts;
 public static class MovementSystem
 {
     private const float RangedStandOffBuffer = 0.25f;
+    private const float CruiseContactBuffer = 0.5f;
     private const float OpeningArrivalMargin = 0.005f;
     // =========================================================
     internal static void Step(UnitState units, BenchmarkMode mode, float dt, float separationGap,
@@ -16,7 +17,15 @@ public static class MovementSystem
         bool weaponAwareApproaches = false, float obstacleHeight = 0f, MovementExperiments experiments = null, MovementExperiments cruise = null)
     {
         var catalog = units.Catalog;
-        int cruiseType = cruise != null ? RuntimeUnitCatalog.Circle : -1;
+        var scheduled = cruise?.UseScheduled == true ? cruise : null;
+        var preparedFields = scheduled == null ? null : navigation?.PreparedFields(obstacles);
+        var preparedSurfaces = scheduled?.PreparedSurfaces(units);
+        var preparedGradients = scheduled?.PreparedGradients(units.Grounding?.Field);
+        var barricades = units.Barricades;
+        var wrecks = deferWreckCrush ? null : units.Wrecks;
+        var forestCrushing = units.ForestCrushing;
+        bool flatGround = scheduled != null && units.Grounding?.Field.HasElevation == false;
+        int cruiseType = cruise != null && scheduled == null ? RuntimeUnitCatalog.Circle : -1;
         var sight = useSeparateSight ? separateSight : obstacles;
         var turnSteps = units.TurnSteps(dt);
         bool movementMode = mode == BenchmarkMode.Movement;
@@ -43,16 +52,55 @@ public static class MovementSystem
                 continue;
             }
             measured.Mark(Phase.Profile);
-            var movementField = obstacles?.ForUnit(catalog[units.Type[i]]);
-            ref readonly UnitStats type = ref catalog[units.Type[i]];
-            measured.Mark(Phase.Intent);
+            byte unitType = units.Type[i];
+            ref readonly UnitStats type = ref catalog[unitType];
+            var movementField = preparedFields != null ? preparedFields[unitType] : obstacles?.ForUnit(type);
             var opening = units.OpeningOrders;
-            bool hasOrder = opening?.Active(i) == true;
             int target = units.Target[i];
+            Vector3 destination, offset;
+            float stop;
+            bool hasTarget, steerMelee, detouring = false, routeCorner = false;
+            bool followRoute = false, finalWaypoint = false, liveRoute = false, passingWaypoint = false;
+            bool hasClearShot = false, distantInfantryPursuit = false;
+            bool scheduledMove = false;
+            if (preparedFields != null && navigation.HasScheduledGuidance(i))
+            {
+                measured.Mark(Phase.CruiseGuard);
+                if (target >= 0 && units.IsCombatant(target) && !units.IsAirborne(target) &&
+                    units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
+                    opening?.Active(i) != true && units.LiveOrders?.Kind(i) == null &&
+                    structureCombat?.Target(i)?.Destroyed != false && melee?.IsStalledOrSidestepping(i) != true)
+                {
+                    destination = units.Position[target];
+                    Vector2 start = ObstacleField.Xz(units.Position[i]), goal = ObstacleField.Xz(destination);
+                    float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, catalog[units.Type[target]].Footprint, separationGap);
+                    if (OutsideCruiseContact(start, goal, reach) &&
+                        scheduled.CanDetectGroundTarget(units, units.Position[i], target) &&
+                        navigation.TryScheduledGuidance(i, target, start, goal, scheduled, out var waypoint, out detouring))
+                    {
+                        hasTarget = true;
+                        steerMelee = melee != null;
+                        routeCorner = detouring;
+                        stop = detouring ? 0f : reach - 0.02f;
+                        offset = detouring ? new Vector3(waypoint.X - start.X, 0f, waypoint.Y - start.Y) :
+                            destination - units.Position[i];
+                        scheduledMove = true;
+                        measured.Route(detouring ? RouteOutcome.Following : RouteOutcome.Direct);
+                        goto IntegrateMovement;
+                    }
+                }
+                navigation.StopCruise(i, scheduled);
+            }
+
+            scheduled?.RecordFullDecision();
+            measured.Mark(Phase.Intent);
+            bool hasOrder = opening?.Active(i) == true;
             var structure = structureCombat?.Target(i);
             bool hasStructure = structure?.Destroyed == false;
             bool liveTarget = target >= 0 && units.IsCombatant(target);
-            bool hasTarget = !hasStructure && liveTarget && units.CanDetectGroundTarget(units.Position[i], target);
+            hasTarget = !hasStructure && liveTarget && (scheduled == null
+                ? units.CanDetectGroundTarget(units.Position[i], target)
+                : scheduled.CanDetectGroundTarget(units, units.Position[i], target));
             Vector3 forestExit = default;
             bool inside = !movementMode && type.Ranged && units.InDenseForest(units.Position[i]);
             bool exitingForest = inside && !hasStructure &&
@@ -67,8 +115,8 @@ public static class MovementSystem
             }
             bool liveFinal = true;
             Vector3 liveGoal = default;
-            bool liveRoute = units.LiveOrders?.TryGoal(i, units.Position[i], out liveGoal, out liveFinal) == true;
-            bool followRoute = !exitingForest && (hasOrder || liveRoute) && !hasTarget && !hasStructure && !movementMode;
+            liveRoute = units.LiveOrders?.TryGoal(i, units.Position[i], out liveGoal, out liveFinal) == true;
+            followRoute = !exitingForest && (hasOrder || liveRoute) && !hasTarget && !hasStructure && !movementMode;
             bool followingLastPosition = !hasTarget && !liveTarget && !movementMode && target >= 0 &&
                 units.Alive > units.FactionAlive[units.Faction[i]];
             if (!exitingForest && !hasTarget && !movementMode && !followingLastPosition && !hasStructure && !followRoute)
@@ -77,12 +125,12 @@ public static class MovementSystem
                 continue;
             }
             bool rangedCombat = !movementMode && type.Ranged;
-            bool steerMelee = melee != null && !movementMode && !type.Ranged && hasTarget && !type.Outline.IsDreadnaught;
+            steerMelee = melee != null && !movementMode && !type.Ranged && hasTarget && !type.Outline.IsDreadnaught;
             if (!hasTarget) melee?.Reset(i);
             // Hold the firing line until there is a living target worth moving toward.
             if (!exitingForest && rangedCombat && !hasTarget && !hasStructure && !followRoute && units.MoveSpeed[i] == 0f) continue;
-            bool finalWaypoint = liveFinal;
-            Vector3 destination = exitingForest ? forestExit : movementMode ? units.Goal[i] : hasStructure
+            finalWaypoint = liveFinal;
+            destination = exitingForest ? forestExit : movementMode ? units.Goal[i] : hasStructure
                 ? structureCombat.ApproachGoal(i) : followRoute ? (liveRoute ? liveGoal : opening.Goal(i, units.Position[i], type.Footprint, out finalWaypoint)) : units.Position[target];
             if (hasStructure && structureCombat.CanHit(i, type, structure, StructureCombat.Sight(type, units, sight)))
             {
@@ -90,13 +138,13 @@ public static class MovementSystem
                 units.MoveSpeed[i] = 0f;
                 continue;
             }
-            Vector3 offset = destination - units.Position[i];
-            bool passingWaypoint = followRoute && !finalWaypoint;
-            float stop = exitingForest || hasStructure || passingWaypoint ? 0f : followRoute ? Mathf.Max(0.2f, type.Footprint * 0.7f) : 0.2f;
+            offset = destination - units.Position[i];
+            passingWaypoint = followRoute && !finalWaypoint;
+            stop = exitingForest || hasStructure || passingWaypoint ? 0f : followRoute ? Mathf.Max(0.2f, type.Footprint * 0.7f) : 0.2f;
             if (liveRoute && finalWaypoint && followRoute)
                 stop = units.LiveOrders.ArrivalStop(i, stop);
             measured.Mark(Phase.Range);
-            bool hasClearShot = false, firingPoint = false, distantInfantryPursuit = false;
+            bool firingPoint = false, canSchedule = false;
             if (hasTarget)
             {
                 ref readonly UnitStats defender = ref catalog[units.Type[target]];
@@ -119,6 +167,12 @@ public static class MovementSystem
                     float cruiseRange = reach + 0.5f;
                     distantInfantryPursuit = ObstacleField.Xz(offset).LengthSquared() > cruiseRange * cruiseRange;
                 }
+                canSchedule = preparedFields != null && hasTarget && !movementMode && !hasOrder && !liveRoute &&
+                    !type.Ranged && (unitType == RuntimeUnitCatalog.Circle || unitType == RuntimeUnitCatalog.Square) &&
+                    units.LiveOrders?.Kind(i) == null && !units.IsAirborne(target) &&
+                    units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
+                    melee?.IsStalledOrSidestepping(i) != true &&
+                    OutsideCruiseContact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(destination), reach);
                 bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
                 bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null && !units.IsAirborne(target);
                 var engagement = useWeaponApproach && units.Engagement is { } planner ? planner : null;
@@ -195,7 +249,6 @@ public static class MovementSystem
                 continue;
             }
             measured.Mark(Phase.Steering);
-            bool detouring = false, routeCorner = false;
             if (navigation != null)
             {
                 if (hasClearShot && offset.X * offset.X + offset.Z * offset.Z <= stop * stop)
@@ -214,6 +267,11 @@ public static class MovementSystem
                     hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner,
                     out routeStatus, firingPoint, pursuit: hasTarget && !hasOrder && !liveRoute ? units : null,
                     pursuitTarget: target, cruise: cruiseOwner);
+                if (canSchedule)
+                {
+                    navigation.ScheduleGuidance(i, target, unitType, start, goal, routeStatus.Outcome, scheduled);
+                    scheduledMove = true;
+                }
                 measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
@@ -231,6 +289,7 @@ public static class MovementSystem
                     stop = 0f;
                 }
             }
+        IntegrateMovement:
             measured.Mark(Phase.Direction);
             offset.Y = 0f;
             bool marchingInLane = movementMode && offset.Z == 0f;
@@ -253,7 +312,7 @@ public static class MovementSystem
             measured.Request();
             bool keepMoving = routeCorner || (passingWaypoint && !detouring);
             float remaining = distance - stop;
-            float topSpeed = units.TravelSpeed(i, type);
+            float topSpeed = units.TravelSpeed(i, type, preparedSurfaces);
             if (followRoute && !liveRoute) topSpeed = Mathf.Min(topSpeed, opening.CruiseSpeed(i));
             float advanceSpeed = topSpeed;
             float speed = advanceSpeed;
@@ -288,7 +347,7 @@ public static class MovementSystem
                     }
                 }
                 else melee.ResetSidestep(i);
-                if (distantInfantryPursuit && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
+                if ((distantInfantryPursuit || scheduledMove) && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
                     navigation?.StopCruise(i, cruise);
                 if (direction == Vector3.Zero)
                 {
@@ -308,7 +367,7 @@ public static class MovementSystem
                 units.Dirty[i] = true;
             }
             measured.Mark(Phase.Slope);
-            float slopeFactor = units.SlopeSpeedFactor(i, type, ObstacleField.Xz(direction));
+            float slopeFactor = flatGround ? 1f : units.SlopeSpeedFactor(i, type, ObstacleField.Xz(direction), preparedGradients);
             travel = Mathf.Min(speed * dt * slopeFactor, remaining) * headingFactor;
             Vector3 next = units.Position[i] + direction * travel;
             measured.Mark(Phase.Clip);
@@ -319,7 +378,7 @@ public static class MovementSystem
                 Vector2 safe = movementField.ClipMove(from, desired, type.Footprint, experiments, units.Type[i]);
                 if (safe != desired)
                 {
-                    if (distantInfantryPursuit) navigation?.StopCruise(i, cruise);
+                    if (distantInfantryPursuit || scheduledMove) navigation?.StopCruise(i, cruise);
                     measured.Clip(safe == from);
                     travel = from.DistanceTo(safe);
                     speed = travel / (dt * slopeFactor);
@@ -337,7 +396,7 @@ public static class MovementSystem
             if (travel > 0.00001f && (type.Shape != UnitShape.Circle || turnCircle) && !type.Outline.IsDreadnaught)
                 SoldierFacing.Turn(units, i, new Vector2(direction.X, direction.Z), turnSteps[units.Type[i]]);
             measured.Mark(Phase.Barricades);
-            if (units.Barricades is { } barricades)
+            if (barricades != null)
             {
                 Vector2 adjusted = barricades.Traverse(units.Faction[i], type.SizeTier, type.Footprint,
                     ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), dt);
@@ -345,10 +404,11 @@ public static class MovementSystem
                 next.Z = adjusted.Y;
             }
             measured.Mark(Phase.Wrecks);
-            if (!deferWreckCrush) units.Wrecks?.CrushAlong(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type);
+            wrecks?.CrushAlong(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type);
             measured.Mark(Phase.Forest);
-            units.ForestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
+            forestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
             measured.Mark(Phase.Apply);
+            if (scheduledMove && next == units.Position[i]) navigation.StopCruise(i, scheduled);
             if (deep != null && next != units.Position[i]) measured.Moved();
             units.Position[i] = next;
             units.Grounding?.MarkMoved(i);
@@ -356,4 +416,9 @@ public static class MovementSystem
         }
     }
 
+    private static bool OutsideCruiseContact(Vector2 start, Vector2 goal, float reach)
+    {
+        float threshold = reach + CruiseContactBuffer;
+        return start.DistanceSquaredTo(goal) > threshold * threshold;
+    }
 }

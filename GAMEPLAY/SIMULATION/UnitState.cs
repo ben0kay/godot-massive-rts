@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using Godot;
 namespace MassiveRts;
 
+[System.Flags]
+internal enum MovementSurface : byte { Road = 1, Marsh = 2, Rubble = 4 }
+
 public sealed class UnitState
 {
     internal BlockedSightCache BlockedSight { get; set; }
@@ -303,7 +306,7 @@ public sealed class UnitState
 
     internal bool CanDetectGroundTargetFromOutsideTrench(int target) => !IsRetreating(target) && !InDenseForest(Position[target]) && TargetTrench(target) == null;
 
-    private TerrainTrench TargetTrench(int target)
+    internal TerrainTrench TargetTrench(int target)
     {
         if (Trenches == null || Catalog[Type[target]].SizeTier > 1f || IsAirborne(target) ||
             (trenchRevealUntil != null && trenchRevealUntil[target] > trenchClock)) return null;
@@ -326,7 +329,7 @@ public sealed class UnitState
     internal HashSet<Vector2I> RoadCells { get; set; }
     internal float RoadSpeedMultiplier { get; set; } = 1f;
 
-    internal float TravelSpeed(int id, in UnitStats stats)
+    internal float TravelSpeed(int id, in UnitStats stats, Dictionary<Vector2I, MovementSurface> prepared = null)
     {
         Vector3 position = Position[id];
         float surfaceScale = Forest?.Contains(position) == true ? 0.65f : 1f;
@@ -334,10 +337,18 @@ public sealed class UnitState
         {
             var cell = new Vector2I(Mathf.FloorToInt(position.X / WorldPaint.CellSize),
                 Mathf.FloorToInt(position.Z / WorldPaint.CellSize));
-            if (HeavyRubbleCells?.Contains(cell) == true) surfaceScale = Mathf.Min(surfaceScale, HeavyRubbleSpeed);
-            if (MarshCells?.Contains(cell) == true)
+            MovementSurface flags = default;
+            if (prepared != null) prepared.TryGetValue(cell, out flags);
+            else
+            {
+                if (HeavyRubbleCells?.Contains(cell) == true) flags |= MovementSurface.Rubble;
+                if (MarshCells?.Contains(cell) == true) flags |= MovementSurface.Marsh;
+                if (RoadCells?.Contains(cell) == true) flags |= MovementSurface.Road;
+            }
+            if ((flags & MovementSurface.Rubble) != 0) surfaceScale = Mathf.Min(surfaceScale, HeavyRubbleSpeed);
+            if ((flags & MovementSurface.Marsh) != 0)
                 surfaceScale = Mathf.Min(surfaceScale, PaintedTerrainProfiles.Marsh.SpeedScale(stats.SizeTier));
-            if (RoadCells?.Contains(cell) == true) surfaceScale *= RoadSpeedMultiplier;
+            if ((flags & MovementSurface.Road) != 0) surfaceScale *= RoadSpeedMultiplier;
         }
         return stats.Speed * surfaceScale * (Disruptors?.SpeedScale(position, Faction[id]) ?? 1f);
     }
@@ -352,10 +363,11 @@ public sealed class UnitState
     private static readonly float UphillCapGrade = Mathf.Tan(UphillCapAngle);
 
     // Use the incline in the direction of travel. Contouring a hillside stays neutral.
-    internal float SlopeSpeedFactor(int id, in UnitStats stats, Vector2 direction)
+    internal float SlopeSpeedFactor(int id, in UnitStats stats, Vector2 direction,
+        Dictionary<Vector2I, Vector2[]> gradients = null)
     {
         if (Grounding == null) return 1f;
-        float grade = Grounding.Field.Grade(Position[id], direction);
+        float grade = Grounding.Field.Grade(Position[id], direction, gradients);
         if (grade <= -SlopeGradeDeadZone)
             return 1f + Mathf.Min(1f, (-grade - SlopeGradeDeadZone) / 0.33f) * DownhillBonus;
         if (grade <= SlopeGradeDeadZone) return 1f;

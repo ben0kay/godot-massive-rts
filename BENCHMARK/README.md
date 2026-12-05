@@ -444,8 +444,8 @@ forest and a router refresh after obstacle removal.
 ### MOVE-CRUISE1 — Cruise Movement
 
 In Test Clash, open **Debug → Simulation & Combat → Experimental Movement**.
-Enable the Movement Experiments master and **Cruise Movement (CRUISE1)**.
-The child defaults off and changes apply at the next fixed tick. It runs
+Enable the Movement Experiments master and select **Movement: CRUISE1**.
+The backend defaults to Original and changes apply at the next fixed tick. It runs
 independently of PROD1, PROD2 and PROD4, with the ordinary corridor reuse
 switch enabled. The pilot uses the legacy expanded-radius approach memo for
 distant autonomous Basic Infantry pursuing live ground targets. Live range
@@ -460,6 +460,31 @@ Both reports show full Steer calls avoided and coverage among eligible
 steering visits. Check contact, target death, crowd displacement, slopes
 and Reset to Original. Advance to the 5,000-active-soldier comparison if
 the 512 runs show a repeatable gain.
+
+### MOVE-CRUISE2 — Scheduled movement decisions
+
+In Test Clash, enable the Movement Experiments master and select
+**Movement: CRUISE2** under **Debug → Simulation & Combat → Experimental Movement**.
+Distant autonomous Circles and Squares can bypass the full per-tick movement
+decision while following a certified direct approach or ordinary verified
+waypoint. Invalid clearance, arriving at a waypoint, combat proximity, command
+changes and blocked progress return the soldier to normal decisions. Movement
+execution, local avoidance, separation and combat use the existing SIM60 code.
+
+Select CRUISE2 before Fight to prepare surface flags from authored roads, marsh
+and heavy rubble, and exact directional gradients from the terrain triangles.
+Mid-battle switching applies decision scheduling on the next fixed tick.
+Without prepared data, execution uses the original surface and slope queries.
+Terrain gradient arrays are limited to 16 MiB and surface preparation is limited
+to 262,144 input entries. Forest and disruption effects are evaluated live.
+
+Compare Original, CRUISE1 and CRUISE2 on the saved 512 marching deployment
+with PROD1 and PROD4 on, PROD2 off, SEP-A.3 with four workers and legacy
+engagement. Keep the deployment, camera, seed, speed and capture window fixed.
+Use Shift+F6 for movement and simulation CPU and Shift+F7 for decision phases,
+steering and obstacle-query attribution. Then check 5,000 active soldiers on
+open, rolling, wooded and detour maps. Include new orders, contact, route
+advancement, target death, obstacle changes and reset.
 
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 

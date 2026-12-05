@@ -933,6 +933,7 @@ public partial class BenchmarkArena : Node3D
             if (redTraps != null && (redTraps.Count > 0 || blueDisruptors.Count > 0))
                 units.Disruptors = new DisruptorGrid(blueDisruptors, redTraps);
             if (defenseSystem != null) defenseCombat = new StructureCombat(units, defenseSystem.Structures);
+            movementExperiments?.PrepareMovementInputs(units);
             LoadingPhase("Terrain effects, opening orders and combat setup", phase);
             phase = LoadingStamp();
             SetBattleSpatialGrid(new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null));
