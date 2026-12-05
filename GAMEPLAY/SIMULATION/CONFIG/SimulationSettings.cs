@@ -25,6 +25,7 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableMovementExperiments { get; set; }
     [Export] public bool EnableOpenSpaceClearance { get; set; }
     [Export] public bool EnableDirectPursuitCorridorCertificates { get; set; }
+    [Export] public bool EnableCruiseMovement { get; set; }
     [Export] public bool EnableSeparationClearance { get; set; }
     [Export] public bool VerifyOpenSpaceClearance { get; set; }
 

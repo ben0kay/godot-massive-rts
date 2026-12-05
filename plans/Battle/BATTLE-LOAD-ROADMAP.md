@@ -7,7 +7,7 @@
 **Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-QT1 tiled pilot is Rejected — Removed. Revised NAV-REGIONS1 is Source Implemented — Awaiting Owner Validation. WORLD-ACTIVITY1 remains conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
-**Current sequencing (2026-12-05):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). Existing LOAD0/1/2, QT1 removal, REGIONS1/1A and PROD2A/B retained; PROD2 has mixed results and C is paused. MOVE-CRUISE0 measurement gate met; next is the narrow MOVE-CRUISE1 certified-direct steering bypass, not another navigation cache or loading stage. [Cruise and prepared movement inputs](../Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#2026-12-05--scheduled-cruise-and-integration-roadmap) define any conditional surface/gradient preparation using existing owners and bounded stages.
+**Current sequencing (2026-12-05):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). Existing LOAD0/1/2, QT1 removal, REGIONS1/1A and PROD2A/B retained; PROD2 has mixed results and C is paused. MOVE-CRUISE0 measurement gate met; the narrow MOVE-CRUISE1 certified-direct steering bypass is source implemented and awaiting owner comparison. [Cruise and prepared movement inputs](../Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#2026-12-05--scheduled-cruise-and-integration-roadmap) define any conditional surface/gradient preparation using existing owners and bounded stages.
 
 ## Objective
 

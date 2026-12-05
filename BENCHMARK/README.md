@@ -441,6 +441,26 @@ refinement starts by admission, routing CPU and sampled query time. Then check
 tanks that can fire from below a slope, narrow bridge/trench crossings, dense
 forest and a router refresh after obstacle removal.
 
+### MOVE-CRUISE1 — Cruise Movement
+
+In Test Clash, open **Debug → Simulation & Combat → Experimental Movement**.
+Enable the Movement Experiments master and **Cruise Movement (CRUISE1)**.
+The child defaults off and changes apply at the next fixed tick. It runs
+independently of PROD1, PROD2 and PROD4, with the ordinary corridor reuse
+switch enabled. The pilot uses the legacy expanded-radius approach memo for
+distant autonomous Basic Infantry pursuing live ground targets. Live range
+and melee checks, terrain speed, collision clipping and separation still run.
+
+Use the same saved 512 marching infantry deployment for both runs. Enable
+PROD1 and PROD4, disable PROD2, use SEP-A.3 with 4 workers, and keep SIM60,
+seed, camera, game speed and capture window fixed. Compare Shift+F6 movement
+and simulation CPU with Cruise off and on. Use separate matched Shift+F7
+captures to compare full Steer calls and movement cost per active visit.
+Both reports show full Steer calls avoided and coverage among eligible
+steering visits. Check contact, target death, crowd displacement, slopes
+and Reset to Original. Advance to the 5,000-active-soldier comparison if
+the 512 runs show a repeatable gain.
+
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 
 In Test Clash deployment, open **Debug → Simulation & Combat → Experimental

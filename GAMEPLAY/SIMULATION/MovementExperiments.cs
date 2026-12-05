@@ -10,10 +10,10 @@ internal sealed class MovementExperiments
 {
     internal enum Consumer { Voluntary, Separation }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false)
     {
         internal bool Enabled => Master && (Clearance || Separation);
-        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · verification {Flag(Verify)}";
+        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · CRUISE1 {Flag(Cruise)} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
     }
 
@@ -21,6 +21,11 @@ internal sealed class MovementExperiments
     {
         internal long Attempts, Certified, Avoided, Waiting, Unsupported, Occupied, Boundary, Limits;
         internal long LookupsTimed, LookupTicks, Comparisons, Mismatches;
+    }
+
+    internal struct CruiseCounts
+    {
+        internal long Attempts, Bypasses, Exits, Renewals;
     }
 
     private struct ConsumerState
@@ -32,7 +37,7 @@ internal sealed class MovementExperiments
 
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
-        long PrepTicks, long Builds, long Invalidations);
+        long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -50,6 +55,29 @@ internal sealed class MovementExperiments
 
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
+    private CruiseCounts cruiseCounts;
+    internal bool UseCruise => Active.Master && Active.Cruise;
+    internal int CruiseTick { get; private set; }
+    internal int CruiseStartTick { get; private set; }
+
+    internal void RecordCruiseAttempt(bool hit, bool exited)
+    {
+        if (!collecting) return;
+        cruiseCounts.Attempts++;
+        if (hit) cruiseCounts.Bypasses++;
+        if (exited) cruiseCounts.Exits++;
+    }
+
+    internal void RecordCruiseExit()
+    {
+        if (collecting) cruiseCounts.Exits++;
+    }
+
+    internal void RecordCruiseRenewal()
+    {
+        if (collecting) cruiseCounts.Renewals++;
+    }
+
     internal bool WantsCorridors => Requested.Master && Requested.Corridors;
     internal int CorridorVersion { get; private set; }
     internal void NotifyCorridorStatus() => revision++;
@@ -99,6 +127,7 @@ internal sealed class MovementExperiments
         resetPending = false;
         separationApplicable = false;
         Array.Clear(consumers);
+        cruiseCounts = default;
         prepTicks = builds = invalidations = 0;
         Active = default;
         revision++;
@@ -127,9 +156,14 @@ internal sealed class MovementExperiments
         return true;
     }
 
-    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation)
+    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick)
     {
         collecting = capture;
+        if (Requested.Master && Requested.Cruise)
+        {
+            CruiseTick = tick;
+            if (!UseCruise || resetPending) CruiseStartTick = tick;
+        }
         if (resetPending)
         {
             rejectedBy = null;
@@ -252,18 +286,24 @@ internal sealed class MovementExperiments
     internal Snapshot Read() => new(Requested, Active, revision, ready,
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
-        prepTicks, builds, invalidations);
+        prepTicks, builds, invalidations, cruiseCounts);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
     {
         string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
+        long cruiseAttempts = end.Cruise.Attempts - start.Cruise.Attempts;
+        long cruiseHits = end.Cruise.Bypasses - start.Cruise.Bypasses;
         return $"Movement experiment · {configuration}\n" +
             $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
             $"  Effective start/end: {(start.Status ?? "Original")} / {(end.Status ?? "Original")} · applied switches {start.Active} / {end.Active}\n" +
             $"  Shared proof fields ready {start.ReadyFields:N0} → {end.ReadyFields:N0} · prebuilt at Fight {start.PrebuiltFields:N0} → {end.PrebuiltFields:N0} · array payload {start.Bytes:N0} → {end.Bytes:N0} bytes\n" +
             $"  Synchronous build elapsed {Ms(end.PrepTicks - start.PrepTicks):F3} ms · builds attempted {end.Builds - start.Builds:N0} · field replacements {end.Invalidations - start.Invalidations:N0} · end unit types with proof lookups {end.Profiles:N0}\n" +
             DescribeConsumer(Consumer.Voluntary, start.Voluntary, end.Voluntary, steps) + "\n" +
-            DescribeConsumer(Consumer.Separation, start.Separation, end.Separation, steps);
+            DescribeConsumer(Consumer.Separation, start.Separation, end.Separation, steps) + "\n" +
+            $"  CRUISE1 attempts {cruiseAttempts:N0} · full Steer calls avoided {cruiseHits:N0} " +
+            $"({cruiseHits / (double)Math.Max(1, cruiseAttempts):P1} of eligible visits) · " +
+            $"exits at steering or integration {end.Cruise.Exits - start.Cruise.Exits:N0} · " +
+            $"proof starts/renewals {end.Cruise.Renewals - start.Cruise.Renewals:N0}";
     }
 
     private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)

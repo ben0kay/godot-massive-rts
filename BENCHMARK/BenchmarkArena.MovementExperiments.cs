@@ -15,7 +15,7 @@ public partial class BenchmarkArena
     {
         movementExperiments = new MovementExperiments(PresetDebugPreferences?.Movement ?? new(forestSettings.EnableMovementExperiments,
             forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance,
-            forestSettings.EnableDirectPursuitCorridorCertificates));
+            forestSettings.EnableDirectPursuitCorridorCertificates, forestSettings.EnableCruiseMovement));
         movementExperimentStatus = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -30,6 +30,8 @@ public partial class BenchmarkArena
         var separationClearance = Toggle("Separation Clearance (PROD4)");
         var corridors = Toggle("Direct Pursuit Corridor Certificates (PROD2)");
         corridors.TooltipText = "Prepare fields at the next Fight. Requires the movement experiments master.";
+        var cruise = Toggle("Cruise Movement (CRUISE1)");
+        cruise.TooltipText = "Reuse a clear direct corridor for distant autonomous Basic Infantry. Applies on the next simulation tick.";
         var verify = Toggle("Verify sampled clearance steps");
         clearance.TooltipText = "Use certified open space for voluntary movement. Requires the master switch.";
         separationClearance.TooltipText = "Use the shared proof for Normal separation corrections with Original or SEP-A.3.";
@@ -44,6 +46,7 @@ public partial class BenchmarkArena
         clearance.Toggled += enabled => Request(movementExperiments.Requested with { Clearance = enabled });
         separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
         corridors.Toggled += enabled => Request(movementExperiments.Requested with { Corridors = enabled });
+        cruise.Toggled += enabled => Request(movementExperiments.Requested with { Cruise = enabled });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -69,6 +72,7 @@ public partial class BenchmarkArena
             clearance.SetPressedNoSignal(requested.Clearance);
             separationClearance.SetPressedNoSignal(requested.Separation);
             corridors.SetPressedNoSignal(requested.Corridors);
+            cruise.SetPressedNoSignal(requested.Cruise);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }
@@ -83,6 +87,9 @@ public partial class BenchmarkArena
         movementFieldStatus = field;
         var corridor = navigation?.CorridorCertificates;
         movementExperimentStatus.Text = "Movement · " + movementExperiments.Status + "\nPROD2 · " +
-            (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off");
+            (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off") +
+            "\nCRUISE1 · " + (movementExperiments.UseCruise ? "on" : "off") +
+            (movementExperiments.UseCruise != (movementExperiments.Requested.Master && movementExperiments.Requested.Cruise)
+                ? " · applies on next simulation tick" : "");
     }
 }

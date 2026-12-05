@@ -13,9 +13,10 @@ public static class MovementSystem
         ref MovementProfile profile, int samplePhase, byte[] voluntaryMovement, float meleeRampSeconds, float rangedRampSeconds, TrampleSystem trample = null,
         ObstacleField obstacles = null, ObstacleNavigation navigation = null, SpatialGrid grid = null, MeleeSteering melee = null, int end = -1, int[] activeIds = null, StructureCombat structureCombat = null,
         ObstacleField separateSight = null, bool useSeparateSight = false, bool deferWreckCrush = false,
-        bool weaponAwareApproaches = false, float obstacleHeight = 0f, MovementExperiments experiments = null)
+        bool weaponAwareApproaches = false, float obstacleHeight = 0f, MovementExperiments experiments = null, MovementExperiments cruise = null)
     {
         var catalog = units.Catalog;
+        int cruiseType = cruise != null ? RuntimeUnitCatalog.Circle : -1;
         var sight = useSeparateSight ? separateSight : obstacles;
         var turnSteps = units.TurnSteps(dt);
         bool movementMode = mode == BenchmarkMode.Movement;
@@ -95,7 +96,7 @@ public static class MovementSystem
             if (liveRoute && finalWaypoint && followRoute)
                 stop = units.LiveOrders.ArrivalStop(i, stop);
             measured.Mark(Phase.Range);
-            bool hasClearShot = false, firingPoint = false;
+            bool hasClearShot = false, firingPoint = false, distantInfantryPursuit = false;
             if (hasTarget)
             {
                 ref readonly UnitStats defender = ref catalog[units.Type[target]];
@@ -110,6 +111,13 @@ public static class MovementSystem
                     destination = units.Position[i] + new Vector3(away.X, 0, away.Y) * (type.MinimumFireRange + 1f);
                     offset = destination - units.Position[i];
                     hasTarget = false;
+                }
+                if (units.Type[i] == cruiseType && !type.Ranged && hasTarget && !movementMode && !hasOrder &&
+                    !liveRoute && !units.IsAirborne(target) &&
+                    units.LiveOrders?.IsFocus(i) != true && melee?.IsStalledOrSidestepping(i) != true)
+                {
+                    float cruiseRange = reach + 0.5f;
+                    distantInfantryPursuit = ObstacleField.Xz(offset).LengthSquared() > cruiseRange * cruiseRange;
                 }
                 bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
                 bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null && !units.IsAirborne(target);
@@ -197,10 +205,15 @@ public static class MovementSystem
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
-                Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
-                    ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f,
-                    out detouring, out routeCorner, out var routeStatus, firingPoint,
-                    pursuit: hasTarget && !hasOrder && !liveRoute ? units : null, pursuitTarget: target);
+                Vector2 start = ObstacleField.Xz(units.Position[i]), goal = ObstacleField.Xz(destination);
+                var cruiseOwner = distantInfantryPursuit && !firingPoint &&
+                    navigation.CruiseMatchesField(units.Type[i], movementField) ? cruise : null;
+                RouteSteeringStatus routeStatus = default;
+                bool cruising = cruiseOwner != null && navigation.TryCruise(i, target, start, goal, cruiseOwner, out routeStatus);
+                Vector2 waypoint = cruising ? goal : navigation.Steer(i, units.Type[i], start, goal,
+                    hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner,
+                    out routeStatus, firingPoint, pursuit: hasTarget && !hasOrder && !liveRoute ? units : null,
+                    pursuitTarget: target, cruise: cruiseOwner);
                 measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
@@ -275,6 +288,8 @@ public static class MovementSystem
                     }
                 }
                 else melee.ResetSidestep(i);
+                if (distantInfantryPursuit && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
+                    navigation?.StopCruise(i, cruise);
                 if (direction == Vector3.Zero)
                 {
                     units.MoveSpeed[i] = 0f;
@@ -304,6 +319,7 @@ public static class MovementSystem
                 Vector2 safe = movementField.ClipMove(from, desired, type.Footprint, experiments, units.Type[i]);
                 if (safe != desired)
                 {
+                    if (distantInfantryPursuit) navigation?.StopCruise(i, cruise);
                     measured.Clip(safe == from);
                     travel = from.DistanceTo(safe);
                     speed = travel / (dt * slopeFactor);

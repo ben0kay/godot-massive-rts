@@ -1377,7 +1377,7 @@ public partial class BenchmarkArena : Node3D
         var deep = recording?.Deep;
         SeparationMode separationMode = panel.Separation;
         var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
-            normalSeparation: separationMode == SeparationMode.Normal);
+            normalSeparation: separationMode == SeparationMode.Normal, tick: tick);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
@@ -1483,7 +1483,8 @@ public partial class BenchmarkArena : Node3D
             MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,
                 Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
                 BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches,
-                obstacleHeight: Config.ObstacleHeight, experiments: clearance?.UseVoluntary == true ? clearance : null);
+                obstacleHeight: Config.ObstacleHeight, experiments: clearance?.UseVoluntary == true ? clearance : null,
+                cruise: IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null);
         if (guards != null)
         {
             using var guardScope = deep?.Attribute(DeepMovementCapture.Caller.Guards) ?? default;

@@ -4,6 +4,7 @@
 
 [resource]
 EnableDirectPursuitCorridorCertificates = false
+EnableCruiseMovement = false
 EnableBattleLoadingProfiling = true
 EnableExperimentalNavigationPreparation = false
 PrepareAllParticipatingNavigationProfiles = false

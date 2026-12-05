@@ -31,6 +31,7 @@ public sealed partial class ObstacleNavigation
     private const int RetryFrames = 30;
     private const float CorridorMargin = 0.5f;
     private const float ProofInset = CorridorMargin + 0.005f;
+    private const int MaxCruiseTicks = 30;
 
     private struct ApproachMemo
     {
@@ -38,6 +39,9 @@ public sealed partial class ObstacleNavigation
         // Positive PROD2 entries use the scalar for residual margin. The
         // nonzero type token binds the proof to this router's field and radius.
         public float StopOrMargin;
+        // Zero expiry means the memo has no active cruise. The anchors remain
+        // owned by the original corridor proof.
+        public int CruiseExpiry, CruiseVisit, CruiseTarget;
         public bool Valid, Clear, HasMargin;
         public byte CertificateType;
     }
@@ -671,8 +675,49 @@ public sealed partial class ObstacleNavigation
         out bool detouring, out bool routeCorner) =>
         Steer(id, type, start, goal, stop, out detouring, out routeCorner, out _);
 
+    internal bool CruiseMatchesField(byte type, ObstacleField field) =>
+        ReuseCorridors && fields[type] == field;
+
+    internal bool TryCruise(int id, int target, Vector2 start, Vector2 goal, MovementExperiments cruise,
+        out RouteSteeringStatus status)
+    {
+        status = default;
+        ref ApproachMemo memo = ref approachMemos[id];
+        int tick = cruise.CruiseTick;
+        ref Follower follower = ref followers[id];
+        bool active = memo.CruiseExpiry != 0;
+        bool hit = active && tick < memo.CruiseExpiry && memo.CruiseExpiry - MaxCruiseTicks >= cruise.CruiseStartTick &&
+            memo.CruiseVisit == tick - 1 && memo.CruiseTarget == target &&
+            follower.Route == null && follower.ClearanceExit == null && observedUnit != id &&
+            WithinLegacyMargin(in memo, start, goal);
+        cruise.RecordCruiseAttempt(hit, active && !hit);
+        if (!hit)
+        {
+            memo.CruiseExpiry = 0;
+            return false;
+        }
+
+        memo.CruiseVisit = tick;
+        CorridorReuses++;
+        // Direct Steer already cleared this follower when it issued the proof.
+        Finish(id, goal, new(RouteOutcome.Direct), out status);
+        return true;
+    }
+
+    internal void StopCruise(int id, MovementExperiments cruise)
+    {
+        ref ApproachMemo memo = ref approachMemos[id];
+        if (memo.CruiseExpiry == 0) return;
+        memo.CruiseExpiry = 0;
+        cruise.RecordCruiseExit();
+    }
+
+    private static bool WithinLegacyMargin(in ApproachMemo memo, Vector2 start, Vector2 goal) =>
+        memo.Start.DistanceSquaredTo(start) < CorridorMargin * CorridorMargin &&
+        memo.Goal.DistanceSquaredTo(goal) < CorridorMargin * CorridorMargin;
+
     internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1)
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1, MovementExperiments cruise = null)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -681,6 +726,7 @@ public sealed partial class ObstacleNavigation
         if (observe) cacheRejectedDetail = -1;
         routeCorner = false;
         var deep = DeepMovementCapture.Current;
+        if (deep != null) deep.FullSteerCalls++;
         var result = new RouteSteeringStatus(RouteOutcome.Following);
         if (follower.ClearanceExit is Vector2 exit)
         {
@@ -692,7 +738,8 @@ public sealed partial class ObstacleNavigation
             }
             follower = default;
         }
-        if (CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint))
+        if (CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint,
+            cruise, pursuitTarget))
         {
             follower = default;
             detouring = false;
@@ -1035,7 +1082,7 @@ public sealed partial class ObstacleNavigation
         follower.WaypointHasMargin = !field.BlocksCorridor(start, waypoint, radius + ProofInset);
     }
 
-    private bool CanApproachSoldier(ObstacleField field, int id, byte type, Vector2 start, Vector2 goal, float radius, float stop, bool allowCertificate)
+    private bool CanApproachSoldier(ObstacleField field, int id, byte type, Vector2 start, Vector2 goal, float radius, float stop, bool allowCertificate, MovementExperiments cruise, int target)
     {
         var deep = DeepMovementCapture.Current;
         using var directSample = deep?.MeasureRouting(following: false) ?? default;
@@ -1076,6 +1123,14 @@ public sealed partial class ObstacleNavigation
         bool hasMargin = clear ? !field.BlocksCorridor(start, goal, radius + ProofInset)
             : field.CrossesWallInterior(start, goal, ProofInset);
         memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = stop, Valid = true, Clear = clear, HasMargin = hasMargin };
+        if (cruise != null && clear && hasMargin &&
+            InsideBoundary(field, start, radius + ProofInset) && InsideBoundary(field, goal, radius + ProofInset))
+        {
+            memo.CruiseExpiry = cruise.CruiseTick + MaxCruiseTicks;
+            memo.CruiseVisit = cruise.CruiseTick;
+            memo.CruiseTarget = target;
+            cruise.RecordCruiseRenewal();
+        }
         return clear;
     }
 

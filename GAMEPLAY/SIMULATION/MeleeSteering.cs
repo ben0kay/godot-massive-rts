@@ -30,6 +30,12 @@ public sealed class MeleeSteering
         sidestep = sidestepEnabled;
     }
 
+    internal bool IsStalledOrSidestepping(int id)
+    {
+        ref Soldier state = ref soldiers[id];
+        return state.Stalled != 0 || state.StepsLeft != 0 || state.WaitLeft != 0;
+    }
+
     public void Reset(int id) => soldiers[id] = default;
 
     public void ResetSidestep(int id)

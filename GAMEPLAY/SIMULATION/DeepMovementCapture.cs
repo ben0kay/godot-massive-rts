@@ -33,7 +33,7 @@ internal sealed class DeepMovementCapture
     private readonly Traversal traversal = new();
     private readonly long[] separation = new long[3];
     private long movementPasses, separationFieldCalls, separationFieldSamples, separationFieldTicks;
-    internal long CorridorAttempts, WaypointAttempts, WaypointsAdvanced;
+    internal long FullSteerCalls, CorridorAttempts, WaypointAttempts, WaypointsAdvanced;
     private readonly long[,] routeTiming = new long[2, 3];
     private readonly long[] alternativeIntents = new long[Enum.GetValues<EngagementIntent>().Length];
     private int geometryRevisions;
@@ -365,7 +365,7 @@ internal sealed class DeepMovementCapture
         }
         report.AppendLine("Weapon-aware approach evaluations: " + string.Join(", ", Enum.GetValues<EngagementIntent>()
             .Select(intent => $"{intent} {alternativeIntents[(int)intent]:N0}")));
-        report.AppendLine($"Router corridor/waypoint proof checks {CorridorAttempts:N0}/{WaypointAttempts:N0} · waypoints advanced {WaypointsAdvanced:N0}. Use standard context reuse hits with these denominators.");
+        report.AppendLine($"Full router Steer calls {FullSteerCalls:N0} · corridor/waypoint proof checks {CorridorAttempts:N0}/{WaypointAttempts:N0} · waypoints advanced {WaypointsAdvanced:N0}. Use standard context reuse hits with these denominators.");
         report.AppendLine($"Movement-profile lookups {fieldLookups:N0} · consecutive same-field, same-profile lookups in one tick {repeatedLookups:N0}.");
         report.AppendLine("Grounding, proof/cache reuse, queue age, refinement and separation application/pair timings are in the standard context above.");
         var rows = from int c in Enumerable.Range(0, (int)Caller.Count)
