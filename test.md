@@ -28,5 +28,5 @@ https://perchance.org/z7h1vql7ub#edit:new
 open world space shooter - https://perchance.org/cuj3973xla#edit:new
 L0T8JSHEpRIEFXp9qaDY
 
-idle clicker space - https://perchance.org/ajzsg36m9p#edit:new
+idle clicker space - https://perchance.org/5hem99ocyv#edit:new
 BgX8apguC7wBGmPY20N0
