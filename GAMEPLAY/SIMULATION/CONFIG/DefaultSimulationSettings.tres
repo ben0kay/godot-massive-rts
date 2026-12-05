@@ -3,9 +3,14 @@
 [ext_resource type="Script" path="res://GAMEPLAY/SIMULATION/CONFIG/SimulationSettings.cs" id="1"]
 
 [resource]
+EnableDirectPursuitCorridorCertificates = false
 EnableBattleLoadingProfiling = true
 EnableExperimentalNavigationPreparation = false
 PrepareAllParticipatingNavigationProfiles = false
+EnableTerrainConnectivity = false
+TerrainConnectivityElapsedMs = 1500
+TerrainConnectivityMemoryMiB = 24
+CertificatePreparationWorkMs = 100
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
 EnableMovementExperiments = false

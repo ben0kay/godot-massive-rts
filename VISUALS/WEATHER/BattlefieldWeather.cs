@@ -79,6 +79,24 @@ internal sealed class BattlefieldWeather
         MarkCustom();
     }
 
+    // =========================================================
+    internal sealed record PresetWeather(WeatherPreset Preset, FogSettings Fog, CloudSettings Clouds,
+        RainSettings Rain, BattlefieldLightning.Settings Lightning, float Overcast);
+
+    internal PresetWeather CapturePresetWeather() => new(Preset, Fog, Clouds, Rain, Lightning.Current, overcast);
+
+    internal void RestorePresetWeather(PresetWeather starting)
+    {
+        Fog = starting.Fog;
+        Clouds = starting.Clouds;
+        Rain = starting.Rain;
+        overcast = starting.Overcast;
+        Lightning.Configure(starting.Lightning);
+        Preset = starting.Preset;
+        UpdateCloudVelocity();
+        RefreshPass();
+    }
+
     private void MarkCustom()
     {
         if (Preset == WeatherPreset.Custom) return;

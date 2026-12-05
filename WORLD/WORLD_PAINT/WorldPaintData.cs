@@ -25,6 +25,30 @@ public partial class WorldPaintData : Resource
         set { rockCells = value ?? new Cells(); EmitChanged(); }
     }
 
+    // Negative follows the snowy climate default for maps without an authored value.
+    private float rockSnowCoverage = -1f;
+    [Export(PropertyHint.Range, "-1,1,0.01")] public float RockSnowCoverage
+    {
+        get => rockSnowCoverage;
+        set { rockSnowCoverage = value; EmitChanged(); }
+    }
+
+    private string defaultRockType = SceneryCatalog.RockOutcrop;
+    [Export] public string DefaultRockType
+    {
+        get => defaultRockType;
+        set { defaultRockType = string.IsNullOrEmpty(value) ? SceneryCatalog.RockOutcrop : value; EmitChanged(); }
+    }
+
+    private Godot.Collections.Dictionary<Vector2I, string> rockTypes = new();
+    [Export] public Godot.Collections.Dictionary<Vector2I, string> RockTypes
+    {
+        get => rockTypes;
+        set { rockTypes = value ?? new(); EmitChanged(); }
+    }
+
+    internal string RockTypeAt(Vector2I cell) => rockTypes.TryGetValue(cell, out var id) ? id : DefaultRockType;
+
     [Export]
     public Cells WaterCells
     {

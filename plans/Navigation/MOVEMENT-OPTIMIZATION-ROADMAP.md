@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 implemented; next LOAD2, then NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). PROD1/4 and BATTLE-LOAD1/2 retained, QT1 removed, NAV-REGIONS1 source implemented with positive routing evidence. NAV-REGIONS1A met BENCH-MOUNTAIN1 disconnected-pursuit performance objective; broader correctness pending. MOVE-PROD2A/B is Source Implemented — Awaiting Owner Validation, with wider connectivity validation still pending. PROD2C conditional on measured A/B, grid A* deferred unless reachable detours are costly. See [latest handoff](MOVEMENT-OPTIMIZATION-HANDOFF.md#resume-snapshot--latest-state-read-first). No quadtree or duplicate cache.
 
 ## 1. Direction and scope
 
@@ -80,13 +80,13 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | --- | --- | --- |
 | MOVE-PROD0 | Experimental foundation and detailed movement attribution | Source Implemented — Awaiting Owner Validation |
 | MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Source implemented; promising owner A/B; correctness acceptance pending |
-| MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
+| MOVE-PROD2 | Shared traversability/clearance proofs | Conditional after connectivity-first results; reuse appropriate existing proof ownership |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
 | MOVE-PROD4 | Separation correction clearance reuse | Source implemented; strong preliminary owner results; correctness pending |
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; next BATTLE-LOAD2, NAV-CACHE1/NAV-QT1, NAV-PERF2A/B as needed, heavy-profile NAV-REGIONS1 pilot, then PROD2 corridor consumers. Conditional PROD3/5/6 and quadtree stages remain separately gated.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; NAV-REGIONS1A source implemented after positive NAV-REGIONS1 evidence. PROD2/3/5/6 and other optimizations conditional on measured need; no separate cache prerequisite.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
@@ -111,9 +111,9 @@ Limit PROD1 to voluntary movement's final short ClipMove acceptance; leave separ
 
 Report attempts, certified hits, exact fallbacks by reason, verification mismatches, bypassed BVH calls, lookup cost, preparation time/memory and effective state in F6/F7. Optional bounded verification compares identical inputs against original ClipMove, preserving diagnostic accounting and authoritative result; mismatch fails closed and disables offending proof/experiment with visible status. Include adversarial near-edge/diagonal/contact/inside escape cases in one focused check where practical. Keep both settings independent of engagement and separation. No weaker collision precision in exchange for speed.
 
-### MOVE-PROD2 — Shared traversability and clearance caching
+### MOVE-PROD2 — Conservative distance-field corridor certificates
 
-This is the movement consumer of existing NAV-CACHE1 / static preparation and NAV-PERF2A/B dynamic overlay, not a new cache project. Reuse exact compatible proofs across units with equivalent effective movement profiles (footprint, tier, slope angle and applicable permissions/field semantics). Positive/negative proof identity and full swept region coverage must be explicit. Do not quantize arbitrary positions or profile attributes into unsafe equivalence; a lattice node does not certify a whole tile or diagonal. Uncertain, stale, missing or changing data falls back to the exact query. Respect bridge gaps, destructible forests/walls, wreck creation/removal, revisions and newly spawned types. Scope/prewarm only needed profiles and tiles; cap memory and cold/warm build costs on 256/512/1024 maps. Do not recreate the historical long Fight delay. Report actual cache coverage, dynamic invalidation, builds, memory, fallback and total elapsed. Independent toggle only after dependencies ready.
+**MOVE-PROD2A/B is Source Implemented — Awaiting Owner Validation. C remains conditional.** Claude's follow-up recommends clearance-guided positive full-segment certificates and endpoint-margin reuse rather than another pathfinder. See [master technical contract](../../claude-optimize.md#2026-12-05--claude-follow-up-and-revised-next-milestone). Direct pursuit 2.716 and route following 1.543 estimated ms/tick in BENCH-MOUNTAIN1. Extend existing ApproachMemo/waypoint proof; include complete effective obstacle geometry, conservative distance lower bounds, continuous interval margin, exact fallback and strict invalidation. Independent default-OFF direct-pursuit experiment, same preparation/capture owners. Stage C requires measured A/B benefit and separate authorization. No changes to route search, blocked proofs, collision or targeting cadence. Preserve all existing master switches. See handoff for baseline and test matrix.
 
 ### MOVE-PROD3 — Redundant obstacle-query elimination
 

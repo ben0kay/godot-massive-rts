@@ -4,21 +4,22 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Unified performance roadmap
 
-- [Master movement, navigation and battle-loading roadmap](../claude-optimize.md#ordered-implementation-and-ownership) — authoritative order, current owner benchmarks, selective profile preflight and toggle requirements. The feature plans below remain detailed specifications, not competing sequences.
+- [Master movement, navigation and battle-loading roadmap](../claude-optimize.md#ordered-implementation-and-ownership) — authoritative order, current owner benchmarks, connectivity-first direction, QT1 removal and toggle requirements. The feature plans below remain detailed specifications, not competing sequences.
 
 ## Battle
 
 - [BATTLE-LOAD-ROADMAP.md](Battle/BATTLE-LOAD-ROADMAP.md)
+- [BATTLE-PRESET-ROADMAP.md](Battle/BATTLE-PRESET-ROADMAP.md)
 - [BATTLE-PACING1-SKELETAL-ROADMAP.md](Battle/BATTLE-PACING1-SKELETAL-ROADMAP.md)
 
 ## Navigation
 
 - [LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md](Navigation/LOCOMOTION-AND-WALKER-FOUNDATION-ROADMAP.md) — Test Clash integration source implemented, awaiting validation with an authored walker.
 - [MOVEMENT-LAB-ROADMAP.md](Navigation/MOVEMENT-LAB-ROADMAP.md)
-- [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments; PROD0/1/4 source implemented, next BATTLE-LOAD2 per unified master.
+- [MOVEMENT-OPTIMIZATION-ROADMAP.md](Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md) — production Test Clash experiments; PROD0/1/4 source implemented, QT1 removal source implemented, NAV-REGIONS1 planned per unified master.
 - [MOVEMENT-OPTIMIZATION-HANDOFF.md](Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md) — owner decisions and benchmark history for resuming in a new chat.
 - [NAV-AND-NATURAL-TERRAIN-ROADMAP.md](Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md)
-- [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md)
+- [NAV-QUADTREE-SKELETAL-ROADMAP.md](Navigation/NAV-QUADTREE-SKELETAL-ROADMAP.md) — archived research; tiled QT1 Rejected — Removed, quadtree deferred.
 - [NAV-RESPONSIVENESS1.md](Navigation/NAV-RESPONSIVENESS1.md)
 - [NAV-TERRAIN1.md](Navigation/NAV-TERRAIN1.md)
 - [STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md](Navigation/STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md)
@@ -45,6 +46,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Visuals
 
+- [CAMERA-POV-ROADMAP.md](Visuals/CAMERA-POV-ROADMAP.md) — planned cinematic ground-unit follow, compact lifetime statistics, terrain clearance and perspective LOD.
 - [LIGHTING-AUDIT1-REPORT.md](Visuals/LIGHTING-AUDIT1-REPORT.md)
 - [LIGHTING-ROADMAP.md](Visuals/LIGHTING-ROADMAP.md)
 - [VFX-MODULAR1.md](Visuals/VFX-MODULAR1.md)

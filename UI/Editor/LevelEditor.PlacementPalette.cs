@@ -196,7 +196,11 @@ public partial class LevelEditor
                 }, i =>
                 {
                     if (i >= entries.Length) PickPaletteTool(tools[i - entries.Length].Tool);
-                    else if (entries[i].Placement == SceneryPlacement.RockCell) PickPaletteTool(Tool.Rock);
+                    else if (entries[i].Placement == SceneryPlacement.RockCell)
+                    {
+                        rockBrushType = entries[i].Id;
+                        PickPaletteTool(Tool.Rock);
+                    }
                     else if (entries[i].Placement == SceneryPlacement.FieldCell)
                     {
                         fieldBrushAsset = entries[i];

@@ -227,6 +227,40 @@ The procedural Forests tab has a Scattered trees density slider (default 0). A s
 
 The procedural Forests tab retains the original Scattered Groves and Large Forest patterns and adds Mixed Woodland, Twin Woodlands, Forest Belt and Peripheral Woodland. The new patterns rank eligible cells using a seeded, smoothly warped normalized map field; the existing whole-map coverage target and obstacle filtering still determine which cells are selected. Mixed uses a dominant region and five smaller satellite peaks, Twin uses two separated peaks, Belt follows a sinuous crossing, and Peripheral favours the map boundary with varying depth. High coverage or terrain restrictions can join/split regions; these are distribution preferences, not guaranteed component counts. All woodland membership, dense-core selection, regional species, visual spacing and decorative scattered trees use the unchanged downstream providers. Legacy patterns preserve their score and RNG sequence. No per-frame work or saved-resource changes. Source implemented; owner visual acceptance pending.
 
+## Author rock formations
+
+Register a stable `RockCell` entry in `SceneryCatalog` with a brush label and a
+`RockAppearance`. The provider appends geometry to the chunk's shared stone and
+contact-shadow surfaces. Each stamp supplies the cell, terrain, footprint mode
+(single cell or broad 2×2), height, tint and LOD. The mesh supplies its own
+culling bounds from its generated vertices. Keep geometry grounded and inside
+the stamp's footprint at every tier. Full detail may add contact shadows,
+Simplified retains a raised silhouette, and Distant sits close to the terrain.
+Use the shared natural-stone finish. Use the same provider through the
+catalogue's contiguous rock preview for the Entity Editor and paint cards.
+
+The profile can supply tint, height and width response, seeded height variation,
+and a relative mixed-generation weight. The two shipped providers share the
+seeded boulder geometry helpers. A distinct provider can author its own
+silhouette and variants. Register compatible climate tags for generation.
+Manually painted assets remain available across climates.
+
+`WorldPaintData.DefaultRockType` falls back to the original outcrop.
+`RockTypes` is a sparse dictionary of stable IDs for cells that differ from the
+default. Generated assignments are saved in the same dictionary that painting
+edits. Erase and water paint remove the override, and undo restores it. Unknown
+IDs render using the original outcrop and are kept in the save. Rock occupancy
+remains in `RockCells`. A broad boulder only uses a 2×2 footprint whose cells
+resolve to the same appearance. Different appearances can share one chunk
+mesh and lighting material.
+
+The procedural Rocks tab offers the original outcrop, a compatible single
+type, or mixed formations when the climate has multiple eligible types.
+Mixed generation chooses one appearance per four-connected formation with an
+independent seeded stream after rock placement. Preview and finalization use the
+stored assignment. Verify paint, save/reload, all three preview LODs, and
+day/night appearance before accepting a new asset.
+
 ## Rock pocket generation (ROCK-PRESETS1 / ROCK-SHAPES1)
 
 See [terrain README](../TERRAIN/README.md#rock-presets1--rock-shapes1--rock-pockets) for the procedural distribution, shape, isolated and fringe controls. All generated pockets and their detached rocks are authoritative rock paint cells, using existing obstacle and rock render providers. Decorative small stones remain independent and non-blocking. No scenery mesh or material changes.
@@ -415,3 +449,9 @@ and `SupportsVariation` as appropriate. Use the existing matte foliage
 material, instance budgets and terrain clearance. Each LOD should preserve
 the cluster's root positions and fit the horizontal footprint at any
 supported density. Height multiplies only the seeded vertical scale.
+
+### ROCKS-SNOW1 — Climate rock snow
+
+Opt in through `RockAppearance.Snow` (`RockSnowProfile.Natural` for the shared snow pigment). The profile specifies pigment, minimum vertical normal component and seeded coverage variation. Providers use `WorldPaintMeshBuilder.SnowFace` for exposed crowns/bevels; preserve bare walls and existing geometry. The coarse tiers retain snow pigment in their existing faces. Both stock rock types opt in and are snowy-climate eligible. No new surfaces, triangles, lighting shaders or collision rules.
+
+Procedural Rocks → Rock snow coverage defaults to 85% in snowy climates; 0% is bare rock. `WorldPaintData.RockSnowCoverage` persists the amount, with -1 following the climate default (85% snowy, 0% otherwise). Temperate maps always render bare. Existing snowy maps without a value acquire the default on rebuild. Entity Editor → Rocks has a preview-only 0–100% slider, using production geometry at every tier. `SceneryLodSettings.tres` → EnableRockSnow defaults true; disable and reopen/rebuild to bypass all snow colouring without removing saved settings. The overhead preview is illustrative; inspect the 3D review for actual caps. Owner visual/compile/performance acceptance pending.

@@ -185,6 +185,7 @@ public partial class RuntimeEntityEditor
             snow = new CheckButton { Text = "Snow cover", ButtonPressed = item.Snow };
             fields.AddChild(snow);
         }
+        HSlider rockSnow = item.Rock?.Snow != null ? Slider("Rock snow coverage (%)", 0, 100, 0) : null;
         var rotation = Slider("Rotation", 0, 360, 0);
         var scale = Slider("Scale", .5, 2, 1, .05);
         HSlider lean = tree ? Slider("Tree lean", 0, ForestBatchSettings.TreeLeanDegrees, 0, .1) : null;
@@ -210,6 +211,7 @@ public partial class RuntimeEntityEditor
             yaw = .6f; pitch = -.45f; zoom = 1f; sceneryPan = Vector3.Zero;
             lod.Select(0);
             snow?.SetPressedNoSignal(item.Snow);
+            rockSnow?.SetValueNoSignal(0);
             rotation.SetValueNoSignal(0);
             scale.SetValueNoSignal(1);
             lean?.SetValueNoSignal(0);
@@ -232,6 +234,7 @@ public partial class RuntimeEntityEditor
             };
         if (fieldHeight != null) fieldHeight.ValueChanged += _ => ApplyPose();
         if (snow != null) snow.Toggled += _ => RefreshGeometry();
+        if (rockSnow != null) rockSnow.ValueChanged += _ => RefreshGeometry();
         rotation.ValueChanged += _ => ApplyPose();
         scale.ValueChanged += _ => ApplyPose();
         if (lean != null) lean.ValueChanged += _ => ApplyPose();
@@ -268,6 +271,7 @@ public partial class RuntimeEntityEditor
             previewVariant = SceneryCatalog.Variant(previewId);
             Mesh mesh = tree ? ForestCover.VariantMesh(previewVariant, lod.Selected)
                 : fieldVisual?.ClusterProvider != null ? fieldVisual.Cluster(lod.Selected, fieldVariant?.Selected ?? 0, DensityTier())
+                : rockSnow != null ? SceneryCatalog.RockPreview(item.Rock, lod.Selected, (float)rockSnow.Value / 100f)
                 : item.MeshProvider(lod.Selected);
             sceneryMesh.Multimesh = MakeInstance(mesh);
             var trunk = tree ? ForestCover.VariantTrunk(previewVariant, lod.Selected) : null;
@@ -299,6 +303,8 @@ public partial class RuntimeEntityEditor
             };
             info.Text = $"{item.Id} · {item.Category}\n{placement} · {(tree ? "Full / simplified / distant / overhead" : hasLod ? item.LodCount == 2 ? "Full / simplified" : "Full / simplified / distant" : "Full")}\n" +
                 $"{surfaces} surfaces · {materials.Count} materials · {triangles:N0} triangles\nBatched in battle";
+            if (item.Rock is { } rock)
+                info.Text += $"\nHeight ×{rock.HeightScale:0.##} · Width ×{rock.WidthScale:0.##} · Height variation {rock.HeightVariation:P0}";
             ApplyPose();
         }
 

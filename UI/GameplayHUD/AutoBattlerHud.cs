@@ -38,7 +38,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         Action<AuthoredUnit> select, Action<int> brush, Action clear, Action start,
         Action reset, Action leave, Func<byte, int> maxReserve,
         Func<byte, int> reserved, Action<byte, int> reserve, Action<float> arrivalSeconds,
-        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false)
+        Action<float> densityChanged, CheckButton circleMeshToggle, bool skirmish = false, bool battlefieldReport = false, float initialReserveSeconds = 30f, string returnLabel = null)
     {
         Layer = 3;
         var panel = new PanelContainer { Position = new Vector2(16, 16), CustomMinimumSize = new Vector2(360, 0), Visible = false };
@@ -52,7 +52,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         body.AddChild(status);
         retry = UIButtonFactory.Create("Retry Deployment", reset, UIButtonStyle.Primary);
         body.AddChild(retry);
-        string leaveText = skirmish ? "Back to Skirmishes" : "Headquarters";
+        string leaveText = returnLabel ?? (skirmish ? "Back to Skirmishes" : "Headquarters");
         body.AddChild(UIButtonFactory.Create(leaveText, leave));
 
         // All tactical results share the same frame, even without a casualty map.
@@ -300,7 +300,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         var quantity = new SpinBox { Step = 1, CustomMinimumSize = new Vector2(85, 34) };
         reserveRow.AddChild(quantity);
         reserveRow.AddChild(TacticalHudStyle.Label("Arrival", 14, TacticalHudStyle.Silver));
-        var delay = new SpinBox { MinValue = 0, MaxValue = 299, Step = 1, Value = 30, Suffix = "s" };
+        var delay = new SpinBox { MinValue = 0, MaxValue = 299, Step = 1, Value = initialReserveSeconds, Suffix = "s" };
         reserveRow.AddChild(delay);
         delay.TooltipText = "Reserve arrival time after Fight";
         delay.ValueChanged += seconds => arrivalSeconds((float)seconds);

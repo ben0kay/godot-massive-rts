@@ -13,6 +13,10 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
     [Export] public bool EnableExperimentalNavigationPreparation { get; set; }
     [Export] public bool PrepareAllParticipatingNavigationProfiles { get; set; }
+    [Export] public bool EnableTerrainConnectivity { get; set; }
+    [Export(PropertyHint.Range, "1,5000,1")] public int TerrainConnectivityElapsedMs { get; set; } = 1500;
+    [Export(PropertyHint.Range, "1,64,1")] public int TerrainConnectivityMemoryMiB { get; set; } = 24;
+    [Export(PropertyHint.Range, "1,150,1")] public int CertificatePreparationWorkMs { get; set; } = 100;
 
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;
@@ -20,6 +24,7 @@ public partial class SimulationSettings : Resource
     [ExportGroup("Experimental Movement · Test Clash")]
     [Export] public bool EnableMovementExperiments { get; set; }
     [Export] public bool EnableOpenSpaceClearance { get; set; }
+    [Export] public bool EnableDirectPursuitCorridorCertificates { get; set; }
     [Export] public bool EnableSeparationClearance { get; set; }
     [Export] public bool VerifyOpenSpaceClearance { get; set; }
 

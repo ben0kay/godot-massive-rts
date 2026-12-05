@@ -222,20 +222,26 @@ public partial class BenchmarkArena : Node3D
         panel = new BenchmarkPanel
         {
             Weather = weather,
-            InitialSeparationBackend = simulationSettings.DefaultSeparationBackend,
-            InitialSeparationWorkers = simulationSettings.DefaultSeparationWorkers,
-            InitialWalkerPassOver = simulationSettings.EnableTestClashWalkerPassOver,
+            InitialSeparationBackend = PresetDebugPreferences?.Separation ?? simulationSettings.DefaultSeparationBackend,
+            InitialSeparationWorkers = PresetDebugPreferences?.Workers ?? simulationSettings.DefaultSeparationWorkers,
+            InitialWalkerPassOver = PresetDebugPreferences?.WalkerPassOver ?? simulationSettings.EnableTestClashWalkerPassOver,
             GetPaint = () => autoBattlerPaint,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),
             Catalog = catalog, Buildings = buildings, AutoBattlerPlaytest = autoBattlerPlaytestMap != null,
             CircleMeshToggle = CreateCircleMeshToggle(),
-            InitialDarkness = AuthoredDarkness,
-            InitialDarknessDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false,
+            InitialDarkness = Mathf.RoundToInt(StartingDarkness),
+            InitialDarknessDetection = loadedClashPreset?.Setup.Environment.DarknessDetection ??
+                autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false,
             ElevationDamageEnabled = Config.ElevationDamageEnabled,
             IncludeDeploymentAircraft = campaignRoster == null && aircraftRoster.Length > 0
         };
         AddChild(panel);
+        if (PresetDebugPreferences is { } debug)
+        {
+            panel.SmoothMotion = debug.SmoothMotion;
+            panel.ProjectileDamageNumbers.ButtonPressed = debug.DamageNumbers;
+        }
         ConfigureDarkness();
         panel.ElevationDamageChanged += enabled =>
         {
@@ -355,7 +361,9 @@ public partial class BenchmarkArena : Node3D
             if (autoBattlerPlaytestMap != null) PrepareAutoBattlerPlaytest();
             if (editorSettings != null) panel.RestoreBattleSettings(editorSettings);
             if (editorLayout != null) painter.ReplaceLayout(editorLayout);
+            RestoreClashPresetDeployment();
             EnterDeployment();
+            if (loadedClashPreset != null) camera.RestorePresetView(loadedClashPreset.Setup.Camera);
             if (naturalSlopeLoadError != null)
             {
                 panel.Status.Text = naturalSlopeLoadError;
@@ -439,7 +447,11 @@ public partial class BenchmarkArena : Node3D
         }
         if (units?.ForestCrushing != null) autoBattlerPaint?.RebuildForest();
         WreckField.RestoreAuthoringPreview(autoBattlerPlaytestMap);
-        routerRefreshCount = 0;
+        routerRefreshCount = connectivityInvalidations = 0;
+        retiredConnectivity = default;
+        retiredCorridors = default;
+        corridorAttemptRequested = false;
+        connectivityAttemptRequested = false;
         routerRefreshReason = lastRouteTiming = null;
         baseMovementObstacles = obstacles = null; navigation = null; battleWalls.Mesh = null; battleObstacleShadows.Mesh = null;
         meleeSteering = null;
@@ -532,6 +544,7 @@ public partial class BenchmarkArena : Node3D
         painter.CancelDrag();
         CancelBlueDisruptorLine();
         painter.Visible = editing;
+        RefreshClashPresetControls();
         panel.EditingDeployment = editing;
         deploymentStrengthBar.Visible = editing && campaignRoster == null;
         if (deploymentStrengthBar.Visible) deploymentStrengthBar.Refresh(painter.Layout);
@@ -563,7 +576,7 @@ public partial class BenchmarkArena : Node3D
     private void EnterDeployment()
     {
         if (painter.Visible) return;
-        if (autoBattlerPlaytestMap != null) SetDarkness(AuthoredDarkness);
+        if (autoBattlerPlaytestMap != null) SetDarkness(StartingDarkness);
         Clear();
         SetDeploymentEditing(true);
         if (autoBattlerPlaytestMap != null)
@@ -580,6 +593,7 @@ public partial class BenchmarkArena : Node3D
 
     public override void _ExitTree()
     {
+        RememberClashDebugPreferences();
         ResetBattleLoading();
         AudioManager.Instance?.StopOwnedBy(this);
     }
@@ -747,6 +761,7 @@ public partial class BenchmarkArena : Node3D
         }
         if ((HasCitadelObjective || autoBattlerPlaytestMap?.AutoBattlerRules?.MultiFactionDeployment == true) && campaignMapError != null) { ReportStartError(campaignMapError); return; }
         lastLoadingProfile = null;
+        loadingAttempt++;
         if (profileStartup)
         {
             long accepted = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -754,9 +769,9 @@ public partial class BenchmarkArena : Node3D
             var movement = movementExperiments?.Requested;
             loadingProfile = new BattleLoadingProfile(accepted,
                 $"Map {BattleBoundary * 2:0} × {BattleBoundary * 2:0} · battle seed {settings.Seed} · {(
-                    string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {++loadingAttempt}\n" +
+                    string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {loadingAttempt}\n" +
                 $"Starting aircraft Blue/Red {BlueAircraftCount}/{RedAircraftCount} · bounded routing {UseBoundedTerrainNavigation} · shared routes {forestSettings.EnableSharedRouteReuse} · independent scheduling {forestSettings.EnableIndependentRouteScheduling} · corridor/waypoint reuse {panel.ReuseCorridors}/{panel.ReuseWaypoints}\n" +
-                $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
+                $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · PROD2 {movement?.Corridors == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
                 catalog.Count);
             loadingProfile.BeginSlice(accepted);
             loadingProfile.Add("Deployment validation/checks (pre-acceptance)", accepted - snapshotEnd - reserveTicks - mergeTicks);
@@ -768,9 +783,11 @@ public partial class BenchmarkArena : Node3D
             if (plannedRed != null)
                 foreach (var placement in plannedRed.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
         }
-        if (navigationPreparationRequested)
+        bool prepareCorridors = movementExperiments?.WantsCorridors == true;
+        if (navigationPreparationRequested || terrainConnectivityRequested || prepareCorridors)
         {
-            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll);
+            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll,
+                navigationPreparationRequested, terrainConnectivityRequested, prepareCorridors, forestSettings);
             navigationPreparation.Count(placements, plannedBlue, plannedRed);
         }
         long ordersStart = LoadingStamp();
@@ -1017,6 +1034,7 @@ public partial class BenchmarkArena : Node3D
         {
             if (navigation != null)
             {
+                navigation.Connectivity?.BeginFrame();
                 SampleCaptureQueue();
                 if (navigation.QueueDepth == 0) navigation.AdvanceFrame();
                 else
@@ -1394,7 +1412,8 @@ public partial class BenchmarkArena : Node3D
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,
                     localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1,
-                    noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds);
+                    noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds,
+                    navigation: navigation?.Connectivity != null ? navigation : null);
                 if (guards != null) AcquireGuards(acquisitionStep);
                 AcquireDefenseTargets(acquisitionStep);
                 targetingMs += Elapsed(start);

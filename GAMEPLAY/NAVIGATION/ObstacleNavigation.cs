@@ -9,7 +9,7 @@ namespace MassiveRts;
 internal enum RouteOutcome : byte
 {
     Direct, Following, ClearanceExit, Pending, QueueFull,
-    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed, PartialFollowing, PartialHolding
+    Cooldown, Inconclusive, ExactGoalBlocked, SearchFailed, PartialFollowing, PartialHolding, TerrainDisconnected
 }
 
 internal readonly record struct RouteSteeringStatus(RouteOutcome Outcome, bool InRetryCooldown = false,
@@ -35,11 +35,15 @@ public sealed partial class ObstacleNavigation
     private struct ApproachMemo
     {
         public Vector2 Start, Goal;
-        public float Stop;
+        // Positive PROD2 entries use the scalar for residual margin. The
+        // nonzero type token binds the proof to this router's field and radius.
+        public float StopOrMargin;
         public bool Valid, Clear, HasMargin;
+        public byte CertificateType;
     }
     private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier, bool FiringPoint = false);
-    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid);
+    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid,
+        TerrainConnectivity.Admission ConnectivityAdmission);
     private readonly record struct GraphResult(Vector2[] Points, bool GoalBlocked,
         bool HasReachableCorner, bool EndsAtAttackPoint, int ValidAttackPoints);
     private readonly record struct RefinementWork(Request Request, GraphResult Initial);
@@ -563,6 +567,7 @@ public sealed partial class ObstacleNavigation
     {
         using var attribution = DeepMovementCapture.Current?.Attribute(DeepMovementCapture.Caller.Refinement) ?? default;
         activeRefinement = work;
+        Connectivity?.ObserveRefinement(work.Request.ConnectivityAdmission);
         byte type = work.Request.Key.Type;
         var stats = refinementCapture == null ? null : RefinementProfile(work.Request);
         if (stats != null)
@@ -667,7 +672,7 @@ public sealed partial class ObstacleNavigation
         Steer(id, type, start, goal, stop, out detouring, out routeCorner, out _);
 
     internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false)
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -687,7 +692,7 @@ public sealed partial class ObstacleNavigation
             }
             follower = default;
         }
-        if (CanApproachSoldier(field, id, start, goal, radius, stop))
+        if (CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint))
         {
             follower = default;
             detouring = false;
@@ -872,7 +877,15 @@ public sealed partial class ObstacleNavigation
 
         void RequestRoute(RouteKey key, bool fineGrid = false)
         {
-            bool admitted = QueueRoute(key, start, goal, stop, fineGrid);
+            var admission = TerrainConnectivity.Admission.NotChecked;
+            if (Connectivity != null && pursuit != null && !firingPoint && !pending.ContainsKey(key) &&
+                ConnectivityAttack(pursuit, id).RejectsRoute(pursuitTarget, stop, out admission))
+            {
+                result = new(RouteOutcome.TerrainDisconnected);
+                Record("Terrain connectivity · attack area disconnected", key);
+                return;
+            }
+            bool admitted = QueueRoute(key, start, goal, stop, fineGrid, admission);
             result = new(admitted ? RouteOutcome.Pending : RouteOutcome.QueueFull);
             Record(admitted ? "Waiting for route" : "Route queue full", key);
         }
@@ -1022,38 +1035,61 @@ public sealed partial class ObstacleNavigation
         follower.WaypointHasMargin = !field.BlocksCorridor(start, waypoint, radius + ProofInset);
     }
 
-    private bool CanApproachSoldier(ObstacleField field, int id, Vector2 start, Vector2 goal, float radius, float stop)
+    private bool CanApproachSoldier(ObstacleField field, int id, byte type, Vector2 start, Vector2 goal, float radius, float stop, bool allowCertificate)
     {
         var deep = DeepMovementCapture.Current;
         using var directSample = deep?.MeasureRouting(following: false) ?? default;
         using var attribution = deep?.Attribute(DeepMovementCapture.Caller.DirectPursuit) ?? default;
-        if (!ReuseCorridors) return CanApproach(field, start, goal, radius, stop);
-        if (deep != null) deep.CorridorAttempts++;
         ref ApproachMemo memo = ref approachMemos[id];
-        if (memo.Valid &&
-            ((memo.Start == start && memo.Goal == goal && memo.Stop == stop) ||
-                (memo.HasMargin && memo.Start.DistanceSquaredTo(start) <= CorridorMargin * CorridorMargin &&
-                    memo.Goal.DistanceSquaredTo(goal) <= CorridorMargin * CorridorMargin)))
+        var experiment = CorridorCertificates;
+        bool enabled = allowCertificate && experiment?.Active == true;
+        byte token = type == byte.MaxValue ? (byte)0 : (byte)(type + 1);
+        if (ReuseCorridors)
         {
-            CorridorReuses++;
-            return memo.Clear;
+            if (deep != null) deep.CorridorAttempts++;
+            if (memo.CertificateType == 0 && memo.Valid &&
+                ((memo.Start == start && memo.Goal == goal && memo.StopOrMargin == stop) ||
+                 (memo.HasMargin && memo.Start.DistanceSquaredTo(start) <= CorridorMargin * CorridorMargin &&
+                  memo.Goal.DistanceSquaredTo(goal) <= CorridorMargin * CorridorMargin)))
+            {
+                CorridorReuses++;
+                if (enabled) experiment.ExistingMemoHit();
+                return memo.Clear;
+            }
         }
 
+        bool keepCertificate = ReuseCorridors && token != 0;
+        float oldMargin = keepCertificate && memo.CertificateType == token ? memo.StopOrMargin : 0f;
+        if (enabled && experiment.TryClear(field, start, goal, radius, stop, keepCertificate,
+            oldMargin, memo.Start, memo.Goal, out float margin, out bool reused))
+        {
+            if (reused) CorridorReuses++;
+            else if (keepCertificate)
+                memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = margin, CertificateType = token };
+            return true;
+        }
+
+        if (!ReuseCorridors) return CanApproach(field, start, goal, radius, stop);
         bool clear = CanApproach(field, start, goal, radius, stop);
         // Enlarged clearance proves the whole segment is clear. An inset wall hit
         // proves that even the shorter approach plus its sightline cannot pass.
         bool hasMargin = clear ? !field.BlocksCorridor(start, goal, radius + ProofInset)
             : field.CrossesWallInterior(start, goal, ProofInset);
-        memo = new ApproachMemo { Start = start, Goal = goal, Stop = stop, Valid = true, Clear = clear, HasMargin = hasMargin };
+        memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = stop, Valid = true, Clear = clear, HasMargin = hasMargin };
         return clear;
     }
 
     // An enemy can stand closer to a wall than a larger attacker can. Test the firing
     // position before the enemy center, and require the remaining line to be unobstructed.
-    private static bool CanApproach(ObstacleField field, Vector2 from, Vector2 goal, float radius, float stop, bool checkBoundary = false)
+    private static bool CanApproach(ObstacleField field, Vector2 from, Vector2 goal, float radius, float stop, bool checkBoundary = false) =>
+        CanApproach(field, from, goal, radius, stop, out _, checkBoundary);
+
+    private static bool CanApproach(ObstacleField field, Vector2 from, Vector2 goal, float radius, float stop,
+        out bool directClear, bool checkBoundary = false)
     {
-        if ((!checkBoundary || InsideBoundary(field, goal, radius)) &&
-            !field.BlocksCorridor(from, goal, radius)) return true;
+        directClear = (!checkBoundary || InsideBoundary(field, goal, radius)) &&
+            !field.BlocksCorridor(from, goal, radius);
+        if (directClear) return true;
         if (stop <= 0f) return false;
         float distance = from.DistanceTo(goal);
         Vector2 end = distance > stop ? goal.Lerp(from, stop / distance) : from;
@@ -1061,7 +1097,8 @@ public sealed partial class ObstacleNavigation
             !field.BlocksCorridor(from, end, radius) && !field.BlocksCorridor(end, goal, 0f);
     }
 
-    private bool QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
+    private bool QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false,
+        TerrainConnectivity.Admission admission = TerrainConnectivity.Admission.NotChecked)
     {
         if (pending.TryGetValue(key, out var existing))
         {
@@ -1077,7 +1114,7 @@ public sealed partial class ObstacleNavigation
         }
         pending.Add(key, new PendingRequest(frame, frame, Deferred: false));
         queueAdmissions++;
-        requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
+        requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid, admission));
         return true;
     }
 

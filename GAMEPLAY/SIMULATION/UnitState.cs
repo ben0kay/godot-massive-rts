@@ -254,6 +254,7 @@ public sealed class UnitState
         Target[id] = -1;
         SetPrismCharge(id, 0f);
         if (sustainedBeamStates != null) sustainedBeamStates[id] = default;
+        if (secondBeamRays != null) secondBeamRays[id] = default;
         PrimaryTurrets?.Remove(id);
         RoofWeapons?.Remove(id);
         ArmyStatistics[Faction[id]].Strength -= Catalog.BattleRating(Type[id]);
@@ -419,6 +420,13 @@ public sealed class UnitState
         return ref sustainedBeamStates[id];
     }
 
+    private SustainedBeamRayState[] secondBeamRays;
+    internal ref SustainedBeamRayState SecondBeamRay(int id)
+    {
+        secondBeamRays ??= new SustainedBeamRayState[Health.Length];
+        return ref secondBeamRays[id];
+    }
+
     // Appends a stable soldier ID when the preallocated state has room.
     public int TrySpawn(byte type, byte faction, Vector3 position)
     {
@@ -460,6 +468,7 @@ public sealed class UnitState
         if (stats.Magazine.Size > 0) (magazineShotsFired ??= new byte[Health.Length])[id] = 0;
         if (stats.HasBeam) groundBeamAlive++;
         if (stats.SustainedBeam.Enabled && sustainedBeamStates != null) sustainedBeamStates[id] = default;
+        if (secondBeamRays != null) secondBeamRays[id] = default;
         if (type == RuntimeUnitCatalog.RallyCommander) (Rally ??= new RallyPulse(Health.Length)).AddCommander(id);
         if (type == RuntimeUnitCatalog.Interceptor) (InterceptorIds ??= new List<int>()).Add(id);
         if (stats.ShieldEmitter.Enabled)
@@ -611,6 +620,7 @@ public sealed class UnitState
         if (Catalog[Type[id]].HasBeam) groundBeamAlive--;
         if (Catalog[Type[id]].PrismBeam.Enabled) SetPrismCharge(id, 0f);
         if (sustainedBeamStates != null) sustainedBeamStates[id] = default;
+        if (secondBeamRays != null) secondBeamRays[id] = default;
         bool wreck = Wrecks?.TryAdd(Position[id], Type[id], Facing[id]) == true;
         bool cosmeticWreck = !wreck && !(skipTierOneWreck && Catalog[Type[id]].SizeTier <= 1f) && Wrecks?.TryAddCosmetic(Position[id], Type[id], Facing[id]) == true;
         if (!wreck || deathImpulse != Vector2.Zero)

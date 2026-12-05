@@ -2,6 +2,7 @@
 
 Open `UI/Editor/LevelEditor.tscn` in Godot .NET and press **F6**. Choose **Skirmishes**, **Campaign**, or **Fortress Defense** first. Skirmishes offers **Clash**, **Offense**, and **Defense**. Campaign shows all registered story levels together in Campaign order. Existing Campaign levels save back to their original catalogs, and new Campaign levels use the default Campaign catalog. Each available level appears as its own button in a wrapping grid; click a level to open it directly, or click **+ New Level** and choose **Blank** or **Procedural**. The picker does not use a level dropdown or scroll container. Hover a numbered level to see its custom name, if one is set. **Game Editor** returns to the hub, and **Return to current level** resumes the active map. The editor saves source assets when running from the editor build.
 
+- Select a saved level to see its tactical preview and **Map Intelligence** beside the level list. Select **Load** to edit it. The preview is rebuilt from saved map data, including on older levels.
 - **Blank maps:** Newly created blank levels enable unit slope limits by default. Change this under **Map Settings → Map → Use unit slope limits on this map**; the shared simulation master must also be enabled. Existing saved levels retain their setting, and procedural maps retain the generator's own choice.
 - **RIVER-SHAPE1 / LAKE-SHAPE1:** Liquids → River settings adds Meander frequency (30%), Width variation (40%) and Bank irregularity (20%) for River Divide. Liquid settings adds Body irregularity (25%) and Branching (15%) for additional bodies. All new controls are included in True Random. River profiles remain connected and flatten actual bridge landings; complex profiles may be simplified for the existing obstacle budget, and extra lake coverage can fall short. Zero the respective new sliders to restore legacy shapes. Both bank styles are supported.
 - **WATER-SHORE1:** Liquids → Shoreline appearance offers Industrial walls and Natural sandy (default for new procedural maps). Shoreline width 0–100% maps to 0–6 world units (default 50% = 3 units); blending defaults to 65%. Both rivers and lakes share the saved appearance; the natural bank is a cosmetic terrain overlay and does not alter water cells, bridges or movement. Existing maps retain industrial walls. Preview approximates the bank; Generate opens the actual 3D view.
@@ -82,6 +83,12 @@ Choose **Scenery → Geothermal Vent** in the bottom placement palette (legacy F
 ## Trench
 
 Choose **Terrain → Trench**, set floor width, depth and ramp length, then click the start and end or drag and release. The line snaps to the nearest map axis. The preview shows the narrow floor and two side ramps, one near each end on opposite sides. Steel panels line the trench and asphalt marks the ramps. Right-click cancels the draft or removes a trench under the cursor. Save, undo and redo use the normal object workflow.
+
+### Save a Test Clash preset
+
+During Test Clash deployment, paint Blue and open **DEBUG → Preset Maps → Save Preset Map**. Enter a unique name and an optional description. This works with unsaved and procedural maps. Starting counts include ground units and aircraft already deployed. Reserves are saved separately.
+
+Open **Game Editor → Preset Maps** to reopen the battlefield and both armies, rename a preset, or delete it. The preset opens in editable deployment. Use **Return from Test** to return to the browser. To save after a fight, first return to deployment. See the [Test Clash preset roadmap](../../plans/Battle/BATTLE-PRESET-ROADMAP.md).
 
 ### Clash support sandbox
 

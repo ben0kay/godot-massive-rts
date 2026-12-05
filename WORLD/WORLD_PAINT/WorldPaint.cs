@@ -439,7 +439,21 @@ public partial class WorldPaint : Node3D
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         renderedRockCells = cells;
-        rockLayout = cells?.Count > 0 ? new WorldPaintMeshBuilder.RockLayout(cells, Surface, data.RockHeight, data.RockColor) : null;
+        rockLayout = null;
+        if (cells?.Count > 0)
+        {
+            var defaultAppearance = SceneryCatalog.ResolveRock(data.DefaultRockType).Rock;
+            Dictionary<Vector2I, RockAppearance> appearances = null;
+            foreach (var entry in data.RockTypes)
+            {
+                if (!cells.Contains(entry.Key)) continue;
+                var appearance = SceneryCatalog.ResolveRock(entry.Value).Rock;
+                if (appearance != defaultAppearance)
+                    (appearances ??= new())[entry.Key] = appearance;
+            }
+            float snow = RockSnowProfile.ResolveCoverage(data.RockSnowCoverage, (GetParent() as CommandSandbox)?.SnowyClimate == true);
+            rockLayout = new(cells, Surface, data.RockHeight, data.RockColor, defaultAppearance, appearances, snow);
+        }
         BuildRockGroups(start);
     }
 

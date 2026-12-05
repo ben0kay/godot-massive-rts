@@ -10,10 +10,10 @@ internal sealed class MovementExperiments
 {
     internal enum Consumer { Voluntary, Separation }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false)
     {
         internal bool Enabled => Master && (Clearance || Separation);
-        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · verification {Flag(Verify)}";
+        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
     }
 
@@ -50,6 +50,9 @@ internal sealed class MovementExperiments
 
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
+    internal bool WantsCorridors => Requested.Master && Requested.Corridors;
+    internal int CorridorVersion { get; private set; }
+    internal void NotifyCorridorStatus() => revision++;
     internal bool UseVoluntary => Active.Master && Active.Clearance && rejectedBy == null;
     internal bool UseSeparation => Active.Master && Active.Separation && separationApplicable && rejectedBy == null;
     internal (int Revision, (int Ready, bool Loading, bool NoField) Field) DisplayVersion =>
@@ -78,6 +81,7 @@ internal sealed class MovementExperiments
     internal void Request(Settings requested)
     {
         if (Requested == requested) return;
+        if (WantsCorridors && !(requested.Master && requested.Corridors)) CorridorVersion++;
         Requested = requested;
         revision++;
     }

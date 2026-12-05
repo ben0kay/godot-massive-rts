@@ -90,6 +90,18 @@ public partial class BenchmarkArena
     private void RebuildBattleNavigation(bool deferGraphs = false, string reason = "battle setup")
     {
         long started = BeginCapturedRouterReplacement();
+        if (navigation?.Connectivity is { } oldConnectivity)
+        {
+            retiredConnectivity = oldConnectivity.Read();
+            connectivityInvalidations++;
+            lastNavigationPreparationOutcome = $"Effective: connectivity invalidated · {reason}";
+            RefreshNavigationPreparationStatus();
+        }
+        if (navigation?.CorridorCertificates is { } oldCorridors)
+        {
+            retiredCorridors = oldCorridors.Read();
+            movementExperiments?.NotifyCorridorStatus();
+        }
         navigation = offenseBattleEnded || obstacles == null ? null :
             new ObstacleNavigation(obstacles, catalog, units.Position.Length, Config.RouteSectorSize,
                 Mathf.Clamp(Config.RouteCacheCapacity, 64, 8192), Mathf.Clamp(Config.RoutesPerFrame, 1, 64), deferGraphs, UseBoundedTerrainNavigation,
@@ -128,8 +140,6 @@ public partial class BenchmarkArena
         var map = autoBattlerPlaytestMap;
         playtestSun = BattlefieldLighting.AddSun(map);
         var defaultBasis = playtestSun.Basis;
-        if (IsEditorClashTest)
-            AddClashLightingDebug(playtestSun, defaultBasis);
         panel.PlaytestLightingChanged += (strength, fill, direction) =>
         {
             lightingSettings.DayStrength = strength;
@@ -166,6 +176,11 @@ public partial class BenchmarkArena
         autoBattlerWater = water;
         weather.SetWater(paint?.MovementWater ?? water);
         autoBattlerForest = paint?.Forest;
+        if (IsEditorClashTest)
+        {
+            RestoreClashPresetEnvironment(defaultBasis);
+            AddClashLightingDebug(playtestSun, defaultBasis);
+        }
 
         var enemies = new List<SoldierPlacement>();
         foreach (var child in map.GetNodeOrNull<Node3D>("StartingUnits")?.GetChildren() ?? new Godot.Collections.Array<Node>())

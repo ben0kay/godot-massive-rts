@@ -22,7 +22,7 @@ public static class CombatSystem
     // =========================================================
     public static void Acquire(UnitState units, SpatialGrid grid, BenchmarkConfig config, int tick, float acquisitionSeconds, ObstacleField obstacles = null, bool rangedVariety = false, uint battleSeed = 0, bool slowPursuitRefresh = false,
         bool delayFarMeleeRetarget = false, bool limitPursuitQueries = false, int end = -1, int[] activeIds = null, int localOnlyFaction = -1,
-        float noTargetSeconds = .3f, float liveTargetSeconds = .5f)
+        float noTargetSeconds = .3f, float liveTargetSeconds = .5f, ObstacleNavigation navigation = null)
     {
         int localInterval = Mathf.Max(1, Mathf.RoundToInt(config.TargetRefreshTicks * BenchmarkConfig.TargetingStepSeconds / acquisitionSeconds));
         int pursuitInterval = Mathf.Max(localInterval, Mathf.RoundToInt(0.8f / acquisitionSeconds));
@@ -167,7 +167,10 @@ public static class CombatSystem
                         if (extra) extraPursuitQueries--;
                         PursuitReason reason = extra ? PursuitReason.ExtraReplacement :
                             target >= 0 ? PursuitReason.LiveRefresh : PursuitReason.ScheduledAcquisition;
-                        target = grid.FindPursuitEnemy(units, i, target, reason, previous, radius, refreshLocal);
+                        var attack = navigation?.ConnectivityAttack(units, i) ?? default;
+                        target = grid.FindPursuitEnemy(units, i, target, reason, previous, radius, refreshLocal,
+                            attack, out bool disconnectedPrevious);
+                        if (disconnectedPrevious) previous = -1;
                     }
                 }
             }

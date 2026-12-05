@@ -4,8 +4,83 @@ using Godot;
 
 namespace MassiveRts;
 
+// Shared compiled settings for optional beam impact splash. Authoring is independent
+// of beam width, penetration, visual flare and the ordinary projectile blast.
+public readonly record struct BeamImpactSplashStats(float Radius, float DamageFraction, float EdgeFraction, int MaxTargets)
+{
+    internal bool Enabled => Radius > 0f && DamageFraction > 0f && MaxTargets > 0;
+    internal static BeamImpactSplashStats Compile(UnitDefinition unit, bool enabled) =>
+        enabled && unit.BeamImpactSplashEnabled
+            ? new(SmokeStyle.Limit(unit.BeamImpactSplashRadius, 0f, 12f),
+                SmokeStyle.Limit(unit.BeamImpactSplashDamagePercent, 0f, 100f) / 100f,
+                SmokeStyle.Limit(unit.BeamImpactSplashEdgePercent, 0f, 100f) / 100f,
+                Mathf.Clamp(unit.BeamImpactSplashMaxTargets, 0, 16))
+            : default;
+}
+
 public static class AreaDamage
 {
+    // One bounded radial query at the first physical beam impact per damage
+    // sample/discharge. All direct recipients are excluded, including piercing hits.
+    // Distances use XZ center and distance to the body's vertical interval, so a
+    // high beam does not scorch soldiers far below it. No blast on a free-air miss.
+    internal static void BeamImpact(UnitState units, SpatialGrid grid, int attacker, in UnitStats type,
+        Vector3 impact, Vector3 sightOrigin, ReadOnlySpan<int> directVictims, float seconds,
+        float movementPadding, ObstacleField cover)
+    {
+        var splash = type.BeamImpactSplash;
+        if (!splash.Enabled || grid == null || seconds <= 0f || !units.IsCombatant(attacker)) return;
+        byte faction = units.Faction[attacker];
+        float radiusSquared = splash.Radius * splash.Radius;
+        Span<int> victims = stackalloc int[splash.MaxTargets];
+        Span<float> distances = stackalloc float[splash.MaxTargets];
+        int count = 0;
+        var candidates = grid.GetCandidates(impact, splash.Radius + movementPadding, faction);
+        while (candidates.MoveNext())
+        {
+            int id = candidates.Current;
+            if (!units.IsCombatant(id) || units.IsAirborne(id) || units.Faction[id] == faction ||
+                directVictims.Contains(id)) continue;
+            Vector3 ground = units.Position[id];
+            float height = units.Catalog[units.Type[id]].Height;
+            Vector3 nearest = ground;
+            nearest.Y = Mathf.Clamp(impact.Y, ground.Y, ground.Y + height);
+            float distance = impact.DistanceSquaredTo(nearest);
+            if (distance > radiusSquared) continue;
+            int insert = count;
+            while (insert > 0 && (distance < distances[insert - 1] ||
+                distance == distances[insert - 1] && id < victims[insert - 1])) insert--;
+            if (insert == splash.MaxTargets) continue;
+            // Check cover, terrain and trenches to the nearby victim before
+            // admission. Sight starts just on the incident side of the hit.
+            Vector3 aim = ground + Vector3.Up * (height * .5f);
+            if (cover?.BlocksSight(sightOrigin, aim) == true ||
+                units.Trenches?.BlocksFire(sightOrigin, aim) == true ||
+                PiercingBeam.ClipTerrain(units.Grounding?.Field, sightOrigin, aim - sightOrigin, 1f) < .9999f)
+                continue;
+            count = Mathf.Min(count + 1, splash.MaxTargets);
+            for (int index = count - 1; index > insert; index--)
+            {
+                victims[index] = victims[index - 1];
+                distances[index] = distances[index - 1];
+            }
+            victims[insert] = id;
+            distances[insert] = distance;
+        }
+        float basis = type.AgainstUnits(seconds * splash.DamageFraction) * units.DamageMultiplier(attacker);
+        for (int i = 0; i < count; i++)
+        {
+            int victim = victims[i];
+            float falloff = Mathf.Lerp(1f, splash.EdgeFraction, Mathf.Sqrt(distances[i]) / splash.Radius);
+            float amount = type.Damage * basis * falloff * ElevationCombat.AgainstUnit(units, attacker, victim);
+            if (amount > 0f)
+                // Splash is heat damage only, not another application of the
+                // primary hit's status, knockback or secondary damage payload.
+                units.WeaponHit(victim, amount, type.UnitDamageType, default,
+                    direction: ObstacleField.Xz(units.Position[victim] - impact), attacker: attacker);
+        }
+    }
+
     public static void Cleave(UnitState units, SpatialGrid grid, int attacker, int primary,
         in UnitStats type, Vector2 direction, float separationGap, float tolerance, float movementPadding, ObstacleField obstacles = null)
     {

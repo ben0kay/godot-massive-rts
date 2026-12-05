@@ -37,7 +37,8 @@ internal static class ProceduralBattlefield
         bool AnalyzeNaturalCliffs = false, float MaximumSlopeDegrees = 40f, float ScatteredTrees = 0f, RockPocketDistribution.Options RockPockets = null,
         float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
         ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f,
-        bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null);
+        bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null,
+        string RockType = null, bool MixedRockTypes = false, float RockSnowCoverage = RockSnowProfile.DefaultCoverage);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -115,6 +116,7 @@ internal static class ProceduralBattlefield
             NaturalShoreBlend = settings.NaturalShoreBlend,
             ResourceLocalToScene = true, DefaultForestFamily = forestSpecies.Id, DeadTreeFraction = settings.DeadTrees,
             SnowTreeFraction = snowy ? settings.SnowTrees : 0f,
+            RockSnowCoverage = Mathf.Clamp(settings.RockSnowCoverage, 0f, 1f),
             OakAutumnCoverage = pool != null || forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
             OakAutumnProgression = autumn.Progression, OakColourVariation = autumn.Variation
         };
@@ -198,6 +200,7 @@ internal static class ProceduralBattlefield
 
         var rockCounts = BuildRockOutcrops(settings, edge, water.Count, waterRectangles, rectangleLimit, CanPlaceRock, rocks);
         foreach (var cell in rocks) paint.RockCells.Add(cell);
+        RockAppearanceDistribution.Assign(paint, rocks, climate, settings.Seed, settings.RockType, settings.MixedRockTypes);
         int rockRectangles = ObstacleCellCompiler.Merge(rocks, Cell, rectangleLimit - waterRectangles)?.Length
             ?? throw new InvalidOperationException($"Generated terrain exceeds the {rectangleLimit:N0}-rectangle exact terrain limit.");
 
@@ -474,88 +477,15 @@ internal static class ProceduralBattlefield
                 fieldCounts.Add((asset.Id, counts));
             }
         }
-        // At large map sizes give each paint cell its own preview pixel, so single rocks remain visible.
-        int pixels = Mathf.Max(256, edge * 2);
-        var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
         float snowCoverage = Mathf.Clamp(settings.SnowCoverage, 0f, 1f);
-        float deadFraction = Mathf.Clamp(paint.DeadTreeFraction, 0f, 1f);
-        float snowFraction = paint.SnowTreeFraction < 0f ? (snowy ? 1f : 0f) : Mathf.Clamp(paint.SnowTreeFraction, 0f, 1f);
-        var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
-        var shorePreview = !settings.PreviewTraversability && settings.HabitatView == HabitatPreview.None &&
-            paint.BankStyle == WorldPaintData.WaterBankStyle.NaturalSandy && paint.NaturalShoreWidth > 0f
-            ? PaintedWaterMesh.SampleShoreline(water, paint.NaturalShoreWidth + 1f) : null;
-        for (int z = 0; z < pixels; z++)
-        for (int x = 0; x < pixels; x++)
-        {
-            Vector2 point = new Vector2((x + 0.5f) / pixels - 0.5f, (z + 0.5f) / pixels - 0.5f) * size;
-            var cell = new Vector2I(Mathf.FloorToInt(point.X / Cell), Mathf.FloorToInt(point.Y / Cell));
-            if (settings.PreviewTraversability)
-            {
-                preview.SetPixel(x, z, TraversabilityColor(point, cell));
-                continue;
-            }
-            float height = surface.At(point.X, point.Y);
-            var groundColor = terrainDefinition.Palette?.Preview ?? new Color(0.31f, 0.39f, 0.32f);
-            if (layerMask != null)
-                groundColor = layerMask.PreviewColor(point, size,
-                    TerrainCatalog.BlendPalette(terrainDefinition).Preview);
-            var color = groundColor.Lightened(Mathf.Clamp((height + 9f) / 90f, 0f, 0.4f));
-            if (Protected(point)) color = new Color("#647668");
-            if (forest.Contains(cell)) color = new Color("#28543d").Lightened(Mathf.Clamp((height + 9f) / 110f, 0f, 0.3f));
-            if (denseForest.Contains(cell)) color = new Color("#143824").Lightened(Mathf.Clamp((height + 9f) / 140f, 0f, 0.15f));
-            if (snowy)
-            {
-                // Climate palette is illustrative; the runtime material uses seamless texture noise.
-                float noise = snowMask.GetNoise2D(point.X, point.Y) * .5f + .5f;
-                float cover = snowCoverage <= 0f ? 0f : snowCoverage >= 1f ? 1f :
-                    Mathf.SmoothStep(Mathf.Lerp(.79f, .21f, snowCoverage) - .035f, Mathf.Lerp(.79f, .21f, snowCoverage) + .035f, noise);
-                var substrate = terrain == CommandSandbox.BaseTerrainStyle.Snowfield ? new Color("#84919a") : new Color("#696b70");
-                color = substrate.Lerp(new Color("#d4dfe5"), cover).Darkened(Mathf.Clamp(-height / 100f, 0f, .12f));
-                if (forest.Contains(cell)) color = new Color("#78908a");
-                if (denseForest.Contains(cell)) color = new Color("#4c6867");
-            }
-            bool customTrees = paint.TryGeneratedTrees(cell, out var poses);
-            if (forest.Contains(cell) && (!customTrees || poses.Length > 0))
-            {
-                uint treeSeed = customTrees ? (uint)poses[0].Z : ForestCover.CellSeed(cell);
-                int variant = ForestCover.ResolveVariant(paint, cell, treeSeed, deadFraction, snowFraction);
-                var definition = SceneryCatalog.Tree(variant);
-                if (definition.Tree?.Palette is { WoodlandTint: false } palette)
-                    color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn).Darkened(denseForest.Contains(cell) ? .19f : .08f);
-                else if (definition.PreviewColor is { } previewColor)
-                    color = pool == null || !denseForest.Contains(cell) ? previewColor : previewColor.Darkened(.19f);
-                else if (snowy && !definition.Snow) color = new Color("#28543d");
-            }
-            if (paint.ScatteredTreeCells.Count != 0 && paint.ScatteredTreeCells.TryGetValue(cell, out var scatteredFamily))
-            {
-                uint treeSeed = ForestCover.CellSeed(cell) ^ 0x639da57bu;
-                int variant = ForestCover.ResolveVariant(scatteredFamily, false, treeSeed, deadFraction, snowFraction);
-                var definition = SceneryCatalog.Tree(variant);
-                if (definition.Tree?.Palette is { WoodlandTint: false } palette)
-                    color = palette.Sample(treeSeed, TreeAppearance.ShapeSeed(TreeAppearance.JitterSeed(treeSeed)), autumn);
-                else color = definition.PreviewColor ?? new Color("#28543d");
-            }
-            if (plantPreview.Count != 0 && plantPreview.TryGetValue(cell, out var plantColor))
-                color = color.Lerp(plantColor, forest.Contains(cell) ? .16f : .42f);
-            if (paint.SceneryFieldCells.Count != 0 && paint.SceneryFieldCells.TryGetValue(cell, out var fieldId) &&
-                SceneryCatalog.FieldAsset(fieldId)?.PreviewColor is { } fieldColor)
-                color = color.Lerp(fieldColor, .72f);
-            if (settings.HabitatView != HabitatPreview.None && habitat != null && habitat.TryGet(cell, out var habitatCell) && !Protected(point))
-                color = habitat.PreviewColor(habitatCell, settings.HabitatView);
-            if (shorePreview != null && !water.Contains(cell))
-            {
-                float distance = PaintedWaterMesh.ShoreDistance(shorePreview,
-                    new Vector2I(Mathf.RoundToInt(point.X), Mathf.RoundToInt(point.Y)), paint.NaturalShoreWidth + 1f);
-                float fadeStart = paint.NaturalShoreWidth * (1f - .85f * paint.NaturalShoreBlend);
-                float alpha = 1f - Mathf.SmoothStep(Mathf.Min(fadeStart, paint.NaturalShoreWidth - .001f),
-                    paint.NaturalShoreWidth, distance);
-                color = color.Lerp(new Color("#b5a17b"), alpha);
-            }
-            if (rocks.Contains(cell)) color = new Color("#626b75");
-            if (OnCliff(point)) color = new Color("#a68f71");
-            if (water.Contains(cell)) color = new Color("#287692");
-            preview.SetPixel(x, z, color);
-        }
+        var preview = BattlefieldMapPreview.Render(size, Mathf.Max(256, edge * 2), terrain, paint, surface.At,
+            autumn, snowCoverage, layerMask, snowy, pool != null, Protected, OnCliff, plantPreview,
+            habitat != null && settings.HabitatView != HabitatPreview.None ? HabitatColor : null,
+            settings.PreviewTraversability ? TraversabilityColor : null);
+
+        Color? HabitatColor(Vector2I cell) => habitat.TryGet(cell, out var detail)
+            ? habitat.PreviewColor(detail, settings.HabitatView) : null;
+
         Color TraversabilityColor(Vector2 point, Vector2I paintCell)
         {
             if (water.Contains(paintCell)) return WaterPreviewColor;

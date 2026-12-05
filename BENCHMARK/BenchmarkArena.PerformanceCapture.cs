@@ -28,6 +28,9 @@ public partial class BenchmarkArena
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
         internal string StartingArmy, StartingCamera;
+        internal int RouterRefreshesAtStart, ConnectivityInvalidationsAtStart;
+        internal TerrainConnectivity.Counts ConnectivityStart;
+        internal ObstacleNavigation.CorridorExperiment.Counts CorridorStart;
         internal SeparationCaptureSettings SeparationSettings;
         internal SeparationSystem.PassProfile SeparationProfile;
         internal bool SeparationChanged, UsedHardSeparation, UsedOriginalSeparation, UsedA3Separation;
@@ -50,17 +53,17 @@ public partial class BenchmarkArena
     // Pinned Test Clash controls share the existing recorder and clipboard handlers.
     private void AddPerformanceCaptureControls(VBoxContainer toolbar)
     {
-        var heading = new Label { Text = "PERFORMANCE & DIAGNOSTICS" };
-        heading.AddThemeFontSizeOverride("font_size", 12);
-        toolbar.AddChild(heading);
         var buttons = new GridContainer { Columns = 2 };
+        buttons.AddThemeConstantOverride("h_separation", 3);
+        buttons.AddThemeConstantOverride("v_separation", 2);
         toolbar.AddChild(buttons);
 
         Button AddButton(string title, Action action, string tooltip)
         {
             var button = UIButtonFactory.Create(title, action, UIButtonStyle.Compact);
             UIButtonFactory.ApplyDeploymentCompact(button);
-            button.AddThemeFontSizeOverride("font_size", UIMasterConfig.Current.TextSize);
+            button.CustomMinimumSize = new Vector2(0f, 24f);
+            button.AddThemeFontSizeOverride("font_size", 11);
             button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             button.FocusMode = Control.FocusModeEnum.None;
             button.TooltipText = tooltip;
@@ -68,17 +71,17 @@ public partial class BenchmarkArena
             return button;
         }
 
-        standardCaptureButton = AddButton("Record Performance", () => TogglePerformanceRecording(false),
+        standardCaptureButton = AddButton("Record Perf", () => TogglePerformanceRecording(false),
             "Start or stop a standard performance recording. Stop copies the report. Shortcut: Shift+F6.");
-        deepCaptureButton = AddButton("Record Deep Profile", () => TogglePerformanceRecording(true),
+        deepCaptureButton = AddButton("Record Deep", () => TogglePerformanceRecording(true),
             "Start or stop detailed movement profiling. Stop copies the report. Shortcut: Shift+F7.");
-        loadingReportButton = AddButton("Copy Loading Report", CopyLastBattleLoadingReport,
+        loadingReportButton = AddButton("Copy Load", CopyLastBattleLoadingReport,
             "Copy the retained Fight preparation report, when available for this attempt.");
-        AddButton("Copy Navigation Report", CopyTerrainNavigationReport,
+        AddButton("Copy Nav", CopyTerrainNavigationReport,
             "Copy current navigation and performance diagnostics. Shortcut: Shift+F4.");
 
         recordingStatus = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        recordingStatus.AddThemeFontSizeOverride("font_size", 12);
+        recordingStatus.AddThemeFontSizeOverride("font_size", 11);
         toolbar.AddChild(recordingStatus);
         toolbar.VisibilityChanged += UpdateMovementRecordingStatus;
         UpdateMovementRecordingStatus();
@@ -93,9 +96,9 @@ public partial class BenchmarkArena
         bool active = recording != null;
         bool deep = recording?.Deep != null;
         bool canStart = CanStartPerformanceRecording;
-        SetButton(standardCaptureButton, active && !deep ? "Stop & Copy" : "Record Performance",
+        SetButton(standardCaptureButton, active && !deep ? "Stop & Copy" : "Record Perf",
             active ? deep : !canStart);
-        SetButton(deepCaptureButton, active && deep ? "Stop & Copy" : "Record Deep Profile",
+        SetButton(deepCaptureButton, active && deep ? "Stop & Copy" : "Record Deep",
             active ? !deep : !canStart);
         bool loadingUnavailable = lastLoadingProfile == null || BattleLoading;
         if (loadingReportButton.Disabled != loadingUnavailable) loadingReportButton.Disabled = loadingUnavailable;
@@ -180,6 +183,10 @@ public partial class BenchmarkArena
         recording = new BattleRecording
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
+            RouterRefreshesAtStart = routerRefreshCount,
+            ConnectivityStart = navigation?.Connectivity?.Read() ?? retiredConnectivity,
+            CorridorStart = navigation?.CorridorCertificates?.Read() ?? retiredCorridors,
+            ConnectivityInvalidationsAtStart = connectivityInvalidations,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
             SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
@@ -301,6 +308,17 @@ public partial class BenchmarkArena
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         if (movementExperiments != null)
             report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
+        report += $"\n\nArena attempt {loadingAttempt} · router refreshes {routerRefreshCount - capture.RouterRefreshesAtStart}";
+        if (connectivityAttemptRequested)
+        {
+            report += "\n" + TerrainConnectivity.Counts.Describe(capture.ConnectivityStart,
+                navigation?.Connectivity?.Read() ?? retiredConnectivity) +
+                $" · invalidations {connectivityInvalidations - capture.ConnectivityInvalidationsAtStart} · maps ready {navigation?.Connectivity?.Ready ?? 0}";
+        }
+        if (corridorAttemptRequested)
+            report += "\n" + ObstacleNavigation.CorridorExperiment.Counts.Describe(capture.CorridorStart,
+                navigation?.CorridorCertificates?.Read() ?? retiredCorridors) +
+                $" · effective {navigation?.CorridorCertificates?.Status ?? "exact fallback"}";
         if (capture.Deep != null)
         {
             var wrecks = units.Wrecks?.DiagnosticCounts ?? default;

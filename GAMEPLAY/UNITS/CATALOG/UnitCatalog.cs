@@ -162,7 +162,7 @@ public readonly record struct UnitStats(string Id, string Name, UnitShape Shape,
     int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
     float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
     float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default, SustainedBeamStats SustainedBeam = default,
-    float UphillPenaltyMultiplier = 1f, float TerrainTiltMultiplier = 1f)
+    float UphillPenaltyMultiplier = 1f, float TerrainTiltMultiplier = 1f, BeamImpactSplashStats BeamImpactSplash = default)
 {
     internal bool HasBeam => PrismBeam.Enabled || SustainedBeam.Enabled;
     internal bool DirectFire(ProjectileCatalog projectiles) =>
@@ -190,10 +190,12 @@ public partial class UnitCatalog : Resource
 
     [Export] public bool WeaponMagazinesEnabled { get; set; } = true;
     [Export] public bool SustainedBeamsEnabled { get; set; } = true;
+    [Export] public bool SustainedBeamSecondEmittersEnabled { get; set; } = true;
+    [Export] public bool BeamImpactSplashEnabled { get; set; } = true;
 
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled, BeamImpactSplashEnabled, SustainedBeamSecondEmittersEnabled);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -260,10 +262,10 @@ public sealed class RuntimeUnitCatalog
 {
     public const string CircleId = "circle_infantry", SquareId = "square_infantry", TriangleId = "triangle_archer",
         DiamondId = "diamond_cavalry", PentagonId = "pentagon_elite", HexagonId = "hexagon_siege", ChevronId = "chevron_artillery", BreacherId = "h_breacher",
-        LongTriangleId = "long_triangle_marksman", WorkerId = "worker", PikemanId = "pikeman", DreadnaughtId = "dreadnaught", TwinRocketLauncherId = "twin_rocket_launcher", PrismLanceId = "prism_lance", MobileGeneratorId = "mobile_generator", ObliteratorId = "obliterator", SiegeRamId = "siege_ram", InterceptorId = "interceptor_infantry", RallyCommanderId = "rally_commander", TankId = "tank", LightTankId = "light_tank", TankDestroyerId = "tank_destroyer", JackalId = "jackal", StriderId = "strider", AntiTankInfantryId = "anti_tank_infantry";
+        LongTriangleId = "long_triangle_marksman", WorkerId = "worker", PikemanId = "pikeman", DreadnaughtId = "dreadnaught", TwinRocketLauncherId = "twin_rocket_launcher", PrismLanceId = "prism_lance", MobileGeneratorId = "mobile_generator", ObliteratorId = "obliterator", SiegeRamId = "siege_ram", InterceptorId = "interceptor_infantry", RallyCommanderId = "rally_commander", TankId = "tank", LightTankId = "light_tank", TankDestroyerId = "tank_destroyer", JackalId = "jackal", StriderId = "strider", AntiTankInfantryId = "anti_tank_infantry", MonolithId = "monolith";
     // Explicit dense mapping. Save files store IDs and never depend on these indices.
-    public const byte Circle = 0, Square = 1, Triangle = 2, Diamond = 3, Pentagon = 4, Hexagon = 5, Chevron = 6, Breacher = 7, LongTriangle = 8, Worker = 9, Pikeman = 10, Dreadnaught = 11, TwinRocketLauncher = 12, PrismLance = 13, MobileGenerator = 14, Obliterator = 15, SiegeRam = 16, Interceptor = 17, RallyCommander = 18, Tank = 19, LightTank = 20, TankDestroyer = 21, Jackal = 22, Strider = 23, AntiTankInfantry = 24;
-    private static readonly string[] OrderedIds = { CircleId, SquareId, TriangleId, DiamondId, PentagonId, HexagonId, ChevronId, BreacherId, LongTriangleId, WorkerId, PikemanId, DreadnaughtId, TwinRocketLauncherId, PrismLanceId, MobileGeneratorId, ObliteratorId, SiegeRamId, InterceptorId, RallyCommanderId, TankId, LightTankId, TankDestroyerId, JackalId, StriderId, AntiTankInfantryId };
+    public const byte Circle = 0, Square = 1, Triangle = 2, Diamond = 3, Pentagon = 4, Hexagon = 5, Chevron = 6, Breacher = 7, LongTriangle = 8, Worker = 9, Pikeman = 10, Dreadnaught = 11, TwinRocketLauncher = 12, PrismLance = 13, MobileGenerator = 14, Obliterator = 15, SiegeRam = 16, Interceptor = 17, RallyCommander = 18, Tank = 19, LightTank = 20, TankDestroyer = 21, Jackal = 22, Strider = 23, AntiTankInfantry = 24, Monolith = 25;
+    private static readonly string[] OrderedIds = { CircleId, SquareId, TriangleId, DiamondId, PentagonId, HexagonId, ChevronId, BreacherId, LongTriangleId, WorkerId, PikemanId, DreadnaughtId, TwinRocketLauncherId, PrismLanceId, MobileGeneratorId, ObliteratorId, SiegeRamId, InterceptorId, RallyCommanderId, TankId, LightTankId, TankDestroyerId, JackalId, StriderId, AntiTankInfantryId, MonolithId };
     private readonly UnitStats[] stats = new UnitStats[OrderedIds.Length];
     private readonly UnitTags[] tags;
     private readonly Dictionary<string, RuntimeUnitEntry> entriesById = new(StringComparer.Ordinal);
@@ -349,7 +351,7 @@ public sealed class RuntimeUnitCatalog
         Godot.Collections.Array<UnitDefinition> aircraft = null)
         : this(new UnitRoster(definitions, aircraft), movementScale) { }
 
-    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true)
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true, bool beamImpactSplashEnabled = true, bool sustainedBeamSecondEmittersEnabled = true)
     {
         SustainedBeamsEnabled = sustainedBeamsEnabled;
         tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
@@ -460,6 +462,11 @@ public sealed class RuntimeUnitCatalog
             var infantry = GD.Load<UnitDefinition>("res://GAMEPLAY/UNITS/DEFINITIONS/AntiTankInfantry.tres");
             if (infantry != null) byId.Add(AntiTankInfantryId, infantry);
         }
+        if (!byId.ContainsKey(MonolithId))
+        {
+            var monolith = GD.Load<UnitDefinition>("res://GAMEPLAY/UNITS/DEFINITIONS/Monolith.tres");
+            if (monolith != null) byId.Add(MonolithId, monolith);
+        }
         if (byId.Count != Count) throw new ArgumentException($"The catalogue requires {Count} unit definitions.");
         bool hasRangedRecoil = false;
         for (byte i = 0; i < Count; i++)
@@ -485,7 +492,7 @@ public sealed class RuntimeUnitCatalog
                 InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
                 InterceptorTrail = d.InterceptorTrail?.Compile() ?? TrailVisual.Legacy;
             }
-            var sustained = SustainedBeamStats.Compile(d, size);
+            var sustained = SustainedBeamStats.Compile(d, size, sustainedBeamSecondEmittersEnabled);
             var primary = new List<MountedRocket>();
             var independent = new List<MountedRocket>();
             foreach (var mount in d.RocketMounts ?? new())
@@ -591,7 +598,8 @@ public sealed class RuntimeUnitCatalog
                     d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f),
                 WeaponMagazine.Compile(d, magazinesEnabled && ranged && !prism.Enabled && !outline.IsDreadnaught), sustained,
                 ClampStat(d.UphillPenaltyPercent, 0f, 100f, 100f) / 100f,
-                ClampStat(d.TerrainTiltPercent, 0f, 100f, 100f) / 100f);
+                ClampStat(d.TerrainTiltPercent, 0f, 100f, 100f) / 100f,
+                BeamImpactSplashStats.Compile(d, beam && beamImpactSplashEnabled));
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);

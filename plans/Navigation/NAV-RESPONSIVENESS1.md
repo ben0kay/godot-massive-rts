@@ -1,5 +1,8 @@
 # NAV-RESPONSIVENESS1 — Eliminate prolonged route waiting in large battles
 
+> **2026-12-04 sequencing override:** [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership) supersedes any older NAV-CACHE1 / NAV-QT / NAV-REGIONS1 / NAV-TERRAIN1D preflight and regional-search proposals. QT1 removal is next; revised NAV-REGIONS1 is rasterized optimistic connectivity and sound route-admission/attack-zone filtering, not a new router. NAV-PERF2A/B validity work only as needed, grid A* conditional. Implement nothing else without approval; retain completed features and historical evidence.
+
+
 > **Master performance sequencing:** [claude-optimize.md](../../claude-optimize.md#master-performance-roadmap--2026-12-02) governs current performance priorities, including NAV-PERF-REFINEMENT1 and the static-preflight extension of NAV-CACHE1. Sections below remain detailed specifications and historical status; do not implement competing caches or repeat completed passes.
 
 **Status:** 1A, 1B and same-type 1D source implemented, including exact finish-check optimization in `5f80f99`. Owner baseline and gameplay validation pending. Section 8 consolidates new NAV-TARGET1A/B and NAV-PERF1A–3 follow-ups with NAV-CACHE1.

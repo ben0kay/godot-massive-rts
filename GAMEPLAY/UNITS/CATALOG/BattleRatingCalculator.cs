@@ -26,7 +26,7 @@ internal static class BattleRatingCalculator
         if (!roster.All.Any(entry => entry.Id == unit.Id))
             throw new InvalidOperationException("Choose a unit registered in the default catalogue.");
         var definitions = roster.Ground.Select(definition => definition.Id == unit.Id ? unit : definition);
-        var runtime = new RuntimeUnitCatalog(new UnitRoster(definitions, null), 1f, catalog.WeaponMagazinesEnabled, catalog.SustainedBeamsEnabled);
+        var runtime = new RuntimeUnitCatalog(new UnitRoster(definitions, null), 1f, catalog.WeaponMagazinesEnabled, catalog.SustainedBeamsEnabled, catalog.BeamImpactSplashEnabled, catalog.SustainedBeamSecondEmittersEnabled);
         if (runtime.TryResolve(unit.Id, out byte id))
             return Ground(unit, runtime, id, adjustment);
         return Aircraft(unit, runtime, adjustment, catalog.WeaponMagazinesEnabled);
@@ -44,7 +44,7 @@ internal static class BattleRatingCalculator
             if (stats.SustainedBeam.Enabled)
             {
                 var beam = stats.SustainedBeam;
-                primary = runtime.SustainedBeamsEnabled ? hit * beam.Duration / (beam.Duration + beam.Charge + primaryInterval) : 0;
+                primary = runtime.SustainedBeamsEnabled ? hit * (beam.SecondMuzzle.HasValue ? 2 : 1) * beam.Duration / (beam.Duration + beam.Charge + primaryInterval) : 0;
                 extra += primary * Math.Min(.30, (beam.MaxHits - 1) * .08);
             }
             else if (stats.Ranged && !stats.PrismBeam.Enabled && alternating.Length > 0)
@@ -64,6 +64,11 @@ internal static class BattleRatingCalculator
                     extra += primary * Math.Min(.30, (stats.PrismBeam.MaxHits - 1) * .08);
                 else if (stats.Ranged)
                     extra += primary * Splash(runtime.Projectiles.Flight(stats.ProjectileType));
+            }
+            if (stats.BeamImpactSplash.Enabled)
+            {
+                var splash = stats.BeamImpactSplash;
+                extra += primary * splash.DamageFraction * Math.Min(splash.MaxTargets, BurstCoverage(splash.Radius, splash.EdgeFraction));
             }
             if (stats.CleaveEnabled)
                 extra += primary * stats.CleaveSecondaryFraction * Math.Min(stats.CleaveMaxAdditionalTargets,

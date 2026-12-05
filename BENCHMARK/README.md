@@ -69,7 +69,7 @@ seed and camera. Repeat with manual profiling initially on and off. Check
 consecutive recordings, dynamic obstacle/router replacements and a battle
 reset during recording. Confirm Shift+F4 still works.
 
-**PERF-MOVEMENT-DEEP1 · Shift+F7** starts/stops a deep movement recording in the same arena. In Level Editor Test Clash, open **Debug** and use the pinned **Record Performance** or **Record Deep Profile** button at the top. The active button becomes **Stop & Copy**, the other is disabled, and the recording indicator shows the recording type and elapsed time. The existing shortcuts remain optional. Stop the active recording before starting the other mode. Deep uses the same reset, exit and clipboard lifecycle as the standard recording and includes all standard context.
+**PERF-MOVEMENT-DEEP1 · Shift+F7** starts/stops a deep movement recording in the same arena. In Level Editor Test Clash, open **Debug** and use the always-visible **Record Perf** or **Record Deep** button at the top. The active button becomes **Stop & Copy**, the other is disabled, and the recording indicator shows the recording type and elapsed time. The existing shortcuts remain optional. Stop the active recording before starting the other mode. Deep uses the same reset, exit and clipboard lifecycle as the standard recording and includes all standard context.
 
 Deep diagnostics count instrumented requests and sample about 1 in 64 queries and 1 in 32 eligible voluntary unit-visits using capture-local sampling. Query timing includes sampled traversal bookkeeping and overlaps the owning phase. Estimated phase totals and their residual are subject to sampling noise. The report includes logarithmic p50/p95 node ranges, exact maxima among samples, tested and hit leaf sources, and clipped/rejected/applied normal separation corrections. Grounding and pair/worker reduction remain in the existing subsystem timing. Live field/router refreshes are in the standard context.
 
@@ -85,7 +85,7 @@ The pilot rasterizes complete compiled ground blocker rectangles into a 128 × 1
 
 **Verify sampled clearance steps** (`VerifyOpenSpaceClearance`, default off) compares every 128th certified step, starting with the first, up to 512 comparisons per consumer per battle. A mismatch names the caller, uses the exact position, discards the shared proofs and latches Original for both consumers until Reset to Original is applied or the battle is restarted. Verification reads the exact clip for those samples, which are excluded from BVH bypass counts.
 
-The pinned toolbar at the top of **Debug** contains the two capture buttons, **Copy Loading Report** and **Copy Navigation Report**. These stay visible while scrolling settings and show brief clipboard confirmation. **Diagnostics & Profiling** retains the selected-unit debug visual toggle. **Shift+F6** and **Shift+F7** both report per-consumer interval counts and sampled lookup estimates at a 1-in-64 stride. They list shared preparation elapsed and proof array payload once, with ready-field counts at both ends of the capture. Counts exclude zero-length, empty-field and disabled requests. A setting change during recording marks the run mixed. Initial proof preparation is visible in the report and can be excluded from steady-state comparisons by waiting for Active before recording.
+The compact dock below **Debug** stays visible even when settings are collapsed. **Record Perf**, **Record Deep**, **Copy Load** and **Copy Nav** invoke the original performance, deep, loading and navigation report handlers; full descriptions remain in tooltips. The active recording button becomes **Stop & Copy**, and the dock shows elapsed time and brief clipboard confirmation. Drag the **↔ Drag** handle beside the Debug header to move the entire panel; click Debug to expand/collapse settings. The panel fits the viewport, and narrow windows can scroll settings horizontally rather than clipping controls. Position is retained for the panel's lifetime, not saved across scenes. **Diagnostics & Profiling** retains the selected-unit debug visual toggle. **Shift+F6** and **Shift+F7** both report per-consumer interval counts and sampled lookup estimates at a 1-in-64 stride. They list shared preparation elapsed and proof array payload once, with ready-field counts at both ends of the capture. Counts exclude zero-length, empty-field and disabled requests. A setting change during recording marks the run mixed. Initial proof preparation is visible in the report and can be excluded from steady-state comparisons by waiting for Active before recording.
 
 Start with a separate verification run near walls, narrow gaps, slopes, bridge edges and after an obstacle change. Capture from early in the battle so both callers report nonzero comparisons. For timing, turn verification off and compare PROD1 only against PROD1 + PROD4 on the same saved deployment. Start around 2,000 soldiers, then repeat at 4,000–5,000 with Normal separation, SEP-A.3/four workers, Walker pass-over on, Autonomous Engagement off, 1× and fixed zoom. Match simulated ticks. Compare separation apply/clearance in Shift+F6 and check the Separation/Clip traversal row in Shift+F7. Also test Original separation and the master-off and PROD4-only configurations.
 
@@ -352,12 +352,12 @@ are keyed by the already-built effective obstacle field, so profiles can share
 one proof and each short move still checks its own footprint. The pilot needs
 the Movement Experiments master and PROD1 or PROD4 (with Normal separation).
 It builds at most one certificate per loading frame, with four attempts,
-an 8 ms work budget and a 150 ms elapsed budget checked between attempts.
+a configurable 100 ms default certificate-work budget and a 150 ms elapsed budget checked between attempts. Demand selection and frame gaps are reported separately.
 The existing cap on each certificate bounds the final attempt. Maximum
 prebuilt array payload is 266,256 bytes. Replaced fields invalidate proofs;
 unprepared fields use existing demand-driven certificates and exact fallback.
 
-Use the pinned **Copy Loading Report** button for per-profile demand, field
+Use the pinned **Copy Load** button for per-profile demand, field
 sharing, prewarm time, payload and fallback reasons. Standard and deep
 captures show the number of prebuilt fields still valid alongside existing
 live build counters. Compare preparation off and on with matched 256 and
@@ -365,6 +365,119 @@ live build counters. Compare preparation off and on with matched 256 and
 Test PROD1 alone, PROD4 alone in Normal mode, both disabled, retry and a dynamic
 field replacement. The pilot prepares short-step clearance for movement and
 separation. Heavy-unit corridor and refinement improvements remain future work.
+
+### NAV-REGIONS1 — Optimistic terrain connectivity
+
+At Test Clash deployment, open **Debug → Simulation & Combat → Navigation
+Preparation** and turn on **Enable Terrain Connectivity**, then press Fight.
+The option defaults off and works independently of certificate prewarm,
+PROD1/PROD4, separation and engagement. It uses the existing restricted or
+all-participating profile policy. Loaded map and reinforcement rosters supply
+the demand. The setting and the default **1,500 ms elapsed / 24 MiB array**
+preparation limits live in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+Work yields at approximately 4 ms per slice. Incomplete maps are unavailable,
+while already finished profiles can still be used.
+
+The builder uses effective movement rectangles, scans row ranges contained
+by an inward-margined rounded footprint expansion, and labels all remaining
+closed cells with 8-neighbor flood fill. Every excluded cell lies wholly
+inside one blocker for that footprint. Leaving a narrow or ambiguous cell
+open can reduce rejection coverage and preserves legal continuous paths.
+Labels share only the same effective field and exact footprint. Static dense
+forest uses its effective tier/permission-filtered geometry. Crushable
+dense forest, wrecks and destructible structures are omitted from negative
+proofs. Marsh remains a speed modifier. The exact obstacle field and original
+pathfinder remain authoritative. Any router replacement drops battle-local
+connectivity data with no live rebuild or retry reuse.
+
+Supported ordinary ground ranged pursuit can decline a new queue request
+when the entire possible attack area is disconnected. On scheduled legacy
+pursuit acquisition and replacement the same check can skip an impossible
+target and search for an alternative within the existing tree. The envelope
+allows for stopping distance, maximum weapon range, target footprint, rally,
+mount offsets and the roof weapon where applicable. LOS stays in its existing
+combat path. Initial target preparation, local attack selection, guards,
+explicit orders, melee, indirect or special weapons and firing-point partial
+approaches use their existing paths. Exact clearance-contact checks protect
+escape starts before issuing a negative result. Uncertainty and spent query
+budgets preserve the original behavior.
+
+Use **Copy Load** to compare completed profiles, components, elapsed and memory
+cost. **Record Perf** and **Record Deep** show route/attack checks and rejections,
+unknown reasons and invalidation alongside the existing refinement metrics.
+Start with matched OFF/ON runs on the mountainous 512 map with about 2,000
+soldiers, tanks, plateau enemies and reachable alternatives. Check that tanks
+keep valid shots from below, then try a narrow bridge, trenches, static and
+crushable forest, a 768/1024 map and a dynamic obstacle replacement.
+
+### NAV-REGIONS1A — Accelerated connectivity area queries
+
+The same **Enable Terrain Connectivity** control prepares an 8×8 block index
+from completed component labels. A block stores an empty or single-ID header,
+or an offset and count into a packed array of distinct IDs. Queries skip
+blocks missing the starting component. Fully covered blocks can answer
+directly, while intersecting blocks scan the relevant cells.
+
+The supported ordinary ranged attack and stopping envelope uses a closed
+disk with outward tolerance. Its radius retains the existing reach, rally,
+mount, roof weapon, splash, target footprint and stop allowance. Whole-cell
+intersection includes tangencies. Area memo entries use the exact center,
+radius, map and starting component. A negative result still requires an
+exact start-contact check. If preparation runs out of time or memory after
+the labels are ready, the completed map keeps the bounded fine-cell scan.
+
+**Copy Load** includes block build time, retained bytes and peak array payload.
+**Record Perf** and **Record Deep** distinguish oversized envelopes, lookup
+budget and contact budget fallbacks, along with blocks skipped, cells read,
+memo hits and sampled eligibility time. Refinement starts carry their actual
+admission category so a budget unknown can be distinguished from an admitted
+request that never starts refinement. The existing per-render-frame budgets,
+capture dock and configuration defaults remain in use.
+
+For acceptance, repeat the 947-unit disconnected slope battle at the same
+camera, deployment and capture duration. Compare the three budget reasons,
+refinement starts by admission, routing CPU and sampled query time. Then check
+tanks that can fire from below a slope, narrow bridge/trench crossings, dense
+forest and a router refresh after obstacle removal.
+
+### MOVE-PROD2A/B — Direct pursuit corridor certificates
+
+In Test Clash deployment, open **Debug → Simulation & Combat → Experimental
+Movement**. Enable **Enable Movement Experiments** and **Direct Pursuit
+Corridor Certificates (PROD2)** before Fight. PROD2 defaults off in
+`GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` as
+`EnableDirectPursuitCorridorCertificates`. Switching the child or master
+off discards the prepared fields. Re-enabling applies on the next Fight.
+The existing verification switch samples PROD2 positives as well.
+
+Preparation groups participating units and reserves by actual effective
+obstacle field, including infantry and archers regardless of the restricted
+connectivity policy. Every touched one-unit cell is marked from the complete
+effective snapshot. The separable Euclidean distance transform finds the
+nearest occupied center. Subtracting both cell half-diagonals covers the
+obstacle extent and the query point's offset. Values are rounded down to
+1/16 world unit in a 16-bit array and capped by distance to the raster edge.
+The stage uses approximately 4 ms slices with a 2,000 ms elapsed limit and
+32 MiB peak array-payload cap. Only completed fields are installed.
+
+The certificate supports ordinary direct pursuit up to 96 world units and
+radius 16. Each step advances at most 75% of available clearance after the
+footprint and safety allowance. The reusable margin is the minimum residual
+across the covered intervals, including the last endpoint. The existing
+approach memo keeps its original anchors, and both endpoints must remain
+strictly within that margin for the same router and catalogue type.
+Missing or uncertain proofs run the original exact full and shortened
+approaches. Field or router replacement discards the experiment data.
+Sampled mismatches disable the pilot for that battle.
+
+**Copy Load** shows fields, pitch, time and array bytes. **Record Perf** and
+**Record Deep** show proofs, memo hits, fallback reasons, steps, sampled
+lookup time including misses, and exact comparisons. Compare matched
+BENCH-MOUNTAIN1 runs, then open and rolling terrain (~2,000 soldiers and
+a representative 5,000). Run verification separately from timing. Look
+for lower net direct-pursuit CPU and valid movement and firing. Waypoint
+and route-following certificates are a separate milestone.
 
 ### NAV-PERF-REFINEMENT1A
 

@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private enum BattleLoadingStage { None, Battlefield, Units, Targets, Navigation, NavigationPreparation, Visuals }
+    private enum BattleLoadingStage { None, Battlefield, Units, Targets, Navigation, NavigationPreparation, TerrainConnectivity, Corridors, Visuals }
     private BattleLoadingStage loadingStage;
     private CanvasLayer loadingLayer;
     private Label loadingStageLabel, loadingDetail, loadingPercent, loadingSummary;
@@ -146,8 +146,47 @@ public partial class BenchmarkArena
                     $"{preparation.Processed} / {preparation.Total} selected fields checked");
                 return false;
             }
+            if (preparation.WantsConnectivity)
+            {
+                SetBattleLoadingStage(BattleLoadingStage.TerrainConnectivity, "Preparing terrain connectivity…", 90,
+                    "Selecting movement profiles");
+                return false;
+            }
         }
-        if (loadingStage is BattleLoadingStage.Navigation or BattleLoadingStage.NavigationPreparation)
+        if (loadingStage == BattleLoadingStage.TerrainConnectivity)
+        {
+            long phase = LoadingStamp();
+            bool finished = navigationPreparation.AdvanceConnectivity(navigation, obstacles,
+                units.ForestCrushing?.DenseEnabled != true);
+            LoadingPhase("Terrain connectivity preparation slice", phase);
+            if (!finished)
+            {
+                SetBattleLoadingStage(BattleLoadingStage.TerrainConnectivity, "Preparing terrain connectivity…", 90,
+                    navigationPreparation.RegionProgress);
+                return false;
+            }
+        }
+        if ((loadingStage is BattleLoadingStage.NavigationPreparation or BattleLoadingStage.TerrainConnectivity) &&
+            navigationPreparation.WantsCorridors)
+        {
+            SetBattleLoadingStage(BattleLoadingStage.Corridors, "Preparing corridor clearance…", 90,
+                "Selecting participating movement fields");
+            return false;
+        }
+        if (loadingStage == BattleLoadingStage.Corridors)
+        {
+            long phase = LoadingStamp();
+            bool finished = navigationPreparation.AdvanceCorridors(navigation, obstacles, movementExperiments);
+            LoadingPhase("Direct pursuit clearance preparation slice", phase);
+            if (!finished)
+            {
+                SetBattleLoadingStage(BattleLoadingStage.Corridors, "Preparing corridor clearance…", 90,
+                    navigationPreparation.CorridorProgress);
+                return false;
+            }
+        }
+        if (loadingStage is BattleLoadingStage.Navigation or BattleLoadingStage.NavigationPreparation or
+            BattleLoadingStage.TerrainConnectivity or BattleLoadingStage.Corridors)
         {
             SetBattleLoadingStage(BattleLoadingStage.Visuals, "Initializing visuals…", 90,
                 "Preparing armies, aircraft and effects");
@@ -169,7 +208,10 @@ public partial class BenchmarkArena
     {
         if (navigationPreparation is { } preparation)
         {
-            lastNavigationPreparationOutcome = $"Effective at Fight: {preparation.Outcome} · {preparation.Ready} prebuilt";
+            connectivityAttemptRequested = preparation.WantsConnectivity;
+            corridorAttemptRequested = preparation.WantsCorridors;
+            RefreshMovementExperimentStatus();
+            lastNavigationPreparationOutcome = $"Effective at Fight: {preparation.Outcome} · {preparation.Ready} prebuilt{preparation.RegionStatus}";
             RefreshNavigationPreparationStatus();
         }
         loadingProgress.Value = 100;

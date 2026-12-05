@@ -1,5 +1,7 @@
 // Deployment-only selection and editable attack-move routes.
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace MassiveRts;
@@ -296,6 +298,47 @@ internal sealed partial class DeploymentOrderOverlay : Node2D
     }
 
     internal Vector3[] SaveAuthoredOrders() => AutoBattlerRules.WriteRedOrders(orders);
+
+    // =========================================================
+    // Store shared routes once and refer to the ordered deployment by placement index.
+    internal sealed record PresetOrder(int[] Members, ClashPresetPoint Start, ClashPresetPoint End,
+        ClashPresetPoint Bend, float Hold, Behavior Mode, AfterCombat After, bool Bent, bool Patrol);
+
+    internal PresetOrder[] CapturePresetOrders() => Soldiers.Select((soldier, index) => (index, Order: For(soldier)))
+        .Where(entry => entry.Order != null).GroupBy(entry => entry.Order)
+        .Select(group => new PresetOrder(group.Select(entry => entry.index).ToArray(),
+            new(group.Key.Start), new(group.Key.End), new(group.Key.Bend),
+            group.Key.Hold, group.Key.Mode, group.Key.After, group.Key.Bent, group.Key.Patrol)).ToArray();
+
+    internal static Dictionary<SoldierPlacement, Order> ReadPresetOrders(PresetOrder[] saved,
+        IReadOnlyList<SoldierPlacement> soldiers)
+    {
+        var restored = new Dictionary<SoldierPlacement, Order>();
+        foreach (var route in saved)
+        {
+            if (route?.Members is not { Length: > 0 } || !route.Start.Vector.IsFinite() ||
+                !route.End.Vector.IsFinite() || !route.Bend.Vector.IsFinite() ||
+                !float.IsFinite(route.Hold) || route.Hold < 0f ||
+                !Enum.IsDefined(route.Mode) || !Enum.IsDefined(route.After))
+                throw new InvalidOperationException("The preset contains an invalid opening order.");
+            var order = new Order
+            {
+                Start = route.Start.Vector, End = route.End.Vector, Bend = route.Bend.Vector, Hold = route.Hold,
+                Mode = route.Mode, After = route.After, Bent = route.Bent, Patrol = route.Patrol
+            };
+            foreach (int index in route.Members)
+                if ((uint)index >= (uint)soldiers.Count || !restored.TryAdd(soldiers[index], order))
+                    throw new InvalidOperationException("The preset contains an invalid opening order assignment.");
+        }
+        return restored;
+    }
+
+    internal void RestorePresetOrders(Dictionary<SoldierPlacement, Order> restored)
+    {
+        orders.Clear();
+        foreach (var pair in restored) orders.Add(pair.Key, pair.Value);
+        QueueRedraw();
+    }
 
     private bool TryGround(Vector2 screen, out Vector3 point) => Painter != null
         ? Painter.TryGround(screen, out point) : EditorGround(screen, out point);

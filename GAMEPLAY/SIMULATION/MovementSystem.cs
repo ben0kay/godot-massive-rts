@@ -199,7 +199,8 @@ public static class MovementSystem
                 }
                 Vector2 waypoint = navigation.Steer(i, units.Type[i], ObstacleField.Xz(units.Position[i]),
                     ObstacleField.Xz(destination), hasTarget || liveRoute && finalWaypoint ? stop : 0f,
-                    out detouring, out routeCorner, out var routeStatus, firingPoint);
+                    out detouring, out routeCorner, out var routeStatus, firingPoint,
+                    pursuit: hasTarget && !hasOrder && !liveRoute ? units : null, pursuitTarget: target);
                 measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);

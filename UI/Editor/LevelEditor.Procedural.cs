@@ -602,6 +602,37 @@ public partial class LevelEditor
         foreach (var slider in new[] { autumnCoverage, autumnProgression, autumnVariation })
             slider.ValueChanged += _ => RefreshSwatches();
         var rockOptions = Section(rockForm, "Rock settings", expanded: true);
+        var rockType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        Field(rockOptions, "Rock appearance").AddChild(rockType);
+        var rockSnowFields = new VBoxContainer();
+        rockOptions.AddChild(rockSnowFields);
+        var rockSnow = Percentage(rockSnowFields, "Rock snow coverage", "", "Snow accumulation on exposed rock tops; zero keeps bare stone.", initial: 85);
+        void PopulateRockTypes()
+        {
+            string previous = rockType.Selected >= 0 ? (string)rockType.GetItemMetadata(rockType.Selected) : "";
+            rockType.Clear();
+            rockType.AddItem("Original Rock Outcrop");
+            rockType.SetItemMetadata(0, "");
+            int selectedRock = 0;
+            foreach (var rock in ClimateCatalog.Eligible(SelectedClimate(), SceneryCategory.Rocks))
+            {
+                if (rock.Rock == null || rock.Id == SceneryCatalog.RockOutcrop) continue;
+                int index = rockType.ItemCount;
+                rockType.AddItem(rock.Name);
+                rockType.SetItemMetadata(index, rock.Id);
+                if (rock.Id == previous) selectedRock = index;
+            }
+            if (rockType.ItemCount > 1)
+            {
+                int index = rockType.ItemCount;
+                rockType.AddItem("Mixed formations");
+                rockType.SetItemMetadata(index, "*");
+                if (previous == "*") selectedRock = index;
+            }
+            rockType.Select(selectedRock);
+            rockSnowFields.Visible = SelectedClimate().Snow && SceneryLodSettings.Current.EnableRockSnow;
+        }
+        PopulateRockTypes();
         var rockPattern = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         rockPattern.AddItem("Natural Pockets", (int)RockPocketDistribution.Pattern.NaturalPockets);
         rockPattern.AddItem("Clustered Pockets", (int)RockPocketDistribution.Pattern.ClusteredPockets);
@@ -1037,6 +1068,7 @@ public partial class LevelEditor
             PopulateSpecies();
             PopulateSpeciesPool();
             PopulatePlants();
+            PopulateRockTypes();
             RefreshAppearanceControls();
             Invalidate();
         };
@@ -1086,6 +1118,7 @@ public partial class LevelEditor
         }
         trees.ItemSelected += _ => Invalidate();
         rockPattern.ItemSelected += _ => Invalidate();
+        rockType.ItemSelected += _ => Invalidate();
         coreDistribution.ItemSelected += _ => Invalidate();
         bankStyle.ItemSelected += _ => { RefreshShoreControls(); Invalidate(); };
         naturalCliffs.Toggled += enabled =>
@@ -1111,7 +1144,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending, rockSnow })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -1153,6 +1186,7 @@ public partial class LevelEditor
                 }
                 foreach (var field in fieldControls)
                     foreach (var slider in field.AppearanceSliders) Roll(slider);
+                Roll(rockSnow);
                 RefreshCoreControls();
                 RefreshAppearanceControls();
                 void Roll(Godot.Range control)
@@ -1196,6 +1230,7 @@ public partial class LevelEditor
                     SelectedPool().Select(tree => tree.Id).ToArray()) : null;
                 DecorativeScatter.Settings ScatterSettings(HSlider coverage, HSlider clustering, OptionButton asset) =>
                     coverage.Value > 0 ? new((float)coverage.Value / 100f, (float)clustering.Value / 100f, AssetId(asset)) : null;
+                string rockSelection = (string)rockType.GetItemMetadata(rockType.Selected);
                 var settings = new ProceduralBattlefield.Settings((int)seed.Value, (int)size.Value,
                     (ProceduralBattlefield.Layout)preset.GetSelectedId(), (float)relief.Value, (float)forest.Value / 100f,
                     (ProceduralBattlefield.ForestPattern)trees.GetSelectedId(), (float)rock.Value / 100f, (int)riverWidth.Value,
@@ -1236,7 +1271,9 @@ public partial class LevelEditor
                      Fields: fieldControls.Where(field => field.Amount.Editable && field.Amount.Value > 0)
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
                              (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f,
-                             field.ReadAppearance())).ToArray());
+                             field.ReadAppearance())).ToArray(),
+                    RockType: rockSelection == "*" ? null : rockSelection, MixedRockTypes: rockSelection == "*",
+                    RockSnowCoverage: (float)rockSnow.Value / 100f);
                 float[] slopeAngles = Array.Empty<float>();
                 if (settings.AnalyzeNaturalCliffs)
                 {
@@ -1254,16 +1291,11 @@ public partial class LevelEditor
                 RefreshHabitatLegend(settings.HabitatView, settings.PreviewTraversability, result.NaturalSlopeMask != null);
                 float cellsAcross = result.Size / WorldPaint.CellSize;
                 float mapCells = cellsAcross * cellsAcross;
-                int regularCount = result.Paint.ForestCells.Count, denseCount = result.Paint.DenseForestCells.Count;
-                int forestCount = regularCount + denseCount;
-                float forestCoverage = forestCount / mapCells;
-                float denseShare = forestCount == 0 ? 0f : denseCount / (float)forestCount;
-                float rockCoverage = result.Paint.RockCells.Count / mapCells;
+                int denseCount = result.Paint.DenseForestCells.Count;
+                int forestCount = result.Paint.ForestCells.Count + denseCount;
                 message.Text = $"{result.Size} × {result.Size} · Seed {settings.Seed}\n" +
                     $"Flat base terrain samples ~{result.FlatBaseShare:P0} (target {settings.FlatCoverage:P0})\n" +
-                    $"Forest {forestCoverage:P1} of map · Rock {rockCoverage:P1}\n" +
-                    $"Dense {denseShare:P1} of forest ({denseCount / mapCells:P1} of map)\n" +
-                    $"Regular {regularCount / mapCells:P1} of map";
+                    BattlefieldMapPreview.Coverage(result.Size, result.Paint);
                 int visualRegular = result.VisualTrees.Sum(species => species.Regular);
                 int visualDense = result.VisualTrees.Sum(species => species.Dense);
                 message.Text += $"\nVisual trees {visualRegular + visualDense:N0} · {visualRegular:N0} regular · {visualDense:N0} dense";
@@ -1355,7 +1387,7 @@ public partial class LevelEditor
                         message.Text += $"\nRiver profile simplified to fit {limit}.";
                     message.Text += "\nUse Draw bridge in the Level Editor to add crossings.";
                 }
-                if (forestCoverage + 0.0001f < settings.Forest)
+                if (forestCount / mapCells + 0.0001f < settings.Forest)
                     message.Text += Mathf.RoundToInt(mapCells * settings.Forest) > ForestBatchSettings.ForestCellLimit
                         ? "\nForest request exceeds Maximum Forest Cells in ForestBatchSettings.tres."
                         : "\nForest coverage limited by available land.";
@@ -1389,8 +1421,7 @@ public partial class LevelEditor
             review.AddChild(reviewPaint);
 
             dialog.Hide();
-            var home = start.GetParent<Control>();
-            home.Hide();
+            levelPicker.Hide();
             var previousCameraMode = camera?.ProcessMode;
             if (camera != null) camera.ProcessMode = ProcessModeEnum.Disabled;
             AddChild(review);
@@ -1483,7 +1514,7 @@ public partial class LevelEditor
                     camera.MakeCurrent();
                     PreviewEditorDarkness(metadata.DarknessPercent);
                 }
-                home.Show();
+                levelPicker.Show();
             }
 
             void Back()
@@ -1519,7 +1550,7 @@ public partial class LevelEditor
                 }
 
                 // Keep the reviewed map and Back available if the editor cannot open it.
-                home.Hide();
+                levelPicker.Hide();
                 reviewCamera.MakeCurrent();
                 ApplyReviewLighting();
                 title.Text = $"Could not finalize. {errorMessage}";

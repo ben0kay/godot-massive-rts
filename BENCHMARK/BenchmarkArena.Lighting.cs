@@ -14,12 +14,14 @@ public partial class BenchmarkArena
     private HSlider debugTimeOfDay;
     private bool darknessAffectsDetection;
     private int AuthoredDarkness => Mathf.Clamp(autoBattlerPlaytestMap?.LevelSettings?.DarknessPercent ?? 0, 0, 100);
+    private float StartingDarkness => loadedClashPreset?.Setup.Environment.Darkness * 100f ?? AuthoredDarkness;
 
     private void ConfigureDarkness()
     {
         nightConfig = BattlefieldLighting.LoadNightConfig();
-        lightingSettings = new BattlefieldLightSettings(IsEditorClashTest) { Darkness = AuthoredDarkness / 100f };
-        darknessAffectsDetection = autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false;
+        lightingSettings = new BattlefieldLightSettings(IsEditorClashTest) { Darkness = StartingDarkness / 100f };
+        darknessAffectsDetection = loadedClashPreset?.Setup.Environment.DarknessDetection ??
+            autoBattlerPlaytestMap?.LevelSettings?.DarknessAffectsDetection ?? false;
         panel.DarknessChanged += SetDarkness;
         panel.DarknessDetectionChanged += enabled =>
         {
@@ -137,7 +139,9 @@ public partial class BenchmarkArena
         AddChild(layer);
         debugTimeOfDay = BattlefieldVisualDebug.AddTo(layer, 48f, weather, sun, defaultBasis, lightingSettings,
             SetDarkness, ApplyBattlefieldLight, out var sliders, groupEnvironment: true,
-            buildPinnedControls: AddPerformanceCaptureControls);
+            buildPinnedControls: AddPerformanceCaptureControls,
+            lightDirection: loadedClashPreset?.Setup.Environment.LightDirection ?? 0f);
+        AddClashPresetControls(sliders);
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", true, out _, compact: true);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _, compact: true);
         var diagnostics = BenchmarkPanel.Section(sliders, "Diagnostics & Profiling", false, out _, compact: true);

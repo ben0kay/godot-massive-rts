@@ -1530,3 +1530,36 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — Natural slope capacity/preview: raised exact slope rectangle cap to 4,096 per angle and aggregate to 16,384; retained cell and router candidate limits. Added generator right-panel rectangle counts and bounded per-angle estimates with overflow feedback; refined existing LOAD2 plan from owner reports. Source implemented, awaiting owner validation.
 
 - 2026-12-04 · BATTLE-LOAD2 · Added optional Test Clash prewarm of existing PROD1/PROD4 clearance certificates for participating profiles, with bounded loading slices and retained diagnostics. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 · NAV-CACHE1 / NAV-QT1 · Added optional bounded Test Clash preparation of exact tiled ground-profile nodes and directed links, capture-only refinement shadow comparisons, and corrected LOAD2 certificate timing. Source Implemented — Awaiting Owner Validation.
+- 2026-12-04 — Debug dock layout: kept compact capture buttons visible when settings collapse, added a draggable header handle and viewport-clamped responsive layout with scrolling fallback for narrow windows. Existing capture handlers and simulation unchanged; source implemented, awaiting owner UI validation.
+
+- 2026-12-04 · NAV-QT1-REMOVE · Removed the rejected tiled traversability builder, shadow capture and controls. Retained LOAD2 certificate prewarming and timing, exact navigation and the compact Debug dock. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 — BEAM-AOE1 / sustained tracking. Added optional compiled beam impact splash fields and master switch for ground sustained and Prism weapons, using bounded shared AreaDamage radius selection, falloff, cover/terrain and exclusion of all direct hits; default off on all units. Added editor authoring and provisional rating estimate. Sustained tracking rays now continue during bounded hull turns and follow valid replacement targets instead of aborting on slight yaw/target changes; fixed-direction rules retained. Strider duration 3 → 5 seconds, 35 DPS and 2 s recharge unchanged. Tower integration and proximity damage deferred. Source reviewed; build, visual/gameplay and performance verification pending.
+
+- 2026-12-04 — Restored Strider sustained beam duration to 3 seconds at owner's request. Improved tracking, impact-splash foundation (disabled on Strider), DPS and recharge unchanged. Resource/source review only.
+
+- 2026-12-04 · NAV-REGIONS1 · Added optional battle-load rasterized optimistic connectivity with bounded ordinary ranged pursuit admission and target replacement, exact fallback, and retained diagnostics. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 | Synchronized sustained beams | Added optional twin muzzles with shared timing, per-ray damage and cover, and authoring controls. Source implemented pending owner gameplay and visual validation.
+
+- 2026-12-04 — UNIT-MONOLITH1: added Tier 6 super-heavy walker with 1600 HP, 5.5×6.5 dimensions, two synchronized 30 DPS lasers, 3s active/4s recharge, impact splash, shared four-leg gait, distinctive two-tone armored body, all three mesh LODs, heavy strategic symbol and catalogue/editor placement registration. Provisional 850 Credits / BR 3700; reused slope/tilt/pass-over and beam toggles. Existing units unchanged; no production unlocks. Source implemented, build/gameplay/visual/FPS validation pending.
+
+- 2026-12-04 — ROCKS-STANDARD1: catalogued rock providers, persistent appearance painting, climate-compatible mixed formations and a Layered Rock Outcrop reference. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 · NAV-REGIONS1A · Added compact component-presence blocks and padded disk queries in existing connectivity preparation, with split budget and refinement admission diagnostics. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 — MONOLITH1B: refined Monolith into a taller diamond-shaped chassis with swept tapered segmented spider legs and sharper feet across all mesh LODs. Preserved overall authored size, shared gait joint heights/UV2, rest muzzle positions, Strider geometry and all movement/beam timing settings. Doubled damage 30 → 60 DPS per ray; estimated BR 3700 → 6100, price unchanged. Source review only; build and visual validation pending.
+- 2026-12-04 · BATTLE-PRESET1 — Added persistent editor Test Clash presets for authored battlefields, Blue deployments and pre-fight settings, with a Game Editor browser. Source implemented and awaiting Godot round-trip validation.
+
+- 2026-12-05 — ROCKS-SNOW1: Added reusable baked rock snow profiles, climate-aware coverage and saved generator/Entity Editor controls for both rock formations; existing mesh topology, batches, shaders and navigation unchanged. Source implemented; owner visual/compile validation pending.
+
+- 2026-12-05 · BATTLE-PRESET1 — Fixed the blank Preset Maps browser by sizing its runtime root to the viewport.
+
+- 2026-12-05 · MOVE-PROD2A/B · Added optional shared conservative EDT clearance fields and full direct-pursuit corridor certificates with variable-margin reuse, exact verification and retained preparation diagnostics. Source Implemented — Awaiting Owner Validation.
+- 2026-12-05 · Level Editor — Added saved-level tactical previews and Map Intelligence before Load, reusing the procedural preview renderer.
+
+- 2026-12-05 — RANGE-VISUAL1: Made the single selected ground unit's nominal range overlay terrain-aware using bounded cached 3D-distance boundary samples; preserved flat-map rendering and combat rules. Source implemented; owner visual validation pending.
+
+- 2026-12-05 · Fixed the saved-map picker backdrop covering procedural map review. Review now hides the whole picker and Back restores it. Source reviewed; Godot UI validation pending.

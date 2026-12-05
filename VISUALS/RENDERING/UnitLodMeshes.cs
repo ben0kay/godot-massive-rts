@@ -34,6 +34,7 @@ internal static class UnitLodMeshes
         [RuntimeUnitCatalog.InterceptorId] = new(FacetedSoldierMeshes.CreateInfantryLod),
         [RuntimeUnitCatalog.LightTankId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
         [RuntimeUnitCatalog.StriderId] = new(FacetedSoldierMeshes.CreateStriderLod),
+        [RuntimeUnitCatalog.MonolithId] = new(FacetedSoldierMeshes.CreateMonolithLod),
         [RuntimeUnitCatalog.JackalId] = new(FacetedSoldierMeshes.CreateJackalLod),
         [RuntimeUnitCatalog.TankDestroyerId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),
         [RuntimeUnitCatalog.ChevronId] = new(FacetedSoldierMeshes.CreateArmoredVehicleLod),

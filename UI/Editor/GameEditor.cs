@@ -22,6 +22,8 @@ public partial class GameEditor : Control
             MenuNavigation.Change(this, new RuntimeEntityEditor()), UIButtonStyle.Primary));
         content.AddChild(UIButtonFactory.Create("Benchmark", () =>
             MenuNavigation.Open(this, "res://BENCHMARK/BenchmarkArena.tscn"), UIButtonStyle.Primary));
+        content.AddChild(UIButtonFactory.Create("Preset Maps", () =>
+            MenuNavigation.Change(this, new ClashPresetBrowser()), UIButtonStyle.Primary));
         levels.GrabFocus();
     }
 }
