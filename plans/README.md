@@ -46,6 +46,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Visuals
 
+- [CAMERA-POV-ROADMAP.md](Visuals/CAMERA-POV-ROADMAP.md) — planned cinematic ground-unit follow, compact lifetime statistics, terrain clearance and perspective LOD.
 - [LIGHTING-AUDIT1-REPORT.md](Visuals/LIGHTING-AUDIT1-REPORT.md)
 - [LIGHTING-ROADMAP.md](Visuals/LIGHTING-ROADMAP.md)
 - [VFX-MODULAR1.md](Visuals/VFX-MODULAR1.md)

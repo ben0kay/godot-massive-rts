@@ -1421,8 +1421,7 @@ public partial class LevelEditor
             review.AddChild(reviewPaint);
 
             dialog.Hide();
-            var home = start.GetParent<Control>();
-            home.Hide();
+            levelPicker.Hide();
             var previousCameraMode = camera?.ProcessMode;
             if (camera != null) camera.ProcessMode = ProcessModeEnum.Disabled;
             AddChild(review);
@@ -1515,7 +1514,7 @@ public partial class LevelEditor
                     camera.MakeCurrent();
                     PreviewEditorDarkness(metadata.DarknessPercent);
                 }
-                home.Show();
+                levelPicker.Show();
             }
 
             void Back()
@@ -1551,7 +1550,7 @@ public partial class LevelEditor
                 }
 
                 // Keep the reviewed map and Back available if the editor cannot open it.
-                home.Hide();
+                levelPicker.Hide();
                 reviewCamera.MakeCurrent();
                 ApplyReviewLighting();
                 title.Text = $"Could not finalize. {errorMessage}";
