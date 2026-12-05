@@ -1,4 +1,3 @@
- https://perchance.org/o5uc7kllvx#edit - spelling game.
 
 https://perchance.org/sjyrf1wtkl#edit
 M23PRq7XH5bfDOPJSqIv - top down sci-fi bullet hell 
@@ -23,4 +22,11 @@ IPwuzTOSYbh1DWhBqM9M
 
 massive RTS .2 - https://perchance.org/0gwznrrf4p#edit:new
 PUv5T5wi7FqHXSNDkBvD
+hPLavtbOWllAQkLEZEAH
+https://perchance.org/z7h1vql7ub#edit:new
 
+open world space shooter - https://perchance.org/cuj3973xla#edit:new
+L0T8JSHEpRIEFXp9qaDY
+
+idle clicker space - https://perchance.org/ajzsg36m9p#edit:new
+BgX8apguC7wBGmPY20N0
