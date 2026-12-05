@@ -39,7 +39,8 @@ public sealed partial class ObstacleNavigation
         public bool Valid, Clear, HasMargin;
     }
     private readonly record struct RouteKey(Vector2I From, Vector2I To, byte Type, int Detail, int Soldier, bool FiringPoint = false);
-    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid);
+    private readonly record struct Request(RouteKey Key, Vector2 Start, Vector2 Goal, float Stop, int Frame, bool FineGrid,
+        TerrainConnectivity.Admission ConnectivityAdmission);
     private readonly record struct GraphResult(Vector2[] Points, bool GoalBlocked,
         bool HasReachableCorner, bool EndsAtAttackPoint, int ValidAttackPoints);
     private readonly record struct RefinementWork(Request Request, GraphResult Initial);
@@ -563,6 +564,7 @@ public sealed partial class ObstacleNavigation
     {
         using var attribution = DeepMovementCapture.Current?.Attribute(DeepMovementCapture.Caller.Refinement) ?? default;
         activeRefinement = work;
+        Connectivity?.ObserveRefinement(work.Request.ConnectivityAdmission);
         byte type = work.Request.Key.Type;
         var stats = refinementCapture == null ? null : RefinementProfile(work.Request);
         if (stats != null)
@@ -872,14 +874,15 @@ public sealed partial class ObstacleNavigation
 
         void RequestRoute(RouteKey key, bool fineGrid = false)
         {
+            var admission = TerrainConnectivity.Admission.NotChecked;
             if (Connectivity != null && pursuit != null && !firingPoint && !pending.ContainsKey(key) &&
-                ConnectivityAttack(pursuit, id).Rejects(pursuitTarget, route: true, stop: stop))
+                ConnectivityAttack(pursuit, id).RejectsRoute(pursuitTarget, stop, out admission))
             {
                 result = new(RouteOutcome.TerrainDisconnected);
                 Record("Terrain connectivity · attack area disconnected", key);
                 return;
             }
-            bool admitted = QueueRoute(key, start, goal, stop, fineGrid);
+            bool admitted = QueueRoute(key, start, goal, stop, fineGrid, admission);
             result = new(admitted ? RouteOutcome.Pending : RouteOutcome.QueueFull);
             Record(admitted ? "Waiting for route" : "Route queue full", key);
         }
@@ -1068,7 +1071,8 @@ public sealed partial class ObstacleNavigation
             !field.BlocksCorridor(from, end, radius) && !field.BlocksCorridor(end, goal, 0f);
     }
 
-    private bool QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false)
+    private bool QueueRoute(RouteKey key, Vector2 start, Vector2 goal, float stop, bool fineGrid = false,
+        TerrainConnectivity.Admission admission = TerrainConnectivity.Admission.NotChecked)
     {
         if (pending.TryGetValue(key, out var existing))
         {
@@ -1084,7 +1088,7 @@ public sealed partial class ObstacleNavigation
         }
         pending.Add(key, new PendingRequest(frame, frame, Deferred: false));
         queueAdmissions++;
-        requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid));
+        requests.Enqueue(new Request(key, start, goal, stop, frame, fineGrid, admission));
         return true;
     }
 

@@ -411,6 +411,36 @@ soldiers, tanks, plateau enemies and reachable alternatives. Check that tanks
 keep valid shots from below, then try a narrow bridge, trenches, static and
 crushable forest, a 768/1024 map and a dynamic obstacle replacement.
 
+### NAV-REGIONS1A — Accelerated connectivity area queries
+
+The same **Enable Terrain Connectivity** control prepares an 8×8 block index
+from completed component labels. A block stores an empty or single-ID header,
+or an offset and count into a packed array of distinct IDs. Queries skip
+blocks missing the starting component. Fully covered blocks can answer
+directly, while intersecting blocks scan the relevant cells.
+
+The supported ordinary ranged attack and stopping envelope uses a closed
+disk with outward tolerance. Its radius retains the existing reach, rally,
+mount, roof weapon, splash, target footprint and stop allowance. Whole-cell
+intersection includes tangencies. Area memo entries use the exact center,
+radius, map and starting component. A negative result still requires an
+exact start-contact check. If preparation runs out of time or memory after
+the labels are ready, the completed map keeps the bounded fine-cell scan.
+
+**Copy Load** includes block build time, retained bytes and peak array payload.
+**Record Perf** and **Record Deep** distinguish oversized envelopes, lookup
+budget and contact budget fallbacks, along with blocks skipped, cells read,
+memo hits and sampled eligibility time. Refinement starts carry their actual
+admission category so a budget unknown can be distinguished from an admitted
+request that never starts refinement. The existing per-render-frame budgets,
+capture dock and configuration defaults remain in use.
+
+For acceptance, repeat the 947-unit disconnected slope battle at the same
+camera, deployment and capture duration. Compare the three budget reasons,
+refinement starts by admission, routing CPU and sampled query time. Then check
+tanks that can fire from below a slope, narrow bridge/trench crossings, dense
+forest and a router refresh after obstacle removal.
+
 ### NAV-PERF-REFINEMENT1A
 
 Shift+F6 attributes refinement CPU, pops, stale entries, bridge checks,

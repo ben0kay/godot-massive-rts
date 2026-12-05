@@ -111,6 +111,7 @@ public partial class BenchmarkArena
         {
             navigation.CaptureLongestCompletedWait = 0;
             navigation.CaptureRouting = true;
+            if (navigation.Connectivity is { } connectivity) connectivity.CaptureTiming = true;
             navigation.SetRefinementCapture(detail.Refinement);
             detail.HadRouteProfiler = true;
         }
@@ -152,6 +153,7 @@ public partial class BenchmarkArena
         {
             navigation.SetRefinementCapture(null);
             navigation.CaptureRouting = false;
+            if (navigation.Connectivity is { } connectivity) connectivity.CaptureTiming = false;
         }
     }
 

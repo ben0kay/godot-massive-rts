@@ -156,14 +156,19 @@ public partial class BenchmarkArena
                     continue;
                 }
                 regionBuild ??= new TerrainConnectivity.Builder(profile, size, permanentForest);
-                regionPeak = Math.Max(regionPeak, regionMaps.Payload + allocation);
-                if (!regionBuild.Advance(deadline)) break;
-                regionMaps.Publish(profile, regionBuild);
-                regionResults.Add($"{names} · {size} × {size} · {regionBuild.Components:N0} components · " +
-                    $"{regionBuild.Excluded:N0} excluded cells · {regionBuild.Rasterized:N0} rasterized rectangles · {regionBuild.Payload:N0} B");
-                regionBuild = null;
-                regionIndex++;
+                bool done = regionBuild.Advance(deadline, cap - regionMaps.Payload);
+                regionPeak = Math.Max(regionPeak, regionMaps.Payload + regionBuild.PeakBytes);
+                if (!done && (regionBuild.CompletedMap == null || Stopwatch.GetTimestamp() < end)) break;
+                PublishRegion(profile, names, size, done ? "memory budget" : "elapsed budget");
             }
+            // The deadline can arrive between slices after the labels are
+            // complete. Keep those labels even if the optional index is partial.
+            if (regionBuild?.CompletedMap is { } complete && Stopwatch.GetTimestamp() >= end)
+            {
+                var (profile, names) = regionDemand[regionIndex];
+                PublishRegion(profile, names, complete.Size, "elapsed budget");
+            }
+
             double elapsed = Stopwatch.GetElapsedTime(slice).TotalMilliseconds;
             regionWorkMs += elapsed;
             regionMaxSliceMs = Math.Max(regionMaxSliceMs, elapsed);
@@ -172,6 +177,19 @@ public partial class BenchmarkArena
             if (regionMaps.Ready > 0) router.Connectivity = regionMaps;
             return FinishRegions(regionIndex < regionDemand.Length ? "elapsed budget exhausted" :
                 regionMaps.Ready == 0 ? "no completed profiles" : "finished");
+        }
+
+        private void PublishRegion(TerrainConnectivity.Profile profile, string names, int size, string unavailableReason)
+        {
+            regionMaps.Publish(profile, regionBuild);
+            var summary = regionBuild.CompletedMap.Summary;
+            string blocks = summary == null ? $"block index unavailable ({unavailableReason})" :
+                $"{summary.BlockCount:N0} blocks · {summary.Payload:N0} B block index";
+            regionResults.Add($"{names} · {size} × {size} · {regionBuild.Components:N0} components · " +
+                $"{regionBuild.Excluded:N0} excluded cells · {regionBuild.Rasterized:N0} rasterized rectangles · {regionBuild.Payload:N0} B · " +
+                $"{blocks} · {regionBuild.SummaryMilliseconds:F3} ms block work");
+            regionBuild = null;
+            regionIndex++;
         }
 
         private bool FinishRegions(string reason)

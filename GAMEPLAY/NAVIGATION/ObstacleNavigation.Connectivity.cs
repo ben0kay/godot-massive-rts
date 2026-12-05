@@ -46,14 +46,23 @@ public sealed partial class ObstacleNavigation
     internal readonly struct AttackProbe(TerrainConnectivity owner, TerrainConnectivity.Profile profile,
         UnitState units, int seeker, float reach)
     {
-        internal bool Rejects(int target, bool route = false, float stop = 0f)
+        internal bool Rejects(int target) => Rejects(target, route: false, 0f, out _);
+
+        internal bool RejectsRoute(int target, float stop, out TerrainConnectivity.Admission admission) =>
+            Rejects(target, route: true, stop, out admission);
+
+        private bool Rejects(int target, bool route, float stop, out TerrainConnectivity.Admission admission)
         {
+            admission = TerrainConnectivity.Admission.NotChecked;
             if (owner == null || target < 0 || !units.IsCombatant(target) || units.IsAirborne(target))
                 return false;
+            // Ranged admission uses center distance, and stop is a distance
+            // along a segment to the target. Mount/range padding above and the
+            // triangle inequality place every allowed endpoint in this XZ disk.
             float envelope = Mathf.Max(stop, reach + units.Catalog[units.Type[target]].Footprint);
             Vector2 start = ObstacleField.Xz(units.Position[seeker]);
             Vector2 goal = ObstacleField.Xz(units.Position[target]);
-            return owner.Check(profile, start, goal, envelope, attack: !route) == TerrainConnectivity.Result.Disconnected;
+            return owner.Check(profile, start, goal, envelope, attack: !route, out admission) == TerrainConnectivity.Result.Disconnected;
         }
     }
 }

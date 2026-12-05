@@ -1547,3 +1547,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — UNIT-MONOLITH1: added Tier 6 super-heavy walker with 1600 HP, 5.5×6.5 dimensions, two synchronized 30 DPS lasers, 3s active/4s recharge, impact splash, shared four-leg gait, distinctive two-tone armored body, all three mesh LODs, heavy strategic symbol and catalogue/editor placement registration. Provisional 850 Credits / BR 3700; reused slope/tilt/pass-over and beam toggles. Existing units unchanged; no production unlocks. Source implemented, build/gameplay/visual/FPS validation pending.
 
 - 2026-12-04 — ROCKS-STANDARD1: catalogued rock providers, persistent appearance painting, climate-compatible mixed formations and a Layered Rock Outcrop reference. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 · NAV-REGIONS1A · Added compact component-presence blocks and padded disk queries in existing connectivity preparation, with split budget and refinement admission diagnostics. Source Implemented — Awaiting Owner Validation.
