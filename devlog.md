@@ -1549,3 +1549,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — ROCKS-STANDARD1: catalogued rock providers, persistent appearance painting, climate-compatible mixed formations and a Layered Rock Outcrop reference. Source Implemented — Awaiting Owner Validation.
 
 - 2026-12-04 · NAV-REGIONS1A · Added compact component-presence blocks and padded disk queries in existing connectivity preparation, with split budget and refinement admission diagnostics. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 — MONOLITH1B: refined Monolith into a taller diamond-shaped chassis with swept tapered segmented spider legs and sharper feet across all mesh LODs. Preserved overall authored size, shared gait joint heights/UV2, rest muzzle positions, Strider geometry and all movement/beam timing settings. Doubled damage 30 → 60 DPS per ray; estimated BR 3700 → 6100, price unchanged. Source review only; build and visual validation pending.

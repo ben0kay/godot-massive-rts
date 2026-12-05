@@ -1499,35 +1499,61 @@ public static class FacetedSoldierMeshes
             new(.62f, -.98f), new(1f, -.35f), new(.77f, .90f),
             new(-.77f, .90f), new(-1f, -.35f), new(-.62f, -.98f)
         };
-        // Monolith: broad split prow, elevated central spine and armored side
-        // energy banks. Keep hip and knee heights identical to the gait contract.
+        // Monolith: tall faceted diamond suspended between four swept legs.
+        // Keep the overall height, gait joint heights and combat envelope unchanged.
         if (monolith)
         {
-            Hull(hull, .65f, .58f, .14f, 0f, .34f, .015f, charcoal, .125f);
-            Hull(tapered, .44f, .52f, .15f, 0f, .425f, .055f, steel);
-            Hull(tapered, .20f, .44f, .055f, 0f, .4725f, -.04f, paint);
+            Vector2[] diamond = { new(0f,-1f), new(1f,0f), new(0f,1f), new(-1f,0f) };
+            Vector2[] cutDiamond = {
+                new(.13f,-1f), new(1f,-.13f), new(1f,.13f), new(.13f,1f),
+                new(-.13f,1f), new(-1f,.13f), new(-1f,-.13f), new(-.13f,-1f)
+            };
+            var facets = detail == 0 ? cutDiamond : diamond;
+            // Three connected faceted bands form a deep tapered keel, broad
+            // middle and sharply narrowing crown, rather than stacked flat plates.
+            DiamondBand(facets, .16f, .24f, .13f, .54f, .79f, .29f, charcoal, true, false);
+            DiamondBand(facets, .54f, .79f, .29f, .58f, .84f, .36f, steel, false, false);
+            DiamondBand(facets, .58f, .84f, .36f, .12f, .25f, .50f, paint, false, true);
+            // Solid shoulder arms and tapered energy banks connect the narrow
+            // diamond to the two authored muzzles at their unchanged rest pose.
             for (int side = -1; side <= 1; side += 2)
             {
-                Hull(shoulder, .20f, .54f, .12f, side * .47f, .41f, -.08f, steel);
+                Hull(shoulder, .24f, .38f, .13f, side * .34f, .34f, -.10f, charcoal);
+                Hull(diamond, .19f, .49f, .13f, side * .47f, .40f, -.16f, steel);
                 if (detail != 2)
-                    Hull(tapered, .13f, .44f, .037f, side * .47f, .476f, -.08f, paint);
+                    Hull(diamond, .11f, .36f, .045f, side * .47f, .4775f, -.16f, paint);
+                for (int end = -1; end <= 1; end += 2)
+                    Hull(null, .14f, .14f, .09f, side * .34f, .31f, end * .31f, steel, .25f,
+                        detail == 0 ? 6 : 4);
                 if (detail == 0)
                 {
-                    Hull(null, .12f, .13f, .085f, side * .36f, .31f, -.31f, steel, .25f, 6);
-                    Hull(null, .12f, .13f, .085f, side * .36f, .31f, .31f, steel, .25f, 6);
                     for (int rib = 0; rib < 3; rib++)
-                        Hull(null, .09f, .055f, .035f, side * .47f, .482f, .12f + rib * .10f, charcoal, .125f, 4);
+                        Hull(null, .075f, .045f, .029f, side * .47f, .481f, .03f + rib * .10f,
+                            charcoal, .125f, 4);
                 }
             }
             if (detail != 2)
             {
-                Hull(tapered, .25f, .19f, .075f, 0f, .402f, -.49f, charcoal);
-                Hull(tapered, .15f, .08f, .035f, 0f, .458f, -.58f, steel);
+                Hull(diamond, .12f, .28f, .05f, 0f, .342f, -.58f, charcoal);
+                Hull(diamond, .075f, .14f, .027f, 0f, .375f, -.64f, steel);
             }
-            if (detail == 0)
+
+            void DiamondBand(Vector2[] points, float bottomX, float bottomZ, float bottomY,
+                float topX, float topZ, float topY, Color tint, bool capBottom, bool capTop)
             {
-                Hull(tapered, .32f, .20f, .085f, 0f, .382f, .47f, charcoal);
-                Hull(null, .19f, .10f, .04f, 0f, .444f, .48f, paint, .125f, 4);
+                Vector3 Bottom(Vector2 p) => new(p.X * x * bottomX, height * bottomY, p.Y * z * bottomZ);
+                Vector3 Top(Vector2 p) => new(p.X * x * topX, height * topY, p.Y * z * topZ);
+                for (int i = 0; i < points.Length; i++)
+                {
+                    int j = (i + 1) % points.Length;
+                    Vector3 a = Bottom(points[i]), b = Top(points[i]), c = Top(points[j]), d = Bottom(points[j]);
+                    Vector3 normal = (b - a).Cross(c - a).Normalized();
+                    AddQuad(surface, a, b, c, d, normal, tint * BevelTint(normal), masked);
+                    if (capBottom)
+                        AddTriangle(surface, Vector3.Up * (height * bottomY), a, d, Vector3.Down, tint * BottomTint, masked);
+                    if (capTop)
+                        AddTriangle(surface, Vector3.Up * (height * topY), c, b, Vector3.Up, tint * TopTint, masked);
+                }
             }
         }
         // LOD2 keeps a broad armored core and one readable faction crown.
@@ -1606,10 +1632,40 @@ public static class FacetedSoldierMeshes
         for (int end = -1; end <= 1; end += 2)
         {
             Vector3 hip = new(side * x * .34f, height * .31f, end * z * .31f);
-            Vector3 knee = new(side * x * .62f, height * .02f, end * z * .43f);
-            Vector3 foot = new(side * x * .64f, -height * .5f + x * .055f, end * z * .64f);
+            Vector3 knee = new(side * x * (monolith ? .85f : .62f), height * .02f,
+                end * z * (monolith ? .54f : .43f));
+            Vector3 foot = new(side * x * (monolith ? .72f : .64f), -height * .5f + x * .055f,
+                end * z * (monolith ? .72f : .64f));
             float group = side * end;
-            if (detail == 2)
+            if (monolith)
+            {
+                // Swept, tapered robotic spider legs. Subsegments stay in the
+                // same upper/lower UV2 regions so the existing shader moves
+                // their shared endpoints together, without a new skeleton.
+                surface.SetUV2(new Vector2(group, 1f));
+                if (detail != 2)
+                {
+                    Vector3 arch = hip.Lerp(knee, .45f) + new Vector3(side * x * .14f, 0f, end * z * .07f);
+                    Link(hip, arch, x * .058f, steel);
+                    Link(arch, knee, x * .044f, steel);
+                }
+                else Link(hip, knee, x * .048f, steel);
+                surface.SetUV2(new Vector2(group, 2f));
+                if (detail == 0)
+                {
+                    Vector3 shin = knee.Lerp(foot, .52f) + new Vector3(side * x * .095f, 0f, end * z * .055f);
+                    Link(knee, shin, x * .043f, charcoal);
+                    Link(shin, foot, x * .031f, steel);
+                }
+                else Link(knee, foot, x * .037f, charcoal);
+                if (detail != 2)
+                {
+                    surface.SetUV2(new Vector2(group, 3f));
+                    AppendPrism(surface, detail == 0 ? 6 : 4, x * .082f, z * .078f, x * .10f,
+                        0f, knee, paint, sideShade: SoldierSideShade, armorMask: masked);
+                }
+            }
+            else if (detail == 2)
             {
                 surface.SetUV2(new Vector2(group, 5f));
                 Link(hip, foot, x * .055f, steel);
@@ -1628,7 +1684,8 @@ public static class FacetedSoldierMeshes
                 }
             }
             surface.SetUV2(new Vector2(group, 4f));
-            AppendPrism(surface, 4, x * .10f, z * .12f, x * .11f, Mathf.Pi * .25f, foot, charcoal,
+            AppendPrism(surface, 4, x * (monolith ? .057f : .10f), z * (monolith ? .095f : .12f),
+                x * .11f, monolith ? 0f : Mathf.Pi * .25f, foot, charcoal,
                 sideShade: SoldierSideShade, armorMask: masked);
         }
 
