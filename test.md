@@ -36,3 +36,8 @@ BgX8apguC7wBGmPY20N0
 
 fortress defense - https://perchance.org/pjdi06heta#edit:new
 
+2d fantasy survival - https://perchance.org/xib42cr3jl#edit
+
+3d fantasy survival - https://perchance.org/mxb3rglf6i#edit
+
+2d sci fi survival - https://perchance.org/xbseisk58s#edit
