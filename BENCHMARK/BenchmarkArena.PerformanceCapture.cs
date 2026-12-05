@@ -28,7 +28,7 @@ public partial class BenchmarkArena
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
         internal string StartingArmy, StartingCamera;
-        internal int TraversalReadyAtStart, RouterRefreshesAtStart;
+        internal int RouterRefreshesAtStart;
         internal SeparationCaptureSettings SeparationSettings;
         internal SeparationSystem.PassProfile SeparationProfile;
         internal bool SeparationChanged, UsedHardSeparation, UsedOriginalSeparation, UsedA3Separation;
@@ -181,7 +181,6 @@ public partial class BenchmarkArena
         recording = new BattleRecording
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
-            TraversalReadyAtStart = navigation?.PreparedTraversal?.ReadyProfiles ?? 0,
             RouterRefreshesAtStart = routerRefreshCount,
             StartingCamera = CaptureCamera(), SkippedAtStart = skippedSteps,
             SeparationSettings = ReadSeparationCaptureSettings(),
@@ -304,8 +303,7 @@ public partial class BenchmarkArena
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         if (movementExperiments != null)
             report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
-        report += $"\n\nArena attempt {loadingAttempt} · shared traversal ready profiles {capture.TraversalReadyAtStart} → {navigation?.PreparedTraversal?.ReadyProfiles ?? 0} · router refreshes {routerRefreshCount - capture.RouterRefreshesAtStart}\n" +
-            capture.Details.Refinement.DescribePreparedTraversal();
+        report += $"\n\nArena attempt {loadingAttempt} · router refreshes {routerRefreshCount - capture.RouterRefreshesAtStart}";
         if (capture.Deep != null)
         {
             var wrecks = units.Wrecks?.DiagnosticCounts ?? default;

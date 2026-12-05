@@ -95,13 +95,13 @@ Integrate one optional default-OFF live feature in existing preparation/routing 
 | Order | Milestone | Scope / gate |
 | --- | --- | --- |
 | Retain | SEP-PRODUCTION1, PERF-CAPTURE2, NAV-PERF-REFINEMENT1A/B, MOVE-PROD0/1/4, BATTLE-LOAD0/1/2 | Existing source implemented; retain original baseline, capture dock, proof/verification switches and LOAD2 timing/budget fixes. Exact verification and matched tests remain pending. |
-| 1 — NEXT | NAV-QT1-REMOVE | Remove rejected exact-query tile experiment only; no new navigation behavior. Preserve independent successful features and current terrain caps. |
-| 2 | NAV-REGIONS1 (revised; incorporates NAV-CACHE1 / NAV-TERRAIN1D as needed) | One rasterized optimistic connected-component map per compatible demanded profile, plus safe route admission and attack-zone eligibility hooks; existing router unchanged. See technical contract above. |
+| 1 | NAV-QT1-REMOVE | Source Implemented — Awaiting Owner Validation. NAV-QT1 is Rejected — Removed. |
+| 2 — NEXT PLANNED | NAV-REGIONS1 (revised, requires separate authorization) | One rasterized optimistic connected-component map per compatible demanded profile, plus safe route admission and attack-zone eligibility hooks; existing router unchanged. See technical contract above. |
 | 3 — conditional | NAV-REGIONS2 | Conservative clearance grid A* inside existing router, exact endpoint hops and original refinement fallback; only if matched profiling shows remaining refinement cost. |
 | Later, measured need only | MOVE-PROD2/3/5/6, NAV-PERF1–3, refinement1C | Retain relevant historical specifications; no independent cache or parallel rewrite unless demonstrated. Consolidate accepted features. |
-| Deferred / superseded | NAV-QT1 tiled builder, QT2–7, previous hierarchical/portal plan, NAV-ENGAGEMENT1E–H, STRATEGIC-PURSUIT1, WORLD-ACTIVITY1 | QT1 implementation scheduled for removal; quadtree not the current target. Revisit other ideas only with separate measured justification/authorization. |
+| Deferred / superseded | NAV-QT1 tiled builder, QT2–7, previous hierarchical/portal plan, NAV-ENGAGEMENT1E–H, STRATEGIC-PURSUIT1, WORLD-ACTIVITY1 | QT1 implementation removed; quadtree remains archived. Revisit other ideas only with separate measured justification/authorization. |
 
-**NAV-QT1-REMOVE scope:** surgically remove PreparedTraversability class/UID, tile scheduling/loading branch, router/refinement shadow hooks, shadow counters/report fields and QT1-specific config/UI. Audit original QT1 commit fd0b1cf7c06de616f5b2a966d8a7f05c514c6cf3 and all current references; do not revert the commit wholesale. Keep corrected certificate timing, CertificatePreparationWorkMs, existing demand selection/master/all-profile controls, attempt identity, base reports, exact node memo and route behavior; retain draggable compact capture dock. Remove only dead QT1 references and active docs, mark historical experiments rejected/removed with actual status. No new clearance grid yet.
+**NAV-QT1-REMOVE:** Removed the tiled builder, loading branch, router and refinement shadow hooks, counters, settings and controls introduced in `fd0b1cf`. Preserved LOAD2 certificate prewarming, corrected timing, the configurable certificate budget, attempt identity, exact node memoization and the compact capture dock. The experiment and results above remain part of the research record.
 
 ### NAV-CACHE1 extension — precompute once, reuse across the army
 

@@ -67,8 +67,6 @@ public sealed partial class ObstacleNavigation
         private int sequence, popped;
         internal int Popped => popped;
         private readonly NodeClearanceMemo nodeMemo;
-        private readonly PreparedTraversability.Layer prepared;
-        private readonly bool observeTraversal;
         private RefinementCapture capture;
         internal RefinementCapture.Totals Profile { get; private set; }
         private long captureRequest;
@@ -101,14 +99,6 @@ public sealed partial class ObstacleNavigation
 
         private bool CheckNode(Vector2 point, bool visited = false)
         {
-            bool fits = CheckNodeCore(point, visited);
-            if (observeTraversal && capture?.SamplePreparedTraversal() == true)
-                capture.ComparePreparedTraversal(prepared, prepared?.Node(point) ?? PreparedTraversability.State.Unknown, fits);
-            return fits;
-        }
-
-        private bool CheckNodeCore(Vector2 point, bool visited)
-        {
             if (Profile != null) Profile.Nodes++;
             if (sampleRepeats) Sample(RefinementCapture.Check.Node, point);
             if (nodeMemo == null)
@@ -136,19 +126,13 @@ public sealed partial class ObstacleNavigation
         {
             if (Profile != null) Profile.Edges++;
             if (sampleRepeats) Sample(RefinementCapture.Check.Edge, from, to);
-            bool blocked = field.BlocksCorridor(from, to, graph.Radius);
-            if (observeTraversal && capture?.SamplePreparedTraversal() == true)
-                capture.ComparePreparedTraversal(prepared, prepared?.Edge(from, to) ?? PreparedTraversability.State.Unknown,
-                    !blocked && InsideBoundary(field, from, graph.Radius) && InsideBoundary(field, to, graph.Radius));
-            return blocked;
+            return field.BlocksCorridor(from, to, graph.Radius);
         }
 
         internal RouteRefinement(ObstacleField field, Request request, Graph graph, bool retainPartial,
-            RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot, NodeClearanceMemo nodeMemo, PreparedTraversability.Layer prepared, bool observeTraversal)
+            RefinementCapture recorder, RefinementCapture.Totals totals, int router, int fieldSlot, NodeClearanceMemo nodeMemo)
         {
             this.nodeMemo = nodeMemo;
-            this.prepared = prepared;
-            this.observeTraversal = observeTraversal;
             nodeMemo?.BeginRequest();
             this.field = field;
             this.request = request;

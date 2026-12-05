@@ -6,11 +6,7 @@
 EnableBattleLoadingProfiling = true
 EnableExperimentalNavigationPreparation = false
 PrepareAllParticipatingNavigationProfiles = false
-PrepareSharedTraversability = false
 CertificatePreparationWorkMs = 100
-SharedTraversalSliceMs = 4
-SharedTraversalElapsedMs = 1000
-SharedTraversalPayloadMiB = 16
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
 EnableMovementExperiments = false

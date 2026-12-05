@@ -1,6 +1,6 @@
 # NAV-QUADTREE — Skeletal Roadmap: Adaptive Terrain Navigation
 
-**Status: ARCHIVED / SUPERSEDED (2026-12-04).** QT1 exact-query tiled experiment rejected by owner; code removal pending NAV-QT1-REMOVE. Historical BAR reference and quadtree proposals below are retained for research, not implementation authorization. Current direction is uniform rasterized optimistic connectivity first, then conditional conservative grid A*. Use [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership); do not implement any QT stages, resurrect the tiled builder or follow old milestone ordering without a new explicit owner decision.
+**Status: ARCHIVED / SUPERSEDED (2026-12-04).** QT1 exact-query tiled experiment is Rejected — Removed. Historical BAR reference and quadtree proposals below are retained for research, not implementation authorization. Current direction is uniform rasterized optimistic connectivity first, then conditional conservative grid A*. Use [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership); do not implement any QT stages, resurrect the tiled builder or follow old milestone ordering without a new explicit owner decision.
 
 ## 0. Design distinction — BAR reference, Massive RTS auto-battle workload
 

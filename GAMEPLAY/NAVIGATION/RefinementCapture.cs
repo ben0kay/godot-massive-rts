@@ -10,34 +10,6 @@ namespace MassiveRts;
 
 internal sealed class RefinementCapture
 {
-    private const int TraversalSampleStride = 64;
-    private const int MaxTraversalSamples = 4096;
-    private int traversalSequence, traversalAttempts, traversalMatches, traversalUnknown, traversalMismatches;
-
-    internal bool SamplePreparedTraversal()
-    {
-        if (traversalAttempts >= MaxTraversalSamples || (traversalSequence++ & (TraversalSampleStride - 1)) != 0)
-            return false;
-        traversalAttempts++;
-        return true;
-    }
-
-    internal void ComparePreparedTraversal(PreparedTraversability.Layer layer, PreparedTraversability.State prepared, bool exact)
-    {
-        if (prepared == PreparedTraversability.State.Unknown) traversalUnknown++;
-        else if ((prepared == PreparedTraversability.State.Clear) == exact) traversalMatches++;
-        else
-        {
-            traversalMismatches++;
-            layer.Reject();
-        }
-    }
-
-    internal string DescribePreparedTraversal() =>
-        $"Prepared traversal shadow · {traversalAttempts:N0} sampled lookups (1/{TraversalSampleStride}, max {MaxTraversalSamples:N0}) · " +
-        $"{traversalMatches + traversalMismatches:N0} comparisons · {traversalMatches:N0} matches · {traversalUnknown:N0} unknown · " +
-        $"{traversalMismatches:N0} mismatches (reject layer) · 0 exact bypasses";
-
     private const int RepeatSlots = 8192;
     internal const int RepeatStride = 32;
     internal enum Check : byte { Node, Edge, Goal }

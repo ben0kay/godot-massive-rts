@@ -4,10 +4,10 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-QT1 tiled pilot is rejected, removal pending; revised NAV-REGIONS1 is planned after cleanup. WORLD-ACTIVITY1 remains conditional.
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-QT1 tiled pilot is Rejected — Removed. Revised NAV-REGIONS1 is next, pending separate authorization. WORLD-ACTIVITY1 remains conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 implemented; next NAV-QT1-REMOVE, then separately authorized NAV-REGIONS1 connectivity-first. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 implemented; NAV-QT1-REMOVE source implemented, with NAV-REGIONS1 connectivity-first next pending separate authorization. No duplicate cache or solver.
 
 ## Objective
 
@@ -119,7 +119,7 @@ See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-c
 
 # NAV-CACHE1 — Reusable static navigation data
 
-**Status:** Original tiled pilot (NAV-QT1) rejected; removal pending. Retain LOAD2's independent short-step certificate prewarm, corrected timing and configurable certificate budget. Static connectivity and revision handling now belong to revised NAV-REGIONS1, not a separate cache implementation. Reuse existing loading stage/demand selection; see [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership). No persistent disk cache, no stale battle-local damage, no speculative cross-retry caching.
+**Status:** Original tiled pilot (NAV-QT1) is Rejected — Removed. Retain LOAD2's independent short-step certificate prewarm, corrected timing and configurable certificate budget. Static connectivity and revision handling now belong to revised NAV-REGIONS1, not a separate cache implementation. Reuse existing loading stage/demand selection; see [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership). No persistent disk cache, no stale battle-local damage, no speculative cross-retry caching.
 
 # NAV-TERRAIN1B / 1C — Bounded shared route planning
 

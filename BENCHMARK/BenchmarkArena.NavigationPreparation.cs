@@ -9,11 +9,11 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private bool navigationPreparationRequested, navigationPreparationAll, sharedTraversalRequested;
+    private bool navigationPreparationRequested, navigationPreparationAll;
     private NavigationPreparation navigationPreparation;
     private Label navigationPreparationStatus;
 
-    private sealed class NavigationPreparation(int types, bool all, bool shared, SimulationSettings settings)
+    private sealed class NavigationPreparation(int types, bool all, SimulationSettings settings)
     {
         // One bounded certificate build per loading frame. Check elapsed budgets
         // between builds; an individual build has the existing fixed work cap.
@@ -28,14 +28,6 @@ public partial class BenchmarkArena
         private ObstacleField root;
         private long started;
         private double selectionMs, workMs, largestMs, wallMs;
-        private ObstacleNavigation originalRouter;
-        private PreparedTraversability traversal;
-        private string traversalFallback;
-        internal bool SharedRequested => shared;
-        internal string SharedStatus => !shared ? "shared traversal OFF" :
-            traversal == null ? traversalFallback ?? "shared traversal pending" :
-            traversal.Outcome == null ? $"shared traversal · {traversal.AllocatedTiles} tiles allocated" :
-            $"shared traversal {traversal.Outcome} · {traversal.ReadyProfiles} ready";
         private int next;
         private bool finished;
         internal int Ready { get; private set; }
@@ -59,7 +51,6 @@ public partial class BenchmarkArena
         {
             started = Stopwatch.GetTimestamp();
             root = obstacles;
-            originalRouter = router;
             var demand = new Dictionary<Profile, (int Deployed, int Reserve, string Names)>();
             for (int type = 0; type < deployed.Length; type++)
             {
@@ -120,33 +111,12 @@ public partial class BenchmarkArena
             return finished = true;
         }
 
-        internal bool AdvanceShared(ObstacleNavigation router, ObstacleField obstacles)
-        {
-            if (!shared) return true;
-            if (root != obstacles || originalRouter != router)
-            {
-                traversalFallback = "Shared traversal discarded: movement field or router replaced";
-                traversal = null;
-                return true;
-            }
-            traversal ??= new PreparedTraversability(root, profiles.Where(profile => profile.Selected)
-                .Select(profile => new PreparedTraversability.Key(profile.Key.Tier, profile.Key.Slope,
-                    profile.Key.Radius, profile.Key.Field)),
-                Math.Clamp(settings.SharedTraversalSliceMs, 1, 8),
-                Math.Clamp(settings.SharedTraversalElapsedMs, 1, 3000),
-                Math.Clamp(settings.SharedTraversalPayloadMiB, 1, 16) * 1024 * 1024);
-            if (!traversal.Advance()) return false;
-            if (traversal.HasData && router != null) router.PreparedTraversal = traversal;
-            return true;
-        }
-
         internal string Describe()
         {
             var report = new System.Text.StringBuilder(
-                $"Experimental navigation preparation · requested ON · effective {(Ready > 0 || traversal?.HasData == true ? "prepared" : "fallback")} · {(all ? "all participating" : "restricted profiles")}\n");
+                $"Experimental navigation preparation · requested ON · effective {(Ready > 0 ? "prewarmed" : "fallback")} · {(all ? "all participating" : "restricted profiles")}\n");
             report.AppendLine($"  {Outcome} · distinct selected fields {Total} · attempted {next} · prebuilt {Ready} · unsupported {next - Ready} · skipped {Total - next}");
             report.AppendLine($"  {wallMs:F3} ms stage elapsed · {selectionMs:F3} ms demand selection · {workMs:F3} ms certificate work ({workBudgetMs:F0} ms budget) · {Math.Max(0, wallMs - selectionMs - workMs):F3} ms gaps/overhead · largest certificate slice {largestMs:F3} ms · {Ready * OpenSpaceClearance.PayloadBytes:N0} B certificate array payload");
-            report.AppendLine(traversal?.Describe() ?? traversalFallback ?? (shared ? "Shared traversability requested; stage not reached" : "Shared traversability OFF"));
             var fieldIds = new Dictionary<ObstacleField, int>();
             foreach (var (key, deployedCount, reserveCount, names, selected) in profiles)
             {
@@ -159,8 +129,6 @@ public partial class BenchmarkArena
                 string result = !selected ? "outside policy" : key.Field == null ? "field unavailable" :
                     results.GetValueOrDefault(key.Field, "not built");
                 report.AppendLine($"  {names} · deployed/reserve {deployedCount}/{reserveCount} · tier {key.Tier:0.##} · slope {key.Slope:0.##}° · radius {key.Radius:0.###} · field {(id == 0 ? "unavailable" : $"#{id}")} · {result}");
-                if (selected && traversal?.Find(new(key.Tier, key.Slope, key.Radius, key.Field)) is { } layer)
-                    report.AppendLine($"    {layer.Describe()}");
             }
             return report.ToString().TrimEnd();
         }
@@ -170,13 +138,12 @@ public partial class BenchmarkArena
     {
         navigationPreparationRequested = forestSettings.EnableExperimentalNavigationPreparation;
         navigationPreparationAll = forestSettings.PrepareAllParticipatingNavigationProfiles;
-        sharedTraversalRequested = forestSettings.PrepareSharedTraversability;
         var section = BenchmarkPanel.Section(simulation, "Navigation Preparation", false, out _, compact: true);
         var enabled = new CheckButton
         {
             Text = "Enable Experimental Navigation Preparation",
             ButtonPressed = navigationPreparationRequested,
-            TooltipText = "Prepare selected navigation profiles on the next Fight. Clearance certificates still require a PROD1 or PROD4 consumer."
+            TooltipText = "Prewarm existing PROD1/PROD4 certificates on the next Fight when a consumer is enabled."
         };
         var all = new CheckButton
         {
@@ -187,18 +154,6 @@ public partial class BenchmarkArena
         navigationPreparationStatus = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         section.AddChild(enabled);
         section.AddChild(all);
-        var shared = new CheckButton
-        {
-            Text = "Prepare Shared Traversability",
-            ButtonPressed = sharedTraversalRequested,
-            TooltipText = "Build read-only exact node and neighbor evidence on the next Fight. Independent of PROD1 and PROD4."
-        };
-        section.AddChild(shared);
-        shared.Toggled += requested =>
-        {
-            sharedTraversalRequested = requested;
-            RefreshNavigationPreparationStatus();
-        };
         section.AddChild(navigationPreparationStatus);
         enabled.Toggled += requested =>
         {
@@ -213,7 +168,7 @@ public partial class BenchmarkArena
     private void RefreshNavigationPreparationStatus()
     {
         if (navigationPreparationStatus == null) return;
-        navigationPreparationStatus.Text = $"Requested {(navigationPreparationRequested ? "ON" : "OFF")} for next Fight · shared traversal {(sharedTraversalRequested ? "ON" : "OFF")}\n" +
+        navigationPreparationStatus.Text = $"Requested {(navigationPreparationRequested ? "ON" : "OFF")} for next Fight\n" +
             (lastNavigationPreparationOutcome ?? "Effective: OFF until prepared at Fight");
     }
 }

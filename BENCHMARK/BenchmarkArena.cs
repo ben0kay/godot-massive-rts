@@ -771,7 +771,7 @@ public partial class BenchmarkArena : Node3D
         }
         if (navigationPreparationRequested)
         {
-            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll, sharedTraversalRequested, forestSettings);
+            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll, forestSettings);
             navigationPreparation.Count(placements, plannedBlue, plannedRed);
         }
         long ordersStart = LoadingStamp();
