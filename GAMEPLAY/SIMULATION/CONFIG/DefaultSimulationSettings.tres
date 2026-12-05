@@ -4,6 +4,8 @@
 
 [resource]
 EnableBattleLoadingProfiling = true
+EnableExperimentalNavigationPreparation = false
+PrepareAllParticipatingNavigationProfiles = false
 script = ExtResource("1")
 MovementSpeedMultiplier = 0.8
 EnableMovementExperiments = false

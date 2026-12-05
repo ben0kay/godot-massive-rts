@@ -337,6 +337,35 @@ settings and seed fixed across repeats. Compare total elapsed, largest slice,
 router/field stages and unused eager graphs. Interpret retry measurements in
 the context of engine and asset cache state.
 
+### BATTLE-LOAD2 — Optional clearance preparation
+
+In Level Editor Test Clash deployment, open **Debug → Simulation & Combat →
+Navigation Preparation**. **Enable Experimental Navigation Preparation** applies
+on the next Fight. Both `EnableExperimentalNavigationPreparation` and
+`PrepareAllParticipatingNavigationProfiles` default off in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+
+The restricted policy selects participating ground profiles (including known
+reserves) with tier 3.5 or higher and a slope limit of 35° or less. **Prepare All
+Participating Profiles** includes the remaining ground profiles. Certificates
+are keyed by the already-built effective obstacle field, so profiles can share
+one proof and each short move still checks its own footprint. The pilot needs
+the Movement Experiments master and PROD1 or PROD4 (with Normal separation).
+It builds at most one certificate per loading frame, with four attempts,
+an 8 ms work budget and a 150 ms elapsed budget checked between attempts.
+The existing cap on each certificate bounds the final attempt. Maximum
+prebuilt array payload is 266,256 bytes. Replaced fields invalidate proofs;
+unprepared fields use existing demand-driven certificates and exact fallback.
+
+Use the pinned **Copy Loading Report** button for per-profile demand, field
+sharing, prewarm time, payload and fallback reasons. Standard and deep
+captures show the number of prebuilt fields still valid alongside existing
+live build counters. Compare preparation off and on with matched 256 and
+768/1024 terrain-heavy battles, separately for mixed and infantry-only armies.
+Test PROD1 alone, PROD4 alone in Normal mode, both disabled, retry and a dynamic
+field replacement. The pilot prepares short-step clearance for movement and
+separation. Heavy-unit corridor and refinement improvements remain future work.
+
 ### NAV-PERF-REFINEMENT1A
 
 Shift+F6 attributes refinement CPU, pops, stale entries, bridge checks,

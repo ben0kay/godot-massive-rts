@@ -6,7 +6,7 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private enum BattleLoadingStage { None, Battlefield, Units, Targets, Navigation, Visuals }
+    private enum BattleLoadingStage { None, Battlefield, Units, Targets, Navigation, NavigationPreparation, Visuals }
     private BattleLoadingStage loadingStage;
     private CanvasLayer loadingLayer;
     private Label loadingStageLabel, loadingDetail, loadingPercent, loadingSummary;
@@ -115,7 +115,7 @@ public partial class BenchmarkArena
             if (loadingGraphIndex < graphCount)
             {
                 // One complete legacy graph per frame. Individual graph builds
-                // may still stall; fine-grained slicing belongs to LOAD2.
+                // may still stall; preserve the existing legacy schedule.
                 long phase = LoadingStamp();
                 navigation.PrepareStartupGraph(loadingGraphIndex++);
                 LoadingPhase("Eager navigation graph build", phase);
@@ -124,6 +124,31 @@ public partial class BenchmarkArena
                     $"{loadingGraphIndex:N0} / {graphCount:N0} unit-type graphs");
                 return false;
             }
+            if (navigationPreparation is { } preparation)
+            {
+                long phase = LoadingStamp();
+                preparation.Initialize(catalog, navigation, obstacles,
+                    movementExperiments?.CanPrewarm(panel.Separation == SeparationMode.Normal) == true);
+                LoadingPhase("Experimental navigation demand selection", phase);
+                loadingStage = BattleLoadingStage.NavigationPreparation;
+            }
+        }
+        if (loadingStage == BattleLoadingStage.NavigationPreparation)
+        {
+            var preparation = navigationPreparation;
+            long phase = LoadingStamp();
+            bool finished = preparation.Advance(movementExperiments, obstacles);
+            LoadingPhase("Experimental clearance preparation", phase);
+            if (!finished)
+            {
+                SetBattleLoadingStage(BattleLoadingStage.NavigationPreparation, "Preparing clearance…",
+                    65 + 25 * preparation.Processed / (float)preparation.Total,
+                    $"{preparation.Processed} / {preparation.Total} selected fields checked");
+                return false;
+            }
+        }
+        if (loadingStage is BattleLoadingStage.Navigation or BattleLoadingStage.NavigationPreparation)
+        {
             SetBattleLoadingStage(BattleLoadingStage.Visuals, "Initializing visuals…", 90,
                 "Preparing armies, aircraft and effects");
             return false;
@@ -142,6 +167,11 @@ public partial class BenchmarkArena
 
     private void CompleteBattleLoading()
     {
+        if (navigationPreparation is { } preparation)
+        {
+            lastNavigationPreparationOutcome = $"Effective at Fight: {preparation.Outcome} · {preparation.Ready} prebuilt";
+            RefreshNavigationPreparationStatus();
+        }
         loadingProgress.Value = 100;
         loadingPercent.Text = "100%";
         ResetBattleLoading(completed: true);
@@ -155,6 +185,13 @@ public partial class BenchmarkArena
         loadingNavigationInitialized = false;
         if (GodotObject.IsInstanceValid(loadingLayer)) loadingLayer.Hide();
         FinishLoadingProfile(completed ? "Completed" : "Canceled", captureNavigation: completed);
+        if (!completed && navigationPreparation != null) movementExperiments?.EndBattle();
+        navigationPreparation = null;
+        if (!completed && lastNavigationPreparationOutcome != null)
+        {
+            lastNavigationPreparationOutcome = null;
+            RefreshNavigationPreparationStatus();
+        }
     }
 
     private void ReportBattleLoadingError(string message)

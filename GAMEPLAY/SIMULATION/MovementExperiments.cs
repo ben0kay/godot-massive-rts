@@ -31,7 +31,7 @@ internal sealed class MovementExperiments
     }
 
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
-        int Profiles, int Bytes, string Status, Counters Voluntary, Counters Separation,
+        int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
         long PrepTicks, long Builds, long Invalidations);
 
     private const int MaxFields = 16;
@@ -43,7 +43,7 @@ internal sealed class MovementExperiments
     private OpenSpaceClearance lastProof;
     private bool lastKnown, collecting, resetPending, separationApplicable;
     private Consumer? rejectedBy;
-    private int ready, revision;
+    private int ready, prebuilt, revision;
     private ulong profiles;
     private long prepTicks, builds, invalidations;
     private readonly ConsumerState[] consumers = new ConsumerState[2];
@@ -100,6 +100,29 @@ internal sealed class MovementExperiments
         revision++;
     }
 
+    internal bool CanPrewarm(bool normalSeparation) =>
+        Requested.Master && (Requested.Clearance || (Requested.Separation && normalSeparation));
+
+    internal bool TryPrewarm(ObstacleField source, ObstacleField effective)
+    {
+        // Use the same root and effective field keys as BeginTick and Certify.
+        // BeginTick keeps the proofs if the authoritative root still matches.
+        if (root == null) root = source;
+        if (root != source || proofs.Count >= MaxFields) return false;
+        if (proofs.TryGetValue(effective, out var existing)) return existing != null;
+        return BuildProof(effective, prewarm: true);
+    }
+
+    private bool BuildProof(ObstacleField field, bool prewarm)
+    {
+        var proof = OpenSpaceClearance.Build(field);
+        proofs.Add(field, proof);
+        if (proof == null) return false;
+        ready++;
+        if (prewarm) prebuilt++;
+        return true;
+    }
+
     internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation)
     {
         collecting = capture;
@@ -135,9 +158,7 @@ internal sealed class MovementExperiments
         if (pending != null)
         {
             long start = collecting ? Stopwatch.GetTimestamp() : 0;
-            var proof = OpenSpaceClearance.Build(pending);
-            proofs.Add(pending, proof);
-            if (proof != null) ready++;
+            BuildProof(pending, prewarm: false);
             if (collecting)
             {
                 builds++;
@@ -155,7 +176,7 @@ internal sealed class MovementExperiments
         root = pending = lastField = null;
         lastProof = null;
         lastKnown = false;
-        ready = 0;
+        ready = prebuilt = 0;
         profiles = 0;
     }
 
@@ -226,7 +247,7 @@ internal sealed class MovementExperiments
 
     internal Snapshot Read() => new(Requested, Active, revision, ready,
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
-        Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
+        prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
         prepTicks, builds, invalidations);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
@@ -235,7 +256,7 @@ internal sealed class MovementExperiments
         return $"Movement experiment · {configuration}\n" +
             $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
             $"  Effective start/end: {(start.Status ?? "Original")} / {(end.Status ?? "Original")} · applied switches {start.Active} / {end.Active}\n" +
-            $"  Shared proof fields ready {start.ReadyFields:N0} → {end.ReadyFields:N0} · array payload {start.Bytes:N0} → {end.Bytes:N0} bytes\n" +
+            $"  Shared proof fields ready {start.ReadyFields:N0} → {end.ReadyFields:N0} · prebuilt at Fight {start.PrebuiltFields:N0} → {end.PrebuiltFields:N0} · array payload {start.Bytes:N0} → {end.Bytes:N0} bytes\n" +
             $"  Synchronous build elapsed {Ms(end.PrepTicks - start.PrepTicks):F3} ms · builds attempted {end.Builds - start.Builds:N0} · field replacements {end.Invalidations - start.Invalidations:N0} · end unit types with proof lookups {end.Profiles:N0}\n" +
             DescribeConsumer(Consumer.Voluntary, start.Voluntary, end.Voluntary, steps) + "\n" +
             DescribeConsumer(Consumer.Separation, start.Separation, end.Separation, steps);

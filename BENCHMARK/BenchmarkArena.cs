@@ -768,6 +768,11 @@ public partial class BenchmarkArena : Node3D
             if (plannedRed != null)
                 foreach (var placement in plannedRed.Soldiers) loadingProfile.Reserve[placement.Faction, placement.Type]++;
         }
+        if (navigationPreparationRequested)
+        {
+            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll);
+            navigationPreparation.Count(placements, plannedBlue, plannedRed);
+        }
         long ordersStart = LoadingStamp();
         var orders = settings.Orders;
         if (IsOffense)

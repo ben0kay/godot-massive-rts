@@ -11,6 +11,8 @@ public partial class SimulationSettings : Resource
     private const float DefaultMovementSpeedMultiplier = 0.8f;
 
     [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
+    [Export] public bool EnableExperimentalNavigationPreparation { get; set; }
+    [Export] public bool PrepareAllParticipatingNavigationProfiles { get; set; }
 
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;

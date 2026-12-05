@@ -1528,3 +1528,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - **2026-12-04 | UNIT-ANTI-TANK1 | Source implemented; awaiting owner validation.** Added Tier 1 anti-tank infantry with 5.76 reach, fixed shoulder rocket, Tank-tag ×2 bonus, independent miniature smoke-wake projectile, tapered two-foot faction armor, three mesh LODs, strategic icon and shared catalogue/deployment integration. Provisional rating/price; no recruitment unlocks or changes to other units. Godot build/visual/combat/FPS validation pending.
 - 2026-12-04 — Natural slope capacity/preview: raised exact slope rectangle cap to 4,096 per angle and aggregate to 16,384; retained cell and router candidate limits. Added generator right-panel rectangle counts and bounded per-angle estimates with overflow feedback; refined existing LOAD2 plan from owner reports. Source implemented, awaiting owner validation.
+
+- 2026-12-04 · BATTLE-LOAD2 · Added optional Test Clash prewarm of existing PROD1/PROD4 clearance certificates for participating profiles, with bounded loading slices and retained diagnostics. Source Implemented — Awaiting Owner Validation.

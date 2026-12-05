@@ -151,6 +151,7 @@ public partial class BenchmarkArena
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         diagnostics.AddChild(unitDebugToggle);
         AddExperimentalMovementControls(simulation);
+        AddNavigationPreparationControls(simulation);
         panel.AddClashSeparationControls(simulation);
         AddEngagementOptions(simulation);
         var combat = BenchmarkPanel.Section(simulation, "Combat & Targeting", false, out _, compact: true);

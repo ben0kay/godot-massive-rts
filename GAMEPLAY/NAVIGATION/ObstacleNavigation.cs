@@ -300,6 +300,8 @@ public sealed partial class ObstacleNavigation
 
     // LOAD0 preserves legacy eager graph coverage while allowing the startup
     // owner to present progress between graphs. Bounded mode remains lazy.
+    internal ObstacleField PreparedMovementField(int type) => fields[type];
+
     internal int StartupGraphCount => boundedTerrain ? 0 : graphs.Length;
 
     internal void PrepareStartupGraph(int type)

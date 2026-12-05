@@ -4,7 +4,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 and NAV-CACHE1 remain planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. NAV-CACHE1 remains planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
 **Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 implemented; next LOAD2, then NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
@@ -98,6 +98,12 @@ Owner compares 256/512/768/1024 with 1k vs 1k on open and obstacle-heavy maps, i
 
 # BATTLE-LOAD2 — Optional pre-battle navigation preparation foundation
 
+**Status:** Source Implemented — Awaiting Owner Validation. The Test Clash pilot
+reuses the PROD1/PROD4 certificate owner and current effective fields. It adds
+one bounded certificate attempt per loading frame and retains exact fallback.
+See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-clearance-preparation).
+
+
 **Status:** Planned; next authorized implementation only when owner gives Codex the prompt. LOAD1 source implemented, initial owner evidence sufficient to refine scope. On 256 and 768 maps Fight-to-ready was 276.604/294.971 ms, router 9.729/3.869 ms, zero eager graphs in bounded mode. Not matched comparisons; larger steep maps and warm retries still pending. Prioritize live simulation, not faster loading. Legacy incremental graph rewriting is deferred unless measured need returns.
 
 - Extend the existing BATTLE-LOAD0/1 startup owner with one optional, bounded pre-Fight preparation stage after effective movement fields/router are ready and before battle-ready/SIM60. Reuse actual progress, cancellation/reset, error reporting and retained loading report. No separate loader, per-unit jobs or worker threads.
@@ -147,4 +153,4 @@ Acceptance: same battle outcome/authoritative effects with feature on/off under 
 
 Aspirational Fight-to-ready targets for already loaded maps with 2,000 soldiers: 256 under 1 s, 512 under 2 s, 768 under 3 s, 1024 under 5 s. These are goals, not measured results. Also compare 10k and 25k soldiers when owner chooses. Measure actual phases and first live-frame spikes separately; do not merely shift cost into deployment or combat. Include cold and warm/retry timings, direct/open and complex obstacles, bridge clearance, mixed infantry/armor, later reinforcements, wreck/forest changes, and editor Test Clash. Keep loading overlay understandable if time targets are missed.
 
-Follow repository minimal validation: focused diff/source review, one practical build if available, owner gameplay/FPS checks. For each authorized implementation update docs and roadmap status, append one concise devlog entry and push a focused commit to main. No code or devlog change for this plan-only commit. Never claim engine tests or actual speedup without evidence.
+Follow repository minimal validation: focused diff/source review, one practical build if available, owner gameplay/FPS checks. For each authorized implementation update docs and roadmap status, append one concise devlog entry and push a focused commit to main. Never claim engine tests or actual speedup without evidence.

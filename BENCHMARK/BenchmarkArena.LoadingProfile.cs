@@ -18,7 +18,7 @@ public partial class BenchmarkArena
         internal readonly Dictionary<string, (long Ticks, int Calls, long Max)> Phases = new();
         internal ObstacleNavigation.StartupProfile[] Navigation;
         internal ObstacleNavigation.MovementFieldSummary? ObstacleSummary;
-        internal string PaintSummary, State;
+        internal string PaintSummary, State, PreparationSummary;
         internal long Work, Wait, LargestSlice, End, AllocatedBytes;
         internal int Frames;
         private long previousEnd = accepted;
@@ -122,6 +122,8 @@ public partial class BenchmarkArena
                 report.AppendLine($"Slow graph · {catalog[type].Name} · {row.GraphMs:F3} ms");
             report.AppendLine($"Unused eager graphs · {unusedGraphs:N0} · {unusedGraphMs:F3} ms · {unusedMatrixBytes:N0} B matrix payload");
 
+            report.AppendLine();
+            report.AppendLine(PreparationSummary ?? "Experimental navigation preparation · requested OFF · effective OFF");
             report.AppendLine("\nObstacle complexity at preparation end");
             report.AppendLine(PaintSummary ?? "Authored terrain paint counters unavailable.");
             report.AppendLine(ObstacleSummary?.Format() ?? "Movement field summary unavailable.");
@@ -152,6 +154,7 @@ public partial class BenchmarkArena
             profile.PaintSummary = autoBattlerPaint?.NavigationPaintReport;
             LoadingPhase("Startup diagnostic snapshot", phase);
         }
+        profile.PreparationSummary = navigationPreparation?.Describe();
         profile.Finish(state);
         loadingProfile = null;
         lastLoadingProfile = profile;
