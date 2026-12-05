@@ -451,7 +451,8 @@ public partial class WorldPaint : Node3D
                 if (appearance != defaultAppearance)
                     (appearances ??= new())[entry.Key] = appearance;
             }
-            rockLayout = new(cells, Surface, data.RockHeight, data.RockColor, defaultAppearance, appearances);
+            float snow = RockSnowProfile.ResolveCoverage(data.RockSnowCoverage, (GetParent() as CommandSandbox)?.SnowyClimate == true);
+            rockLayout = new(cells, Surface, data.RockHeight, data.RockColor, defaultAppearance, appearances, snow);
         }
         BuildRockGroups(start);
     }

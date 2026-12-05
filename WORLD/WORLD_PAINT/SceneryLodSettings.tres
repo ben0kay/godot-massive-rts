@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 EnableGeothermalEffects = true
+EnableRockSnow = true
 EnableSceneryFields = true
 SceneryFieldInstanceLimit = 8192
 FieldFlatEnterPixels = 2.25

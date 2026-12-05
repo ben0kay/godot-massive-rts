@@ -449,3 +449,9 @@ and `SupportsVariation` as appropriate. Use the existing matte foliage
 material, instance budgets and terrain clearance. Each LOD should preserve
 the cluster's root positions and fit the horizontal footprint at any
 supported density. Height multiplies only the seeded vertical scale.
+
+### ROCKS-SNOW1 — Climate rock snow
+
+Opt in through `RockAppearance.Snow` (`RockSnowProfile.Natural` for the shared snow pigment). The profile specifies pigment, minimum vertical normal component and seeded coverage variation. Providers use `WorldPaintMeshBuilder.SnowFace` for exposed crowns/bevels; preserve bare walls and existing geometry. The coarse tiers retain snow pigment in their existing faces. Both stock rock types opt in and are snowy-climate eligible. No new surfaces, triangles, lighting shaders or collision rules.
+
+Procedural Rocks → Rock snow coverage defaults to 85% in snowy climates; 0% is bare rock. `WorldPaintData.RockSnowCoverage` persists the amount, with -1 following the climate default (85% snowy, 0% otherwise). Temperate maps always render bare. Existing snowy maps without a value acquire the default on rebuild. Entity Editor → Rocks has a preview-only 0–100% slider, using production geometry at every tier. `SceneryLodSettings.tres` → EnableRockSnow defaults true; disable and reopen/rebuild to bypass all snow colouring without removing saved settings. The overhead preview is illustrative; inspect the 3D review for actual caps. Owner visual/compile/performance acceptance pending.

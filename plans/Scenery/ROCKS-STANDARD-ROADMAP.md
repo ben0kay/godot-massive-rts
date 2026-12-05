@@ -20,3 +20,7 @@ For acceptance, open an existing outcrop map and compare daylight and night.
 Paint adjacent types, undo and redo, and save/reopen. Generate the same seed
 with Original and Mixed appearances and compare the rock cell and obstacle
 rectangle counts, then inspect each tier and strategic view.
+
+## ROCKS-SNOW1 — Source implemented / awaiting owner validation
+
+Shared optional snow profile, baked crown/bevel colour, deterministic variation, saved coverage, snowy climate selection and production LOD previews. Both stock rock types support snow; Layered Outcrop is now eligible in snowy climates. No geometry, obstacle, navigation, or shader changes. Existing snowy maps default to 85% unless explicitly overridden; temperate appearance remains unchanged. See the scenery authoring standard for controls and acceptance.
