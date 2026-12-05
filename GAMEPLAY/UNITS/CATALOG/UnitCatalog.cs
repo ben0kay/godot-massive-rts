@@ -190,11 +190,12 @@ public partial class UnitCatalog : Resource
 
     [Export] public bool WeaponMagazinesEnabled { get; set; } = true;
     [Export] public bool SustainedBeamsEnabled { get; set; } = true;
+    [Export] public bool SustainedBeamSecondEmittersEnabled { get; set; } = true;
     [Export] public bool BeamImpactSplashEnabled { get; set; } = true;
 
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled, BeamImpactSplashEnabled);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled, BeamImpactSplashEnabled, SustainedBeamSecondEmittersEnabled);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -350,7 +351,7 @@ public sealed class RuntimeUnitCatalog
         Godot.Collections.Array<UnitDefinition> aircraft = null)
         : this(new UnitRoster(definitions, aircraft), movementScale) { }
 
-    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true, bool beamImpactSplashEnabled = true)
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true, bool beamImpactSplashEnabled = true, bool sustainedBeamSecondEmittersEnabled = true)
     {
         SustainedBeamsEnabled = sustainedBeamsEnabled;
         tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
@@ -486,7 +487,7 @@ public sealed class RuntimeUnitCatalog
                 InterceptorExtras = d.InterceptorDamageExtras?.Compile() ?? default;
                 InterceptorTrail = d.InterceptorTrail?.Compile() ?? TrailVisual.Legacy;
             }
-            var sustained = SustainedBeamStats.Compile(d, size);
+            var sustained = SustainedBeamStats.Compile(d, size, sustainedBeamSecondEmittersEnabled);
             var primary = new List<MountedRocket>();
             var independent = new List<MountedRocket>();
             foreach (var mount in d.RocketMounts ?? new())

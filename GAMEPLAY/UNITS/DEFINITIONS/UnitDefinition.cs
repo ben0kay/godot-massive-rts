@@ -86,6 +86,9 @@ public partial class UnitDefinition : Resource
     [Export] public bool SustainedBeamFireWhileMoving { get; set; }
     // Local offset from mesh center, using the existing mount-space convention.
     [Export] public Vector3 SustainedBeamMuzzleOffset { get; set; }
+    [Export] public bool SustainedBeamSecondEmitterEnabled { get; set; }
+    [Export] public Vector3 SustainedBeamSecondMuzzleOffset { get; set; }
+    [Export(PropertyHint.Range, "0,1,0.01")] public float SustainedBeamAimSpread { get; set; }
     [Export] public SustainedBeamStyle SustainedBeamStyle { get; set; }
 
     [ExportGroup("Beam impact splash")]

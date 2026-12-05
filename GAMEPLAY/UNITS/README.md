@@ -30,6 +30,14 @@ Master **SustainedBeamsEnabled** in [DefaultUnitCatalog.tres](CATALOG/DefaultUni
 
 Strider is the first reference: Tier 5, Energy, 35 DPS for 3 s, 2 s recharge, range 2–30, tracking on, no piercing, stationary fire, .15 s damage tick, elevated fixed muzzle. Base uninterrupted output is 105 damage per discharge / 21 DPS across the five-second cycle before matchup and targeting modifiers. Speed 4.8, HP 650, price 430, BR 3400, slope and pass-over unchanged. The existing Battle Rating estimator accounts for duration/charge/recharge; the authored rating remains unchanged pending owner balance testing.
 
+### Synchronized twin sustained beams
+
+For a twin-beam unit, set `SustainedBeamMuzzleOffset` and `SustainedBeamSecondMuzzleOffset` to distinct local muzzle positions, then enable `SustainedBeamSecondEmitterEnabled`. Both offsets use the same size and hull-facing transform. Place the primary on the left and the second on the right when using `SustainedBeamAimSpread`. At 0 both rays aim for the target center. At 1 each aims one target footprint radius to its respective side. Author the visible barrels to match the offsets in each mesh LOD.
+
+Both rays share target selection, discharge timing, damage sample ticks, magazine use and recharge. Damage is active DPS per ray. Each ray clips and resolves damage and impact splash independently, and both can damage the same enemy. One clear ray can start a discharge. Both rays use the existing visual pool, whose capacity affects presentation only. Entity Editor Combat and the Godot resource Inspector expose the muzzle settings.
+
+`SustainedBeamSecondEmittersEnabled` in [DefaultUnitCatalog.tres](CATALOG/DefaultUnitCatalog.tres) defaults to true. Disable it and restart the battle to use only the authored primary muzzle with centered aim. Existing units default to a single muzzle.
+
 ## BEAM-AOE1 — Optional beam impact splash
 
 Ground sustained and Prism beams share the bounded `AreaDamage.BeamImpact` radial attack path. Entity Editor → Combat → Special abilities exposes Beam Impact Splash Enabled (default false), Radius (1.5), Damage Percent (20%), Edge Percent (50% of center splash), Max Targets (6). Zero radius/damage/targets disables the effect. Catalogue master BeamImpactSplashEnabled defaults true; individual definitions opt in and no stock unit is enabled by this foundation. Strider retains its three-second firing duration; enable splash later when balancing.

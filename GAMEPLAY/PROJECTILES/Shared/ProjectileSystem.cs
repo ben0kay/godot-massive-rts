@@ -154,7 +154,8 @@ public sealed class ProjectileSystem
                 units.Engagement?.CountFastPath();
                 return true;
             }
-            if (CenterBlocked()) return false;
+            // A side muzzle can have a clear ray even when the hull centerline is blocked.
+            if (!type.SustainedBeam.SecondMuzzle.HasValue && CenterBlocked()) return false;
             if (units.Grounding?.Field != null) units.Engagement?.CountTerrain();
             return type.SustainedBeam.Enabled ? SustainedBeamCombat.HasClearAimFrom(units, from, target, type, sight)
                 : PrismLanceCombat.HasClearAimFrom(units, from, target, type, sight);

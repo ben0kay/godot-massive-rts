@@ -1087,7 +1087,8 @@ public partial class RuntimeEntityEditor : Control
     {
         var source = GD.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath);
         var result = new UnitCatalog { WeaponMagazinesEnabled = source.WeaponMagazinesEnabled,
-            SustainedBeamsEnabled = source.SustainedBeamsEnabled, BeamImpactSplashEnabled = source.BeamImpactSplashEnabled };
+            SustainedBeamsEnabled = source.SustainedBeamsEnabled, SustainedBeamSecondEmittersEnabled = source.SustainedBeamSecondEmittersEnabled,
+            BeamImpactSplashEnabled = source.BeamImpactSplashEnabled };
         foreach (var draft in drafts)
             result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
         return result;

@@ -314,6 +314,12 @@ public partial class UnitEditorPanel
         Flag(nameof(Unit.SustainedBeamFireWhileMoving), "Fire while moving", Unit.SustainedBeamFireWhileMoving,
             v => Unit.SustainedBeamFireWhileMoving = v, () => Unit.SustainedBeamEnabled);
 
+        Flag(nameof(Unit.SustainedBeamSecondEmitterEnabled), "Second sustained beam emitter", Unit.SustainedBeamSecondEmitterEnabled,
+            v => Unit.SustainedBeamSecondEmitterEnabled = v, () => Unit.SustainedBeamEnabled);
+        Number(nameof(Unit.SustainedBeamAimSpread), "Twin-beam aim spread", () => Unit.SustainedBeamAimSpread,
+            v => Unit.SustainedBeamAimSpread = v, 0, 1, .01, "",
+            () => Unit.SustainedBeamEnabled && Unit.SustainedBeamSecondEmitterEnabled);
+
         AbilitySection("Beam impact splash", nameof(Unit.BeamImpactSplashEnabled), Unit.BeamImpactSplashEnabled,
             v => Unit.BeamImpactSplashEnabled = v, () => !IsMelee && (Unit.SustainedBeamEnabled || Unit.PrismBeamEnabled),
             () => !IsMelee && (Unit.SustainedBeamEnabled || Unit.PrismBeamEnabled) && Unit.BeamImpactSplashEnabled);

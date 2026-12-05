@@ -7,9 +7,9 @@ namespace MassiveRts;
 
 public readonly record struct SustainedBeamStats(bool Enabled, float Duration, float Charge,
     float DamageTick, float Radius, int MaxHits, bool TrackTarget, bool FireWhileMoving,
-    Vector3 Muzzle, SustainedBeamVisual Visual)
+    Vector3 Muzzle, SustainedBeamVisual Visual, Vector3? SecondMuzzle, float AimSpread)
 {
-    internal static SustainedBeamStats Compile(UnitDefinition d, float size)
+    internal static SustainedBeamStats Compile(UnitDefinition d, float size, bool secondEmittersEnabled)
     {
         if (!d.SustainedBeamEnabled) return default;
         if (d.Style != AttackStyle.Ranged || d.PrismBeamEnabled || (d.AllowedTargets & TargetCategory.Units) == 0 ||
@@ -18,22 +18,39 @@ public readonly record struct SustainedBeamStats(bool Enabled, float Duration, f
         Vector3 muzzle = d.SustainedBeamMuzzleOffset;
         if (!float.IsFinite(muzzle.X) || !float.IsFinite(muzzle.Y) || !float.IsFinite(muzzle.Z))
             throw new ArgumentException($"Unit {d.Id}: invalid sustained beam muzzle offset.");
+        Vector3? secondMuzzle = null;
+        if (secondEmittersEnabled && d.SustainedBeamSecondEmitterEnabled)
+        {
+            Vector3 offset = d.SustainedBeamSecondMuzzleOffset;
+            if (!offset.IsFinite() || offset == muzzle || !float.IsFinite(d.SustainedBeamAimSpread))
+                throw new ArgumentException($"Unit {d.Id}: the second sustained beam needs a distinct finite muzzle and finite aim spread.");
+            secondMuzzle = offset * size;
+        }
         return new(true, SmokeStyle.Limit(d.SustainedBeamDuration, .05f, 30f),
             SmokeStyle.Limit(d.SustainedBeamChargeSeconds, 0f, 30f),
             SmokeStyle.Limit(d.SustainedBeamDamageTick, .05f, 1f),
             SmokeStyle.Limit(d.SustainedBeamRadius, .01f, 2f),
             d.SustainedBeamPiercing ? Mathf.Clamp(d.SustainedBeamMaxHits, 1, PrismBeamStats.MaxHitCapacity) : 1,
             d.SustainedBeamTrackTarget, d.SustainedBeamFireWhileMoving, muzzle * size,
-            d.SustainedBeamStyle?.Compile() ?? SustainedBeamVisual.Legacy);
+            d.SustainedBeamStyle?.Compile() ?? SustainedBeamVisual.Legacy, secondMuzzle,
+            secondMuzzle.HasValue ? Mathf.Clamp(d.SustainedBeamAimSpread, 0f, 1f) : 0f);
     }
 }
 
 internal struct SustainedBeamState
 {
     internal int Target;
-    internal float Charged, Remaining, Pending, ClipFraction;
+    internal float Charged, Remaining, Pending;
+    internal bool Sampled;
+    internal Vector2 IgnitionHeading;
+    internal SustainedBeamRayState Primary;
+}
+
+internal struct SustainedBeamRayState
+{
     internal Vector3 Direction;
-    internal bool Sampled, Impact;
+    internal float ClipFraction;
+    internal bool Impact;
 }
 
 internal static class SustainedBeamCombat
@@ -47,7 +64,19 @@ internal static class SustainedBeamCombat
         Vector3 aim = Aim(units, target);
         Vector2 heading = ObstacleField.Xz(aim - from).Normalized();
         if (heading == Vector2.Zero) return false;
-        Vector3 muzzle = TurretAiming.Mount(from, heading, type, type.SustainedBeam.Muzzle);
+        var beam = type.SustainedBeam;
+        Vector3 spread = AimSpread(units, target, heading, beam.AimSpread);
+        return ClearRay(units, cover, TurretAiming.Mount(from, heading, type, beam.Muzzle), aim - spread) ||
+            (beam.SecondMuzzle is Vector3 second &&
+                ClearRay(units, cover, TurretAiming.Mount(from, heading, type, second), aim + spread));
+    }
+
+    private static Vector3 AimSpread(UnitState units, int target, Vector2 heading, float spread) =>
+        spread == 0f ? Vector3.Zero :
+            new Vector3(-heading.Y, 0f, heading.X) * (units.Catalog[units.Type[target]].Footprint * spread);
+
+    private static bool ClearRay(UnitState units, ObstacleField cover, Vector3 muzzle, Vector3 aim)
+    {
         Vector3 delta = aim - muzzle;
         return units.Trenches?.BlocksFire(muzzle, aim) != true && Clip(units, cover, muzzle, delta) >= .9999f;
     }
@@ -90,8 +119,11 @@ internal static class SustainedBeamCombat
         }
 
         // A fixed-direction beam retains the direction it had at ignition.
-        Vector2 heading = state.Remaining > 0f && !beam.TrackTarget
-            ? ObstacleField.Xz(state.Direction).Normalized() : offset / distance;
+        bool hasSecond = beam.SecondMuzzle.HasValue;
+        Vector2 targetHeading = offset / distance;
+        Vector2 heading = targetHeading;
+        if (state.Remaining > 0f && !beam.TrackTarget)
+            heading = hasSecond ? state.IgnitionHeading : ObstacleField.Xz(state.Primary.Direction).Normalized();
         Vector2 oldFacing = units.Facing[id];
         bool aligned = SoldierFacing.Aim(units, id, heading, dt, .9998f);
         bool changed = oldFacing != units.Facing[id];
@@ -102,8 +134,13 @@ internal static class SustainedBeamCombat
             return changed;
         }
 
+        Vector3 spread = AimSpread(units, target, targetHeading, beam.AimSpread);
         Vector3 muzzle = TurretAiming.Mount(units, id, beam.Muzzle);
-        Vector3 direction = (aim - muzzle).Normalized();
+        Vector3 primaryAim = aim - spread;
+        Vector3 direction = (primaryAim - muzzle).Normalized();
+        Vector3 secondMuzzle = hasSecond ? TurretAiming.Mount(units, id, beam.SecondMuzzle.GetValueOrDefault()) : default;
+        Vector3 secondAim = aim + spread;
+        Vector3 secondDirection = hasSecond ? (secondAim - secondMuzzle).Normalized() : default;
         if (state.Remaining <= 0f)
         {
             if (state.Charged > 0f && state.Target != target) state = default;
@@ -119,13 +156,21 @@ internal static class SustainedBeamCombat
                 return changed;
             }
             state.Remaining = beam.Duration;
-            state.Direction = direction;
-            state.ClipFraction = 1f;
+            state.Primary = new SustainedBeamRayState { Direction = direction, ClipFraction = 1f };
+            if (hasSecond)
+            {
+                state.IgnitionHeading = heading;
+                units.SecondBeamRay(id) = new SustainedBeamRayState { Direction = secondDirection, ClipFraction = 1f };
+            }
             units.RevealFromTrench(id);
             units.HitFeedback?.OnAttack(units, id);
         }
 
-        if (!beam.TrackTarget) direction = state.Direction;
+        if (!beam.TrackTarget)
+        {
+            direction = state.Primary.Direction;
+            if (hasSecond) secondDirection = units.SecondBeamRay(id).Direction;
+        }
         else
         {
             state.Target = target;
@@ -133,18 +178,16 @@ internal static class SustainedBeamCombat
             // follows actual facing while catching up, not an instant aim snap.
             if (!aligned && units.Facing[id] != Vector2.Zero)
             {
-                Vector3 toAim = aim - muzzle;
-                float horizontalAim = ObstacleField.Xz(toAim).Length();
                 Vector2 facing = units.Facing[id].Normalized();
-                direction = new Vector3(facing.X * horizontalAim, toAim.Y, facing.Y * horizontalAim).Normalized();
+                direction = FollowFacing(primaryAim - muzzle, facing);
+                if (hasSecond) secondDirection = FollowFacing(secondAim - secondMuzzle, facing);
             }
         }
-        Vector2 flat = ObstacleField.Xz(direction);
-        float horizontal = flat.Length();
-        if (horizontal <= .0001f || units.Trenches?.BlocksFire(muzzle, aim) == true)
+        bool primaryClear = TrySegment(units, origin, muzzle, primaryAim, direction, reach, out Vector3 segment);
+        Vector3 secondSegment = default;
+        bool secondClear = hasSecond && TrySegment(units, origin, secondMuzzle, secondAim, secondDirection, reach, out secondSegment);
+        if (!primaryClear && !secondClear)
             return Stop(units, id, type, fireRate, ref state) || changed;
-        float length = Mathf.Max(0f, reach - ObstacleField.Xz(muzzle - origin).Dot(flat / horizontal));
-        Vector3 segment = direction * (length / horizontal);
         float seconds = Mathf.Min(dt, state.Remaining);
         state.Remaining = Mathf.Max(0f, state.Remaining - seconds);
         state.Pending += seconds;
@@ -153,21 +196,52 @@ internal static class SustainedBeamCombat
         // No repeated segment search on intervening ticks. Interruption discards
         // only the pending subinterval; damage is never applied after cancellation.
         bool finished = state.Remaining <= .00001f;
-        if (!state.Sampled || state.Pending + .00001f >= beam.DamageTick || finished)
+        bool sample = !state.Sampled || state.Pending + .00001f >= beam.DamageTick || finished;
+        if (primaryClear)
+            FireRay(units, grid, effects, cover, id, type, muzzle, segment, padding, state.Pending, sample, ref state.Primary);
+        if (secondClear)
+            FireRay(units, grid, effects, cover, id, type, secondMuzzle, secondSegment, padding, state.Pending, sample,
+                ref units.SecondBeamRay(id));
+        if (sample)
         {
-            state.ClipFraction = Strike(units, grid, cover, id, type, muzzle, segment,
-                padding, state.Pending, out state.Impact);
             state.Sampled = true;
             state.Pending = 0f;
         }
-        effects?.EmitSustainedBeam(muzzle, muzzle + segment * state.ClipFraction, units.Faction[id],
-            beam.Visual, state.Impact && units.EffectLod?.AllowsEmission(units.Type[id], UnitCosmeticEffect.SustainedBeamImpact) != false);
         if (finished)
         {
             state = default;
             units.SetPrimaryCooldown(id, type, fireRate);
         }
         return true;
+    }
+
+    private static Vector3 FollowFacing(Vector3 toAim, Vector2 facing)
+    {
+        float horizontalAim = ObstacleField.Xz(toAim).Length();
+        return new Vector3(facing.X * horizontalAim, toAim.Y, facing.Y * horizontalAim).Normalized();
+    }
+
+    private static bool TrySegment(UnitState units, Vector3 origin, Vector3 muzzle, Vector3 aim,
+        Vector3 direction, float reach, out Vector3 segment)
+    {
+        segment = default;
+        Vector2 flat = ObstacleField.Xz(direction);
+        float horizontal = flat.Length();
+        if (horizontal <= .0001f || units.Trenches?.BlocksFire(muzzle, aim) == true)
+            return false;
+        float length = Mathf.Max(0f, reach - ObstacleField.Xz(muzzle - origin).Dot(flat / horizontal));
+        segment = direction * (length / horizontal);
+        return true;
+    }
+
+    private static void FireRay(UnitState units, SpatialGrid grid, ProjectileSystem effects, ObstacleField cover,
+        int id, in UnitStats type, Vector3 muzzle, Vector3 segment, float padding, float seconds, bool sample,
+        ref SustainedBeamRayState ray)
+    {
+        if (sample)
+            ray.ClipFraction = Strike(units, grid, cover, id, type, muzzle, segment, padding, seconds, out ray.Impact);
+        effects?.EmitSustainedBeam(muzzle, muzzle + segment * ray.ClipFraction, units.Faction[id],
+            type.SustainedBeam.Visual, ray.Impact && units.EffectLod?.AllowsEmission(units.Type[id], UnitCosmeticEffect.SustainedBeamImpact) != false);
     }
 
     private static bool Stop(UnitState units, int id, in UnitStats type, float fireRate, ref SustainedBeamState state)
