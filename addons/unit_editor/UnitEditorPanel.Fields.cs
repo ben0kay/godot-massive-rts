@@ -314,6 +314,18 @@ public partial class UnitEditorPanel
         Flag(nameof(Unit.SustainedBeamFireWhileMoving), "Fire while moving", Unit.SustainedBeamFireWhileMoving,
             v => Unit.SustainedBeamFireWhileMoving = v, () => Unit.SustainedBeamEnabled);
 
+        AbilitySection("Beam impact splash", nameof(Unit.BeamImpactSplashEnabled), Unit.BeamImpactSplashEnabled,
+            v => Unit.BeamImpactSplashEnabled = v, () => !IsMelee && (Unit.SustainedBeamEnabled || Unit.PrismBeamEnabled),
+            () => !IsMelee && (Unit.SustainedBeamEnabled || Unit.PrismBeamEnabled) && Unit.BeamImpactSplashEnabled);
+        Number(nameof(Unit.BeamImpactSplashRadius), "Impact radius", () => Unit.BeamImpactSplashRadius,
+            v => Unit.BeamImpactSplashRadius = v, 0, 12, .05, " u", () => Unit.BeamImpactSplashEnabled);
+        Number(nameof(Unit.BeamImpactSplashDamagePercent), "Splash damage", () => Unit.BeamImpactSplashDamagePercent,
+            v => Unit.BeamImpactSplashDamagePercent = v, 0, 100, 1, "%", () => Unit.BeamImpactSplashEnabled);
+        Number(nameof(Unit.BeamImpactSplashEdgePercent), "Edge damage", () => Unit.BeamImpactSplashEdgePercent,
+            v => Unit.BeamImpactSplashEdgePercent = v, 0, 100, 1, "%", () => Unit.BeamImpactSplashEnabled);
+        Number(nameof(Unit.BeamImpactSplashMaxTargets), "Secondary targets", () => Unit.BeamImpactSplashMaxTargets,
+            v => Unit.BeamImpactSplashMaxTargets = (int)v, 0, 16, 1, "", () => Unit.BeamImpactSplashEnabled);
+
         var recoilSection = AbilitySection("Ranged recoil", nameof(Unit.RangedRecoilEnabled), Unit.RangedRecoilEnabled,
             v => Unit.RangedRecoilEnabled = v, () => !IsMelee, () => !IsMelee && Unit.RangedRecoilEnabled);
         refreshFields.Add(() => recoilSection.Visible = !IsMelee);

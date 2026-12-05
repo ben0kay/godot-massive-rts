@@ -162,7 +162,7 @@ public readonly record struct UnitStats(string Id, string Name, UnitShape Shape,
     int DamageType, TargetCategory AllowedTargets, TargetPreference PreferredTarget,
     float StructureDetectionRange, float TurnDegreesPerSecond, float MeleeLungeDistance, ConditionalDamage Conditional,
     float SizeTier, PrismBeamStats PrismBeam, ShieldEmitterStats ShieldEmitter, float MaximumSlopeDegrees = 90f, WeaponMagazine Magazine = default, SustainedBeamStats SustainedBeam = default,
-    float UphillPenaltyMultiplier = 1f, float TerrainTiltMultiplier = 1f)
+    float UphillPenaltyMultiplier = 1f, float TerrainTiltMultiplier = 1f, BeamImpactSplashStats BeamImpactSplash = default)
 {
     internal bool HasBeam => PrismBeam.Enabled || SustainedBeam.Enabled;
     internal bool DirectFire(ProjectileCatalog projectiles) =>
@@ -190,10 +190,11 @@ public partial class UnitCatalog : Resource
 
     [Export] public bool WeaponMagazinesEnabled { get; set; } = true;
     [Export] public bool SustainedBeamsEnabled { get; set; } = true;
+    [Export] public bool BeamImpactSplashEnabled { get; set; } = true;
 
     public UnitRoster ReadRoster() => new(Definitions, Aircraft);
 
-    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled);
+    public RuntimeUnitCatalog Compile(float movementScale) => new(ReadRoster(), movementScale, WeaponMagazinesEnabled, SustainedBeamsEnabled, BeamImpactSplashEnabled);
 }
 
 public readonly record struct AuthoredUnit(UnitDefinition Definition, UnitDomain Domain)
@@ -349,7 +350,7 @@ public sealed class RuntimeUnitCatalog
         Godot.Collections.Array<UnitDefinition> aircraft = null)
         : this(new UnitRoster(definitions, aircraft), movementScale) { }
 
-    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true)
+    internal RuntimeUnitCatalog(UnitRoster roster, float movementScale, bool magazinesEnabled = true, bool sustainedBeamsEnabled = true, bool beamImpactSplashEnabled = true)
     {
         SustainedBeamsEnabled = sustainedBeamsEnabled;
         tags = new UnitTags[OrderedIds.Length + roster.Air.Count];
@@ -591,7 +592,8 @@ public sealed class RuntimeUnitCatalog
                     d.ShieldRegenerationPerSecond, d.ShieldDecayPerSecond), ClampStat(d.MaximumSlopeDegrees, 0f, 90f, 90f),
                 WeaponMagazine.Compile(d, magazinesEnabled && ranged && !prism.Enabled && !outline.IsDreadnaught), sustained,
                 ClampStat(d.UphillPenaltyPercent, 0f, 100f, 100f) / 100f,
-                ClampStat(d.TerrainTiltPercent, 0f, 100f, 100f) / 100f);
+                ClampStat(d.TerrainTiltPercent, 0f, 100f, 100f) / 100f,
+                BeamImpactSplashStats.Compile(d, beam && beamImpactSplashEnabled));
             battleRatings[i] = Mathf.Clamp(d.BattleRating, 0, UnitDefinition.MaxBattleRating);
             indices.Add(id, i);
             MaxSpeed = Mathf.Max(MaxSpeed, stats[i].Speed);

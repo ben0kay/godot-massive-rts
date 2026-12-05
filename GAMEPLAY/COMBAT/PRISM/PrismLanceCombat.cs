@@ -45,9 +45,10 @@ internal static class PrismLanceCombat
 
         // Aim exactly through the selected enemy at discharge; the facing test keeps the snap small.
         Vector3 segment = toTarget * (Mathf.Max(0f, reach - muzzleOffset) / (distance - muzzleOffset));
-        segment *= Clip(units, cover, muzzle, segment);
+        float clip = Clip(units, cover, muzzle, segment);
+        segment *= clip;
         budget--;
-        Strike(units, grid, id, type, muzzle, segment, padding);
+        Strike(units, grid, id, type, muzzle, segment, padding, cover, clip < .9999f);
         units.RevealFromTrench(id);
         effects.EmitPrismBeam(muzzle, muzzle + segment, units.Faction[id], type.PrismBeam.FlashSeconds);
         units.HitFeedback?.OnAttack(units, id);
@@ -86,7 +87,7 @@ internal static class PrismLanceCombat
     }
 
     private static void Strike(UnitState units, SpatialGrid grid, int shooter, in UnitStats type,
-        Vector3 from, Vector3 segment, float padding)
+        Vector3 from, Vector3 segment, float padding, ObstacleField cover, bool surfaceImpact)
     {
         Vector2 flat = ObstacleField.Xz(segment);
         float reach = flat.Length();
@@ -128,6 +129,15 @@ internal static class PrismLanceCombat
             var extras = units.Catalog.WeaponExtras(units.Type[shooter]);
             units.WeaponHit(victim, damage * elevation, type.UnitDamageType, extras,
                 extras.Secondary > 0 ? type.AgainstUnits(1f) * units.DamageMultiplier(shooter) * elevation : 1f, attacker: shooter);
+        }
+        if (type.BeamImpactSplash.Enabled && (count > 0 || surfaceImpact))
+        {
+            Span<int> excluded = stackalloc int[count];
+            for (int i = 0; i < count; i++) excluded[i] = closest[i].Id;
+            float fraction = count > 0 ? Mathf.Clamp(closest[0].Distance / reach, 0f, 1f) : 1f;
+            Vector3 point = from + segment * fraction;
+            Vector3 sightOrigin = point - segment.Normalized() * Mathf.Min(.025f, segment.Length() * fraction);
+            AreaDamage.BeamImpact(units, grid, shooter, type, point, sightOrigin, excluded, 1f, padding, cover);
         }
     }
 }

@@ -80,7 +80,7 @@ internal static class SustainedBeamCombat
         float reach = units.RangedReach(id, type);
         float distance = offset.Length();
         if (distance <= .001f || distance < type.MinimumFireRange || distance > reach ||
-            (state.Remaining > 0f && state.Target != target))
+            (state.Remaining > 0f && !beam.TrackTarget && state.Target != target))
             return Stop(units, id, type, fireRate, ref state);
 
         if (state.Remaining <= 0f && units.Cooldown[id] > 0f)
@@ -95,7 +95,7 @@ internal static class SustainedBeamCombat
         Vector2 oldFacing = units.Facing[id];
         bool aligned = SoldierFacing.Aim(units, id, heading, dt, .9998f);
         bool changed = oldFacing != units.Facing[id];
-        if (!aligned)
+        if (!aligned && (state.Remaining <= 0f || !beam.TrackTarget))
         {
             if (state.Remaining > 0f) return Stop(units, id, type, fireRate, ref state) || changed;
             state = default;
@@ -126,6 +126,19 @@ internal static class SustainedBeamCombat
         }
 
         if (!beam.TrackTarget) direction = state.Direction;
+        else
+        {
+            state.Target = target;
+            // Keep the active beam alive during a bounded hull turn. The ray
+            // follows actual facing while catching up, not an instant aim snap.
+            if (!aligned && units.Facing[id] != Vector2.Zero)
+            {
+                Vector3 toAim = aim - muzzle;
+                float horizontalAim = ObstacleField.Xz(toAim).Length();
+                Vector2 facing = units.Facing[id].Normalized();
+                direction = new Vector3(facing.X * horizontalAim, toAim.Y, facing.Y * horizontalAim).Normalized();
+            }
+        }
         Vector2 flat = ObstacleField.Xz(direction);
         float horizontal = flat.Length();
         if (horizontal <= .0001f || units.Trenches?.BlocksFire(muzzle, aim) == true)
@@ -215,6 +228,17 @@ internal static class SustainedBeamCombat
             float scale = type.AgainstUnits(seconds) * boost * ElevationCombat.AgainstUnit(units, shooter, victim);
             units.WeaponHit(victim, type.Damage * scale, type.UnitDamageType, extras, scale,
                 direction: along, attacker: shooter);
+        }
+        if (type.BeamImpactSplash.Enabled && (count > 0 || impact))
+        {
+            // First contact, not one blast per pierced body. Copy IDs only
+            // for opted-in beams; the retained direct-hit buffer is bounded.
+            Span<int> excluded = stackalloc int[count];
+            for (int i = 0; i < count; i++) excluded[i] = hits[i].Id;
+            float fraction = count > 0 ? Mathf.Clamp(hits[0].Distance / reach, 0f, 1f) : 1f;
+            Vector3 point = from + clipped * fraction;
+            Vector3 sightOrigin = point - clipped.Normalized() * Mathf.Min(.025f, clipped.Length() * fraction);
+            AreaDamage.BeamImpact(units, grid, shooter, type, point, sightOrigin, excluded, seconds, padding, cover);
         }
         if (count > 0 && beam.MaxHits == 1)
         {

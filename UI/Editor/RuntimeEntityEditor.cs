@@ -534,7 +534,7 @@ public partial class RuntimeEntityEditor : Control
         name.StartsWith("Cleave", StringComparison.Ordinal) || name.StartsWith("Shockwave", StringComparison.Ordinal)
         || name.StartsWith("Trample", StringComparison.Ordinal) || name.StartsWith("Shield", StringComparison.Ordinal)
         || name.StartsWith("Prism", StringComparison.Ordinal) && name != nameof(UnitDefinition.PrismFlashSeconds)
-        || name.StartsWith("SustainedBeam", StringComparison.Ordinal);
+        || name.StartsWith("SustainedBeam", StringComparison.Ordinal) || name.StartsWith("BeamImpactSplash", StringComparison.Ordinal);
 
     // Explicit known groups plus an Advanced fallback retain future supported fields.
     private static UnitInspectorTab UnitFieldGroup(string name)
@@ -580,7 +580,7 @@ public partial class RuntimeEntityEditor : Control
     {
         if (!IsEditableUnitField(field) || field.Name == nameof(UnitDefinition.Domain)) return false;
         string name = field.Name;
-        if (draft.Aircraft && (name.StartsWith("SustainedBeam", StringComparison.Ordinal) ||
+        if (draft.Aircraft && (name.StartsWith("SustainedBeam", StringComparison.Ordinal) || name.StartsWith("BeamImpactSplash", StringComparison.Ordinal) ||
             name == nameof(UnitDefinition.TerrainTiltPercent))) return false;
         if (!draft.Aircraft && (name.StartsWith("Aircraft", StringComparison.Ordinal)
             || name is nameof(UnitDefinition.CanTargetAircraft) or nameof(UnitDefinition.CanBombGround) or nameof(UnitDefinition.BombProjectile))
@@ -1087,7 +1087,7 @@ public partial class RuntimeEntityEditor : Control
     {
         var source = GD.Load<UnitCatalog>(BenchmarkArena.UnitCatalogPath);
         var result = new UnitCatalog { WeaponMagazinesEnabled = source.WeaponMagazinesEnabled,
-            SustainedBeamsEnabled = source.SustainedBeamsEnabled };
+            SustainedBeamsEnabled = source.SustainedBeamsEnabled, BeamImpactSplashEnabled = source.BeamImpactSplashEnabled };
         foreach (var draft in drafts)
             result.Definitions.Add((UnitDefinition)draft.Unit.Duplicate());
         return result;

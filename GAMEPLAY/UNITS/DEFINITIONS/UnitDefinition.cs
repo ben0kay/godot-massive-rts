@@ -88,6 +88,13 @@ public partial class UnitDefinition : Resource
     [Export] public Vector3 SustainedBeamMuzzleOffset { get; set; }
     [Export] public SustainedBeamStyle SustainedBeamStyle { get; set; }
 
+    [ExportGroup("Beam impact splash")]
+    [Export] public bool BeamImpactSplashEnabled { get; set; }
+    [Export(PropertyHint.Range, "0,12,0.05,suffix:u")] public float BeamImpactSplashRadius { get; set; } = 1.5f;
+    [Export(PropertyHint.Range, "0,100,1,suffix:%")] public float BeamImpactSplashDamagePercent { get; set; } = 20f;
+    [Export(PropertyHint.Range, "0,100,1,suffix:%")] public float BeamImpactSplashEdgePercent { get; set; } = 50f;
+    [Export(PropertyHint.Range, "0,16,1")] public int BeamImpactSplashMaxTargets { get; set; } = 6;
+
     [ExportGroup("Chevron artillery")]
     // Multiplies barrel length from its fixed rear anchor; affects mesh, muzzle and clearance.
     // Unchanged legacy art keeps the default value of one.
