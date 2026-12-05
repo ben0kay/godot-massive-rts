@@ -25,6 +25,14 @@ public partial class WorldPaintData : Resource
         set { rockCells = value ?? new Cells(); EmitChanged(); }
     }
 
+    // Negative follows the snowy climate default for maps without an authored value.
+    private float rockSnowCoverage = -1f;
+    [Export(PropertyHint.Range, "-1,1,0.01")] public float RockSnowCoverage
+    {
+        get => rockSnowCoverage;
+        set { rockSnowCoverage = value; EmitChanged(); }
+    }
+
     private string defaultRockType = SceneryCatalog.RockOutcrop;
     [Export] public string DefaultRockType
     {

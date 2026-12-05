@@ -1552,3 +1552,7 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-04 — MONOLITH1B: refined Monolith into a taller diamond-shaped chassis with swept tapered segmented spider legs and sharper feet across all mesh LODs. Preserved overall authored size, shared gait joint heights/UV2, rest muzzle positions, Strider geometry and all movement/beam timing settings. Doubled damage 30 → 60 DPS per ray; estimated BR 3700 → 6100, price unchanged. Source review only; build and visual validation pending.
 - 2026-12-04 · BATTLE-PRESET1 — Added persistent editor Test Clash presets for authored battlefields, Blue deployments and pre-fight settings, with a Game Editor browser. Source implemented and awaiting Godot round-trip validation.
+
+- 2026-12-05 — ROCKS-SNOW1: Added reusable baked rock snow profiles, climate-aware coverage and saved generator/Entity Editor controls for both rock formations; existing mesh topology, batches, shaders and navigation unchanged. Source implemented; owner visual/compile validation pending.
+
+- 2026-12-05 · BATTLE-PRESET1 — Fixed the blank Preset Maps browser by sizing its runtime root to the viewport.

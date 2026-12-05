@@ -45,9 +45,9 @@ internal static class SceneryCatalog
     internal const string RockOutcrop = "rock-outcrop";
     internal const int LegacyTreeCount = 7;
 
-    private static readonly RockAppearance Outcrop = new(WorldPaintMeshBuilder.BuildOutcrop, LooseStones: true);
+    private static readonly RockAppearance Outcrop = new(WorldPaintMeshBuilder.BuildOutcrop, LooseStones: true, Snow: RockSnowProfile.Natural);
     private static readonly RockAppearance LayeredOutcrop = new(WorldPaintMeshBuilder.BuildLayeredOutcrop,
-        new Color("#807668"), HeightScale: .82f, WidthScale: 1.16f, HeightVariation: .58f);
+        new Color("#807668"), HeightScale: .82f, WidthScale: 1.16f, HeightVariation: .58f, Snow: RockSnowProfile.Natural);
 
     internal static IReadOnlyList<SceneryDefinition> All { get; } = new SceneryDefinition[]
     {
@@ -72,7 +72,7 @@ internal static class SceneryCatalog
         new("layered-rock-outcrop", "Layered Rock Outcrop", SceneryCategory.Rocks, SceneryPlacement.RockCell,
             "Angular sedimentary formations with muted stone bands.", "Layered Rock Outcrop",
             MeshProvider: lod => RockPreview(LayeredOutcrop, lod), Rock: LayeredOutcrop,
-            Climates: ClimateTags.Temperate | ClimateTags.Boreal | ClimateTags.Arid, PreviewColor: new Color("#81766c")),
+            Climates: ClimateTags.Temperate | ClimateTags.Boreal | ClimateTags.Arid | ClimateTags.Snowy | ClimateTags.Arctic, PreviewColor: new Color("#81766c")),
         new("ground-grass-tuft", "Grass Tuft", SceneryCategory.GroundVegetation, SceneryPlacement.DecorativeCell,
             "Short olive grass with an open silhouette.", "Grass Tuft", MeshProvider: _ => UndergrowthMeshes.Get(UndergrowthMeshes.Shape.Grass),
             Climates: ClimateTags.Temperate | ClimateTags.Boreal, PreviewColor: new Color("#788348"),
@@ -163,10 +163,11 @@ internal static class SceneryCatalog
     internal static SceneryDefinition ResolveRock(string id) =>
         id != null && Rocks.TryGetValue(id, out var item) ? item : Rocks[RockOutcrop];
 
-    private static Mesh RockPreview(RockAppearance appearance, int lod)
+    internal static Mesh RockPreview(RockAppearance appearance, int lod, float snowCoverage = 0f)
     {
         var cells = new HashSet<Vector2I> { Vector2I.Zero, Vector2I.Right, Vector2I.Down, Vector2I.One };
-        return new WorldPaintMeshBuilder.RockLayout(cells, null, 3f, new Color("#535861"), appearance)
+        return new WorldPaintMeshBuilder.RockLayout(cells, null, 3f, new Color("#535861"), appearance,
+                snowCoverage: RockSnowProfile.ResolveCoverage(snowCoverage, true))
             .Build(cells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).ToList(), (SceneryTier)Mathf.Clamp(lod, 0, 2));
     }
 }

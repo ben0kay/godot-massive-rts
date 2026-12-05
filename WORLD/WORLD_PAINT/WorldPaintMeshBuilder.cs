@@ -14,7 +14,7 @@ internal static class WorldPaintMeshBuilder
     {
         private readonly HashSet<Vector2I> cells, broadAnchors, covered;
         private readonly TerrainHeightField terrain;
-        private readonly float height;
+        private readonly float height, snowCoverage;
         private readonly Color tint;
         private readonly RockAppearance defaultAppearance;
         private readonly Dictionary<Vector2I, RockAppearance> appearances;
@@ -22,7 +22,7 @@ internal static class WorldPaintMeshBuilder
         private readonly Material shadow;
 
         internal RockLayout(HashSet<Vector2I> cells, TerrainHeightField terrain, float height, Color tint,
-            RockAppearance defaultAppearance, Dictionary<Vector2I, RockAppearance> appearances = null)
+            RockAppearance defaultAppearance, Dictionary<Vector2I, RockAppearance> appearances = null, float snowCoverage = 0f)
         {
             this.cells = cells;
             this.terrain = terrain;
@@ -30,6 +30,7 @@ internal static class WorldPaintMeshBuilder
             this.tint = tint;
             this.defaultAppearance = defaultAppearance;
             this.appearances = appearances;
+            this.snowCoverage = Mathf.Clamp(snowCoverage, 0f, 1f);
             rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://WORLD/WORLD_PAINT/RockSurface.gdshader") };
             SurfaceFinishBinding.ApplyNaturalSurface(rock, SurfaceFinish.NaturalStone);
             shadow = GroundShadowMeshes.SilhouetteMaterial(0.30f);
@@ -61,11 +62,11 @@ internal static class WorldPaintMeshBuilder
                     Mathf.Lerp(0.68f, 1f, Next(ref seed));
                 var appearance = AppearanceAt(cell);
                 var stamp = new RockStamp(cell, terrain, height * scale * appearance.HeightScale,
-                    (appearance.Tint ?? tint).Lerp(new Color("#384256"), .65f), neighbours, false, tier, appearance);
+                    (appearance.Tint ?? tint).Lerp(new Color("#384256"), .65f), neighbours, false, tier, appearance, appearance.Snow != null ? snowCoverage : 0f);
                 appearance.Build(surface, shadows, stamp);
                 if (broadAnchors.Contains(cell))
                     appearance.Build(surface, shadows, stamp with { Broad = true, Height = height * appearance.HeightScale });
-                if (appearance.LooseStones && tier == SceneryTier.Full) AddLooseStones(surface, cell, terrain, stamp.Tint);
+                if (appearance.LooseStones && tier == SceneryTier.Full) AddLooseStones(surface, stamp);
             }
             var mesh = surface.Commit();
             if (tier == SceneryTier.Full) shadows.Commit(mesh);
@@ -126,8 +127,11 @@ internal static class WorldPaintMeshBuilder
 
     private static void AddBoulder(SurfaceTool surface, SurfaceTool shadows, RockStamp stamp, bool layered)
     {
-        var (cell, terrain, height, tint, neighbours, broad, tier, appearance) = stamp;
+        var (cell, terrain, height, tint, neighbours, broad, tier, appearance, _) = stamp;
         uint seed = CellSeed(cell) ^ (broad ? 0xC2B2AE35u : 0x27D4EB2Fu);
+        // Separate colour stream: never advance the geometry RNG for snow.
+        uint snowSeed = seed ^ 0x71BAF32Du;
+        float snowVariation = stamp.SnowCoverage > 0f ? Next(ref snowSeed) : .5f;
         float size = WorldPaint.CellSize;
         float span = broad ? 2f : 1f;
         float offsetX = broad ? Mathf.Lerp(0.66f, 1.34f, Next(ref seed)) : Mathf.Lerp(0.23f, 0.77f, Next(ref seed));
@@ -179,6 +183,9 @@ internal static class WorldPaintMeshBuilder
             // Reuse the original seeded footprint and peak. Flat faces follow the terrain.
             var peak = tier == SceneryTier.Flat
                 ? new Vector3(x, baseY + 0.055f, z) : crown;
+            // Coarse tiers represent the snow cap in their existing four faces.
+            Color coarse = stamp.SnowCoverage > 0f && appearance.Snow != null
+                ? appearance.Snow.Apply(stone, stamp.SnowCoverage * .8f, 1f, snowVariation) : stone;
             for (int edge = 0; edge < 4; edge++)
             {
                 var a = foot[edge * sides / 4];
@@ -188,7 +195,7 @@ internal static class WorldPaintMeshBuilder
                     a.Y += 0.07f;
                     b.Y += 0.07f;
                 }
-                Triangle(surface, peak, a, b, stone);
+                Triangle(surface, peak, a, b, coarse);
             }
             return;
         }
@@ -234,14 +241,18 @@ internal static class WorldPaintMeshBuilder
                 Triangle(surface, shoulder[i], foot[i], shoulder[j], wall);
                 Triangle(surface, shoulder[j], foot[i], foot[j], wall);
             }
-            Triangle(surface, cap[i], shoulder[i], cap[j], bevel);
-            Triangle(surface, cap[j], shoulder[i], shoulder[j], bevel);
-            Triangle(surface, crown, cap[i], cap[j], stone.Lightened(Next(ref seed) * 0.10f));
+            SnowFace(surface, cap[i], shoulder[i], cap[j], bevel, stamp, snowVariation);
+            SnowFace(surface, cap[j], shoulder[i], shoulder[j], bevel, stamp, snowVariation);
+            SnowFace(surface, crown, cap[i], cap[j], stone.Lightened(Next(ref seed) * 0.10f), stamp, snowVariation);
         }
     }
 
-    private static void AddLooseStones(SurfaceTool surface, Vector2I cell, TerrainHeightField terrain, Color tint)
+    private static void AddLooseStones(SurfaceTool surface, RockStamp stamp)
     {
+        var cell = stamp.Cell;
+        var terrain = stamp.Terrain;
+        var tint = stamp.Tint;
+        uint snowSeed = CellSeed(cell) ^ 0x3A0CBE17u;
         uint seed = CellSeed(cell) ^ 0xA23B917Du;
         if (Next(ref seed) > 0.30f) return;
         float size = WorldPaint.CellSize;
@@ -266,8 +277,9 @@ internal static class WorldPaintMeshBuilder
                 float x = point.X + Mathf.Cos(bearing) * reach, z = point.Y + Mathf.Sin(bearing) * reach;
                 rim[side] = new Vector3(x, Ground(terrain, x, z) - 0.008f, z);
             }
+            float snowVariation = stamp.SnowCoverage > 0f ? Next(ref snowSeed) : .5f;
             for (int side = 0; side < rim.Length; side++)
-                Triangle(surface, peak, rim[side], rim[(side + 1) % rim.Length], stone);
+                SnowFace(surface, peak, rim[side], rim[(side + 1) % rim.Length], stone, stamp, snowVariation);
         }
     }
 
@@ -290,6 +302,19 @@ internal static class WorldPaintMeshBuilder
         seed ^= seed >> 17;
         seed ^= seed << 5;
         return (seed >> 8) * (1f / 16777216f);
+    }
+
+    // Providers call this for exposed crown/bevel faces only; side walls keep stone pigment.
+    internal static void SnowFace(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c, Color stone,
+        RockStamp stamp, float variation)
+    {
+        if (stamp.SnowCoverage > 0f && stamp.Appearance.Snow is { } snow)
+        {
+            // Use the magnitude of the vertical normal component for the existing winding convention.
+            float upward = Mathf.Abs((c - a).Cross(b - a).Normalized().Y);
+            stone = snow.Apply(stone, stamp.SnowCoverage, upward, variation);
+        }
+        Triangle(surface, a, b, c, stone);
     }
 
     private static void Triangle(SurfaceTool surface, Vector3 a, Vector3 b, Vector3 c, Color color)

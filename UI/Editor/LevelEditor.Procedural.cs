@@ -604,6 +604,9 @@ public partial class LevelEditor
         var rockOptions = Section(rockForm, "Rock settings", expanded: true);
         var rockType = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         Field(rockOptions, "Rock appearance").AddChild(rockType);
+        var rockSnowFields = new VBoxContainer();
+        rockOptions.AddChild(rockSnowFields);
+        var rockSnow = Percentage(rockSnowFields, "Rock snow coverage", "", "Snow accumulation on exposed rock tops; zero keeps bare stone.", initial: 85);
         void PopulateRockTypes()
         {
             string previous = rockType.Selected >= 0 ? (string)rockType.GetItemMetadata(rockType.Selected) : "";
@@ -627,6 +630,7 @@ public partial class LevelEditor
                 if (previous == "*") selectedRock = index;
             }
             rockType.Select(selectedRock);
+            rockSnowFields.Visible = SelectedClimate().Snow && SceneryLodSettings.Current.EnableRockSnow;
         }
         PopulateRockTypes();
         var rockPattern = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -1140,7 +1144,7 @@ public partial class LevelEditor
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending })
+        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending, rockSnow })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -1182,6 +1186,7 @@ public partial class LevelEditor
                 }
                 foreach (var field in fieldControls)
                     foreach (var slider in field.AppearanceSliders) Roll(slider);
+                Roll(rockSnow);
                 RefreshCoreControls();
                 RefreshAppearanceControls();
                 void Roll(Godot.Range control)
@@ -1267,7 +1272,8 @@ public partial class LevelEditor
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
                              (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f,
                              field.ReadAppearance())).ToArray(),
-                    RockType: rockSelection == "*" ? null : rockSelection, MixedRockTypes: rockSelection == "*");
+                    RockType: rockSelection == "*" ? null : rockSelection, MixedRockTypes: rockSelection == "*",
+                    RockSnowCoverage: (float)rockSnow.Value / 100f);
                 float[] slopeAngles = Array.Empty<float>();
                 if (settings.AnalyzeNaturalCliffs)
                 {

@@ -38,7 +38,7 @@ internal static class ProceduralBattlefield
         float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
         ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f,
         bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null,
-        string RockType = null, bool MixedRockTypes = false);
+        string RockType = null, bool MixedRockTypes = false, float RockSnowCoverage = RockSnowProfile.DefaultCoverage);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -116,6 +116,7 @@ internal static class ProceduralBattlefield
             NaturalShoreBlend = settings.NaturalShoreBlend,
             ResourceLocalToScene = true, DefaultForestFamily = forestSpecies.Id, DeadTreeFraction = settings.DeadTrees,
             SnowTreeFraction = snowy ? settings.SnowTrees : 0f,
+            RockSnowCoverage = Mathf.Clamp(settings.RockSnowCoverage, 0f, 1f),
             OakAutumnCoverage = pool != null || forestSpecies.SeasonalFoliage ? autumn.Coverage : settings.AutumnCoverage,
             OakAutumnProgression = autumn.Progression, OakColourVariation = autumn.Variation
         };
@@ -480,6 +481,7 @@ internal static class ProceduralBattlefield
         int pixels = Mathf.Max(256, edge * 2);
         var preview = Image.CreateEmpty(pixels, pixels, false, Image.Format.Rgb8);
         float snowCoverage = Mathf.Clamp(settings.SnowCoverage, 0f, 1f);
+        float rockSnowCoverage = RockSnowProfile.ResolveCoverage(paint.RockSnowCoverage, snowy);
         float deadFraction = Mathf.Clamp(paint.DeadTreeFraction, 0f, 1f);
         float snowFraction = paint.SnowTreeFraction < 0f ? (snowy ? 1f : 0f) : Mathf.Clamp(paint.SnowTreeFraction, 0f, 1f);
         var snowMask = snowy ? new FastNoiseLite { Seed = 1837, Frequency = .032f } : null;
@@ -553,8 +555,18 @@ internal static class ProceduralBattlefield
                     paint.NaturalShoreWidth, distance);
                 color = color.Lerp(new Color("#b5a17b"), alpha);
             }
-            if (rocks.Contains(cell)) color = paint.DefaultRockType == SceneryCatalog.RockOutcrop && paint.RockTypes.Count == 0
-                ? RockPreviewColor : SceneryCatalog.ResolveRock(paint.RockTypeAt(cell)).PreviewColor ?? RockPreviewColor;
+            if (rocks.Contains(cell))
+            {
+                if (rockSnowCoverage <= 0f && paint.DefaultRockType == SceneryCatalog.RockOutcrop && paint.RockTypes.Count == 0)
+                    color = RockPreviewColor;
+                else
+                {
+                    var appearance = SceneryCatalog.ResolveRock(paint.RockTypeAt(cell));
+                    color = appearance.PreviewColor ?? RockPreviewColor;
+                    if (rockSnowCoverage > 0f && appearance.Rock.Snow is { } rockSnow)
+                        color = rockSnow.Apply(color, rockSnowCoverage * .8f, 1f, .5f);
+                }
+            }
             if (OnCliff(point)) color = new Color("#a68f71");
             if (water.Contains(cell)) color = new Color("#287692");
             preview.SetPixel(x, z, color);
