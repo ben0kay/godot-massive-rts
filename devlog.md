@@ -1561,3 +1561,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-05 · Level Editor — Added saved-level tactical previews and Map Intelligence before Load, reusing the procedural preview renderer.
 
 - 2026-12-05 — RANGE-VISUAL1: Made the single selected ground unit's nominal range overlay terrain-aware using bounded cached 3D-distance boundary samples; preserved flat-map rendering and combat rules. Source implemented; owner visual validation pending.
+
+- 2026-12-05 · Fixed the saved-map picker backdrop covering procedural map review. Review now hides the whole picker and Back restores it. Source reviewed; Godot UI validation pending.
