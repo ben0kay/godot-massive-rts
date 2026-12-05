@@ -70,3 +70,7 @@ BenchmarkArena (including shared tactical battles) owns one screen-space damage 
 ### Adaptive cosmetic effect quality
 
 The standard Tank's shell casings are the initial opt-in. Reduced and Minimal stop new Tank casings and leave the shared pool's normal expiry in place. See [effect LOD authoring](../authoring.md#opting-a-cosmetic-effect-into-unit-lod) for configuration and registration.
+
+## Selected-unit weapon range — RANGE-VISUAL1
+
+`SelectedUnitRange` is shared by the tactical and Fortress Defense command overlays and runs only for a single selected ground unit. On elevated terrain it samples 64 radial directions, finds the outermost sampled ground point within the nominal 3D range, and refines the boundary. The world-space boundary is cached by terrain, grounded origin and effective radius; camera movement only reprojects it. Flat maps retain the original circle. The outline remains if a steep slope folds the screen-space fill. This is an approximate outer envelope, not a LOS, minimum-range, individual mount or structure-range map; narrow disconnected regions may be missed. Combat and navigation are unchanged. Owner visual validation pending.

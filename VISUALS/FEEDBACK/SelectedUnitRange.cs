@@ -1,14 +1,20 @@
-// Draws a single selected ground unit's nominal weapon reach in the existing command overlay.
+// Draws a single selected ground unit's terrain-aware nominal weapon reach.
 using Godot;
 
 namespace MassiveRts;
 
 internal sealed class SelectedUnitRange
 {
-    private const int Segments = 64;
+    private const int Segments = 64, MaxRadialSamples = 64, RefinementSteps = 8;
+    private const float GroundLift = .06f;
     private static readonly Vector2[] Directions = BuildDirections();
     private readonly Vector2[] fill = new Vector2[Segments];
     private readonly Vector2[] edge = new Vector2[Segments + 1];
+    private readonly Vector3[] boundary = new Vector3[Segments];
+    private TerrainHeightField cachedTerrain;
+    private Vector3 cachedOrigin;
+    private float cachedRadius;
+    private bool hasBoundary;
 
     private static Vector2[] BuildDirections()
     {
@@ -22,13 +28,14 @@ internal sealed class SelectedUnitRange
     }
 
     // =========================================================
-    // A horizontal, unit-centered radius rather than a costly LOS/terrain coverage map.
+    // Nominal distance only, not a line-of-sight or weapon-specific coverage map.
     internal void Draw(CanvasItem canvas, Camera3D camera, UnitState units, int id, float separationGap)
     {
         if ((uint)id >= (uint)units.Count || units.Health[id] <= 0f) return;
         int typeId = units.Type[id];
         ref readonly var type = ref units.Catalog[units.Type[id]];
-        Vector3 center = units.OnTerrain(units.Position[id]) + Vector3.Up * .06f;
+        Vector3 origin = units.OnTerrain(units.Position[id]);
+        Vector3 center = origin + Vector3.Up * GroundLift;
         if (camera.IsPositionBehind(center)) return;
 
         float radius = 0f;
@@ -64,18 +71,78 @@ internal sealed class SelectedUnitRange
         }
         if (!float.IsFinite(radius) || radius <= 0f) return;
 
-        // Keep the circle planar at the unit's ground height, so projected polygons
-        // remain well formed even on abrupt cliffs and under free camera rotation.
+        var terrain = units.Grounding?.Field;
+        bool elevated = terrain?.HasElevation == true;
+        if (elevated && (!hasBoundary || cachedTerrain != terrain || cachedOrigin != origin || cachedRadius != radius))
+        {
+            for (int i = 0; i < Segments; i++)
+                boundary[i] = FindBoundary(terrain, origin, Directions[i], radius) + Vector3.Up * GroundLift;
+            cachedTerrain = terrain;
+            cachedOrigin = origin;
+            cachedRadius = radius;
+            hasBoundary = true;
+        }
+
         for (int i = 0; i < Segments; i++)
         {
             Vector2 offset = Directions[i] * radius;
-            Vector3 point = center + new Vector3(offset.X, 0f, offset.Y);
+            Vector3 point = elevated ? boundary[i] : center + new Vector3(offset.X, 0f, offset.Y);
             if (camera.IsPositionBehind(point)) return;
             fill[i] = edge[i] = camera.UnprojectPosition(point);
         }
         edge[Segments] = edge[0];
         Color ink = Factions.Color(units.Faction[id]).Lightened(.35f);
-        canvas.DrawColoredPolygon(fill, new Color(ink, .055f));
+        // A cliff or low camera angle can fold the projected boundary. Keep the
+        // outline but avoid sending an invalid polygon to the canvas triangulator.
+        if (!elevated || Geometry2D.TriangulatePolygon(fill).Length != 0)
+            canvas.DrawColoredPolygon(fill, new Color(ink, .055f));
         canvas.DrawPolyline(edge, new Color(ink, .48f), 1.5f, true);
+    }
+
+    // =========================================================
+    // Search inward from the maximum horizontal radius to find the outermost
+    // sampled ground point inside the same 3D distance used for unit combat.
+    // This also handles a hill followed by a lower, in-range valley.
+    private static Vector3 FindBoundary(TerrainHeightField terrain, Vector3 origin, Vector2 direction, float radius)
+    {
+        float radiusSquared = radius * radius;
+        Vector3 Point(float distance)
+        {
+            float x = origin.X + direction.X * distance, z = origin.Z + direction.Y * distance;
+            return new Vector3(x, terrain.At(x, z), z);
+        }
+
+        Vector3 outer = Point(radius);
+        // Allow tiny floating-point error at the nominal horizontal boundary.
+        if (outer.DistanceSquaredTo(origin) <= radiusSquared + .0001f) return outer;
+        int samples = Mathf.Clamp(Mathf.CeilToInt(radius / (TerrainHeightField.Spacing * .5f)), 1, MaxRadialSamples);
+        float high = radius;
+        float low = 0f;
+        Vector3 inside = origin;
+        for (int sample = 1; sample <= samples; sample++)
+        {
+            float distance = radius * (1f - sample / (float)samples);
+            Vector3 point = Point(distance);
+            if (point.DistanceSquaredTo(origin) <= radiusSquared)
+            {
+                low = distance;
+                inside = point;
+                break;
+            }
+            high = distance;
+        }
+        // Refine the bracket, always retaining an in-range ground point.
+        for (int i = 0; i < RefinementSteps; i++)
+        {
+            float middle = (low + high) * .5f;
+            Vector3 point = Point(middle);
+            if (point.DistanceSquaredTo(origin) <= radiusSquared)
+            {
+                low = middle;
+                inside = point;
+            }
+            else high = middle;
+        }
+        return inside;
     }
 }

@@ -1559,3 +1559,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - 2026-12-05 · MOVE-PROD2A/B · Added optional shared conservative EDT clearance fields and full direct-pursuit corridor certificates with variable-margin reuse, exact verification and retained preparation diagnostics. Source Implemented — Awaiting Owner Validation.
 - 2026-12-05 · Level Editor — Added saved-level tactical previews and Map Intelligence before Load, reusing the procedural preview renderer.
+
+- 2026-12-05 — RANGE-VISUAL1: Made the single selected ground unit's nominal range overlay terrain-aware using bounded cached 3D-distance boundary samples; preserved flat-map rendering and combat rules. Source implemented; owner visual validation pending.
