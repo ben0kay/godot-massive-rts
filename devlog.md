@@ -1554,3 +1554,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 · BATTLE-PRESET1 — Added persistent editor Test Clash presets for authored battlefields, Blue deployments and pre-fight settings, with a Game Editor browser. Source implemented and awaiting Godot round-trip validation.
 
 - 2026-12-05 — ROCKS-SNOW1: Added reusable baked rock snow profiles, climate-aware coverage and saved generator/Entity Editor controls for both rock formations; existing mesh topology, batches, shaders and navigation unchanged. Source implemented; owner visual/compile validation pending.
+
+- 2026-12-05 · BATTLE-PRESET1 — Fixed the blank Preset Maps browser by sizing its runtime root to the viewport.

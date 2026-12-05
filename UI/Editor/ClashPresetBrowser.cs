@@ -11,6 +11,7 @@ internal sealed partial class ClashPresetBrowser : Control
 
     public override void _Ready()
     {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var content = MenuLayout.Create(this, "Preset Maps");
         status = MenuLayout.Label("", muted: true);
         content.AddChild(status);
