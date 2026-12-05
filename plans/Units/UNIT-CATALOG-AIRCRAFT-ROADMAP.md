@@ -3,7 +3,7 @@
 **Repository:** `ben0kay/godot-massive-rts`  
 **Branch:** `main`  
 **Engine:** Godot 4 .NET / C#  
-**Status:** Core milestones 01–06 completed at source level: UNIT-CATALOG1–3, AIR-LOD1/2 and UNIT-PALETTE1. AIRFRAME-VISUALS1 / AIR-LOD2B also completed. Owner validation pending. AIR-LOD3 and AIR-DEPLOYMENT1 remain separate optional/follow-on work.
+**Status:** Core milestones 01–06 completed at source level: UNIT-CATALOG1–3, AIR-LOD1/2 and UNIT-PALETTE1. AIRFRAME-VISUALS1 / AIR-LOD2B also completed. Owner validation pending. AIR-LOD3 and AIR-DEPLOYMENT1 remain separate optional/follow-on work. AIR-GUNSHIP1A–C added as planned independent aircraft combat/flight extensions (2026-12-05).
 **Source review baseline:** main at `e3b4f38` (2026-12-01). Reinspect live code before each milestone.
 
 ## 1. Owner objective
@@ -46,8 +46,11 @@ Before each milestone read AGENTS.md, root README.md, CodePreferences.md, endgoa
 | 06 | UNIT-PALETTE1 — All / grouped unit painting UI | 03, 05 | Source complete (UNIT-PALETTE1 implementation commit); owner validation pending |
 | 07 | AIR-LOD3 — optional cosmetic quality pass | 05 | Planned; after core milestones |
 | 08 | AIR-DEPLOYMENT1 — permissions and lifecycle audit | 03, 06 | Decision gate; no automatic unlock |
+| 09 | AIR-GUNSHIP1A — variable-speed pursuit and hover | 02–03 | Planned; owner implementation approval required |
+| 10 | AIR-GUNSHIP1B — direct air-to-ground weapons and synchronized emitters | 09 | Planned |
+| 11 | AIR-GUNSHIP1C — independently aimed air turrets | 10 | Optional; deferred |
 
-Implement in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 are follow-on work, not blockers for the core catalogue, LOD and palette deliverables.
+Implement dependent milestones in order; do not bundle all milestones. AIR-LOD3 and AIR-DEPLOYMENT1 are separate follow-on work, not blockers for the core catalogue, LOD and palette deliverables or AIR-GUNSHIP1A/B within existing supported deployment modes.
 
 ---
 
@@ -178,3 +181,56 @@ For each milestone update the status table (Planned / Source complete / Owner ac
 **Status:** Completed (source implemented) — awaiting owner validation. (`4361fe7e`)
 
 AIRFRAME-VISUALS1 / AIR-LOD2B: Enhanced deployable aircraft now reuse Tank Destroyer's six shared UV armor channels (steel, charcoal, exposed steel, primary paint, secondary paint, emissive trim). LOD0 geometry and gameplay attachment locations are unchanged; lower tiers are independently composed from the original outlines, merged parts and single-ring convex plates with 4*n-4 triangles. Source-derived triangles Full/Reduced/Minimal: V-wing 570/220/96; Heavy Bomber 834/216/108. The aircraft cache rejects tiers above half the preceding tier or with mismatched canonical AABB. Custom/legacy meshes, support actors, ground units, effects and simulation remain unchanged. Owner build, actual mesh diagnostics, visual and FPS checks pending.
+
+## 09–11 — AIR-GUNSHIP1: Pursuit, hover and direct air-to-ground weapons
+
+**Status:** Planned (owner direction 2026-12-05); no gameplay implementation authorized by this roadmap update.
+
+**Objective:** Enable a flying gunship that follows moving ground enemies, slows or hovers at a preferred firing distance, and maintains repeated direct fire from miniguns instead of performing bombing passes. Build reusable, independently authored flight and attack capabilities for later attack drones, gunships and heavier flying platforms. Do not author a production Gunship, unlock new modes, or alter existing V-wing/Heavy Bomber behaviour in these foundation passes.
+
+### Live source anchors (reviewed main `165545e`; recheck before implementing)
+
+- `GAMEPLAY/COMBAT/AIR/AirSquadron.cs`: compact Fighter state, existing air spatial grid, terrain-following cruise altitude (currently 12 units), fixed-step heading, banking, forward motion and air target acquisition. V-wing fires direct air damage in bursts and turns away. Heavy Bomber reuses staggered ground acquisition, target velocity estimation, pooled projectile launch and three-release bombing passes. These are useful reference paths, not a requirement to convert gunships into bombers or share their pass timers.
+- `GAMEPLAY/COMBAT/AIR/AirUnitStats.cs` and `GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs`: compile air stats once; current CanTargetAircraft, CanBombGround and BombProjectile describe existing delivery paths, not general air-to-ground gun eligibility. Existing magazine compilation is restricted to eligible fighter guns. Add explicit opt-in capability and extend compilation only for supported combinations.
+- `GAMEPLAY/PROJECTILES/Shared/ProjectileSystem.cs`: pooled LaunchFrom accepts a world muzzle, aim, faction, projectile and damage parameters; the optional attacker index is a ground UnitState index. Do not pass an aircraft index to this argument. Inspect swept collision, height-aware terrain/cover, shield and hit-credit paths before reusing this entry point.
+- `RocketMount.cs`, `TurretAiming.cs`, current ground weapon mount runtime and minigun projectile/style resources: reuse appropriate authored mount concepts, transforms and effects without moving aircraft into the ground turret arrays or assuming ground -Z axes. `AirSquadronVisuals.cs` and `AirframeMeshes.cs`: existing cached +Z airframe meshes, aircraft poses, tracers, exhaust, LOD and strategic view.
+- Preserve current aircraft caps, domain separation, stable IDs and supported placement/battle lifecycle. Follow AGENTS.md and the mandatory standards in section 3; the source reviewed here does not replace that preparation.
+
+### AIR-GUNSHIP1A — Variable-speed pursuit and hovering flight
+
+**Scope:** Flight foundation only. Existing fixed-wing flight remains the default and retains its current movement, bank, edge handling, attack passes and idle behaviour.
+
+- Add an explicit authored flight mode (e.g. LegacyFixedWing / PursuitHover), compiled into AirUnitStats. Keep flight mode independent from attack mode, domain and tags. Author optional cruise altitude, acceleration/deceleration, preferred horizontal standoff distance and suitable speed/turn constraints; validate finite values and retain legacy defaults. The hover-capable mode may reach zero horizontal speed.
+- Reuse existing air state and fixed-step integration. Implement a simple approach / maintain distance / hover-or-follow policy with a small distance band or hysteresis to prevent jitter, overshoot and repeated acceleration/braking. Follow moving targets without forcing a pass/turn-away cycle. When too close, reposition safely; when no valid target exists, hold a legal position or use an explicitly documented idle policy. Keep a valid facing even at zero speed and do not derive heading from a zero movement vector.
+- Reuse a retained ground target and bounded, staggered acquisition using the shared ground spatial index. Validate target liveness, hostility, eligibility, concealment/detection and domain; acquire again on loss without rescanning every soldier each tick. Reuse the bomber's target acquisition/sampling helpers where semantics match, without changing bombing behaviour. Prefer an inexpensive shared acquisition path over a new global AI scheduler.
+- Preserve terrain clearance, predictive elevation checks, climb response, map bounds, banking/crash and anti-air interactions. Hover-capable craft remain aircraft: no ground navigation, slope restrictions, ground separation or occupancy. Inspect stationary air overlap and existing air targeting/avoidance; solve only a demonstrated blocker, not a new full crowd system.
+- Expose fields in existing Entity Editor and Inspector, with applicable aircraft-only validation. Add a shared default-off experimental feature gate for pursuit/hover, snapshotted at battle initialization. Feature off preserves every existing aircraft and prevents unsupported newly authored configurations from silently gaining a different combat role. Document fallback (safe inactive configuration or explicit authoring/activation rejection). No live switch requiring unsafe flight-state migration.
+
+**Acceptance:** Temporary test configuration approaches, slows, hovers, follows a moving enemy, respects bounds and clearance over cliffs, and resumes following after target death. Test no ground enemies, enemy reinforcements, reset, battle end and anti-air attack/crash. V-wing and Heavy Bomber remain identical with feature on/off. No new per-soldier processing; compile by aircraft type and allocate additional state only where useful.
+
+### AIR-GUNSHIP1B — Direct air-to-ground weapons and synchronized emitters
+
+**Dependency:** AIR-GUNSHIP1A. Implement a general opt-in air direct-fire ground weapon; do not use CanBombGround as a proxy for it.
+
+- Author explicit ground-direct-fire eligibility, projectile resource, range (define actual 3D firing range separately from horizontal flight standoff), minimum range if needed, firing interval, damage/type, supported magazine/reload, fire-while-moving rule and one or more bounded synchronized muzzle origins. Initially support a single weapon group with one or two emitters; no independent turret targeting. Reuse existing mount/weapon data where compatible. Do not hard-code behaviour to a gunship ID. Reject unsupported mixed bomber/direct-fire combinations until their arbitration is deliberately designed. Ground-only direct fire is the first supported configuration; mixed air/ground priority is deferred.
+- Retain a valid ground target across shots and continue firing while following or hovering, without fighter burst turn-away or bomber release cycles. Shared target, cooldown and magazine per synchronized group. For alternating delivery, advance emitter only on successful launch. For simultaneous delivery, attempt each eligible muzzle and consume one activation only if at least one launches. Damage convention: authored per-emitter damage, not accidental multiplication of existing weapons. Reuse existing WeaponMagazine cadence; actual launch rejection or pool exhaustion must not consume a successful-shot counter.
+- Use existing minigun projectile/style and projectile pool where practical. Inspect its flight, swept ground collision and intended target handling; use actual elevated world muzzle and target body aim, optionally existing bounded velocity estimate for lead. Validate range, aim limits, terrain/cover, shield and concealment semantics, and actual ray/trajectory agreement. No firing through terrain or friendly-fire changes. Do not replace real projectiles with unvalidated direct damage, or introduce a second gunship projectile engine.
+- Define a compatible source identity/attribution contract for air-origin damage, kills, casualties and battle statistics. Never use an aircraft array index as a ground attacker index. Preserve existing faction, mitigation, damage bonuses, status effects, kill and veterancy eligibility rules; audit attribution and scoring explicitly. If the existing source contract is insufficient, extend it minimally or document a limitation rather than inventing credit.
+- Author local muzzle positions using the aircraft +Z mesh convention; world transforms must follow actual flight pose, bank and any pitch. Reuse shared muzzle flash/tracer/projectile effects and aircraft batch rendering. No node, light, material or projectile pool per gun or aircraft. Preserve strategic suppression and effect LOD as visual-only. Expose supported aim/pitch cone and muzzle alignment controls in authoring tools. Initial emitters can share a target with downward aim; independent animated turrets are not required.
+- Use an independent default-off direct-fire feature gate, preserving existing fighter/bomber paths and safe disabled behavior for opted-in units. Extend editor serialization, clone/save/reload, compiled stats, tactical weapon information and BattleRatingCalculator to handle the new delivery cadence. Do not change existing authored stats, unlocks or ratings. Temporary tests must not ship as changed stock units.
+
+**Acceptance:** Temporary single/twin-minigun test aircraft follows a moving ground target, hovers and repeatedly hits legal targets. Verify blocked muzzles, range/altitude boundaries, target death/replacement, magazine cycle, launch pool saturation, hit attribution, both factions, anti-air and lifecycle cleanup. Validate matching muzzle origin at each LOD, day/night, strategic transitions and save/reopen. Compare feature-off and legacy battles to baseline, including existing bombing and dogfights.
+
+### AIR-GUNSHIP1C — Independently aimed aircraft turrets (optional; deferred)
+
+Only if separately approved after A/B. Consider independently aimed belly/side turrets with per-weapon target eligibility, slew rate, aim limits, cooldown and muzzle transform. Reuse appropriate shared mount concepts and batched presentation; do not import ground-only turret state unmodified or create per-gun scene nodes. Bound additional acquisitions and supported mounts. Mixed targeting, independent beam weapons, flight strafing/orbit variants and larger capital aircraft are later decisions, not prerequisites for the initial gunship.
+
+### First production unit concept (not authorized for creation yet)
+
+After A/B acceptance, author a Gunship under the existing Unit Creation Standard: a compact armored VTOL-style flying ship with twin miniguns, terrain-following flight, pursuit/hover, ground-only direct fire and a preferred horizontal standoff of approximately 10 units at nominal 12-unit terrain-relative altitude. These values are illustrative; its 3D weapon reach must accommodate both altitude and standoff. Final health, damage, speed, tier, price and rating require owner review. Use the existing aircraft catalogue, three mesh LODs, six-channel armor palette, strategic symbol, shared effect resources and currently permitted deployment workflows. The same capabilities can support later attack drones and heavier flying platforms without special-case combat code.
+
+### Performance and completion
+
+Preserve the owner's current 5,000 active ground-soldier SIM60 target, including ordinary battles with no gunships. Maintain domain-specialized compact arrays, existing aircraft caps and projectile/effect budgets. Target acquisition is staggered; movement integrates at the existing simulation cadence; firing/LOS work happens only as needed. No per-tick LINQ, allocations, whole-army scans per aircraft, extra ground navigation fields or unnecessary rendering passes. Two actual projectiles cost more than one: measure high-rate gunfire and projectile pool pressure rather than promising free firepower.
+
+For each authorized milestone, perform source review and one practical C# build; document unavailable checks. Owner acceptance: identical-seed Test Clash with legacy aircraft, a few gunships, a larger allowed aircraft group, and a representative 5,000-soldier ground battle. Compare Shift+F6 simulation timing, FPS, targeting, projectile count/drops and relevant effect counters; use existing diagnostics and only add bounded counters where necessary. Record status, implementation details and exact commit in this roadmap and relevant authoring docs, append devlog for source implementation, and push to main without overwriting concurrent work. No implementation or production unit is authorized solely by this planning entry.
