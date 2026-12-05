@@ -1,17 +1,6 @@
 # NAV-QUADTREE — Skeletal Roadmap: Adaptive Terrain Navigation
 
-**NAV-QT1 pilot:** Source Implemented — Awaiting Owner Validation. Shares the
-[NAV-CACHE1 tiled traversability pilot](../../BENCHMARK/README.md#nav-cache1--nav-qt1--shared-traversability-pilot).
-Adaptive subdivision and regional search remain conditional follow-ups.
-
-**Repository:** ben0kay/godot-massive-rts · main  
-**Date:** 2026-12-02  
-**Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  
-**Scope:** Plan a BAR-inspired adaptive traversability graph as the intended long-term replacement for rectangle-based terrain navigation, carrying forward existing navigation and combat optimizations. Keep existing gameplay and collision semantics. Final migration remains gated on owner acceptance.
-
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 source implemented; next NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
-
-The initial NAV-QT1 substrate is the same selective preflight as NAV-CACHE1, not a separate layer. Follow the [current focused pilot specification](../../claude-optimize.md#nav-cache1--nav-qt1--focused-shared-traversability-pilot-next): compact canonical tiled/lattice nodes and validated neighbor edges first, exact oracle, bounded shadow diagnostics, no new route backend. Native terrain migration and adaptive subdivision remain separately gated. NAV-REGIONS1 may use a simple validated grid/portal pilot; only build adaptive leaves if measurements justify them, carrying forward connectivity and cache ownership. No false unreachable result from conservative graph omission.
+**Status: ARCHIVED / SUPERSEDED (2026-12-04).** QT1 exact-query tiled experiment rejected by owner; code removal pending NAV-QT1-REMOVE. Historical BAR reference and quadtree proposals below are retained for research, not implementation authorization. Current direction is uniform rasterized optimistic connectivity first, then conditional conservative grid A*. Use [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership); do not implement any QT stages, resurrect the tiled builder or follow old milestone ordering without a new explicit owner decision.
 
 ## 0. Design distinction — BAR reference, Massive RTS auto-battle workload
 

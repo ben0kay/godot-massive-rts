@@ -4,10 +4,10 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-CACHE1/NAV-QT1 pilot is Source Implemented — Awaiting Owner Validation; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-QT1 tiled pilot is rejected, removal pending; revised NAV-REGIONS1 is planned after cleanup. WORLD-ACTIVITY1 remains conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 implemented; next LOAD2, then NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 implemented; next NAV-QT1-REMOVE, then separately authorized NAV-REGIONS1 connectivity-first. No duplicate cache or solver.
 
 ## Objective
 
@@ -113,26 +113,13 @@ See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-c
 - Extend PERF-BATTLE-LOAD1 with requested/effective preparation policy, demanded/selected profiles, jobs/fields completed/skipped, actual elapsed/max slice/bytes, reasons and existing proof readiness. F6/F7 reports continue via pinned Debug capture toolbar; distinguish prebuilt vs live-built proofs. Avoid forcing any graph build for reporting. Feature OFF means no extra allocations/scans/jobs/stage attributable to experiment. Use original behavior on unavailable data.
 - Owner checks: same saved 256 and 768/1024 mountainous maps with a few tanks, infantry-only map, unchanged retry, toggles independently on/off (including PROD1/4 off), reset/exit, dynamic changes. Compare loading report and standard/deep capture at matched settings/army/camera/ticks; do not claim live speedup from prewarm alone. One basic build if practical, owner performs extensive testing.
 
-**Out of scope:** new grid, connected regions, quadtree, native slope migration, new search topology, all-pairs paths, profile-wide route caching, parallelism, changes to unit balance, engagement or separation. NAV-CACHE1/NAV-QT1 owns next real traversal substrate; NAV-REGIONS1 uses it. Do not create another roadmap.
+**Out of scope:** new grid, connected regions, quadtree, native slope migration, new search topology, all-pairs paths, profile-wide route caching, parallelism, changes to unit balance, engagement or separation. Revised NAV-REGIONS1 owns the next connectivity substrate after QT1 removal. Do not create another roadmap.
 
 **Owner evidence / follow-up:** See [master 512-map capture and next pilot](../../claude-optimize.md#2026-12-04--load2-owner-evidence-512-mountainous-map). LOAD2 observed prewarm, but reports not matched. NAV-CACHE1 separates demand selection, certificate construction and frame gaps, and makes the certificate work budget configurable.
 
 # NAV-CACHE1 — Reusable static navigation data
 
-**Pilot status:** Source Implemented — Awaiting Owner Validation. The [Test
-Clash pilot](../../BENCHMARK/README.md#nav-cache1--nav-qt1--shared-traversability-pilot)
-publishes battle-local immutable tile data for shadow comparison. Cross-retry
-reuse and dynamic overlays remain future stages.
-
-**Next authorized scope:** Follow the [focused shared traversability pilot](../../claude-optimize.md#nav-cache1--nav-qt1--focused-shared-traversability-pilot-next). This is the same NAV-QT1 implementation; do not build a second cache.
-
-**Dependency:** LOAD2 architecture stable for startup/retry caching; coordinate with NAV-TERRAIN1B. The live obstacle-index separation and selective route/queue invalidation subpasses are specified in [NAV-RESPONSIVENESS1 section 8](../Navigation/NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) as NAV-PERF2A/B, part of this NAV-CACHE1 scope. Implement once; retain this section for startup/retry cache identity and lifecycle. Other live optimizations and the mountain target-lock follow-up are also ordered there.
-
-Separate immutable authored/static terrain and exact blocker data from battle-local dynamic state (defenses, destroyed structures, dense forest crushing, wrecks and temporary changes). Reuse compiled static terrain, paint rectangles, bridge portals and safe graph topology across deployment, same-map battle and retry only where identity/version/clearance/capability match. Preserve exact authored blocker provenance and field composition. Share read-only data rather than carrying route followers, queues, solver scratch arrays, runtime counters or damaged state into a new battle.
-
-Define version/cache keys covering map identity/content revision, dimensions, paint/elevation/cliff/trench/bridge changes, forest/crushing tier, applicable structure geometry and movement profile. Undo/redo, map switching and procedural regeneration invalidate correctly. Dynamic blocker additions/removals version affected field and cached route validity; validate exact segments against current obstacles and keep bounded refresh. No stale paths through new obstacles or past-battle damage surviving retry. Prefer in-memory bounded cache/LRU with explicit disposal; do not introduce persistent disk cache until evidence justifies it and schema/versioning is designed. Separate static caches from mutable field profiling counters.
-
-Reuse existing diagnostics to show cold/warm cost, hits, misses, invalidations, bytes and actual reused work. Test same-map retry, changed army, added wall, edited bridge, destroyed building and changed settings. If obstacle data is already inexpensive, avoid caching it merely for completeness.
+**Status:** Original tiled pilot (NAV-QT1) rejected; removal pending. Retain LOAD2's independent short-step certificate prewarm, corrected timing and configurable certificate budget. Static connectivity and revision handling now belong to revised NAV-REGIONS1, not a separate cache implementation. Reuse existing loading stage/demand selection; see [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership). No persistent disk cache, no stale battle-local damage, no speculative cross-retry caching.
 
 # NAV-TERRAIN1B / 1C — Bounded shared route planning
 
@@ -140,9 +127,9 @@ Reuse existing diagnostics to show cold/warm cost, hits, misses, invalidations, 
 
 Use the existing [NAV-TERRAIN1.md](../Navigation/NAV-TERRAIN1.md) full plan, not duplicate implementation. 1A is already source implemented. Complete 1B's candidate simplification, exact collision/clearance, safe local refinement and bounded work before 1C increases authoring limits. Integrate LOAD2 scheduler/cache rather than introducing independent jobs or keys. Keep exact collision on all cells, including distant ones. Preserve river and bridge connectivity, tier-specific movement, both factions, attack ranges and saved maps. Then proceed with the existing natural slope roadmap as authorized.
 
-# NAV-REGIONS1 — Conditional regional navigation
+# NAV-REGIONS1 — Optimistic connectivity and search admission
 
-This is the same architectural follow-up as NAV-TERRAIN1D. Do not create a separate regional router. Only implement if measured startup/live costs or reachability demonstrate bounded corner routing is inadequate, or necessary before slope blockers. Use coarse region/portal connectivity, exact clearance and bounded local refinement, cached shared goals, correct crossing and region invalidation as in NAV-TERRAIN1D. Keep legacy comparison. No per-unit Godot navigation agents or path search every frame.
+**Planned after NAV-QT1-REMOVE; separately authorized.** Supersedes the previous coarse portal/region pathfinder proposal and NAV-TERRAIN1D's overlapping scope. Follow the [connectivity-first technical contract](../../claude-optimize.md#connectivity-first-technical-contract). Rasterize effective permanent movement blockers, compute sound optimistic components, integrate safe route admission and attack-zone eligibility in existing router/targeting. Keep exact collision and original pathfinder; unknown falls back. Do not build a new search engine. NAV-REGIONS2 conservative grid A* only if profiling justifies it.
 
 # WORLD-ACTIVITY1 — Conditional active/dormant environmental chunks
 

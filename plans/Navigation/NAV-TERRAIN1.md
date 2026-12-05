@@ -1,5 +1,8 @@
 # NAV-TERRAIN1 — Detailed Terrain, Bounded Shared Navigation
 
+> **2026-12-04 sequencing override:** [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership) supersedes any older NAV-CACHE1 / NAV-QT / NAV-REGIONS1 / NAV-TERRAIN1D preflight and regional-search proposals. QT1 removal is next; revised NAV-REGIONS1 is rasterized optimistic connectivity and sound route-admission/attack-zone filtering, not a new router. NAV-PERF2A/B validity work only as needed, grid A* conditional. Implement nothing else without approval; retain completed features and historical evidence.
+
+
 **Status:** Core NAV-TERRAIN1A–C completed (source implemented) — awaiting owner validation. See the [navigation audit](../../GAMEPLAY/NAVIGATION/README.md#nav-terrain1a). NAV-TERRAIN1D remains conditional and unimplemented.
 **Execution order:** See [combined navigation and natural terrain roadmap](NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Complete NAV-TERRAIN1A, 1B and 1C before TERRAIN-SLOPE1. NAV-TERRAIN1D is conditional, not a mandatory dependency unless the initial navigation architecture cannot safely support slope blockers.
 **Repository:** ben0kay/godot-massive-rts, main

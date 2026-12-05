@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 source implemented; next NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+**Current sequencing:** [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). PROD1/4 and BATTLE-LOAD1/2 retained. Next NAV-QT1-REMOVE, then separately approved NAV-REGIONS1 optimistic connectivity. Conditional grid A* follows only if measured. No quadtree migration or duplicate cache.
 
 ## 1. Direction and scope
 
@@ -80,13 +80,13 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | --- | --- | --- |
 | MOVE-PROD0 | Experimental foundation and detailed movement attribution | Source Implemented — Awaiting Owner Validation |
 | MOVE-PROD1 | Voluntary short-step clearance fast path + debug panel organization | Source implemented; promising owner A/B; correctness acceptance pending |
-| MOVE-PROD2 | Shared traversability/clearance proofs | Existing NAV-CACHE1 and dynamic invalidation foundations ready |
+| MOVE-PROD2 | Shared traversability/clearance proofs | Conditional after connectivity-first results; reuse appropriate existing proof ownership |
 | MOVE-PROD3 | Redundant query elimination | Measured repeat rate and exact semantic equivalence |
 | MOVE-PROD4 | Separation correction clearance reuse | Source implemented; strong preliminary owner results; correctness pending |
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; next NAV-CACHE1/NAV-QT1, NAV-PERF2A/B as needed, heavy-profile NAV-REGIONS1 pilot, then PROD2 corridor consumers. Conditional PROD3/5/6 and quadtree stages remain separately gated.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; QT1 removal first, then NAV-REGIONS1. PROD2/3/5/6 and other optimizations are conditional on measured need; no separate cache prerequisite.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
@@ -113,7 +113,7 @@ Report attempts, certified hits, exact fallbacks by reason, verification mismatc
 
 ### MOVE-PROD2 — Shared traversability and clearance caching
 
-This is the movement consumer of existing NAV-CACHE1 / static preparation and NAV-PERF2A/B dynamic overlay, not a new cache project. Reuse exact compatible proofs across units with equivalent effective movement profiles (footprint, tier, slope angle and applicable permissions/field semantics). Positive/negative proof identity and full swept region coverage must be explicit. Do not quantize arbitrary positions or profile attributes into unsafe equivalence; a lattice node does not certify a whole tile or diagonal. Uncertain, stale, missing or changing data falls back to the exact query. Respect bridge gaps, destructible forests/walls, wreck creation/removal, revisions and newly spawned types. Scope/prewarm only needed profiles and tiles; cap memory and cold/warm build costs on 256/512/1024 maps. Do not recreate the historical long Fight delay. Report actual cache coverage, dynamic invalidation, builds, memory, fallback and total elapsed. Independent toggle only after dependencies ready.
+Historical conditional corridor consumer; use existing proof ownership and revised NAV-REGIONS1/2 validity rules where applicable, not a new cache project. Reuse exact compatible proofs across units with equivalent effective movement profiles (footprint, tier, slope angle and applicable permissions/field semantics). Positive/negative proof identity and full swept region coverage must be explicit. Do not quantize arbitrary positions or profile attributes into unsafe equivalence; a lattice node does not certify a whole tile or diagonal. Uncertain, stale, missing or changing data falls back to the exact query. Respect bridge gaps, destructible forests/walls, wreck creation/removal, revisions and newly spawned types. Scope/prewarm only needed profiles and tiles; cap memory and cold/warm build costs on 256/512/1024 maps. Do not recreate the historical long Fight delay. Report actual cache coverage, dynamic invalidation, builds, memory, fallback and total elapsed. Independent toggle only after dependencies ready.
 
 ### MOVE-PROD3 — Redundant obstacle-query elimination
 
