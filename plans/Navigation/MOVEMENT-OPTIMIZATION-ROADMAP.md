@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing:** [current unified connectivity-first sequence](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). PROD1/4 and BATTLE-LOAD1/2 retained. NAV-QT1 is Rejected — Removed. NAV-REGIONS1 optimistic connectivity is planned pending separate approval. Conditional grid A* follows only if measured. No quadtree migration or duplicate cache.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). PROD1/4 and BATTLE-LOAD1/2 retained, QT1 removed, NAV-REGIONS1 source implemented with positive routing evidence. Next NAV-REGIONS1A accelerated component area queries. Conditional grid A* only after measured need; no quadtree migration or duplicate cache.
 
 ## 1. Direction and scope
 
@@ -86,7 +86,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; QT1 removed. NAV-REGIONS1 is next pending separate approval. PROD2/3/5/6 and other optimizations are conditional on measured need; no separate cache prerequisite.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; NAV-REGIONS1A next after positive NAV-REGIONS1 evidence. PROD2/3/5/6 and other optimizations conditional on measured need; no separate cache prerequisite.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 

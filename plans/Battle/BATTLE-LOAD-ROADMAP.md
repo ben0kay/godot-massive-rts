@@ -7,7 +7,7 @@
 **Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-QT1 tiled pilot is Rejected — Removed. Revised NAV-REGIONS1 is Source Implemented — Awaiting Owner Validation. WORLD-ACTIVITY1 remains conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 implemented; NAV-QT1-REMOVE source implemented, and NAV-REGIONS1 optimistic connectivity are source implemented. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 implemented; NAV-QT1-REMOVE source implemented, and NAV-REGIONS1 optimistic connectivity are source implemented. NAV-REGIONS1A is next: compact block component summaries within the existing builder; see master. No duplicate cache or solver.
 
 ## Objective
 
@@ -22,7 +22,7 @@ Owner reports approximately 60 seconds between pressing Fight and battle start o
 | 2 | BATTLE-LOAD2 | Optional bounded pre-Fight preparation foundation |
 | 3 | NAV-CACHE1 | Reuse immutable map navigation data, revision-aware invalidation |
 | 4 | NAV-TERRAIN1B / 1C | Completed (source implemented; `6e2a9c46`, `96b34733`); owner validation pending. See NAV-TERRAIN1.md. |
-| 5 | NAV-REGIONS1 | Source Implemented — Awaiting Owner Validation |
+| 5 | NAV-REGIONS1 | Source Implemented — positive routing evidence; correctness pending; NAV-REGIONS1A next |
 | 6 | WORLD-ACTIVITY1 | Conditional distance-based environmental processing |
 
 NAV-TERRAIN1A is already source implemented; do not repeat it. BATTLE-LOAD1 extends startup timing, not its obstacle diagnostics. Integrate with [NAV-TERRAIN1.md](../Navigation/NAV-TERRAIN1.md) and [combined terrain roadmap](../Navigation/NAV-AND-NATURAL-TERRAIN-ROADMAP.md). Preserve the existing dependencies for SLOPE1, RUGGED1 and SLOPE2; regional routing and world activity are optional evidence-driven follow-ups, not blanket prerequisites. BATTLE-LOAD0 is intentionally small and can be implemented separately by the assistant before Codex handles later phases.
@@ -129,7 +129,9 @@ Use the existing [NAV-TERRAIN1.md](../Navigation/NAV-TERRAIN1.md) full plan, not
 
 # NAV-REGIONS1 — Optimistic connectivity and search admission
 
-**Source Implemented — Awaiting Owner Validation.** See the [implemented control, budgets and caller coverage](../../BENCHMARK/README.md#nav-regions1--optimistic-terrain-connectivity). Supersedes the previous coarse portal/region pathfinder proposal and NAV-TERRAIN1D's overlapping scope. Follow the [connectivity-first technical contract](../../claude-optimize.md#connectivity-first-technical-contract). Rasterize effective permanent movement blockers, compute sound optimistic components, integrate safe route admission and attack-zone eligibility in existing router/targeting. Keep exact collision and original pathfinder; unknown falls back. Do not build a new search engine. NAV-REGIONS2 conservative grid A* only if profiling justifies it.
+**Source Implemented — Awaiting Owner Validation.** See the [implemented control, budgets and caller coverage](../../BENCHMARK/README.md#nav-regions1--optimistic-terrain-connectivity). Supersedes the previous coarse portal/region pathfinder proposal and NAV-TERRAIN1D's overlapping scope. Follow the [connectivity-first technical contract](../../claude-optimize.md#connectivity-first-technical-contract). Rasterize effective permanent movement blockers, compute sound optimistic components, integrate safe route admission and attack-zone eligibility in existing router/targeting. Keep exact collision and original pathfinder; unknown falls back. Do not build a new search engine. NAV-REGIONS1A next: build bounded compact block presence summaries during the same preparation pass, include memory/work in existing budgets. NAV-REGIONS2 conservative grid A* only if profiling after 1A justifies it.
+
+Owner accepts roughly 10 seconds of useful map-load or Fight preparation for sustained runtime savings. Current complete map builds are already inexpensive. Preserve default budgets until measured need; future map-load/deployment preparation and exact same-map retry reuse remain conditional, not an additional loading milestone now.
 
 # WORLD-ACTIVITY1 — Conditional active/dormant environmental chunks
 
