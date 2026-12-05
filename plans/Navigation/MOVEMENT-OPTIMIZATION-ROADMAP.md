@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 implemented; next LOAD2, then NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 source implemented; next NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
 
 ## 1. Direction and scope
 
@@ -86,7 +86,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-PROD5 | Bounded parallel movement proposals / read-only queries | Thread-safety audit and remaining CPU evidence |
 | MOVE-PROD6 | Consolidate owner-accepted combination | Matched whole-game results; separate approval for defaults |
 
-Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; next BATTLE-LOAD2, NAV-CACHE1/NAV-QT1, NAV-PERF2A/B as needed, heavy-profile NAV-REGIONS1 pilot, then PROD2 corridor consumers. Conditional PROD3/5/6 and quadtree stages remain separately gated.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. PROD1/4 retained; next NAV-CACHE1/NAV-QT1, NAV-PERF2A/B as needed, heavy-profile NAV-REGIONS1 pilot, then PROD2 corridor consumers. Conditional PROD3/5/6 and quadtree stages remain separately gated.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 

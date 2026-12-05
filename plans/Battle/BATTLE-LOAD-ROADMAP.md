@@ -104,7 +104,7 @@ one bounded certificate attempt per loading frame and retains exact fallback.
 See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-clearance-preparation).
 
 
-**Status:** Planned; next authorized implementation only when owner gives Codex the prompt. LOAD1 source implemented, initial owner evidence sufficient to refine scope. On 256 and 768 maps Fight-to-ready was 276.604/294.971 ms, router 9.729/3.869 ms, zero eager graphs in bounded mode. Not matched comparisons; larger steep maps and warm retries still pending. Prioritize live simulation, not faster loading. Legacy incremental graph rewriting is deferred unless measured need returns.
+**Historical revised LOAD2 scope (implemented; see status above):** LOAD1 source implemented, initial owner evidence sufficient to refine scope. On 256 and 768 maps Fight-to-ready was 276.604/294.971 ms, router 9.729/3.869 ms, zero eager graphs in bounded mode. Not matched comparisons; larger steep maps and warm retries still pending. Prioritize live simulation, not faster loading. Legacy incremental graph rewriting is deferred unless measured need returns.
 
 - Extend the existing BATTLE-LOAD0/1 startup owner with one optional, bounded pre-Fight preparation stage after effective movement fields/router are ready and before battle-ready/SIM60. Reuse actual progress, cancellation/reset, error reporting and retained loading report. No separate loader, per-unit jobs or worker threads.
 - Add a discoverable pre-Fight **Enable Experimental Navigation Preparation** master, default OFF, requested/effective state and profile scope. Use existing shared configuration and debug/deployment access; restart applies. Restricted/expensive profiles initially selected via existing data-driven traversal capabilities or explicit profile selection, not hard-coded unit names/tier. Derive demanded profiles from actual deployed ground units and known reserves; equivalent field/footprint/permission identities share; no aircraft or unused profiles. Unsupported/missing/late reinforcement uses existing path. No prepared heavy layer in infantry-only restricted mode.
@@ -115,7 +115,11 @@ See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-c
 
 **Out of scope:** new grid, connected regions, quadtree, native slope migration, new search topology, all-pairs paths, profile-wide route caching, parallelism, changes to unit balance, engagement or separation. NAV-CACHE1/NAV-QT1 owns next real traversal substrate; NAV-REGIONS1 uses it. Do not create another roadmap.
 
+**Owner evidence / follow-up:** See [master 512-map capture and next pilot](../../claude-optimize.md#2026-12-04--load2-owner-evidence-512-mountainous-map). LOAD2 observed prewarm, but reports not matched. Correct first-build timing attribution and make bounded prewarm work budget adjustable as part of NAV-CACHE1 integration; no additional loading milestone.
+
 # NAV-CACHE1 — Reusable static navigation data
+
+**Next authorized scope:** Follow the [focused shared traversability pilot](../../claude-optimize.md#nav-cache1--nav-qt1--focused-shared-traversability-pilot-next). This is the same NAV-QT1 implementation; do not build a second cache.
 
 **Dependency:** LOAD2 architecture stable for startup/retry caching; coordinate with NAV-TERRAIN1B. The live obstacle-index separation and selective route/queue invalidation subpasses are specified in [NAV-RESPONSIVENESS1 section 8](../Navigation/NAV-RESPONSIVENESS1.md#8-unified-navigation-follow-up--reachable-combat-targets-and-gameplay-preserving-performance) as NAV-PERF2A/B, part of this NAV-CACHE1 scope. Implement once; retain this section for startup/retry cache identity and lifecycle. Other live optimizations and the mountain target-lock follow-up are also ordered there.
 

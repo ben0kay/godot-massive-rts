@@ -5,9 +5,9 @@
 **Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  
 **Scope:** Plan a BAR-inspired adaptive traversability graph as the intended long-term replacement for rectangle-based terrain navigation, carrying forward existing navigation and combat optimizations. Keep existing gameplay and collision semantics. Final migration remains gated on owner acceptance.
 
-**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 then LOAD2 and NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
+**Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1/2 source implemented; next NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
 
-The initial NAV-QT1 substrate is the same selective preflight as NAV-CACHE1, not a separate layer. NAV-REGIONS1 may use a simple validated grid/portal pilot; only build adaptive leaves if measurements justify them, carrying forward connectivity and cache ownership. No false unreachable result from conservative graph omission.
+The initial NAV-QT1 substrate is the same selective preflight as NAV-CACHE1, not a separate layer. Follow the [current focused pilot specification](../../claude-optimize.md#nav-cache1--nav-qt1--focused-shared-traversability-pilot-next): compact canonical tiled/lattice nodes and validated neighbor edges first, exact oracle, bounded shadow diagnostics, no new route backend. Native terrain migration and adaptive subdivision remain separately gated. NAV-REGIONS1 may use a simple validated grid/portal pilot; only build adaptive leaves if measurements justify them, carrying forward connectivity and cache ownership. No false unreachable result from conservative graph omission.
 
 ## 0. Design distinction — BAR reference, Massive RTS auto-battle workload
 
@@ -26,8 +26,8 @@ BAR is the architectural reference, not the game design specification. Adopt its
 ## 1. Motivation and current architecture
 
 The current system works but increasingly relies on bounded refinement for irregular terrain. Source references:
-- `WORLD/TERRAIN/SHARED/NaturalSlopeOccupancy.cs`: native steep-triangle mask -> conservative 1-world-unit occupied cells -> merged rectangles; 65,536 cells and 1,024 rectangles per slope profile.
-- `WORLD/TERRAIN/SHARED/NaturalSlopeMovement.cs`: distinct maximum slope angles compile separate rectangle sets (4,096 combined slope rectangles); authored crossing exceptions and placement validation.
+- `WORLD/TERRAIN/SHARED/NaturalSlopeOccupancy.cs`: native steep-triangle mask -> conservative 1-world-unit occupied cells -> merged rectangles; 65,536 cells and 4,096 rectangles per slope profile.
+- `WORLD/TERRAIN/SHARED/NaturalSlopeMovement.cs`: distinct maximum slope angles compile separate rectangle sets (16,384 combined slope rectangles); authored crossing exceptions and placement validation.
 - `WORLD/OBSTACLES/ObstacleField.cs`: exact circle/swept rounded-rectangle queries using a BVH; movement fields filtered by tier and angle. This remains valuable collision infrastructure.
 - `GAMEPLAY/NAVIGATION/ObstacleNavigation.cs`: direct approaches, shared routes, footprint-aware visibility/corner graph (256 candidate budget, 2,048 candidate-rectangle limit), bridge portals; over-budget graphs can discard ordinary corners and rely on refinement.
 - `GAMEPLAY/NAVIGATION/ObstacleNavigation.Refinement.cs`: request-start-relative 1/0.5-unit lattice, bounded A* (4,096 pops per search, base 512 per update), repeated exact node/edge checks, request-local node memo (1B), optional partial progress.
