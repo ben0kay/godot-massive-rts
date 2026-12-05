@@ -1,7 +1,15 @@
 # Movement optimization — conversation handoff and benchmark history
 
-**2026-12-03 · Resume here in a new ChatGPT or Codex conversation.**
+**Updated 2026-12-04 (owner local) · Resume here in a new ChatGPT or Codex conversation.**
 Companion: [MOVE-PROD roadmap](MOVEMENT-OPTIMIZATION-ROADMAP.md). This is a condensed factual handoff from owner discussions and supplied captures, not a full transcript or implementation authorization.
+
+## Resume snapshot — latest state (read first)
+
+- QT1 rejected/removed; REGIONS1 and REGIONS1A source implemented. Retain exact collision, existing router, PROD1/4, SEP-A.3 and loading/capture controls.
+- BENCH-MOUNTAIN1 is the owner's new saved high mountain preset: 384x384, 800 units including six tanks. OFF vs ON refinement 5.078 -> 0 ms/tick, routing 5.673 -> .032 ms/tick, starts 368 -> 0, pops 1,338,880 -> 0. Both SIM60, no skips. Zero budget unknowns ON, 20.194 ms build work and 600,576 B retained. Performance objective met; wider correctness pending. FPS 133.2 -> 271.5 observed with different zoom. Full measurements and settings below.
+- Remaining direct-pursuit and route-following corridor cost 2.716 and 1.543 sampled ms/tick. Await Claude follow-up, test valid reachable detour and firing/alternative targets. ChatGPT suggests conditional MOVE-PROD2 if refinement stays small; NAV-REGIONS2 conditional if real reachable refinements remain expensive. No next implementation authorized.
+- Owner accepts up to ~10 s useful pre-battle prep for smoother gameplay. Primary target 5k mostly infantry SIM60. No quadtree or duplicate cache.
+- Follow [master sequence](../../claude-optimize.md#ordered-implementation-and-ownership); read AGENTS.md and mandatory documents and inspect current main.
 
 ## Owner decisions
 
@@ -211,7 +219,7 @@ Integrate one optional default-OFF live feature in existing preparation/routing 
 
 **Conditional NAV-REGIONS2 / grid A*:** only if refinement remains a measured hotspot after NAV-REGIONS1. Reuse same raster source and clearance data. Conservative positive proof uses lower bounds (outer obstacle coverage, EDT to occupied cell centers minus cell half-diagonal and rounding error, then swept footprint/segment margin); round radius upward only for positive proofs, retain exact radius collision. A free center does not certify the entire cell or diagonal. Validate actual arbitrary fractional starts/goals and bridges with exact hops, retain current attack-stop goals and bounded exact string pulling, fallback original refinement for gaps/unknown/dynamic blockers. No separate permanent backend; replace expensive refinement within existing router, retire fallback/corner graphs only after owner acceptance and measured evidence. Defer quadtree/hierarchy/flow fields, native collision conversion and new authoring limits. No assumed 50x speedup or subsecond build guarantee.
 
-Use the master connectivity-first technical contract. NAV-QT1-REMOVE is Source Implemented — Awaiting Owner Validation. NAV-REGIONS1 is Source Implemented — positive owner evidence, correctness acceptance pending. NAV-REGIONS1A is Source Implemented — Awaiting Owner Validation, with NAV-REGIONS2 conditional on measured need and separate approval. No more loading foundations.
+Use the master connectivity-first technical contract. NAV-QT1-REMOVE is Source Implemented — Awaiting Owner Validation. NAV-REGIONS1 is Source Implemented — positive owner evidence, correctness acceptance pending. NAV-REGIONS1A met BENCH-MOUNTAIN1 performance objective; wider correctness pending. NAV-REGIONS2 conditional on reachable-detour cost and separate approval. No more loading foundations.
 
 ### 2026-12-04 — NAV-REGIONS1 owner results and next optimization
 
@@ -223,10 +231,54 @@ Owner moved Blue infantry farther from the slope. OFF attempt 6 vs ON attempt 5:
 
 **Owner policy:** up to roughly 10 seconds of useful pre-battle/map-loading preparation is acceptable when it demonstrably improves sustained gameplay; not a mandatory delay or license for unbounded work. Favor complete useful data over partial unusable prep. Keep existing default 1,500 ms / 24 MiB connectivity budgets initially; account for added payload/scratch and elapsed slices; increase tunable cap only with owner approval or measured necessity, not as a substitute for cheaper runtime queries. Future static map-load preparation, deployment profile selection, safe same-map/retry reuse and minimal Fight setup are desired, but not this milestone.
 
-**NAV-REGIONS1A:** Source Implemented — Awaiting Owner Validation. See the [master technical contract](../../claude-optimize.md#nav-regions1a--accelerated-connectivity-area-queries). Compare block work and split fallback reasons in matched captures.
+### 2026-12-04 (owner local) — NAV-REGIONS1A / BENCH-MOUNTAIN1
+
+Source [eae5ee9](https://github.com/ben0kay/godot-massive-rts/commit/eae5ee91d93cf02945af15fb0e6ec067412bbf3e): compact exact 8x8 block membership (empty/single header, packed unique IDs for mixed blocks), conservative disk eligibility, exact center/radius/map/component memo, exact start-contact safeguard, bounded label-only fallback, split budgets and refinement admission diagnostics. Same default-OFF Enable Terrain Connectivity switch; no new router, no separate 1A switch.
+
+Owner created a saved high-mountain battle; **BENCH-MOUNTAIN1** is our discussion label, not a verified preset filename. Use this preset unchanged for future comparisons. Map 384x384, seed 12345, SkirmishClash; Blue 291 Basic Infantry + 72 Archer, Red 380 Basic Infantry + 51 Archer + 6 Tank = 800 active throughout both captures. 1,046 natural slope rectangles, no rock/water/dense forest or bridges; effective infantry field 98 leaves, Tank 207 leaves, tier 4/slope 30/radius 2.04. Tanks below mountain, enemies outside possible firing range. Bounded routing/shared routes/corridor and waypoint reuse ON; movement master and PROD1/4 ON, verification OFF; restricted navigation prep ON; SEP-A.3 4 workers, Normal 1 pass, budget 32, cap .175; Walker pass-over ON, legacy engagement (master OFF), 1x. Future capture: Record Deep ~20 s starting immediately after Fight, fixed zoom 251.5, Copy Load preferably same attempt.
+
+| Metric | OFF attempt 3 | REGIONS1A ON attempt 2 |
+| --- | ---: | ---: |
+| Duration / steps | 19.69 s / 1,181 | 19.83 s / 1,191 |
+| Average FPS / 1% low | 133.2 / 51.0 | 271.5 / 60.0 |
+| SIM Hz / skips | 60.0 / 0 | 60.1 / 0 |
+| Tick CPU ms/tick | 5.928 | 6.854 |
+| Movement ms/tick | 4.996 | 5.669 |
+| Separation ms/tick | .407 | .424 |
+| Targeting ms/tick | .135 | .317 |
+| Queued routing ms/tick | 5.673 | .032 |
+| Refinement ms/tick | 5.078 | 0 |
+| Total refinement CPU ms | 5,996.742 | 0 |
+| Refinement starts / solved / inconclusive | 368 / 0 / 289 | 0 / 0 / 0 |
+| Refinement pops | 1,338,880 | 0 |
+| Queue peak / final | 83 / 52 | 3 / 0 |
+| Longest completed wait (router updates) | 166 | 1 |
+| Tank waiting visits | 7,086 | 0 |
+| Basic Infantry waiting visits | 1,329 | 116 |
+
+All OFF refinement CPU from six tanks. ON ordinary search 37.392 ms total. Observed 100% refinement elimination, ~99.4% lower separately timed routing CPU/tick. FPS ~2.04x observed, camera OFF 285.8 vs ON 251.5 and attempts/duration differ; not a strictly controlled FPS comparison. Movement/tick and tick CPU increased; do not claim every subsystem improved. Both captures had zero shots/sight calls, deaths or tank movement requests. No proof of valid firing or alternate target selection. New map/roster vs 256/947 captures, not direct REGIONS1 vs 1A benchmark.
+
+ON loading attempt 1 (same preset, different attempt from Deep): Fight-to-ready 179.202 ms, 144.850 ms measured slices, 13 frames, largest slice 92.401 ms. Connectivity 1/1 map, 2 components, 8,341 excluded cells, 207 rasterized rectangles, 20.194 ms work / 29.866 ms elapsed / 4.009 ms largest slice. 2,304 blocks, index 9,216 B and 7.083 ms work within total; 600,576 B retained / 1,181,184 B peak array payload. Certificate prewarm .319 ms work, 66,564 B. Defaults 1,500 ms / 24 MiB remain adequate.
+
+ON runtime: route checks/rejects 138/138, attack checks/rejects 20,732/19,200, potential 0, no-profile unknown 1,532, outside/escape 0, all budget reasons 0, no-summary scans 0. Blocks checked/skipped 3,674,892/3,674,892, fine cells 0, memo hits/misses 116/19,222. 327 samples, 2.709 ms sampled at 1/64 => ~.146 estimated ms/tick, not exclusive measured CPU. All refinement admission categories zero; 0 invalidations, 1 map ready. Rejections count checks, not unique targets/canceled jobs. Long-range pursuit .213 ms/tick, 144 scheduled NoPreviousTarget searches / 175.645 ms total; not a demonstrated reason for another timer.
+
+Remaining ON hot paths: direct pursuit 1,190,285 corridor calls / 2.716 estimated ms/tick, route following 715,257 / 1.543; natural slope dominates sampled exact leaf hits. Movement clip .230, separation clip .047, connectivity ~.146, routing .028 estimated ms/tick. Sampled nested timings overlap; do not sum into exclusive tick CPU. 794 infantry/archers dominate movement work. PROD1 931,438/945,538 certifications (98.5%), PROD4 99,936/111,363 (89.7%); verification OFF, no parity claim. Exact-repeat observations are low, no justification for approximate coordinate memoization.
+
+**Verdict:** REGIONS1A met the disconnected-pursuit performance objective. Broader correctness/production acceptance still pending. Keep defaults and exact collision unchanged.
+
+### Current decision gate — review and validation, no next implementation authorized
+
+Owner is seeking Claude's follow-up advice using the latest measurements. No new Claude reply supplied yet. Attribute recommendations accurately: Claude's connectivity-first review proposed optimistic components, attack-zone filtering and block component presence (now implemented), component-filtered alternative firing-position candidates, EDT clearance field, conditional conservative grid A* with exact fractional endpoint attachments and smoothing, eventually retiring old refinement only after evidence. The latter four capabilities are NOT implemented. Claude opposed quadtree/hierarchy/flow fields for now and suggested deferring terrain retry/recovery 1E/1F. Earlier Claude review also identified long BVH corridors as expensive. **MOVE-PROD2 as the specific next milestone is ChatGPT's suggestion**, not Claude's latest recommendation.
+
+- Keep BENCH-MOUNTAIN1 as disconnected regression benchmark. Next test genuinely reachable but difficult heavy detours (tank-sized passage/bridge or mountain route around obstacle, goal beyond direct range); OFF/ON same roster/map/zoom/20 s, inspect actual progress, admission categories, solves, CPU/pops/queue. Verify valid firing from below slopes and reachable alternative target selection. Then normal mixed combat, narrow passages/bridges/trenches, forest permissions, obstacle removal/router invalidation, representative ~5k and 768/1024 maps as practical. No acceptance claim for these yet.
+- If reachable detours still incur costly refinement, reconsider Claude's NAV-REGIONS2 inside existing router with conservative positive clearance proof and exact endpoint/fallback, only after explicit owner authorization.
+- If refinement remains small, candidate MOVE-PROD2: review Claude's response and actual direct-pursuit/route-following callsites; investigate cheap shared conservative full-swept-corridor clearance certificates reusing existing OpenSpaceClearance and proof ownership. Optimistic component labels cannot prove traversability. Lower bounds must cover cell extent, quantization, footprint and entire swept segment, bridge/dynamic/escape/boundary semantics; exact BVH fallback mandatory. No duplicate cache/backend, unsafe quantization, new workers, speculative timers or blind budget increases. PROD3 only for demonstrated redundancy.
+- Owner prioritizes smooth runtime over startup: roughly 10 seconds useful precache acceptable, not a mandated delay. Future map-loading static data, deployment participating profiles, Fight battle-specific completion and valid same-map retry reuse only when safe/beneficial and separately approved.
+- Practical target remains 5,000 simultaneously active mainly infantry soldiers SIM60, typical tanks handful per side (larger armored scenarios possible). Owner tests in Godot; one approved milestone at a time, one focused main commit. Do not start another loading foundation or revive QT1. Wait for owner direction before choosing/implementing next milestone.
+
 
 ## Resume instructions for new chat
 
-Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md plus claude-optimize.md. Continue the unified master sequence; review PROD1/4 owner evidence and implement only the next explicitly authorized milestone (NAV-REGIONS2 conditional on NAV-REGIONS1A results and separate approval). Preserve separation and engagement options." Further optimization requires explicit milestone authorization. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
+Tell ChatGPT/Codex: "Read AGENTS.md and required docs, plans/Navigation/MOVEMENT-OPTIMIZATION-HANDOFF.md, plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md and claude-optimize.md. Resume from BENCH-MOUNTAIN1 and the current decision gate. I may provide Claude’s follow-up review. Discuss the next measured optimization and tests; do not implement until explicitly authorized." Further optimization requires explicit milestone authorization. For future milestones append dated owner captures, selected settings, acceptance/rejection and next decision here or link a separate capture note. Don't require the owner to recover this chat or repeat the benchmark background.
 
-**Open questions:** precise expensive movement phases/callers; fast-path coverage and exactness; static/dynamic proof reuse and invalidation; performance overhead of profiling; worker contention and whether movement can be safely parallelized without altered sequential semantics. Saved terrain-heavy preset name and exact map terrain composition were not supplied. Owner gameplay and performance validation is pending.
+**Open questions:** precise expensive movement phases/callers; fast-path coverage and exactness; static/dynamic proof reuse and invalidation; performance overhead of profiling; worker contention and whether movement can be safely parallelized without altered sequential semantics. Older terrain-heavy preset names were not supplied; BENCH-MOUNTAIN1 is the new benchmark discussion label (actual filename unverified). Owner gameplay and performance validation is pending.
