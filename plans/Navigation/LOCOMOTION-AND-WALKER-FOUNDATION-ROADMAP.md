@@ -1,6 +1,6 @@
-# Locomotion and Walker Foundation — Revision 5 (Test Clash)
+# Locomotion and Walker Foundation — Revision 6 (Test Clash)
 
-**Date:** 2026-12-03 · **Status:** LOCOMOTION1 and CLEARANCE3A source implemented · **Repository:** ben0kay/godot-massive-rts
+**Date:** 2026-12-05 · **Status:** LOCOMOTION1 and CLEARANCE3A source implemented · **Repository:** ben0kay/godot-massive-rts
 
 This revision supersedes the dynamic height-aware clearance design in revisions 1–2. It follows the owner's clarification: only the tall unit should author the pass-over behavior, but the smaller unit must also ignore the tall unit for physical crowd movement. The interaction is mutual; its authoring is one-sided. Prefer the cheapest sufficient abstraction for a massive RTS, even if legs occasionally visually intersect infantry or the body clips smaller units on uneven terrain.
 
@@ -152,9 +152,30 @@ Only if owner wants hard mode support. Update HardSeparation's Fits/FitsStep, re
 
 After relevant foundation acceptance. Separately consider high muzzle positions, line of sight over low obstacles, downward firing limits/minimum range, hit-volume refinements, targeting and visual alignment. Preserve existing combat blockers by default; no blanket over-wall/forest shooting, limb HP or new 3D combat. Infantry can abstractly attack legs using ordinary melee. Only implement explicitly approved capabilities, after checking actual projectile and LOS APIs. Keep VFX shared, batched and LOD-consistent.
 
-### LOCOMOTION3 — Terrain mobility profiles (later)
+### LOCOMOTION3 — Terrain traversal and mobility profiles (planned; owner direction 2026-12-05)
 
-Optional shared legacy/infantry/wheeled/tracked/walker/hover defaults and per-unit overrides for road, forest, marsh, rubble and terrain resistance. Reuse existing surface query/penalty composition, keep inherited behavior and sinking visuals, define combination with slope slowdown. Separate speed modifiers from traversal permission; marsh resistance doesn't imply water access. Avoid per-unit path caches or profile explosion. Only create a resource framework when a real need arises. No blanket retuning of existing units.
+**Owner's next desired capability:** Monolith should be able to walk through/over dense forest without needing to crush or remove it, and climb steep terrain well. Keep its existing 50° MaximumSlopeDegrees (same as Basic Infantry) and 50% UphillPenaltyPercent initially. The latter is separately tunable; this milestone does not change slope limits or uphill speed by itself. No implementation authorized yet.
+
+The current crowd pass-over rule only exempts other units, not world obstacles. Introduce explicitly authored per-unit terrain permissions using shared compiled movement profiles, independent of Walker tags, tier, mesh height, crowd clearance and visual tilt. Defaults must preserve every existing unit and map. Monolith is the proposed first opt-in, not a special case in navigation code.
+
+#### LOCOMOTION3A — Dense forest traversal (first practical slice)
+
+- Add a narrowly scoped authored permission (for example `TraverseDenseForest`, default false), or an equivalent small compiled terrain-class permission field if the existing movement profile can accommodate it. Expose it in the shared UnitDefinition, compiled catalogue and Entity Editor/Inspector. Reuse existing obstacle-source classification; do not create a duplicate terrain grid or a new profile resource framework solely for this boolean.
+- Provide an obvious default-off master experimental toggle in the existing simulation/terrain configuration and Test Clash debug UI. Snapshot it at battle preparation; report requested/effective state and participating profiles. No live toggling that can strand units inside newly solid obstacles. Monolith may opt in after the foundation is explicitly approved; other units inherit false.
+- Dense forest is traversable for opted-in types only, without crushing trees, removing dense forest coverage, changing concealment for other units, or globally removing obstacle rectangles. Ordinary forest retains its current legal movement/slowdown. Preserve footprint-aware boundaries, water, bridge width/support, natural slope limit, cliffs, walls, structures, rocks and wrecks. Overlapping blocker sources must still block whenever any remaining source applies.
+- Audit exact movement permission filtering, field/BVH assembly, terrain placement/preview, local correction/separation acceptance, route planner and refinement, graph/profile registration, route sharing and cache keys, optional clearance certificates (MOVE-PROD1/4 and LOAD2), NAV-REGIONS1 and obstacle/forest refresh. Check live APIs and any newer navigation work before implementation. The same effective traversal profile must be used by planning and runtime movement; a route cached for a forest-capable type is not proof of traversability for an ordinary type. Share data for equivalent profiles, not one field/graph per individual soldier. Unsupported paths fail conservatively or remain explicitly gated.
+- Separate moving through forest from firing through forest. Keep existing cover, concealment and weapon eligibility by default; audit in-forest firing/detection and elevated muzzle sight for Monolith's intended use. Report whether it can fire while standing in dense forest under current rules. Do not silently grant forest-wide shooting or alter ordinary unit LOS; any elevated firing exemption is a separately authored, approved WALKER2B capability.
+- Do not change terrain visuals, tree collision for ordinary units, authoritative ground height, mesh dimensions, per-leg gait, combat damage or crowd rules. No per-tree collision bodies, new runtime height sampling, per-unit nav caches or additional worker pools.
+
+**Acceptance:** Test a dense forest barrier separating two armies, an isolated patch, overlapping forest/rock/water/cliff, a narrow bridge, a 50° or gentler incline and steeper blocked terrain. Compare ordinary infantry/armor, Strider and Monolith on the same map with feature off/on. Verify route acquisition and movement agree, no illegal traversals or vegetation deletion, ordinary units still obey their existing restrictions, forest speed and firing rules are explicit, shared route/certificate/region reuse remains safe and reset/reinforcements preserve profiles. Capture Shift+F6/Shift+F7, load timings and route diagnostics for representative 5,000-soldier battles with and without opted-in walkers. No claimed FPS improvement without measurements.
+
+#### LOCOMOTION3B — Optional terrain speed/resistance profiles (later)
+
+Optional shared legacy/infantry/wheeled/tracked/walker/hover defaults and per-unit overrides for road, forest, marsh, rubble and terrain resistance. Reuse existing surface query/penalty composition, keep inherited behavior and sinking visuals, define combination with slope slowdown. Separate speed modifiers from traversal permission; marsh resistance doesn't imply water access. Avoid profile explosion. Only create a resource framework when a real need arises. No blanket retuning of existing units.
+
+#### LOCOMOTION3C — Additional traversal permissions (deferred; separately approved)
+
+Evaluate explicitly classified small rocks, rubble, low barricades and shallow trenches through STEP-OVER1, and shallow water/support through HOVER1 if useful. Do not treat dense forest access as a universal obstacle bypass or infer clearance from cosmetic height. Large rocks, deep water, cliffs above the authored slope limit, walls and structures remain blocked by default.
 
 ### STEP-OVER1 — Low obstacle traversal (deferred)
 
@@ -190,6 +211,6 @@ All geometry, tiers, caps, health, slope, damage, prices, rating and availabilit
 
 **Core:** LOCOMOTION1 → CLEARANCE3A in Test Clash → CLEARANCE2 with an authored walker. CLEARANCE3B is conditional.
 
-**Independent:** The uphill penalty multiplier and WALKER1 have no pass-over prerequisite. WALKER2B, LOCOMOTION3, STEP-OVER1, HOVER1 remain later options, not prerequisites to the static exemption.
+**Independent:** The uphill penalty multiplier and WALKER1 have no pass-over prerequisite. LOCOMOTION3A is the next requested terrain capability (dense forest traversal for Monolith), pending implementation approval. WALKER2B, LOCOMOTION3B/C, STEP-OVER1 and HOVER1 remain separate later options, not prerequisites to the static exemption.
 
 Owner's confirmed direction: only tall units author the rule, both participants ignore crowd occupancy, and no dynamic height-aware calculation is needed for the initial design. Proposed details still open for review: tier cap versus future explicit type/category exceptions; cap default/validation convention; keeping all opted-in walkers solid against one another; applying to both factions; preserving explicit charge attacks; first normal-mode-only activation and whether hard-mode support is required later. Numeric values and measured overhead not yet established. No implementation authorized by this revision.
