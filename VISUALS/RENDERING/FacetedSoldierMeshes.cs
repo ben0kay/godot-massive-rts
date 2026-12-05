@@ -153,7 +153,7 @@ public static class FacetedSoldierMeshes
         bool assault = visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId;
         bool prism = visuals.UsePrismLanceMesh && id == RuntimeUnitCatalog.PrismLanceId;
         bool ram = id == RuntimeUnitCatalog.SiegeRamId;
-        bool strider = id == RuntimeUnitCatalog.StriderId;
+        bool strider = id == RuntimeUnitCatalog.StriderId || id == RuntimeUnitCatalog.MonolithId;
         bool antiTank = id == RuntimeUnitCatalog.AntiTankInfantryId;
         material.SetShaderParameter("strider_walk", strider && visuals.AnimateStriderWalk);
         material.SetShaderParameter("obliterator_assault", assault);
@@ -188,7 +188,7 @@ public static class FacetedSoldierMeshes
     }
 
     internal static bool UsesTwoToneArmor(string id, UnitOutline outline, UnitVisualConfig visuals) =>
-        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.StriderId || id == RuntimeUnitCatalog.RallyCommanderId ||
+        id == RuntimeUnitCatalog.SiegeRamId || id == RuntimeUnitCatalog.TankId || id == RuntimeUnitCatalog.LightTankId || id == RuntimeUnitCatalog.TankDestroyerId || id == RuntimeUnitCatalog.JackalId || id == RuntimeUnitCatalog.StriderId || id == RuntimeUnitCatalog.MonolithId || id == RuntimeUnitCatalog.RallyCommanderId ||
         id == RuntimeUnitCatalog.MobileGeneratorId || id == RuntimeUnitCatalog.AntiTankInfantryId ||
         (visuals.UseEnhancedDreadnaughtMesh && id == RuntimeUnitCatalog.DreadnaughtId) ||
         (visuals.UseObliteratorAssaultMesh && id == RuntimeUnitCatalog.ObliteratorId) ||
@@ -224,7 +224,7 @@ public static class FacetedSoldierMeshes
         // Masked surfaces use UVs for material kind/brightness. Optional legacy mounts
         // are emitted first so their zero UV remains intact on a mixed surface.
         if (twoToneArmor) surface.SetUV(Vector2.Zero);
-        if (unit.Id == RuntimeUnitCatalog.StriderId) surface.SetUV2(Vector2.Zero);
+        if (unit.Id == RuntimeUnitCatalog.StriderId || unit.Id == RuntimeUnitCatalog.MonolithId) surface.SetUV2(Vector2.Zero);
         foreach (var mount in unit.RocketMounts ?? new())
         {
             if (mount == null || (mount.IndependentAim && (mount.ReplacePrimaryWeapon || mount.AttachToPrimaryTurret)) ||
@@ -250,6 +250,12 @@ public static class FacetedSoldierMeshes
         if (turretMount != null && RoofMount(unit) is RocketMount roof)
             AppendRoofMinigun(surface, roof, turretMount, UnitOutline.EffectiveSize(unit));
         surface.SetUV(Vector2.Zero);
+
+        if (unit.Id == RuntimeUnitCatalog.MonolithId)
+        {
+            AppendMonolith(surface, outline, height, unit, 0, twoToneArmor);
+            return surface.Commit();
+        }
 
         if (unit.Id == RuntimeUnitCatalog.StriderId)
         {
@@ -1445,7 +1451,30 @@ public static class FacetedSoldierMeshes
 
     // =========================================================
     // Keep the legs grounded at -half height and the raised armor under +half height.
-    private static void AppendStrider(SurfaceTool surface, UnitOutline outline, float height, int detail, bool masked, Vector3? beamMuzzle)
+    // Same UV2 gait contract and shared leg geometry; separate armored super-heavy body.
+    internal static Mesh CreateMonolithLod(UnitStats type, UnitDefinition unit, Material material, bool minimal)
+    {
+        using var surface = new SurfaceTool();
+        surface.Begin(Mesh.PrimitiveType.Triangles);
+        surface.SetMaterial(material);
+        bool masked = material is ShaderMaterial armor && armor.GetShaderParameter("use_two_tone_armor").AsBool();
+        AppendMonolith(surface, type.Outline, type.Height, unit, minimal ? 2 : 1, masked);
+        return surface.Commit();
+    }
+
+    private static void AppendMonolith(SurfaceTool surface, UnitOutline outline, float height,
+        UnitDefinition unit, int detail, bool masked)
+    {
+        float size = UnitOutline.EffectiveSize(unit);
+        AppendStrider(surface, outline, height, detail, masked,
+            unit.SustainedBeamEnabled ? unit.SustainedBeamMuzzleOffset * size : null,
+            monolith: true,
+            secondMuzzle: unit.SustainedBeamEnabled && unit.SustainedBeamSecondEmitterEnabled
+                ? unit.SustainedBeamSecondMuzzleOffset * size : null);
+    }
+
+    private static void AppendStrider(SurfaceTool surface, UnitOutline outline, float height, int detail, bool masked,
+        Vector3? beamMuzzle, bool monolith = false, Vector3? secondMuzzle = null)
     {
         float x = outline.RadiusX, z = outline.RadiusZ;
         Color steel = masked ? new(.83f, 0, 0) : new(.66f, .66f, .66f);
@@ -1470,8 +1499,39 @@ public static class FacetedSoldierMeshes
             new(.62f, -.98f), new(1f, -.35f), new(.77f, .90f),
             new(-.77f, .90f), new(-1f, -.35f), new(-.62f, -.98f)
         };
+        // Monolith: broad split prow, elevated central spine and armored side
+        // energy banks. Keep hip and knee heights identical to the gait contract.
+        if (monolith)
+        {
+            Hull(hull, .65f, .58f, .14f, 0f, .34f, .015f, charcoal, .125f);
+            Hull(tapered, .44f, .52f, .15f, 0f, .425f, .055f, steel);
+            Hull(tapered, .20f, .44f, .055f, 0f, .4725f, -.04f, paint);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Hull(shoulder, .20f, .54f, .12f, side * .47f, .41f, -.08f, steel);
+                if (detail != 2)
+                    Hull(tapered, .13f, .44f, .037f, side * .47f, .476f, -.08f, paint);
+                if (detail == 0)
+                {
+                    Hull(null, .12f, .13f, .085f, side * .36f, .31f, -.31f, steel, .25f, 6);
+                    Hull(null, .12f, .13f, .085f, side * .36f, .31f, .31f, steel, .25f, 6);
+                    for (int rib = 0; rib < 3; rib++)
+                        Hull(null, .09f, .055f, .035f, side * .47f, .482f, .12f + rib * .10f, charcoal, .125f, 4);
+                }
+            }
+            if (detail != 2)
+            {
+                Hull(tapered, .25f, .19f, .075f, 0f, .402f, -.49f, charcoal);
+                Hull(tapered, .15f, .08f, .035f, 0f, .458f, -.58f, steel);
+            }
+            if (detail == 0)
+            {
+                Hull(tapered, .32f, .20f, .085f, 0f, .382f, .47f, charcoal);
+                Hull(null, .19f, .10f, .04f, 0f, .444f, .48f, paint, .125f, 4);
+            }
+        }
         // LOD2 keeps a broad armored core and one readable faction crown.
-        if (detail == 2)
+        else if (detail == 2)
         {
             Hull(tapered, .54f, .63f, .17f, 0f, .355f, 0f, steel);
             Hull(tapered, .36f, .46f, .105f, 0f, .4475f, -.055f, paint);
@@ -1509,14 +1569,17 @@ public static class FacetedSoldierMeshes
             }
         }
 
-        if (beamMuzzle is Vector3 muzzle)
+        if (beamMuzzle is Vector3 primary) Emitter(primary);
+        if (secondMuzzle is Vector3 secondary) Emitter(secondary);
+
+        void Emitter(Vector3 muzzle)
         {
             // Compact, fixed forward emitter at the authored mount-space muzzle.
             // UV2 remains body; the rest-pose port and combat origin coincide.
             int facets = detail == 0 ? 8 : detail == 1 ? 6 : 4;
-            float length = z * .24f;
+            float length = z * (monolith ? .40f : .24f);
             var alongZ = new Basis(Vector3.Right, Mathf.Pi * .5f);
-            AppendPrism(surface, facets, x * .13f, height * .055f, length, 0f,
+            AppendPrism(surface, facets, x * (monolith ? .16f : .13f), height * .055f, length, 0f,
                 muzzle + Vector3.Back * (length * .5f), steel, sideShade: SoldierSideShade,
                 armorMask: masked, orientation: alongZ);
             if (detail != 2)

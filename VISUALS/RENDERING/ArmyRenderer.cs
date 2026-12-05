@@ -494,7 +494,7 @@ public partial class ArmyRenderer : Node3D
         (animateObliteratorWalk && type == RuntimeUnitCatalog.Obliterator) ||
         (animatePrismWalk && type == RuntimeUnitCatalog.PrismLance) ||
         (animateHexagonWalk && type == RuntimeUnitCatalog.Hexagon) ||
-        (animateStriderWalk && type == RuntimeUnitCatalog.Strider);
+        (animateStriderWalk && (type == RuntimeUnitCatalog.Strider || type == RuntimeUnitCatalog.Monolith));
 
     private bool AttackEnabled(int type) => (animateCircleSword && type == RuntimeUnitCatalog.Circle) ||
         (animateSquareAttack && type == RuntimeUnitCatalog.Square) ||
@@ -523,7 +523,7 @@ public partial class ArmyRenderer : Node3D
         Vector2 pose = infantryWalkPose[id];
         ref readonly var stats = ref units.Catalog[units.Type[id]];
         float radius = Mathf.Max(0.01f, stats.Footprint);
-        bool strider = units.Type[id] == RuntimeUnitCatalog.Strider;
+        bool strider = units.Type[id] == RuntimeUnitCatalog.Strider || units.Type[id] == RuntimeUnitCatalog.Monolith;
         float distanceSquared = point.DistanceSquaredTo(infantryWalkPosition[id]);
         infantryWalkPosition[id] = point;
         float targetWeight = 0f;

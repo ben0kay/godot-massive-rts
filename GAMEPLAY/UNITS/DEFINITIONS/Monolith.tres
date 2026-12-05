@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://GAMEPLAY/UNITS/DEFINITIONS/UnitDefinition.cs" id="1"]
+[ext_resource type="Resource" path="res://GAMEPLAY/PROJECTILES/Shared/Styles/SustainedLaser.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "monolith"
+DisplayName = "Monolith"
+Role = "Super-heavy twin-beam anti-infantry siege walker"
+Domain = 0
+Tags = 610
+CreditPrice = 850
+BattleRating = 3700
+DamageType = "Energy"
+Shape = 5
+Width = 5.5
+Height = 6.5
+SizeTier = 6.0
+MaximumSlopeDegrees = 50.0
+UphillPenaltyPercent = 50.0
+TerrainTiltPercent = 10.0
+PassOverMaximumTier = 3.0
+Speed = 2.8
+TurnDegreesPerSecond = 55.0
+Health = 1600.0
+Style = 1
+Damage = 30.0
+Interval = 4.0
+Reach = 38.0
+MinimumFireRange = 5.0
+SustainedBeamEnabled = true
+SustainedBeamDuration = 3.0
+SustainedBeamChargeSeconds = 0.0
+SustainedBeamDamageTick = 0.15
+SustainedBeamRadius = 0.14
+SustainedBeamPiercing = false
+SustainedBeamTrackTarget = true
+SustainedBeamFireWhileMoving = false
+SustainedBeamMuzzleOffset = Vector3(-1.3, 2.6, -1.85)
+SustainedBeamSecondEmitterEnabled = true
+SustainedBeamSecondMuzzleOffset = Vector3(1.3, 2.6, -1.85)
+SustainedBeamAimSpread = 0.65
+SustainedBeamStyle = ExtResource("2")
+BeamImpactSplashEnabled = true
+BeamImpactSplashRadius = 2.0
+BeamImpactSplashDamagePercent = 25.0
+BeamImpactSplashEdgePercent = 50.0
+BeamImpactSplashMaxTargets = 6
+AllowedTargets = 1

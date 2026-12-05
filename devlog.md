@@ -1543,3 +1543,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 · NAV-REGIONS1 · Added optional battle-load rasterized optimistic connectivity with bounded ordinary ranged pursuit admission and target replacement, exact fallback, and retained diagnostics. Source Implemented — Awaiting Owner Validation.
 
 - 2026-12-04 | Synchronized sustained beams | Added optional twin muzzles with shared timing, per-ray damage and cover, and authoring controls. Source implemented pending owner gameplay and visual validation.
+
+- 2026-12-04 — UNIT-MONOLITH1: added Tier 6 super-heavy walker with 1600 HP, 5.5×6.5 dimensions, two synchronized 30 DPS lasers, 3s active/4s recharge, impact splash, shared four-leg gait, distinctive two-tone armored body, all three mesh LODs, heavy strategic symbol and catalogue/editor placement registration. Provisional 850 Credits / BR 3700; reused slope/tilt/pass-over and beam toggles. Existing units unchanged; no production unlocks. Source implemented, build/gameplay/visual/FPS validation pending.
