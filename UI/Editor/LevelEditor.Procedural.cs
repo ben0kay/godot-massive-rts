@@ -1237,7 +1237,14 @@ public partial class LevelEditor
                          .Select(field => new SceneryFieldGenerator.Settings(field.Asset.Id,
                              (float)field.Amount.Value / 100f, (float)field.Size.Value / 100f, (float)field.Edge.Value / 100f,
                              field.ReadAppearance())).ToArray());
-                var result = ProceduralBattlefield.Generate(settings);
+                float[] slopeAngles = Array.Empty<float>();
+                if (settings.AnalyzeNaturalCliffs)
+                {
+                    var groundUnits = GD.Load<UnitCatalog>("res://GAMEPLAY/UNITS/CATALOG/DefaultUnitCatalog.tres").Compile(1f);
+                    slopeAngles = Enumerable.Range(0, groundUnits.Count).Select(i => groundUnits[i].MaximumSlopeDegrees)
+                        .Where(angle => angle < 90f).Distinct().OrderBy(angle => angle).ToArray();
+                }
+                var result = ProceduralBattlefield.Generate(settings, slopeAngles);
                 ValidateGeneratedPaint(result);
                 image.Texture = ImageTexture.CreateFromImage(result.Preview);
                 showingTraversability = settings.PreviewTraversability;
@@ -1296,7 +1303,31 @@ public partial class LevelEditor
                 message.Text += $"\nGenerated cells · rock {result.Paint.RockCells.Count:N0} · water {result.Paint.WaterCells.Count:N0} · dense forest {denseCount:N0}";
                 int rockWaterLimit = WorldPaint.RockWaterCellLimit(Mathf.FloorToInt(result.Size / (2f * WorldPaint.CellSize)));
                 message.Text += $"\nRock + water cell budget · {result.Paint.RockCells.Count + result.Paint.WaterCells.Count:N0} / {rockWaterLimit:N0}";
-                message.Text += $"\nExact terrain rectangles before bridges · {result.ExactTerrainRectangles:N0} / {result.ExactTerrainRectangleLimit:N0}";
+                message.Text += $"\nRock + water rectangles before bridges · {result.ExactTerrainRectangles:N0} / {result.ExactTerrainRectangleLimit:N0}";
+                message.Text += $"\nDense forest rectangles · {(result.DenseForestRectangles is int forestRects ? forestRects.ToString("N0") : "over budget")} / {WorldPaint.MaxDenseForestRectangles:N0}";
+                if (result.SlopeRectanglePreview.Length > 0)
+                {
+                    message.Text += "\nNatural slope rectangles (preview estimate)";
+                    if (!globalSlopeMovement) message.Text += " · simulation disabled";
+                    int knownTotal = 0;
+                    bool complete = true;
+                    foreach (var slope in result.SlopeRectanglePreview)
+                    {
+                        knownTotal += slope.Rectangles;
+                        complete &= slope.Valid;
+                        string count = slope.Valid ? slope.Rectangles.ToString("N0") :
+                            slope.Rectangles > NaturalSlopeOccupancy.MaxRectangles ? $">{NaturalSlopeOccupancy.MaxRectangles:N0}" : "unavailable";
+                        message.Text += $"\n{slope.Angle:0.#}° · {count} / {NaturalSlopeOccupancy.MaxRectangles:N0} rects · " +
+                            $"{(slope.Cells > NaturalSlopeOccupancy.MaxCells ? ">" + NaturalSlopeOccupancy.MaxCells.ToString("N0") : slope.Cells.ToString("N0"))} / {NaturalSlopeOccupancy.MaxCells:N0} cells";
+                        if (!slope.Valid) message.Text += " · LIMIT";
+                    }
+                    message.Text += $"\nCombined slope rectangles · {(complete ? "" : "at least ")}{knownTotal:N0} / {NaturalSlopeMovement.MaxSharedRectangles:N0}";
+                    if (!complete || knownTotal > NaturalSlopeMovement.MaxSharedRectangles)
+                        message.Text += "\nSlope budget warning: final review may reject this map.";
+                    message.Text += "\nReview uses finalized geometry and crossing overrides.";
+                }
+                else if (!settings.AnalyzeNaturalCliffs)
+                    message.Text += "\nNatural slope movement not requested.";
                 var liquids = result.Liquids;
                 message.Text += $"\nLiquid {result.Paint.WaterCells.Count / mapCells:P1} of map · {liquids.Bodies} additional bodies";
                 if (liquids.TargetCells > 0)

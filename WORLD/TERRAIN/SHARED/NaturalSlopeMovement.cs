@@ -8,7 +8,8 @@ namespace MassiveRts;
 
 internal static class NaturalSlopeMovement
 {
-    private const int MaxSharedRectangles = 4096;
+    // Keep the aggregate safety budget proportional to the per-angle ceiling.
+    internal const int MaxSharedRectangles = NaturalSlopeOccupancy.MaxRectangles * 4;
 
     internal static bool Enabled(CommandSandbox map, SimulationSettings settings) =>
         map.LevelSettings?.EnableNaturalSlopeMovement == true && settings.EnableNaturalSlopeMovement;

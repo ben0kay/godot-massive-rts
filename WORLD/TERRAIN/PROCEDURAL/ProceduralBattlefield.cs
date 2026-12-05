@@ -60,6 +60,9 @@ internal static class ProceduralBattlefield
         internal string RiverProfileLimit { get; init; }
         internal int ExactTerrainRectangles { get; init; }
         internal int ExactTerrainRectangleLimit { get; init; }
+        internal int? DenseForestRectangles { get; init; }
+        internal (float Angle, int Cells, int Rectangles, bool Valid)[] SlopeRectanglePreview { get; init; } =
+            Array.Empty<(float, int, int, bool)>();
         internal float FlatBaseShare { get; init; }
         internal CommandSandbox.BaseTerrainStyle BaseTerrain { get; init; } = CommandSandbox.BaseTerrainStyle.NaturalEarth;
         internal float SnowCoverage { get; init; } = .85f;
@@ -77,7 +80,9 @@ internal static class ProceduralBattlefield
         RockPreviewColor = new("#626b75"), AuthoredCliffPreviewColor = new("#a68f71"),
         SlopeUnavailableColor = new("#45515c");
 
-    internal static Candidate Generate(Settings settings)
+    internal static Candidate Generate(Settings settings) => Generate(settings, null);
+
+    internal static Candidate Generate(Settings settings, float[] slopeAngles)
     {
         int size = settings.Size;
         if (size < MinSize || size > MaxSize || size % 4 != 0)
@@ -389,6 +394,18 @@ internal static class ProceduralBattlefield
             ? Mathf.Clamp(settings.MaximumSlopeDegrees, 0f, 90f) : 40f;
         var naturalSlopeMask = settings.AnalyzeNaturalCliffs
             ? surface.BuildNaturalSlopeMask(new Rect2(-half, -half, size, size), slopeThreshold) : null;
+        // Use the same bounded compiler as finalization on generated height samples.
+        // Final review crossing/plateau overrides can change these estimates.
+        var slopeCounts = new List<(float Angle, int Cells, int Rectangles, bool Valid)>();
+        if (settings.AnalyzeNaturalCliffs && slopeAngles != null)
+        {
+            var slopeBounds = new Rect2(-half, -half, size, size);
+            foreach (float angle in slopeAngles)
+            {
+                var compiled = NaturalSlopeOccupancy.Compile(surface, slopeBounds, angle);
+                slopeCounts.Add((angle, compiled.OccupiedCells, compiled.RectangleCount, compiled.IsValid));
+            }
+        }
         double proposedSteepArea = 0;
         if (settings.PreviewTraversability && naturalSlopeMask != null)
         {
@@ -563,6 +580,9 @@ internal static class ProceduralBattlefield
             RiverProfileLimit = riverProfileLimit,
             ExactTerrainRectangleLimit = rectangleLimit,
             ExactTerrainRectangles = waterRectangles + rockRectangles,
+            DenseForestRectangles = slopeAngles != null ? ObstacleCellCompiler.Merge(new HashSet<Vector2I>(paint.DenseForestCells), Cell,
+                WorldPaint.MaxDenseForestRectangles)?.Length : null,
+            SlopeRectanglePreview = slopeCounts.ToArray(),
             EnableNaturalSlopeMovement = settings.AnalyzeNaturalCliffs, NaturalSlopeMask = naturalSlopeMask, ProposedSteepArea = proposedSteepArea, MaximumSlopeDegrees = slopeThreshold
         };
     }
