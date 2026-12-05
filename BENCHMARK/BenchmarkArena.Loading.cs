@@ -137,13 +137,26 @@ public partial class BenchmarkArena
         {
             var preparation = navigationPreparation;
             long phase = LoadingStamp();
+            int previous = preparation.Processed;
             bool finished = preparation.Advance(movementExperiments, obstacles);
             LoadingPhase("Experimental clearance preparation", phase);
-            if (!finished)
+            if (!finished || (preparation.Processed != previous && preparation.SharedRequested))
             {
                 SetBattleLoadingStage(BattleLoadingStage.NavigationPreparation, "Preparing clearance…",
                     65 + 25 * preparation.Processed / (float)preparation.Total,
                     $"{preparation.Processed} / {preparation.Total} selected fields checked");
+                return false;
+            }
+            if (preparation.SharedRequested)
+            {
+                phase = LoadingStamp();
+                finished = preparation.AdvanceShared(navigation, obstacles);
+                LoadingPhase("Shared traversability preparation slice", phase);
+            }
+            if (!finished)
+            {
+                SetBattleLoadingStage(BattleLoadingStage.NavigationPreparation, "Preparing traversability…",
+                    90, preparation.SharedStatus);
                 return false;
             }
         }
@@ -169,7 +182,7 @@ public partial class BenchmarkArena
     {
         if (navigationPreparation is { } preparation)
         {
-            lastNavigationPreparationOutcome = $"Effective at Fight: {preparation.Outcome} · {preparation.Ready} prebuilt";
+            lastNavigationPreparationOutcome = $"Effective at Fight: {preparation.Outcome} · {preparation.Ready} prebuilt · {preparation.SharedStatus}";
             RefreshNavigationPreparationStatus();
         }
         loadingProgress.Value = 100;

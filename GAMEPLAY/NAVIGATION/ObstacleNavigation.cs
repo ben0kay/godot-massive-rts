@@ -132,6 +132,7 @@ public sealed partial class ObstacleNavigation
     private int graphBuilds;
     private double graphBuildMs;
     internal bool CaptureRouting { get; set; }
+    internal PreparedTraversability PreparedTraversal { get; set; }
     private RefinementCapture refinementCapture;
     private NodeClearanceMemo nodeClearanceMemo;
     internal bool ReuseRefinementNodeClearance { private get; init; }
@@ -574,10 +575,12 @@ public sealed partial class ObstacleNavigation
             stats.QueueDepthMax = Math.Max(stats.QueueDepthMax, QueueDepth);
         }
         long started = CaptureRouting ? Stopwatch.GetTimestamp() : 0;
+        ref readonly var unit = ref catalog[type];
+        var prepared = PreparedTraversal?.Find(new(unit.SizeTier, unit.MaximumSlopeDegrees, unit.Footprint, fields[type]));
         refinement = new RouteRefinement(fields[type], work.Request, graphs[type],
             PartialEngagement != null && work.Request.Key.FiringPoint && work.Request.Stop == 0f,
             refinementCapture, stats, refinementCaptureRouter, stats == null ? 0 : RefinementFieldSlot(work.Request),
-            ReuseRefinementNodeClearance ? (nodeClearanceMemo ??= new NodeClearanceMemo()) : null);
+            ReuseRefinementNodeClearance ? (nodeClearanceMemo ??= new NodeClearanceMemo()) : null, prepared, PreparedTraversal != null);
         if (started != 0)
         {
             long elapsed = Stopwatch.GetTimestamp() - started;

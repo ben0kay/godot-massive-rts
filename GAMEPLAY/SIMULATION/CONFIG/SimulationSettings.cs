@@ -13,6 +13,11 @@ public partial class SimulationSettings : Resource
     [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
     [Export] public bool EnableExperimentalNavigationPreparation { get; set; }
     [Export] public bool PrepareAllParticipatingNavigationProfiles { get; set; }
+    [Export] public bool PrepareSharedTraversability { get; set; }
+    [Export(PropertyHint.Range, "1,150,1")] public int CertificatePreparationWorkMs { get; set; } = 100;
+    [Export(PropertyHint.Range, "1,8,1")] public int SharedTraversalSliceMs { get; set; } = 4;
+    [Export(PropertyHint.Range, "1,3000,1")] public int SharedTraversalElapsedMs { get; set; } = 1000;
+    [Export(PropertyHint.Range, "1,16,1")] public int SharedTraversalPayloadMiB { get; set; } = 16;
 
     [Export(PropertyHint.Range, "0.1,4.0,0.05")]
     public float MovementSpeedMultiplier { get; set; } = DefaultMovementSpeedMultiplier;

@@ -1530,3 +1530,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-04 — Natural slope capacity/preview: raised exact slope rectangle cap to 4,096 per angle and aggregate to 16,384; retained cell and router candidate limits. Added generator right-panel rectangle counts and bounded per-angle estimates with overflow feedback; refined existing LOAD2 plan from owner reports. Source implemented, awaiting owner validation.
 
 - 2026-12-04 · BATTLE-LOAD2 · Added optional Test Clash prewarm of existing PROD1/PROD4 clearance certificates for participating profiles, with bounded loading slices and retained diagnostics. Source Implemented — Awaiting Owner Validation.
+
+- 2026-12-04 · NAV-CACHE1 / NAV-QT1 · Added optional bounded Test Clash preparation of exact tiled ground-profile nodes and directed links, capture-only refinement shadow comparisons, and corrected LOAD2 certificate timing. Source Implemented — Awaiting Owner Validation.

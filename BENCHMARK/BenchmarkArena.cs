@@ -747,6 +747,7 @@ public partial class BenchmarkArena : Node3D
         }
         if ((HasCitadelObjective || autoBattlerPlaytestMap?.AutoBattlerRules?.MultiFactionDeployment == true) && campaignMapError != null) { ReportStartError(campaignMapError); return; }
         lastLoadingProfile = null;
+        loadingAttempt++;
         if (profileStartup)
         {
             long accepted = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -754,7 +755,7 @@ public partial class BenchmarkArena : Node3D
             var movement = movementExperiments?.Requested;
             loadingProfile = new BattleLoadingProfile(accepted,
                 $"Map {BattleBoundary * 2:0} × {BattleBoundary * 2:0} · battle seed {settings.Seed} · {(
-                    string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {++loadingAttempt}\n" +
+                    string.IsNullOrEmpty(battlefield) ? "battlefield ID unavailable" : battlefield)} · arena attempt {loadingAttempt}\n" +
                 $"Starting aircraft Blue/Red {BlueAircraftCount}/{RedAircraftCount} · bounded routing {UseBoundedTerrainNavigation} · shared routes {forestSettings.EnableSharedRouteReuse} · independent scheduling {forestSettings.EnableIndependentRouteScheduling} · corridor/waypoint reuse {panel.ReuseCorridors}/{panel.ReuseWaypoints}\n" +
                 $"Movement experiment requests · master {movement?.Master == true} · PROD1 {movement?.Clearance == true} · PROD4 {movement?.Separation == true} · clearance verification {movement?.Verify == true} · separation {panel.Separation}",
                 catalog.Count);
@@ -770,7 +771,7 @@ public partial class BenchmarkArena : Node3D
         }
         if (navigationPreparationRequested)
         {
-            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll);
+            navigationPreparation = new NavigationPreparation(catalog.Count, navigationPreparationAll, sharedTraversalRequested, forestSettings);
             navigationPreparation.Count(placements, plannedBlue, plannedRed);
         }
         long ordersStart = LoadingStamp();

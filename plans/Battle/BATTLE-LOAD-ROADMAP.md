@@ -4,7 +4,7 @@
 
 **Repository:** ben0kay/godot-massive-rts, main  
 **Engine:** Godot 4 .NET / C#  
-**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. NAV-CACHE1 remains planned; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
+**Status:** BATTLE-LOAD0 and NAV-TERRAIN1B/1C completed (source implemented); owner validation pending. BATTLE-LOAD1 is Source Implemented — Awaiting Owner Validation. BATTLE-LOAD2 is Source Implemented — Awaiting Owner Validation. The NAV-CACHE1/NAV-QT1 pilot is Source Implemented — Awaiting Owner Validation; NAV-REGIONS1 and WORLD-ACTIVITY1 remain conditional.
 **Source baseline:** f6ed592 (NAV-TERRAIN1A source implemented; owner validation pending).
 
 **Current sequencing:** The [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership) is authoritative (2026-12-04). This file retains its technical scope and IDs. BATTLE-LOAD1 implemented; next LOAD2, then NAV-CACHE1/NAV-QT1 selective heavy-profile preparation precede regional routing and PROD2; conditional later quadtree migration reuses the same substrate. No duplicate cache or solver.
@@ -115,9 +115,14 @@ See [controls and validation](../../BENCHMARK/README.md#battle-load2--optional-c
 
 **Out of scope:** new grid, connected regions, quadtree, native slope migration, new search topology, all-pairs paths, profile-wide route caching, parallelism, changes to unit balance, engagement or separation. NAV-CACHE1/NAV-QT1 owns next real traversal substrate; NAV-REGIONS1 uses it. Do not create another roadmap.
 
-**Owner evidence / follow-up:** See [master 512-map capture and next pilot](../../claude-optimize.md#2026-12-04--load2-owner-evidence-512-mountainous-map). LOAD2 observed prewarm, but reports not matched. Correct first-build timing attribution and make bounded prewarm work budget adjustable as part of NAV-CACHE1 integration; no additional loading milestone.
+**Owner evidence / follow-up:** See [master 512-map capture and next pilot](../../claude-optimize.md#2026-12-04--load2-owner-evidence-512-mountainous-map). LOAD2 observed prewarm, but reports not matched. NAV-CACHE1 separates demand selection, certificate construction and frame gaps, and makes the certificate work budget configurable.
 
 # NAV-CACHE1 — Reusable static navigation data
+
+**Pilot status:** Source Implemented — Awaiting Owner Validation. The [Test
+Clash pilot](../../BENCHMARK/README.md#nav-cache1--nav-qt1--shared-traversability-pilot)
+publishes battle-local immutable tile data for shadow comparison. Cross-retry
+reuse and dynamic overlays remain future stages.
 
 **Next authorized scope:** Follow the [focused shared traversability pilot](../../claude-optimize.md#nav-cache1--nav-qt1--focused-shared-traversability-pilot-next). This is the same NAV-QT1 implementation; do not build a second cache.
 

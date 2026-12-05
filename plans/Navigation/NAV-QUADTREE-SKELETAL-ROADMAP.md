@@ -1,5 +1,9 @@
 # NAV-QUADTREE — Skeletal Roadmap: Adaptive Terrain Navigation
 
+**NAV-QT1 pilot:** Source Implemented — Awaiting Owner Validation. Shares the
+[NAV-CACHE1 tiled traversability pilot](../../BENCHMARK/README.md#nav-cache1--nav-qt1--shared-traversability-pilot).
+Adaptive subdivision and regional search remain conditional follow-ups.
+
 **Repository:** ben0kay/godot-massive-rts · main  
 **Date:** 2026-12-02  
 **Status:** Proposal only; subject to multiple owner revisions. No implementation authorized.  

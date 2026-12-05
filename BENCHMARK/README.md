@@ -352,7 +352,7 @@ are keyed by the already-built effective obstacle field, so profiles can share
 one proof and each short move still checks its own footprint. The pilot needs
 the Movement Experiments master and PROD1 or PROD4 (with Normal separation).
 It builds at most one certificate per loading frame, with four attempts,
-an 8 ms work budget and a 150 ms elapsed budget checked between attempts.
+a configurable 100 ms default certificate-work budget and a 150 ms elapsed budget checked between attempts. Demand selection and frame gaps are reported separately.
 The existing cap on each certificate bounds the final attempt. Maximum
 prebuilt array payload is 266,256 bytes. Replaced fields invalidate proofs;
 unprepared fields use existing demand-driven certificates and exact fallback.
@@ -365,6 +365,49 @@ live build counters. Compare preparation off and on with matched 256 and
 Test PROD1 alone, PROD4 alone in Normal mode, both disabled, retry and a dynamic
 field replacement. The pilot prepares short-step clearance for movement and
 separation. Heavy-unit corridor and refinement improvements remain future work.
+
+### NAV-CACHE1 / NAV-QT1 — Shared traversability pilot
+
+In Test Clash deployment open **Debug → Simulation & Combat → Navigation
+Preparation**. Enable the preparation master and **Prepare Shared
+Traversability**, then press Fight. The child defaults off and is independent
+of the PROD1/PROD4 consumers. Use the existing restricted or all-participating
+profile policy. Settings live in
+`res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres`.
+
+The startup stage stores one-unit lattice samples in 32×32 tiles, using
+three bytes per node for occupancy and eight directed swept links. The exact
+effective field supplies circle and corridor results, and footprint is part
+of the key. Tiles start near map center and rotate among eligible profiles
+after each completed tile. Partial coverage stays usable as evidence for exact
+matches only. Each node and its links form a bounded work unit.
+`SharedTraversalSliceMs`, `SharedTraversalElapsedMs` and
+`SharedTraversalPayloadMiB` default to 4 ms, 1,000 ms and 16 MiB. Timing limits
+are checked between work units; the loading report includes actual overruns.
+The payload limit measures tile arrays, excluding container overhead.
+`CertificatePreparationWorkMs` independently defaults to 100 ms.
+
+Uniformly clear full tiles in the report give a first indication of where
+adaptive subdivision may compress the sampled graph. Uniform samples alone
+cannot certify continuous free space or arbitrary boundary crossings. Fragmented
+slopes and narrow crossings may need fine leaves plus connectivity metadata,
+so a quadtree memory or search advantage remains to be measured on the same
+terrain and profiles. The heightfield and paint provenance remain with the
+existing terrain owners.
+
+Use **Copy Loading Report** for prepared tiles, exact checks, unknown coverage,
+timing and payload. Use **Record Performance** or **Record Deep Profile** for
+bounded comparisons against existing refinement results. A mismatch rejects
+the affected layer. Exact matches require integral world coordinates and the
+same profile and field. Fractional route-relative points, missing tiles and
+field/router replacements use the existing search. A map retry rebuilds the
+snapshot. This pilot shadows queries and reports zero bypasses.
+
+Start with matched OFF/ON 512 mountainous battles with the same deployment and
+capture settings. Compare arena attempt, readiness, shadow matches/unknowns and
+loading cost. Repeat on 768/1024, infantry only with the restricted policy, and
+a retry. Use bridges, diagonal corners, map edges and destructible blockers to
+exercise clearance and invalidation; check that mismatches stay at zero.
 
 ### NAV-PERF-REFINEMENT1A
 
