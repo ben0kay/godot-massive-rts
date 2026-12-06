@@ -39,6 +39,9 @@ public sealed partial class ObstacleNavigation
         // Positive PROD2 entries use the scalar for residual margin. The
         // nonzero type token binds the proof to this router's field and radius.
         public float StopOrMargin;
+        public float HorizonMargin, HorizonInverseLengthSquared;
+        public int HorizonProbeAfter;
+        public byte HorizonType, HorizonNoProgress, HorizonProbeLevel;
         // Zero expiry means the memo has no active cruise. The anchors remain
         // owned by the original corridor proof.
         public int CruiseExpiry, CruiseVisit, CruiseTarget;
@@ -700,6 +703,12 @@ public sealed partial class ObstacleNavigation
                 !InsideBoundary(field, follower.Route.Points[follower.Next], radius) ||
                 !CanReuseWaypoint(follower, start, follower.Route.Points[follower.Next])) return;
         }
+        else if (outcome == RouteOutcome.Direct && ReuseCorridors && cruise.UseSafeWindow &&
+            memo.HorizonMargin > 0f && memo.HorizonType == type &&
+            WithinHorizonTube(in memo, start) && WithinHorizonTube(in memo, goal))
+        {
+            memo.HorizonNoProgress = 0;
+        }
         else if (outcome != RouteOutcome.Direct || !ReuseCorridors ||
             memo.CertificateType != 0 || !memo.Valid || !memo.Clear || !memo.HasMargin ||
             !WithinLegacyMargin(in memo, start, goal) ||
@@ -713,6 +722,7 @@ public sealed partial class ObstacleNavigation
         memo.CruisePrevious = start;
         cruise.RecordCruiseRenewal();
         cruise.Horizon?.Issue(id, waypoint, memo.CruiseExpiry - memo.ScheduledAt,
+            waypoint || memo.HorizonMargin == 0f ? CorridorMargin : memo.HorizonMargin,
             geometryBefore < 0 ? -1 : DeepMovementCapture.Current.CorridorGeometry - geometryBefore);
     }
 
@@ -729,6 +739,7 @@ public sealed partial class ObstacleNavigation
         detouring = memo.CruiseWaypoint;
         int tick = cruise.CruiseTick;
         bool due = tick >= memo.CruiseExpiry;
+        bool strong = !detouring && memo.HorizonMargin > 0f;
         bool hit = !due && ReuseCorridors && memo.ScheduledAt >= cruise.CruiseStartTick &&
             memo.CruiseVisit == tick - 1 && memo.CruiseTarget == target && observedUnit != id;
         if (hit && detouring)
@@ -748,12 +759,23 @@ public sealed partial class ObstacleNavigation
         {
             ref Follower follower = ref followers[id];
             hit = follower.Route == null && follower.ClearanceExit == null &&
-                WithinLegacyMargin(in memo, start, goal);
+                (strong ? cruise.UseSafeWindow && WithinHorizonTube(in memo, start) && WithinHorizonTube(in memo, goal) :
+                    WithinLegacyMargin(in memo, start, goal));
         }
 
         // Include crowd corrections in the observed progress. A blocked or pushed-back
         // soldier re-enters normal routing instead of waiting for its scheduled refresh.
-        hit = hit && (start - memo.CruisePrevious).Dot(waypoint - start) > 0f;
+        if (hit)
+        {
+            bool advancing = (start - memo.CruisePrevious).Dot(waypoint - start) > 0f;
+            if (strong)
+            {
+                memo.HorizonNoProgress = advancing ? (byte)0 : (byte)(memo.HorizonNoProgress + 1);
+                hit = memo.HorizonNoProgress < 4;
+                if (hit && !advancing && cruise.Horizon != null) cruise.Horizon.RecoveryRetained++;
+            }
+            else hit = advancing;
+        }
         cruise.RecordCruiseAttempt(hit, !hit && !due);
         cruise.RecordScheduled(hit, detouring, hit ? 0 : tick - memo.ScheduledAt, due);
         if (!hit)
@@ -797,8 +819,16 @@ public sealed partial class ObstacleNavigation
         else
         {
             if (follower.Route != null || follower.ClearanceExit != null) return HorizonCapture.ExitReason.Route;
-            if (memo.Start.DistanceSquaredTo(start) >= limit) return HorizonCapture.ExitReason.SoldierEndpoint;
-            if (memo.Goal.DistanceSquaredTo(goal) >= limit) return HorizonCapture.ExitReason.TargetEndpoint;
+            if (memo.HorizonMargin > 0f)
+            {
+                if (!WithinHorizonTube(in memo, start)) return HorizonCapture.ExitReason.SoldierEndpoint;
+                if (!WithinHorizonTube(in memo, goal)) return HorizonCapture.ExitReason.TargetEndpoint;
+            }
+            else
+            {
+                if (memo.Start.DistanceSquaredTo(start) >= limit) return HorizonCapture.ExitReason.SoldierEndpoint;
+                if (memo.Goal.DistanceSquaredTo(goal) >= limit) return HorizonCapture.ExitReason.TargetEndpoint;
+            }
         }
         return HorizonCapture.ExitReason.Progress;
     }
@@ -878,7 +908,7 @@ public sealed partial class ObstacleNavigation
         memo.Goal.DistanceSquaredTo(goal) < CorridorMargin * CorridorMargin;
 
     internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1, MovementExperiments cruise = null)
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1, MovementExperiments cruise = null, MovementExperiments horizon = null)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -900,7 +930,7 @@ public sealed partial class ObstacleNavigation
             follower = default;
         }
         if (CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint,
-            cruise, pursuitTarget))
+            cruise, pursuitTarget, horizon))
         {
             follower = default;
             detouring = false;
@@ -1244,7 +1274,7 @@ public sealed partial class ObstacleNavigation
         follower.WaypointHasMargin = !field.BlocksCorridor(start, waypoint, radius + ProofInset);
     }
 
-    private bool CanApproachSoldier(ObstacleField field, int id, byte type, Vector2 start, Vector2 goal, float radius, float stop, bool allowCertificate, MovementExperiments cruise, int target)
+    private bool CanApproachSoldier(ObstacleField field, int id, byte type, Vector2 start, Vector2 goal, float radius, float stop, bool allowCertificate, MovementExperiments cruise, int target, MovementExperiments horizon)
     {
         var deep = DeepMovementCapture.Current;
         using var directSample = deep?.MeasureRouting(following: false) ?? default;
@@ -1252,6 +1282,12 @@ public sealed partial class ObstacleNavigation
         ref ApproachMemo memo = ref approachMemos[id];
         var experiment = CorridorCertificates;
         bool enabled = allowCertificate && experiment?.Active == true;
+        int retry = memo.HorizonProbeAfter;
+        byte level = memo.HorizonProbeLevel;
+        if (ReuseCorridors && horizon?.UseSafeWindow == true &&
+            TryProveHorizon(field, ref memo, type, start, goal, radius, horizon, ref retry, ref level))
+            return true;
+
         byte token = type == byte.MaxValue ? (byte)0 : (byte)(type + 1);
         if (ReuseCorridors)
         {
@@ -1274,7 +1310,8 @@ public sealed partial class ObstacleNavigation
         {
             if (reused) CorridorReuses++;
             else if (keepCertificate)
-                memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = margin, CertificateType = token };
+                memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = margin, CertificateType = token,
+                    HorizonProbeAfter = retry, HorizonProbeLevel = level };
             return true;
         }
 
@@ -1289,7 +1326,8 @@ public sealed partial class ObstacleNavigation
         }
         bool hasMargin = clear ? !field.BlocksCorridor(start, goal, radius + ProofInset)
             : field.CrossesWallInterior(start, goal, ProofInset);
-        memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = stop, Valid = true, Clear = clear, HasMargin = hasMargin };
+        memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = stop, Valid = true, Clear = clear, HasMargin = hasMargin,
+            HorizonProbeAfter = retry, HorizonProbeLevel = level };
         if (cruise != null && clear && hasMargin &&
             InsideBoundary(field, start, radius + ProofInset) && InsideBoundary(field, goal, radius + ProofInset))
         {

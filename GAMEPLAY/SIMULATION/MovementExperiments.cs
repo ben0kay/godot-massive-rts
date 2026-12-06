@@ -8,13 +8,13 @@ namespace MassiveRts;
 
 internal sealed partial class MovementExperiments
 {
-    internal enum MovementBackend { Original, Cruise1, Cruise2 }
+    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1 }
     internal enum Consumer { Voluntary, Separation }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false)
     {
         internal MovementBackend Backend => !Master ? MovementBackend.Original :
-            Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
+            SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
         public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
@@ -61,7 +61,37 @@ internal sealed partial class MovementExperiments
     private CruiseCounts cruiseCounts;
     internal bool UseCruise => Active.Backend != MovementBackend.Original;
     internal HorizonCapture Horizon { get; private set; }
-    internal bool UseScheduled => Active.Backend == MovementBackend.Cruise2;
+    internal bool UseScheduled => Active.Backend is MovementBackend.Cruise2 or MovementBackend.Horizon1;
+    internal bool UseSafeWindow => Active.Backend == MovementBackend.Horizon1 && !horizonRejected;
+    private bool horizonRejected;
+    private int horizonVerificationSequence, horizonComparisons;
+    internal string SafeWindowStatus => Active.Backend == MovementBackend.Horizon1 && horizonRejected ? " · verification mismatch; CRUISE2 fallback" : "";
+
+    internal bool CoversPaddedHorizon(ObstacleField field, Vector2 start, Vector2 goal, float radius) =>
+        proofs.TryGetValue(field, out var proof) && proof?.Check(start, goal, radius) == OpenSpaceClearance.Result.Clear;
+
+    internal Vector2 AcceptHorizonStep(ObstacleField field, Vector2 from, Vector2 desired, float radius)
+    {
+        bool verify = Active.Verify && horizonComparisons < VerifyLimit &&
+            (++horizonVerificationSequence & (VerifyStride - 1)) == 1;
+        if (!verify)
+        {
+            if (Horizon != null) Horizon.SweepsAvoided++;
+            return desired;
+        }
+
+        var actual = field.ClipMove(from, desired, radius);
+        horizonComparisons++;
+        if (Horizon != null) Horizon.SweepComparisons++;
+        if (actual != desired)
+        {
+            if (Horizon != null) Horizon.SweepMismatches++;
+            horizonRejected = true;
+            CruiseStartTick = CruiseTick + 1;
+            revision++;
+        }
+        return actual;
+    }
 
     internal void RecordScheduled(bool hit, bool waypoint, int interval, bool refresh)
     {
@@ -151,10 +181,17 @@ internal sealed partial class MovementExperiments
         Array.Clear(consumers);
         cruiseCounts = default;
         Horizon = null;
+        ClearSafeWindowVerification();
         ClearPreparedInputs();
         prepTicks = builds = invalidations = 0;
         Active = default;
         revision++;
+    }
+
+    private void ClearSafeWindowVerification()
+    {
+        horizonRejected = false;
+        horizonVerificationSequence = horizonComparisons = 0;
     }
 
     internal bool CanPrewarm(bool normalSeparation) =>
@@ -183,7 +220,7 @@ internal sealed partial class MovementExperiments
     internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick, HorizonCapture horizon = null)
     {
         collecting = capture;
-        Horizon = Requested.Backend == MovementBackend.Cruise2 ? horizon : null;
+        Horizon = Requested.Backend is MovementBackend.Cruise2 or MovementBackend.Horizon1 ? horizon : null;
         if (Requested.Backend != MovementBackend.Original)
         {
             CruiseTick = tick;
@@ -192,6 +229,7 @@ internal sealed partial class MovementExperiments
         if (resetPending)
         {
             rejectedBy = null;
+            ClearSafeWindowVerification();
             resetPending = false;
             ClearFields();
             revision++;

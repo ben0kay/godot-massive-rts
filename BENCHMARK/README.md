@@ -486,6 +486,43 @@ steering and obstacle-query attribution. Then check 5,000 active soldiers on
 open, rolling, wooded and detour maps. Include new orders, contact, route
 advancement, target death, obstacle changes and reset.
 
+### MOVE-HORIZON1 — Safe-window movement
+
+In Test Clash, enable Movement Experiments and select **Movement: HORIZON1**
+before Fight. Original remains the default. HORIZON1 uses the CRUISE2
+movement path and prepared surface and gradient data. Distant ordinary
+Circle and Square direct pursuit can issue a wider corridor proof. Existing
+verified waypoint scheduling remains available.
+
+The router tries one padded query per eligible renewal attempt. It uses
+the existing occupancy prefix for supported short envelopes when available,
+and otherwise performs one padded exact corridor query. Failure returns to
+ordinary steering and applies an eight-tick backoff before trying another
+padding. Successful proofs retain the original segment and a 1, 1.75 or
+3 unit residual. Both live pursuit endpoints must remain in its convex
+capsule. Windows cap at 30 fixed ticks and remain conditional on those
+live guards. The movement pass skips voluntary clipping only when the
+actual desired step stays in the same proved region. Separation continues
+to check its own corrections.
+
+The existing melee sidestep still runs. Strong direct proof can survive
+local recovery, including up to three consecutive nonadvancing visits.
+Persistent lack of progress returns to a full decision, which can reuse
+evidence that remains valid. HORIZON1 also skips neutral surface speed
+queries and redundant grounding marks for already-grounded movement on an
+exactly flat field. Live heading, braking, terrain transitions and
+optional movement side effects use the existing execution path.
+
+Compare CRUISE2 and HORIZON1 in matched Shift+F6 and separate Shift+F7
+runs. Keep PROD1 and PROD4 on, PROD2 off, SEP-A.3 at four workers, SIM60,
+and legacy engagement. Start with the saved 3,175 marching and 1,908 mixed
+deployments. Capture the longer certificate lifetimes, actual geometry work
+and total movement CPU. For a separate safety run, enable **Verify sampled
+clearance steps** and confirm that the HORIZON1 exact comparisons count is
+nonzero and mismatches are zero. A mismatch uses the exact step and disables
+the HORIZON1 shortcut for that battle. Relaunch after editing or replacing
+the battlefield.
+
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 
 In Test Clash deployment, open **Debug → Simulation & Combat → Experimental

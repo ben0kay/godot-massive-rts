@@ -88,8 +88,8 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-CRUISE0 | Deep phase measurement gate | Gate met; owner Deep evidence below |
 | MOVE-CRUISE1 | Scheduled cruise | Source implemented; direct-only pilot awaiting owner validation |
 | MOVE-CRUISE2 | Scheduled movement decisions and prepared inputs | Source implemented; promising owner measurements, correctness/5k acceptance pending |
-| MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Source implemented; awaiting owner captures |
-| MOVE-HORIZON1 | Safe-window movement | Planned after HORIZON0 evidence and separate approval |
+| MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Owner evidence recorded |
+| MOVE-HORIZON1 | Safe-window movement | Source implemented; owner verification and A/B pending |
 | MOVE-HORIZON2 | Renewal burst control | Conditional |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until Horizon evidence |
 | SIM30-PILOT | Optional 30 Hz with interpolation | Last, separate authorization |
@@ -241,7 +241,26 @@ Observed movement -14.3%, tick -10.7%, full Steer -72.2%, full intent -70.4%, pr
 
 ### MOVE-HORIZON1 — Safe-window movement execution
 
-**Planned; one coherent implementation after HORIZON0 evidence and separate owner approval.** Supersedes CRUISE3 as the next architectural implementation. Retain Original and serial CRUISE2 for comparison. Horizon is an exclusive optional backend in existing Test Clash experiment controls; default unchanged. Reuse current shared integration/state and proof owners, not a third independent pathfinder or a stack of cruise guards. Start with eligible ordinary distant Circle/Square direct pursuit and existing certified waypoint following wherever their semantics can be preserved; full path for special/ranged/contact/dynamic unsupported conditions. Broader eligibility only after evidence.
+**Source implemented.** The owner’s 1,908-unit, 512-map HORIZON0 capture
+recorded 164,978 direct issues, 103,895 soldier endpoint exits and zero
+scheduled direct refreshes. Sidestep and lack of progress accounted for
+49,370 more direct exits. Mean completed interval was 6.8 ticks.
+Subsequent direct issues were associated with 238,988 corridor geometry
+calls inside their issuing Steer calls. PROD1 and PROD4 remained 97.6%
+and 96.7% certified respectively.
+
+HORIZON1 now reuses one stronger padded direct corridor as an anchored
+capsule, retains it through brief recovery, and proves each skipped
+voluntary sweep. Shared short-envelope prefix use and exact padded sweeps
+avoid a new clearance grid. The existing waypoint proof path, live
+heading, directional slope, braking, separation and collision fallback
+remain in use. The cap is conditional on live drift checks because all
+position writers lack a common conservative displacement bound. See the
+[benchmark guide](../../BENCHMARK/README.md#move-horizon1--safe-window-movement)
+for settings and verification. Performance and gameplay remain subject
+to owner capture.
+
+**Original design contract.** Supersedes CRUISE3 as the next architectural implementation. Retain Original and serial CRUISE2 for comparison. Horizon is an exclusive optional backend in existing Test Clash experiment controls; default unchanged. Reuse current shared integration/state and proof owners, not a third independent pathfinder or a stack of cruise guards. Start with eligible ordinary distant Circle/Square direct pursuit and existing certified waypoint following wherever their semantics can be preserved; full path for special/ranged/contact/dynamic unsupported conditions. Broader eligibility only after evidence.
 
 - Compact SafeUntil (exclusive simulation tick), cached guidance/heading/stop and necessary speed/terrain inputs, identity/version and invalidation state in existing ownership. Renewal establishes a conservative maximum number of complete fixed steps; use the minimum of corridor validity, local swept-clearance, terrain cell/triangle/feature boundary, arrival/contact/waypoint, and heading drift bounds, plus applicable gameplay validity. Integer compare and compact invalidation is desired hot path, not permission to omit unresolved guards. Conservative floor with numerical inset, correct tick ordering and nonpositive/unknown bound → ordinary execution. 30 ticks is initial maximum, not a minimum; stagger by shortening safe expiry, never extending it.
 - Corridor proof: continuous full-footprint segment clearance, correct effective field/revision and profile, both moving endpoints and all external writes. Consider weighted endpoint displacement along the segment (Claude's time-to-invalid idea), only with rigorous lower bounds over continuous spans, not isolated samples or an assumed max speed. No negative/shortened-only certificate or rebasing without new evidence. Reuse/extend existing EDT and exact router fallback. Local swept horizon: prove every possible voluntary step and separation correction inside a certified region, including all cumulative push/acceleration/displacement and boundary/escape rules. If this cannot be guaranteed, retain exact ClipMove/PROD1/4. Do not skip physical separation or change its corrections; use a proof for both consumers only if each is independently valid. Dynamic geometry invalidates before next relevant operation.

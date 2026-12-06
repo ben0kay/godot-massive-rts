@@ -19,6 +19,9 @@ public static class MovementSystem
         var catalog = units.Catalog;
         var scheduled = cruise?.UseScheduled == true ? cruise : null;
         var horizon = scheduled?.Horizon;
+        bool neutralSurface = scheduled?.UseSafeWindow == true && units.Forest == null &&
+            units.MarshCells == null && units.HeavyRubbleCells == null && units.RoadCells == null &&
+            units.Disruptors == null;
         var preparedFields = scheduled == null ? null : navigation?.PreparedFields(obstacles);
         var preparedSurfaces = scheduled?.PreparedSurfaces(units);
         var preparedGradients = scheduled?.PreparedGradients(units.Grounding?.Field);
@@ -71,13 +74,16 @@ public static class MovementSystem
             bool followRoute = false, finalWaypoint = false, liveRoute = false, passingWaypoint = false;
             bool hasClearShot = false, distantInfantryPursuit = false;
             bool scheduledMove = false;
+            bool retainDuringRecovery = false;
             if (preparedFields != null && navigation.HasScheduledGuidance(i))
             {
                 measured.Mark(Phase.CruiseGuard);
+                retainDuringRecovery = scheduled.UseSafeWindow && navigation.HasDirectHorizon(i);
                 if (target >= 0 && units.IsCombatant(target) && !units.IsAirborne(target) &&
                     units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
                     opening?.Active(i) != true && units.LiveOrders?.Kind(i) == null &&
-                    structureCombat?.Target(i)?.Destroyed != false && melee?.IsStalledOrSidestepping(i) != true)
+                    structureCombat?.Target(i)?.Destroyed != false &&
+                    (retainDuringRecovery || melee?.IsStalledOrSidestepping(i) != true))
                 {
                     destination = units.Position[target];
                     Vector2 start = ObstacleField.Xz(units.Position[i]), goal = ObstacleField.Xz(destination);
@@ -115,6 +121,7 @@ public static class MovementSystem
                     }
                 }
                 navigation.StopCruise(i, scheduled, exit);
+                retainDuringRecovery = false;
             }
 
             scheduled?.RecordFullDecision();
@@ -169,7 +176,7 @@ public static class MovementSystem
             if (liveRoute && finalWaypoint && followRoute)
                 stop = units.LiveOrders.ArrivalStop(i, stop);
             measured.Mark(Phase.Range);
-            bool firingPoint = false, canSchedule = false;
+            bool firingPoint = false, canSchedule = false, canReuseHorizon = false;
             if (hasTarget)
             {
                 ref readonly UnitStats defender = ref catalog[units.Type[target]];
@@ -192,12 +199,12 @@ public static class MovementSystem
                     float cruiseRange = reach + 0.5f;
                     distantInfantryPursuit = ObstacleField.Xz(offset).LengthSquared() > cruiseRange * cruiseRange;
                 }
-                canSchedule = preparedFields != null && hasTarget && !movementMode && !hasOrder && !liveRoute &&
+                canReuseHorizon = preparedFields != null && hasTarget && !movementMode && !hasOrder && !liveRoute &&
                     !type.Ranged && (unitType == RuntimeUnitCatalog.Circle || unitType == RuntimeUnitCatalog.Square) &&
                     units.LiveOrders?.Kind(i) == null && !units.IsAirborne(target) &&
                     units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
-                    melee?.IsStalledOrSidestepping(i) != true &&
                     OutsideCruiseContact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(destination), reach);
+                canSchedule = canReuseHorizon && melee?.IsStalledOrSidestepping(i) != true;
                 bool inRange = hasTarget && (rangedCombat || obstacles != null) && distanceSquared <= reach * reach;
                 bool useWeaponApproach = weaponAwareApproaches && hasTarget && rangedCombat && !inside && movementField != null && !units.IsAirborne(target);
                 var engagement = useWeaponApproach && units.Engagement is { } planner ? planner : null;
@@ -292,11 +299,12 @@ public static class MovementSystem
                 Vector2 waypoint = cruising ? goal : navigation.Steer(i, units.Type[i], start, goal,
                     hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner,
                     out routeStatus, firingPoint, pursuit: hasTarget && !hasOrder && !liveRoute ? units : null,
-                    pursuitTarget: target, cruise: cruiseOwner);
+                    pursuitTarget: target, cruise: cruiseOwner, horizon: canReuseHorizon ? scheduled : null);
                 if (canSchedule)
                 {
                     navigation.ScheduleGuidance(i, target, unitType, start, goal, routeStatus.Outcome, scheduled, geometryBefore);
                     scheduledMove = true;
+                    retainDuringRecovery = scheduled.UseSafeWindow && navigation.HasDirectHorizon(i);
                 }
                 measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
@@ -338,7 +346,8 @@ public static class MovementSystem
             measured.Request();
             bool keepMoving = routeCorner || (passingWaypoint && !detouring);
             float remaining = distance - stop;
-            float topSpeed = units.TravelSpeed(i, type, preparedSurfaces);
+            float topSpeed = neutralSurface ? type.Speed : units.TravelSpeed(i, type, preparedSurfaces);
+            if (neutralSurface && horizon != null) horizon.SurfaceLookupsAvoided++;
             if (followRoute && !liveRoute) topSpeed = Mathf.Min(topSpeed, opening.CruiseSpeed(i));
             float advanceSpeed = topSpeed;
             float speed = advanceSpeed;
@@ -373,7 +382,7 @@ public static class MovementSystem
                     }
                 }
                 else melee.ResetSidestep(i);
-                if ((distantInfantryPursuit || scheduledMove) && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
+                if (!retainDuringRecovery && (distantInfantryPursuit || scheduledMove) && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
                     navigation?.StopCruise(i, cruise, HorizonCapture.ExitReason.Sidestep);
                 if (direction == Vector3.Zero)
                 {
@@ -401,7 +410,10 @@ public static class MovementSystem
             {
                 Vector2 from = ObstacleField.Xz(units.Position[i]);
                 Vector2 desired = ObstacleField.Xz(next);
-                Vector2 safe = movementField.ClipMove(from, desired, type.Footprint, experiments, units.Type[i]);
+                Vector2 safe = retainDuringRecovery && scheduled.UseSafeWindow &&
+                    navigation.CoversHorizonStep(i, desired, scheduled.CruiseTick)
+                    ? scheduled.AcceptHorizonStep(movementField, from, desired, type.Footprint)
+                    : movementField.ClipMove(from, desired, type.Footprint, experiments, unitType);
                 if (safe != desired)
                 {
                     if (distantInfantryPursuit || scheduledMove) navigation?.StopCruise(i, cruise, HorizonCapture.ExitReason.Clip);
@@ -434,10 +446,14 @@ public static class MovementSystem
             measured.Mark(Phase.Forest);
             forestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
             measured.Mark(Phase.Apply);
-            if (scheduledMove && next == units.Position[i]) navigation.StopCruise(i, scheduled, HorizonCapture.ExitReason.Progress);
+            if (scheduledMove && !retainDuringRecovery && next == units.Position[i]) navigation.StopCruise(i, scheduled, HorizonCapture.ExitReason.Progress);
             if (deep != null && next != units.Position[i]) measured.Moved();
             units.Position[i] = next;
-            units.Grounding?.MarkMoved(i);
+            if (flatGround && scheduled.UseSafeWindow && next.Y == 0f)
+            {
+                if (horizon != null) horizon.FlatGroundingMarksAvoided++;
+            }
+            else units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;
         }
     }
