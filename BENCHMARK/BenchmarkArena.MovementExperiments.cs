@@ -13,9 +13,13 @@ public partial class BenchmarkArena
     // =========================================================
     private void AddExperimentalMovementControls(VBoxContainer simulation)
     {
-        movementExperiments = new MovementExperiments(PresetDebugPreferences?.Movement ?? new(forestSettings.EnableMovementExperiments,
-            forestSettings.EnableOpenSpaceClearance, forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance,
-            forestSettings.EnableDirectPursuitCorridorCertificates, forestSettings.EnableCruiseMovement));
+        // Start Test Clash with the owner's usual comparison baseline; remember later choices for this session.
+        var defaults = IsEditorClashTest
+            ? new MovementExperiments.Settings(Master: true, Clearance: true, Separation: true, Verify: false, SafeWindow: true)
+            : new MovementExperiments.Settings(forestSettings.EnableMovementExperiments, forestSettings.EnableOpenSpaceClearance,
+                forestSettings.EnableSeparationClearance, forestSettings.VerifyOpenSpaceClearance,
+                forestSettings.EnableDirectPursuitCorridorCertificates, forestSettings.EnableCruiseMovement);
+        movementExperiments = new MovementExperiments(PresetDebugPreferences?.Movement ?? defaults);
         movementExperimentStatus = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,

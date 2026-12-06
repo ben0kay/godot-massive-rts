@@ -222,9 +222,12 @@ public partial class BenchmarkArena : Node3D
         panel = new BenchmarkPanel
         {
             Weather = weather,
-            InitialSeparationBackend = PresetDebugPreferences?.Separation ?? simulationSettings.DefaultSeparationBackend,
-            InitialSeparationWorkers = PresetDebugPreferences?.Workers ?? simulationSettings.DefaultSeparationWorkers,
-            InitialWalkerPassOver = PresetDebugPreferences?.WalkerPassOver ?? simulationSettings.EnableTestClashWalkerPassOver,
+            InitialSeparationBackend = PresetDebugPreferences?.Separation ??
+                (IsEditorClashTest ? SeparationBackend.ParallelA3 : simulationSettings.DefaultSeparationBackend),
+            InitialSeparationWorkers = PresetDebugPreferences?.Workers ??
+                (IsEditorClashTest ? 4 : simulationSettings.DefaultSeparationWorkers),
+            InitialWalkerPassOver = PresetDebugPreferences?.WalkerPassOver ??
+                (IsEditorClashTest || simulationSettings.EnableTestClashWalkerPassOver),
             GetPaint = () => autoBattlerPaint,
             InitialSplatLifetime = Mathf.Clamp(float.IsFinite(unitVisuals.SplatLifetime) ? unitVisuals.SplatLifetime : 10f, 1f, 60f),
             InitialSplatFade = Mathf.Clamp(float.IsFinite(unitVisuals.SplatFadeDuration) ? unitVisuals.SplatFadeDuration : 2f, .1f, 10f),

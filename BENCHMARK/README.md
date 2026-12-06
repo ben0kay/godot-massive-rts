@@ -79,7 +79,7 @@ Run comparable flat, rocky, mountainous, forested and river crossings with a fix
 
 ## Experimental movement in Test Clash
 
-Open **Debug → Simulation & Combat → Experimental Movement**. The **Enable Movement Experiments** master gates **Open-Space Clearance (PROD1)** for voluntary movement and **Separation Clearance (PROD4)** for Normal separation. All three default off in `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` (`EnableMovementExperiments`, `EnableOpenSpaceClearance`, `EnableSeparationClearance`). Changes take effect at the next simulation tick. Turning off the master retains both child preferences and releases prepared fields. **Reset to Original** clears the master, both children and verification. Autonomous Engagement and Physical Separation keep their own settings.
+Open **Debug → Simulation & Combat → Experimental Movement**. The **Enable Movement Experiments** master gates **Open-Space Clearance (PROD1)** for voluntary movement and **Separation Clearance (PROD4)** for Normal separation. For the first Test Clash in a running game session, the master, PROD1 and PROD4 start ON, HORIZON1 selected, PROD2 and verification OFF, Normal separation with SEP-A.3 / four workers and Walker pass-over ON. Ordinary Test Clash launches and loaded preset maps both retain the previous Test Clash's requested movement, separation backend/workers, walker, navigation preparation/connectivity, smooth motion and damage-number choices when the arena is exited. These choices are session-only, not stored in map presets or written to disk; restarting the game restores the initial defaults. Other modes retain the shared `res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres` defaults. Changes take effect at the next simulation tick. Turning off the master retains both child preferences and releases prepared fields. **Reset to Original** clears the master, both children and verification. Autonomous Engagement and Physical Separation keep their own settings.
 
 The pilot rasterizes complete compiled ground blocker rectangles into a 128 × 128 occupancy grid for each exact movement field. Cells are at least four world units wide, growing in powers of two with the field. Four summed-area reads test the full padded swept bounding box. Occupied cells, edges, oversized steps and unsupported fields use exact clipping. Empty fields use the existing path. Preparation is demand-driven after Fight and limited to one effective field per tick, 16 fields and 16,384 rectangles per field. Proof array payload is 66,564 bytes per field, at most about 1 MiB. Active proofs are invalidated when the compiled movement field changes, including changes from destructible geometry. Newly encountered profiles use exact clipping until they have a proof. Both consumers use the same field budget and retain valid proofs while either remains effective. PROD4 uses the shared serial correction clip for Original and SEP-A.3. Hard and strong-enemy-only separation use exact clipping.
 
@@ -142,7 +142,7 @@ New deployment cells are 2 world units wide and independent of the combat grid. 
 Choose **Off**, **Normal** (default), or **Hard** under Live separation. **Strong enemy separation** can be toggled while running with Normal or Off. With Normal, allies keep regular separation and enemies use tighter contact in the same solver pass. With Off, only enemies separate. In either case, a charging cavalry unit can shove an enemy based on momentum and resistance, and stops if that enemy survives.
 
 
-**SEP-PRODUCTION1** adds **Separation backend** and **Separation workers** to the right-hand **Live separation** section (F1 panels, F4 performance details). In Level Editor → Test Clash, open the battlefield **Debug → Simulation & Combat → Physical Separation** section instead. Both views share the same requested backend, workers and active status; no separate solver or setting is created. Original is the default and works as the master disable. SEP-A.3 uses Automatic, 1, 2, 4 or 8 workers, including the simulation thread. The 8 option requires eight logical CPUs. The status shows the requested and actual backend, whether the latest pass ran serially or in parallel, pending changes, and worker errors. Hard and Off without Strong enemy disable worker selection.
+**SEP-PRODUCTION1** adds **Separation backend** and **Separation workers** to the right-hand **Live separation** section (F1 panels, F4 performance details). In Level Editor → Test Clash, open the battlefield **Debug → Simulation & Combat → Physical Separation** section instead. Both views share the same requested backend, workers and active status; no separate solver or setting is created. Original remains the default outside Test Clash and works as the master disable; Test Clash starts with SEP-A.3 / four workers unless session choices were retained. SEP-A.3 uses Automatic, 1, 2, 4 or 8 workers, including the simulation thread. The 8 option requires eight logical CPUs. The status shows the requested and actual backend, whether the latest pass ran serially or in parallel, pending changes, and worker errors. Hard and Off without Strong enemy disable worker selection.
 
 Backend and worker changes apply on the next eligible simulation tick, including after resuming from pause. Use BenchmarkArena and its tactical editor playtests for A/B. Shipped settings keep campaigns and Fortress Defense on Original, and Fortress has no new selector. Existing deployment files need no migration. Shift+F6 records requested and actual backend, serial and parallel pass counts, effective workers, elapsed time per simulation tick and nested timings. Settings changes and failure-driven fallback mark a capture unsuitable for controlled A/B. Adaptive serial execution is part of a valid A.3 capture. See the [simulation guide](../GAMEPLAY/SIMULATION/README.md) for the implementation and owner checks.
 
@@ -445,7 +445,7 @@ forest and a router refresh after obstacle removal.
 
 In Test Clash, open **Debug → Simulation & Combat → Experimental Movement**.
 Enable the Movement Experiments master and select **Movement: CRUISE1**.
-The backend defaults to Original and changes apply at the next fixed tick. It runs
+Original remains selectable; Test Clash starts with HORIZON1 or the last session choice. Changes apply at the next fixed tick. It runs
 independently of PROD1, PROD2 and PROD4, with the ordinary corridor reuse
 switch enabled. The pilot uses the legacy expanded-radius approach memo for
 distant autonomous Basic Infantry pursuing live ground targets. Live range
@@ -489,7 +489,7 @@ advancement, target death, obstacle changes and reset.
 ### MOVE-HORIZON1 — Safe-window movement
 
 In Test Clash, enable Movement Experiments and select **Movement: HORIZON1**
-before Fight. Original remains the default. HORIZON1 uses the CRUISE2
+before Fight. HORIZON1 is the initial Test Clash default; Original remains selectable. HORIZON1 uses the CRUISE2
 movement path and prepared surface and gradient data. Distant ordinary
 Circle and Square direct pursuit can issue a wider corridor proof. Existing
 verified waypoint scheduling remains available.
@@ -527,7 +527,7 @@ the battlefield.
 
 In Level Editor → Test Clash, open **Debug → Simulation & Combat →
 Experimental Movement**, enable the master, and select **Movement: MARCH1**.
-The backend changes on the next simulation tick. Original is the default.
+The backend changes on the next simulation tick. HORIZON1 is the initial Test Clash default, with MARCH1 and Original selectable.
 A direct decision at steady speed can issue a fixed heading, refreshed on
 the normal movement path after a staggered 9–12 ticks at SIM60. Circle
 Infantry can march on mixed maps, including slopes. MARCH1 reads surface

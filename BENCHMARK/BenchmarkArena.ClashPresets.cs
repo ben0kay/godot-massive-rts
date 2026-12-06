@@ -20,11 +20,11 @@ public partial class BenchmarkArena
         int Workers, bool WalkerPassOver, bool NavigationPreparation, bool PrepareAll, bool Connectivity,
         bool SmoothMotion, bool DamageNumbers);
     private static ClashDebugPreferences lastClashDebugPreferences;
-    private ClashDebugPreferences PresetDebugPreferences => loadedClashPreset != null ? lastClashDebugPreferences : null;
+    private ClashDebugPreferences PresetDebugPreferences => IsEditorClashTest ? lastClashDebugPreferences : null;
 
     private void RememberClashDebugPreferences()
     {
-        if (clashPresetBattlefield == null || movementExperiments == null) return;
+        if (!IsEditorClashTest || movementExperiments == null || panel == null) return;
         lastClashDebugPreferences = new(movementExperiments.Requested, panel.RequestedSeparationBackend,
             panel.RequestedSeparationWorkers, panel.RequestedWalkerPassOver, navigationPreparationRequested,
             navigationPreparationAll, terrainConnectivityRequested, panel.SmoothMotion, panel.ProjectileDamageNumbers.ButtonPressed);
