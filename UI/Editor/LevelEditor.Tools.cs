@@ -613,6 +613,11 @@ public partial class LevelEditor
             return;
         }
         if (previewing) return;
+        if (debugRobots?.HandlePaint(input) == true)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (tool == Tool.Aircraft && !editingReserve && HandleAircraftPaint(input))
         {
             GetViewport().SetInputAsHandled();

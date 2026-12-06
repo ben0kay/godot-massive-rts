@@ -32,6 +32,7 @@ public partial class LevelEditor : Node
     private LevelEditorMode mode;
     private CampaignDefinition campaign;
     private CommandSandbox map;
+    private RobotSession debugRobots;
     private Node runningTest;
     private Button testButton;
     private IsometricCamera camera;
@@ -178,6 +179,10 @@ public partial class LevelEditor : Node
         scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         sidebarStack.AddChild(scroll);
         AddMovementLabButton(sidebarStack);
+        debugRobots = new RobotSession();
+        AddChild(debugRobots);
+        debugRobots.Install(sidebarStack, false, WorldPoint, () => !editingReserve && !previewing && runningTest == null,
+            () => 0);
         toolsPanel = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(toolsPanel);
         toolsHeading = Heading(toolsPanel, "Map tools", 22);
@@ -232,6 +237,7 @@ public partial class LevelEditor : Node
     // =========================================================
     private void ShowStart()
     {
+        if (debugRobots != null) debugRobots.Hide();
         if (runningTest != null) return;
         EndPaint();
         cursor?.Hide();
@@ -372,6 +378,7 @@ public partial class LevelEditor : Node
         campaign = catalog.Campaigns.Single(entry => entry.Id == mode.CampaignId);
         activeId = existing?.Id;
         map = next;
+        debugRobots?.SetMap(map);
         redDisruptorView = redDisruptorPreview = null;
         metadata = nextMetadata;
         AddChild(map);
@@ -408,6 +415,7 @@ public partial class LevelEditor : Node
         toolSidebar.OffsetBottom = placementPalette.Visible ? -placementPalette.BarHeight - 24 : -12;
         editorTelemetry.Visible = runningTest == null;
         map.Visible = runningTest == null;
+        if (debugRobots != null) debugRobots.Visible = toolSidebar.Visible;
         if (redOrderOverlay != null) redOrderOverlay.Visible = toolSidebar.Visible;
         RefreshHistoryButtons();
     }
@@ -542,7 +550,11 @@ public partial class LevelEditor : Node
                     arena.ConfigureEditorClashTest(test, mode.CampaignId, StopTest);
                 else
                     arena.ConfigureAutoBattlerPlaytest(test);
-                if (testSkirmishClash) arena.SetClashPresetBattlefield(packed);
+                if (testSkirmishClash)
+                {
+                    arena.SetClashPresetBattlefield(packed);
+                    arena.SetDebugRobotDeployment(debugRobots);
+                }
                 var container = new SubViewportContainer { Stretch = true };
                 var viewport = new SubViewport { OwnWorld3D = true };
                 container.AddChild(viewport);

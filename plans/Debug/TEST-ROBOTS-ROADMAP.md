@@ -2,8 +2,10 @@
 
 **Repository:** ben0kay/godot-massive-rts
 **Branch:** main
-**Status:** Planned
+**Status:** Source implemented. Awaiting owner validation.
 **Delivery:** One focused implementation pass.
+
+Controls, baseline values and capture instructions are in the [feature guide](../../DEBUG/TEST_ROBOTS/README.md).
 
 ## 1. Preparation and scope
 
