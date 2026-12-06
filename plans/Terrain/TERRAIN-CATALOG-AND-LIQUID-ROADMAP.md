@@ -3,7 +3,7 @@
 **Repository:** ben0kay/godot-massive-rts  
 **Branch:** main  
 **Planning date:** 2026-12-01  
-**Status:** TERRAIN-CATALOG2A/2B, MARSH-VISUAL1 and LIQUID-BASIN1A/1B completed (source implemented); awaiting owner validation. LIQUID-SURFACE1, LIQUID-CATALOG1, MARSH-GEN1 and MARSH-HABITAT1 remain planned; ICE1/LAVA1 remain future design.
+**Status:** TERRAIN-CATALOG2A/2B, MARSH-VISUAL1 LIQUID-BASIN1A/1B and TERRAIN-SAND1A–1D completed (source implemented); awaiting owner validation. LIQUID-SURFACE1, LIQUID-CATALOG1, MARSH-GEN1 and MARSH-HABITAT1 remain planned; ICE1/LAVA1 remain future design.
 
 ## 1. Objective
 
@@ -136,3 +136,16 @@ Lava: choose impassable or damage-bearing behavior, thermal effects, exposure ti
 ## 12. Workflow, scope and validation
 
 Follow CodePreferences.md. One focused commit per approved milestone, update this roadmap status and actual terrain/paint/lighting authoring documentation, append required dated devlog entry for source implementation, push main without force. Check main for concurrent changes. Prefer source/diff review and one practical C# build if available; shader import only where Godot readily available. Owner handles visual/gameplay/FPS acceptance. Report any unavailable builds, assumptions, changed defaults and remaining validation. Do not advance owner-gated phases without approval. The original planning commit introduced no source changes.
+
+
+## 13. TERRAIN-SAND1 — Textured sand terrain
+
+**Status** — TERRAIN-SAND1A through 1D source implemented. Awaiting owner validation.
+
+- **1A** adds an opaque sand material with an original packed detail tile, world-space projection and slope-dependent side blending.
+- **1B** adds Golden, Pale, Red, Rocky and White Sand as five profiles of the shared material.
+- **1C** registers stable IDs and appended enum values. Both temperate presets offer sand as an optional terrain selection.
+- **1D** reuses the seeded composition mask and crossfades sand finishes in the existing ground draw.
+
+See the [terrain authoring standard](../../WORLD/TERRAIN/TERRAIN_AUTHORING.md#textured-sand-terrain-sand1)
+for tuning and the owner visual, save/load and GPU checks.

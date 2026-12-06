@@ -16,8 +16,8 @@ internal static class BattlefieldMapPreview
     {
         const float Cell = WorldPaint.CellSize;
         var terrainDefinition = TerrainCatalog.ForStyle(terrain);
-        var baseColor = terrainDefinition.Palette?.Preview ?? new Color(.31f, .39f, .32f);
-        var blendColor = layerMask != null ? TerrainCatalog.BlendPalette(terrainDefinition).Preview : baseColor;
+        var baseColor = terrainDefinition.Sand?.Preview ?? terrainDefinition.Palette?.Preview ?? new Color(.31f, .39f, .32f);
+        var blendColor = layerMask != null ? TerrainCatalog.BlendPreview(terrainDefinition) : baseColor;
         var forest = new HashSet<Vector2I>(paint.ForestCells);
         var denseForest = new HashSet<Vector2I>(paint.DenseForestCells);
         forest.UnionWith(denseForest);

@@ -16,13 +16,18 @@ The shared [TerrainCatalog.cs](TerrainCatalog.cs) owns stable terrain IDs, displ
 | grass | Grass Terrain | Grass (5) | Temperate | Base, Layer1, Layer2 |
 | dry-grass | Dry Grass | DryGrass (6) | Temperate | Base, Layer1, Layer2 |
 | rich-grass | Rich Grass | RichGrass (7) | Temperate | Base, Layer1, Layer2 |
+| golden-sand | Golden Sand | GoldenSand (8) | Temperate | Base, Layer1, Layer2 |
+| pale-sand | Pale Sand | PaleSand (9) | Temperate | Base, Layer1, Layer2 |
+| red-sand | Red Sand | RedSand (10) | Temperate | Base, Layer1, Layer2 |
+| rocky-sand | Rocky Sand | RockySand (11) | Temperate | Base, Layer1, Layer2 |
+| white-sand | White Sand | WhiteSand (12) | Temperate | Base, Layer1, Layer2 |
 
 The slot flags enforce composition compatibility. Natural Earth, Grass Terrain, Dry Grass and Rich Grass can occupy all three slots in a compatible non-snow natural map; specialized slate and snow styles remain base-only. Natural Earth uses its existing neutral soil palette, not a green grass asset. Legacy soil/shale/gravel detail is disabled by default. Industrial and Steel Slate share the slate shader with their existing parameter values. Natural Earth and both snow styles share the natural material; snow retains its existing mask and soft-snow setting.
 
 ## Adding a terrain
 
 1. Read AGENTS.md and the mandatory root documents, [terrain guide](README.md), [lighting and material standard](../../VISUALS/RENDERING/LIGHTING_AUTHORING.md), and [climate guide](../CLIMATE/README.md). Inspect the closest existing profile and material resource.
-2. Register a unique stable lowercase ID and descriptive name, description, climate tags, shader family and compatible layer slots in TerrainCatalog. Do not rename existing IDs. The current base selection/save adapter requires a unique explicit BaseTerrainStyle numeric value for every new base profile. Append a new value; never renumber or reuse the five existing values. Keep stable IDs independent of display order. Base retains the legacy enum adapter; layer asset selections persist stable IDs on the optional TerrainCompositionSettings resource.
+2. Register a unique stable lowercase ID and descriptive name, description, climate tags, shader family and compatible layer slots in TerrainCatalog. Do not rename existing IDs. The current base selection/save adapter requires a unique explicit BaseTerrainStyle numeric value for every new base profile. Append a new value; never renumber or reuse an existing value. Keep stable IDs independent of display order. Base retains the legacy enum adapter; layer asset selections persist stable IDs on the optional TerrainCompositionSettings resource.
 3. Reuse the existing scene-local material setup and shared textures. Keep profile-specific authored parameters with the definition/material; extend the existing provider if needed, not a parallel ground renderer. New material families need explicit runtime and preview support before registration. A flag alone does not make an incompatible shader blendable. Do not use Snowy or SoftSnow to simulate grass colour; they describe existing winter behavior.
 4. Climate presets choose a default legacy style and derive their other eligible profiles from the catalogue. Keep each default compatible. Unrestricted editor selectors list all base-compatible profiles. Generator climate eligibility and existing snow/seasonal behavior remain unchanged. Descriptions appear in terrain dropdown item tooltips.
 5. Ensure the generator preview and any terrain-dependent gameplay/preview classifications understand the new profile where relevant. Do not infer movement cost, slope blocking, cover, or forest density from a pigment. Existing overlays and authoritative terrain remain separate.
@@ -45,6 +50,62 @@ The shared NaturalEarth material defaults to `surface_noise_enabled = false` for
 ### Subtle grass grain (TERRAIN-SURFACE2)
 
 Grass Terrain, Dry Grass and Rich Grass author a separate low-contrast GrassGrain strength in NaturalTerrainPalette (.12, .13 and .10). The existing mipmapped soil texture is sampled once at a finer world-space scale (.14) for this pigment-only finish. Layer weights blend grain strength with the palette; non-grass profiles default to zero. This does not re-enable the old broad mottling, fine/gravel detail or change layer regions. The strength is a multiplier, not an opacity percentage; at .12 the theoretical brightness range is ±6%. Mip filtering softens the grain in distant views. No new texture, mesh or simulation work. Legacy detailed finish and winter paths remain separate. Owner visual tuning pending.
+
+## Textured sand (TERRAIN-SAND1)
+
+**Status** — Source implemented. Owner visual and GPU acceptance pending.
+
+Select any sand style in **New Level** or **Map Settings → Base Terrain**.
+In the procedural generator, use either temperate climate and select a sand base
+to enable sand choices in **Terrain Composition**. The two temperate climates
+keep their default terrain, forest species and vegetation rules. Snowy / Arctic
+keeps its winter terrain list. The manual selectors expose all five sand styles.
+
+Sand profiles use [SandSurface.tres](RENDERING/SandSurface.tres) and its dedicated
+opaque shader through the existing scene-local material provider. Flat ground
+and sculpted chunks use continuous world coordinates at the same scale.
+Gentle ground uses the top projection. Steeper faces blend in side projections.
+The material uses the existing natural ground slope shade, height tint, grid,
+map boundary, shared battlefield exposure and weather rendering. Its finish is
+fully matte, with profile-specific pigment relief and no specular response.
+
+The [catalogue](TerrainCatalog.cs) owns the palette and preview colours and
+the [profile](RENDERING/SandSurfaceProfile.cs) binds texture path, texture scale,
+grain strength, ripple scale and strength, colour variation, surface relief,
+anti-tiling strength and pebble density. Scale is in repeats per world unit.
+Relief and pebble density affect the surface texture only. The defaults share
+one cached packed tile. **SandSurfaceTile.png** is an original 1024 × 1024 asset
+procedurally authored for this milestone with seed 44137, using periodic
+multiscale grain, warped harmonic crests and wrapped irregular pebble stamps.
+It contains no third-party imagery. The linear data channels are R grain,
+G ripple signal, B regional tone and A pebble mask. Use seamless channels,
+lossless import, mipmaps, repeat sampling and disabled alpha processing.
+Treat the alpha channel as pebble data.
+
+The existing seeded layer mask supplies coverage, patch size, edge blending,
+opacity and opacity variation. A sand base accepts sand in either overlay slot.
+Natural Earth and grass retain their existing composition group. Snow and slate
+are base-only. The shader crossfades complete sand finishes at their authored
+world scales, and Layer 2 blends over Layer 1. The 2D preview shows indicative
+palette blends. Generator 3D review, editor and battle use the shared shader.
+Existing saves use the base enum and stable layer IDs. For a plain comparison,
+disable both generator layers. Select a different base to compare ground
+families.
+
+To add a sand variation, append an explicit base enum value and register one
+stable lowercase ID with its sand profile, preview colour, description, climate
+eligibility and slots in the catalogue. Use the shared packed tile or supply a
+compatible texture path. Avoid special cases in the generator or renderer.
+
+Each contributing profile uses up to three texture reads per active projection,
+plus one shared mask read when composition is enabled. The highest sampling
+cost occurs where both layers overlap on steep faces at close zoom. Fine detail
+fades by screen footprint, and faceted slopes can show projection changes along
+triangle edges. Check flat and sculpted maps at several sizes and zooms, including
+chunk joins and Golden / Pale / Rocky blends. Compare day, night and mist,
+grid and painted overlays, then save and reopen and playtest the same map.
+Measure GPU frame time with the same map, camera and armies for a plain sand
+base, layered sand and an existing terrain family.
 
 ## Functional and specialized terrain (TERRAIN-CATALOG2A)
 

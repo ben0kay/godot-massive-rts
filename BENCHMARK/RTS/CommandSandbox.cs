@@ -62,7 +62,12 @@ public partial class CommandSandbox : Node3D
     [Export(PropertyHint.Range, "0,50000,1")] public float CitadelHealth { get; set; }
     [Export(PropertyHint.Range, "30,1800,1")] public float OpeningCameraSize { get; set; } = 42f;
     // Serialized compatibility values. TerrainCatalog owns descriptive/rendering metadata.
-    public enum BaseTerrainStyle { Industrial = 0, SteelSlate = 1, NaturalEarth = 2, RockySnow = 3, Snowfield = 4, Grass = 5, DryGrass = 6, RichGrass = 7 }
+    public enum BaseTerrainStyle
+    {
+        Industrial = 0, SteelSlate = 1, NaturalEarth = 2, RockySnow = 3, Snowfield = 4,
+        Grass = 5, DryGrass = 6, RichGrass = 7,
+        GoldenSand = 8, PaleSand = 9, RedSand = 10, RockySand = 11, WhiteSand = 12
+    }
     [Export] public BaseTerrainStyle BaseTerrain { get; set; }
     [Export] public TerrainCompositionSettings TerrainLayers { get; set; }
     private TerrainLayerMask terrainLayerMask;
@@ -436,7 +441,7 @@ public partial class CommandSandbox : Node3D
     // Called only on map/material setup or authoring changes; no per-frame work.
     private void ApplyTerrainLayers(ShaderMaterial material, TerrainDefinition definition)
     {
-        if (definition.Family != TerrainSurfaceFamily.NaturalEarth)
+        if (definition.Family == TerrainSurfaceFamily.Slate)
         {
             terrainLayerMask = null;
             terrainLayerTexture = null;
@@ -457,8 +462,18 @@ public partial class CommandSandbox : Node3D
             terrainLayerTexture = terrainLayerMask.CreateTexture();
         }
         material.SetShaderParameter("layer_mask", terrainLayerTexture);
-        TerrainDefinition.ApplyPalette(material, "layer1", TerrainCatalog.BlendPalette(TerrainCatalog.Find(composition.Layer1.Id)));
-        TerrainDefinition.ApplyPalette(material, "layer2", TerrainCatalog.BlendPalette(TerrainCatalog.Find(composition.Layer2.Id)));
+        var first = TerrainCatalog.Find(composition.Layer1.Id);
+        var second = TerrainCatalog.Find(composition.Layer2.Id);
+        if (definition.Family == TerrainSurfaceFamily.Sand)
+        {
+            (first?.Sand ?? definition.Sand).Apply(material, "layer1");
+            (second?.Sand ?? definition.Sand).Apply(material, "layer2");
+        }
+        else
+        {
+            TerrainDefinition.ApplyPalette(material, "layer1", TerrainCatalog.BlendPalette(first));
+            TerrainDefinition.ApplyPalette(material, "layer2", TerrainCatalog.BlendPalette(second));
+        }
     }
 
     internal void FrameOpening(IsometricCamera camera)

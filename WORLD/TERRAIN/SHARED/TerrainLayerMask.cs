@@ -17,9 +17,7 @@ internal readonly record struct TerrainLayerSettings(string Id, Vector4 Paramete
     internal TerrainLayerSettings Resolve(TerrainDefinition baseTerrain, TerrainLayerSlots slot, ClimateTags tags)
     {
         var entry = TerrainCatalog.Find(Id);
-        return entry == null || !entry.Supports(slot) || !entry.SupportsClimate(tags) ||
-            entry.Family != baseTerrain.Family || baseTerrain.Family != TerrainSurfaceFamily.NaturalEarth ||
-            baseTerrain.Snowy || entry.Snowy || Coverage <= 0f
+        return !baseTerrain.CanBlend(entry, slot, tags) || Coverage <= 0f
             ? default : this;
     }
 }
@@ -46,8 +44,8 @@ internal sealed class TerrainLayerMask
         Composition = composition;
         var first = TerrainCatalog.Find(composition.Layer1.Id);
         var second = TerrainCatalog.Find(composition.Layer2.Id);
-        if (first != null) preview1 = TerrainCatalog.BlendPalette(first).Preview;
-        if (second != null) preview2 = TerrainCatalog.BlendPalette(second).Preview;
+        if (first != null) preview1 = TerrainCatalog.BlendPreview(first);
+        if (second != null) preview2 = TerrainCatalog.BlendPreview(second);
         Build(composition.Layer1, unchecked((uint)composition.Seed ^ 0x2c9277b5u), 0);
         Build(composition.Layer2, unchecked((uint)composition.Seed ^ 0x9e3779b9u), 1);
     }

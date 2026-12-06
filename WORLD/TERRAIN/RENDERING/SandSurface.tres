@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://WORLD/TERRAIN/RENDERING/SandSurface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://WORLD/TERRAIN/RENDERING/SandSurfaceTile.png" id="2"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/profile_tile = ExtResource("2")
+shader_parameter/layer1_tile = ExtResource("2")
+shader_parameter/layer2_tile = ExtResource("2")

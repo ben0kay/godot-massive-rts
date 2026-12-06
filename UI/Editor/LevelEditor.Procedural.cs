@@ -213,7 +213,7 @@ public partial class LevelEditor
                 Percentage(fields, "Coverage", "%", "Approximate region coverage before opacity and upper-layer overlap.", initial: coverage),
                 Percentage(fields, "Patch size", "%", "Higher values produce larger irregular regions relative to the map.", initial: patchSize),
                 Percentage(fields, "Edge blending", "%", "Softens irregular region boundaries.", initial: 65),
-                Percentage(fields, "Opacity", "%", "Colour strength; the ground itself remains opaque.", initial: 100),
+                Percentage(fields, "Opacity", "%", "Layer appearance strength. The ground stays opaque.", initial: 100),
                 Percentage(fields, "Opacity variation", "%", "Natural region-to-region opacity variation.", initial: 35));
         }
         var firstLayer = Layer("Layer 1", 35, 60);
@@ -231,15 +231,14 @@ public partial class LevelEditor
                 layer.Asset.Clear();
                 layer.Asset.AddItem("Disabled");
                 var slot = i == 0 ? TerrainLayerSlots.Layer1 : TerrainLayerSlots.Layer2;
-                if (definition.Family == TerrainSurfaceFamily.NaturalEarth && !definition.Snowy)
-                    foreach (var entry in TerrainCatalog.Eligible(SelectedClimate().Tags, slot)
-                        .Where(entry => entry.Family == definition.Family && !entry.Snowy))
-                    {
-                        layer.Asset.AddItem(entry.Name);
-                        int index = layer.Asset.ItemCount - 1;
-                        layer.Asset.SetItemMetadata(index, entry.Id);
-                        layer.Asset.GetPopup().SetItemTooltip(index, entry.Description);
-                    }
+                foreach (var entry in TerrainCatalog.Eligible(SelectedClimate().Tags, slot)
+                    .Where(entry => definition.CanBlend(entry, slot, SelectedClimate().Tags)))
+                {
+                    layer.Asset.AddItem(entry.Name);
+                    int index = layer.Asset.ItemCount - 1;
+                    layer.Asset.SetItemMetadata(index, entry.Id);
+                    layer.Asset.GetPopup().SetItemTooltip(index, entry.Description);
+                }
                 int selected = 0;
                 for (int j = 1; j < layer.Asset.ItemCount; j++)
                     if (layer.Asset.GetItemMetadata(j).AsString() == previous) { selected = j; break; }

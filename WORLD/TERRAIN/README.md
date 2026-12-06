@@ -162,3 +162,11 @@ For the same seed and other forest settings, the dense slider grows a stable cor
 
 
 **2026-12-04 capacity update:** Natural slope rectangle ceiling is 4,096 per distinct angle and 16,384 combined; occupied-cell ceiling remains 65,536 per angle. Route candidate and rock/water/forest limits unchanged. Procedural Preview's right-hand information panel shows rock/water rectangles before bridges, dense forest rectangles, and bounded per-catalogue-angle natural slope rectangle/cell estimates and aggregate usage when slope analysis is requested. The preview compiles generated height samples without final review crossing/plateau overrides, so these are estimates of final geometry; overflow is shown as a lower bound or unavailable, not a truncated valid field. Final review still authoritatively validates. Owner validation pending.
+
+
+### TERRAIN-SAND1 — Textured sand
+
+Golden, Pale, Red, Rocky and White Sand are available as base terrain. The
+temperate generator can layer sand profiles using the existing seeded region
+controls. See the [sand authoring standard](TERRAIN_AUTHORING.md#textured-sand-terrain-sand1)
+for material settings, texture provenance and owner validation.
