@@ -209,7 +209,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Preliminary owner performance evidence; correctness/5k pending | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
 | Owner evidence recorded | MOVE-HORIZON0 | Capture-only exit, lifetime, renewal geometry and tick diagnostics. [Source dependency audit](plans/Navigation/MOVEMENT-HORIZON0-AUDIT.md). |
 | Preliminary owner evidence; safety/controlled A/B pending | MOVE-HORIZON1 | Wider proofs solve premature expiry; retain as comparison baseline, not next optimization target. |
-| Next | MOVE-MARCH1 | Replace eligible distant Circle execution with short fixed march legs; remove redundant per-tick decisions and checks. [Contract](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-march1--replace-distant-infantry-execution-next). |
+| Source implemented; owner validation pending | MOVE-MARCH1 | Replace eligible distant Circle execution with short fixed march legs; remove redundant per-tick decisions and checks. [Contract](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-march1--replace-distant-infantry-execution-next). |
 | Conditional | MOVE-MARCH2 | Extend proven kernel to compatible units/waypoints and consolidate redundant work after acceptance. |
 | Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
 | Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |

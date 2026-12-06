@@ -1486,7 +1486,8 @@ public partial class BenchmarkArena : Node3D
                 Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
                 BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches,
                 obstacleHeight: Config.ObstacleHeight, experiments: clearance?.UseVoluntary == true ? clearance : null,
-                cruise: IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null);
+                cruise: IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null,
+                marchSeparationPush: separate ? separationPushPerStep : 0f);
         if (guards != null)
         {
             using var guardScope = deep?.Attribute(DeepMovementCapture.Caller.Guards) ?? default;

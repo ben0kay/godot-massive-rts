@@ -1582,3 +1582,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-12-06 | Compact deployment palette | Source implemented.** Reduced deployment card height and row spacing, moved Blue Army Cost alongside the painting controls and added colour-coded punched tags to the deployment filters.
 
 - **2026-12-06 | Slope shadow artifacts | Source implemented.** Excluded natural-slope movement rectangles from projected obstacle shadows while retaining them in the movement field.
+- 2026-12-06 — MOVE-MARCH1: Added an optional Test Clash backend for fixed-leg Circle Infantry marching at SIM60, with existing collision and recovery, capture coverage and bounded sweep verification. Owner performance and gameplay validation pending.

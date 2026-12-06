@@ -35,6 +35,7 @@ public partial class BenchmarkArena
         cruise.AddItem("Movement: CRUISE1");
         cruise.AddItem("Movement: CRUISE2");
         cruise.AddItem("Movement: HORIZON1");
+        cruise.AddItem("Movement: MARCH1");
         cruise.TooltipText = "Requires the Movement Experiments master. Applies on the next simulation tick.";
         section.AddChild(cruise);
         var verify = Toggle("Verify sampled clearance steps");
@@ -51,7 +52,7 @@ public partial class BenchmarkArena
         clearance.Toggled += enabled => Request(movementExperiments.Requested with { Clearance = enabled });
         separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
         corridors.Toggled += enabled => Request(movementExperiments.Requested with { Corridors = enabled });
-        cruise.ItemSelected += index => Request(movementExperiments.Requested with { Cruise = index == 1, Scheduled = index == 2, SafeWindow = index == 3 });
+        cruise.ItemSelected += index => Request(movementExperiments.Requested with { Cruise = index == 1, Scheduled = index == 2, SafeWindow = index == 3, March = index == 4 });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -77,7 +78,7 @@ public partial class BenchmarkArena
             clearance.SetPressedNoSignal(requested.Clearance);
             separationClearance.SetPressedNoSignal(requested.Separation);
             corridors.SetPressedNoSignal(requested.Corridors);
-            cruise.Select(requested.SafeWindow ? 3 : requested.Scheduled ? 2 : requested.Cruise ? 1 : 0);
+            cruise.Select(requested.March ? 4 : requested.SafeWindow ? 3 : requested.Scheduled ? 2 : requested.Cruise ? 1 : 0);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }

@@ -8,13 +8,13 @@ namespace MassiveRts;
 
 internal sealed partial class MovementExperiments
 {
-    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1 }
-    internal enum Consumer { Voluntary, Separation }
+    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1 }
+    internal enum Consumer { Voluntary, Separation, March }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false)
     {
         internal MovementBackend Backend => !Master ? MovementBackend.Original :
-            SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
+            March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
         public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
@@ -40,7 +40,8 @@ internal sealed partial class MovementExperiments
 
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
-        long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes);
+        long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes,
+        MarchCounts March, Counters MarchClearance, int MarchBytes);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -54,7 +55,7 @@ internal sealed partial class MovementExperiments
     private int ready, prebuilt, revision;
     private ulong profiles;
     private long prepTicks, builds, invalidations;
-    private readonly ConsumerState[] consumers = new ConsumerState[2];
+    private readonly ConsumerState[] consumers = new ConsumerState[3];
 
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
@@ -180,6 +181,11 @@ internal sealed partial class MovementExperiments
         separationApplicable = false;
         Array.Clear(consumers);
         cruiseCounts = default;
+        marchCounts = default;
+        marchLegs = null;
+        marchRouter = null;
+        marchSource = null;
+        marchValidFrom = 0;
         Horizon = null;
         ClearSafeWindowVerification();
         ClearPreparedInputs();
@@ -236,6 +242,13 @@ internal sealed partial class MovementExperiments
         }
         if (Requested != Active)
         {
+            if (Active.March && Requested.Backend != MovementBackend.March1)
+            {
+                marchLegs = null;
+                marchRouter = null;
+                marchSource = null;
+                marchValidFrom = 0;
+            }
             Active = Requested;
             revision++;
         }
@@ -349,13 +362,16 @@ internal sealed partial class MovementExperiments
     internal Snapshot Read() => new(Requested, Active, revision, ready,
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
-        prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes);
+        prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
+        marchCounts, consumers[(int)Consumer.March].Counts, (marchLegs?.Length ?? 0) * MarchLeg.PayloadBytes);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
     {
         string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
         long cruiseAttempts = end.Cruise.Attempts - start.Cruise.Attempts;
         long cruiseHits = end.Cruise.Bypasses - start.Cruise.Bypasses;
+        string march = start.Active.March || end.Active.March || start.March != end.March
+            ? "\n" + DescribeMarch(start, end, steps) : "";
         return $"Movement experiment · {configuration}\n" +
             $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
             $"  Effective start/end: {(start.Status ?? "Original")} / {(end.Status ?? "Original")} · applied switches {start.Active} / {end.Active}\n" +
@@ -370,7 +386,7 @@ internal sealed partial class MovementExperiments
             $"  CRUISE2 full decisions {end.Cruise.Decisions - start.Cruise.Decisions:N0} · waypoint execution {end.Cruise.Waypoints - start.Cruise.Waypoints:N0} · " +
             $"scheduled refreshes {end.Cruise.Refreshes - start.Cruise.Refreshes:N0} · " +
             $"mean completed decision interval {(end.Cruise.CompletedTicks - start.Cruise.CompletedTicks) / (double)Math.Max(1, end.Cruise.CompletedIntervals - start.Cruise.CompletedIntervals):F1} ticks\n" +
-            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms";
+            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms" + march;
     }
 
     private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)
@@ -388,8 +404,12 @@ internal sealed partial class MovementExperiments
             $"  Verification comparisons {b.Comparisons - a.Comparisons:N0} · mismatches {b.Mismatches - a.Mismatches:N0} (max {VerifyLimit} per consumer per battle, every {VerifyStride} certified steps while enabled)";
     }
 
-    private static string Label(Consumer consumer) =>
-        consumer == Consumer.Voluntary ? "Voluntary movement (PROD1)" : "Separation corrections (PROD4)";
+    private static string Label(Consumer consumer) => consumer switch
+    {
+        Consumer.Voluntary => "Voluntary movement (PROD1)",
+        Consumer.March => "MARCH1 voluntary movement (shared PROD1)",
+        _ => "Separation corrections (PROD4)"
+    };
 
     private static double Ms(long ticks) => ticks * 1000d / Stopwatch.Frequency;
 }
