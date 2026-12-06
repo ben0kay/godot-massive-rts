@@ -152,6 +152,20 @@ small stones, with a maximum of 2,048 each. Separate render toggles default on.
 Procedural coverage defaults to zero and uses a separate seed stream per
 layer. The combined ceiling is the sum of the per-layer caps.
 
+### Desert saguaro (DESERT-SCENERY1A)
+
+`desert-saguaro` is an Arid-only procedural shrub asset and a manual brush in
+all climates. The cached full and simplified meshes in UndergrowthMeshes use
+closed faceted tubes, asymmetric arms and the existing MatteFoliage material.
+The mesh is 1.55 world units tall (about half an ordinary pine); the seeded
+.90–1.10 scale range gives approximately 1.40–1.71 units and the conservative
+.62 horizontal radius includes maximum scale. The two tiers retain the same
+silhouette. Existing shrub placement, clearance, LOD, cap, tint and
+`ShrubCells` persistence apply. No forest, cover, collision or movement
+mechanics are introduced. The dedicated Arid climate preset is planned
+separately; until then use the manual Scenery brush. Owner visual validation
+of scale, palette, both tiers, day/night, paint/erase and save/reopen is pending.
+
 ## Habitat preferences (HABITAT1A/B/C)
 
 DecorativeAppearance accepts optional HabitatPreferences for opt-in procedural scatter. Register relative weights (0–1) for open ground, woodland edge/interior, water edge, rocky ground and marshland. RequiredAny requires at least one matching tag; Excluded rejects any matching tag while habitat influence is positive. Null preferences are neutral. The generator averages overlapping specialised habitats, falls back to open ground, then blends from neutral by the user-controlled influence. Preferences affect seeded asset selection and placement priority, not a guaranteed spawn percentage. At full influence a resolved soft weight of zero rejects that asset. Climate and existing physical clearance remain independent requirements. Habitat placement does not affect manual painting, rendering, saved placements or gameplay. See the [habitat guide](../HABITAT/README.md) for controls, diagnostics and acceptance checks.

@@ -6,8 +6,8 @@ namespace MassiveRts;
 internal static class UndergrowthMeshes
 {
     internal static readonly string[] Presets = { "Grassland", "Rocky", "Marsh" };
-    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern, LowShrub, LowShrubSimplified }
-    internal const int ShapeCount = 10;
+    internal enum Shape { Grass, Fern, Scrub, Stone, Twig, Reeds, Cattail, WoodlandFern, LowShrub, LowShrubSimplified, Saguaro, SaguaroSimplified }
+    internal const int ShapeCount = 12;
     private static Mesh[] meshes;
     private static readonly ShaderMaterial[] Materials = new ShaderMaterial[(int)SurfaceFinish.NaturalStone + 1];
 
@@ -122,6 +122,49 @@ internal static class UndergrowthMeshes
                 Triangle(a, b, c, shade, (a + b + c) / 3f - middle);
         }
 
+        // Swept, closed faceted tubes keep both cactus arms connected to the stem.
+        // The paths lie in the XY plane; their cross sections follow the bend.
+        void CactusTube(Vector3[] centers, float[] radii, int sides, bool ribbed)
+        {
+            var rings = new Vector3[centers.Length, sides];
+            for (int ring = 0; ring < centers.Length; ring++)
+            {
+                var tangent = (centers[Mathf.Min(ring + 1, centers.Length - 1)] -
+                    centers[Mathf.Max(ring - 1, 0)]).Normalized();
+                var across = new Vector3(tangent.Y, -tangent.X, 0f).Normalized();
+                for (int side = 0; side < sides; side++)
+                {
+                    float angle = Mathf.Tau * side / sides;
+                    float radius = radii[ring] * (ribbed && (side & 1) != 0 ? .86f : 1f);
+                    rings[ring, side] = centers[ring] +
+                        (across * Mathf.Cos(angle) + new Vector3(0f, 0f, Mathf.Sin(angle))) * radius;
+                }
+            }
+
+            for (int ring = 0; ring < centers.Length - 1; ring++)
+            for (int side = 0; side < sides; side++)
+            {
+                int next = (side + 1) % sides;
+                var a = rings[ring, side];
+                var b = rings[ring, next];
+                var c = rings[ring + 1, side];
+                var d = rings[ring + 1, next];
+                var middle = (centers[ring] + centers[ring + 1]) * .5f;
+                float shade = .91f + .06f * Mathf.Cos((side + .5f) * Mathf.Tau / sides);
+                if (ribbed) shade *= (side & 1) == 0 ? 1f : .94f;
+                Triangle(a, c, b, shade, (a + b + c) / 3f - middle);
+                Triangle(b, c, d, shade, (b + c + d) / 3f - middle);
+            }
+
+            int last = centers.Length - 1;
+            for (int side = 0; side < sides; side++)
+            {
+                int next = (side + 1) % sides;
+                Triangle(centers[0], rings[0, side], rings[0, next], .76f, centers[0] - centers[1]);
+                Triangle(centers[last], rings[last, side], rings[last, next], .98f, centers[last] - centers[last - 1]);
+            }
+        }
+
         switch (shape)
         {
             case Shape.Grass:
@@ -203,6 +246,30 @@ internal static class UndergrowthMeshes
                 Hull(new Vector3(-.21f, 0f, .04f), .31f, .31f, .39f, 4, .3f);
                 Hull(new Vector3(.14f, .015f, .015f), .36f, .39f, .53f, 4, 2.1f);
                 break;
+            case Shape.Saguaro:
+            case Shape.SaguaroSimplified:
+            {
+                bool full = shape == Shape.Saguaro;
+                int sides = full ? 12 : 6;
+                // About half the height of an ordinary pine. The smaller arm
+                // begins higher, giving the plant a natural asymmetric silhouette.
+                CactusTube(
+                    new[] { Vector3.Zero, new Vector3(0f, .12f, 0f),
+                        new Vector3(0f, 1.40f, 0f), new Vector3(0f, 1.50f, 0f),
+                        new Vector3(0f, 1.55f, 0f) },
+                    new[] { .105f, .145f, .14f, .105f, .035f }, sides, full);
+                CactusTube(
+                    new[] { new Vector3(.06f, .48f, 0f), new Vector3(.29f, .51f, 0f),
+                        new Vector3(.42f, .68f, 0f), new Vector3(.44f, 1.04f, 0f),
+                        new Vector3(.44f, 1.12f, 0f) },
+                    new[] { .10f, .11f, .10f, .085f, .03f }, sides, full);
+                CactusTube(
+                    new[] { new Vector3(-.06f, .77f, 0f), new Vector3(-.26f, .80f, 0f),
+                        new Vector3(-.36f, .94f, 0f), new Vector3(-.37f, 1.22f, 0f),
+                        new Vector3(-.37f, 1.29f, 0f) },
+                    new[] { .085f, .09f, .085f, .072f, .025f }, sides, full);
+                break;
+            }
             case Shape.Scrub:
                 Facet(new Vector3(-.066f, 0f, .02f), .17f, .14f, .24f);
                 Facet(new Vector3(.11f, .035f, -.07f), .14f, .14f, .21f);

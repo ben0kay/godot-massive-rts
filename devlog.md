@@ -1577,3 +1577,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — MOVE-HORIZON1: Added the optional anchored safe-window backend with wider direct clearance proofs, retained recovery guidance, sampled voluntary sweep verification and exact fallback. Owner gameplay and performance comparisons pending.
 
 - **2026-12-06 | TERRAIN-SAND1A–1D | Source implemented; awaiting owner validation.** Added five textured sand profiles, slope-aware world projection, temperate generator selection and seeded sand-to-sand composition through the existing ground material and save format.
+- 2026-12-06 — DESERT-SCENERY1A: Added the Arid Saguaro Cactus as a cosmetic shrub with a 1.55-unit asymmetric ribbed mesh, two cached LOD tiers, seeded appearance and habitat metadata. Source implemented; owner visual and gameplay validation pending.

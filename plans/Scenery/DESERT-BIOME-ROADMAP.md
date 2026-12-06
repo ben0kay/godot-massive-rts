@@ -12,7 +12,7 @@ Build a distinctive, naturally varied desert biome around the five existing text
 
 | Order | Milestone | Deliverable | Status |
 | --- | --- | --- | --- |
-| 1 | DESERT-SCENERY1 | Cacti, acacia, palms, desert shrubs, dead shrubs and dry grass | Planned |
+| 1 | DESERT-SCENERY1 | Cacti, acacia, palms, desert shrubs, dead shrubs and dry grass | Partial — Saguaro source implemented; remaining assets planned |
 | 2 | DESERT-ROCKS1 | Four desert rock formation profiles | Planned |
 | 3 | DESERT-CLIMATE1 | Desert / Arid procedural climate, sparse defaults, sand composition and habitat-aware selection | Planned |
 
@@ -33,6 +33,8 @@ Planning snapshot: TERRAIN-SAND1 registered Golden, Pale, Red, Rocky and White S
 Use the actual latest main source when implementing. Preserve the active movement optimization roadmap and existing benchmark presets.
 
 ## 3. DESERT-SCENERY1 — Desert vegetation catalogue
+
+**DESERT-SCENERY1A:** Saguaro Cactus source implemented / awaiting owner validation. Uses the existing decorative shrub provider, two cached mesh tiers, Arid tag and habitat metadata. Height 1.55 world units before seeded scale, approximately half an ordinary pine. All six other assets remain planned.
 
 ### A. Species and visual design
 
