@@ -80,7 +80,6 @@ internal sealed class ForestCover
     }
 
     private readonly record struct TreeSlot(TreeBatch Batch, int Index);
-    private readonly Mesh shadowMesh;
     private static Mesh trunkMesh;
     private static readonly bool[,] TrunkResolved = new bool[SceneryCatalog.TreeVariantCount, 4];
     private static readonly Mesh[,] TrunkMeshes = new Mesh[SceneryCatalog.TreeVariantCount, 4];
@@ -194,7 +193,6 @@ internal sealed class ForestCover
     {
         this.parent = parent;
         floorMaterial = (ShaderMaterial)GD.Load<ShaderMaterial>("res://WORLD/WORLD_PAINT/ForestFloor.tres").Duplicate();
-        shadowMesh = GroundShadowMeshes.Pine();
 
         groundCover = new MeshInstance3D
         {
@@ -724,7 +722,7 @@ internal sealed class ForestCover
         {
             batch.Trunks = CreateBatch(parent, VariantTrunk(batch.Variant, 0));
             batch.Crowns = CreateBatch(parent, VariantMesh(batch.Variant, 0), customData: true);
-            batch.Shadows = CreateBatch(parent, shadowMesh);
+            batch.Shadows = CreateBatch(parent, GroundShadowMeshes.Tree(SceneryCatalog.Appearance(batch.Variant).ShadowShape));
             batch.Trunks.Multimesh.InstanceCount = batch.Crowns.Multimesh.InstanceCount =
                 batch.Shadows.Multimesh.InstanceCount = batch.Count;
             ApplyTier(batch);

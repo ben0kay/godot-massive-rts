@@ -32,22 +32,66 @@ internal static class GroundShadowMeshes
         return material;
     }
 
-    internal static Mesh Pine()
+    private static readonly Dictionary<TreeShadowShape, Mesh> treeShadows = new();
+    private static ShaderMaterial treeShadowMaterial;
+
+    // =========================================================
+    // +X follows the cast direction from the trunk; Z sets the canopy width.
+    internal static Mesh Tree(TreeShadowShape shape)
     {
-        // X follows the cast direction, starting at the trunk.
-        Vector2[] outline =
+        if (treeShadows.TryGetValue(shape, out var cached)) return cached;
+        Vector2[] outline = shape switch
         {
-            new(0f, -0.13f), new(0.24f, -0.13f), new(0.24f, -0.84f),
-            new(0.57f, -0.53f), new(0.57f, -0.65f), new(0.87f, -0.36f),
-            new(0.87f, -0.46f), new(1.28f, 0f),
-            new(0.87f, 0.46f), new(0.87f, 0.36f), new(0.57f, 0.65f),
-            new(0.57f, 0.53f), new(0.24f, 0.84f), new(0.24f, 0.13f), new(0f, 0.13f)
+            TreeShadowShape.Oak => new Vector2[]
+            {
+                new(0f, -.10f), new(.25f, -.13f), new(.39f, -.56f), new(.65f, -.77f),
+                new(.95f, -.70f), new(1.18f, -.42f), new(1.26f, -.05f), new(1.17f, .39f),
+                new(.92f, .66f), new(.61f, .72f), new(.37f, .53f), new(.23f, .12f), new(0f, .10f)
+            },
+            TreeShadowShape.Birch => new Vector2[]
+            {
+                new(0f, -.07f), new(.36f, -.09f), new(.53f, -.33f), new(.78f, -.46f),
+                new(1.03f, -.33f), new(1.25f, -.10f), new(1.21f, .20f), new(.99f, .35f),
+                new(.72f, .42f), new(.51f, .30f), new(.33f, .08f), new(0f, .07f)
+            },
+            TreeShadowShape.Acacia => new Vector2[]
+            {
+                new(0f, -.10f), new(.41f, -.12f), new(.57f, -.49f), new(.73f, -.81f),
+                new(.91f, -.84f), new(1.06f, -.65f), new(1.16f, -.29f), new(1.10f, .07f),
+                new(1.17f, .43f), new(1.05f, .76f), new(.84f, .82f), new(.68f, .64f),
+                new(.54f, .30f), new(.39f, .11f), new(0f, .09f)
+            },
+            TreeShadowShape.BareBranches => new Vector2[]
+            {
+                new(0f, -.08f), new(.36f, -.09f), new(.55f, -.35f), new(.84f, -.55f),
+                new(.63f, -.27f), new(.55f, -.10f), new(.93f, -.14f), new(1.20f, -.04f),
+                new(.89f, .02f), new(.68f, .08f), new(.90f, .34f), new(1.02f, .51f),
+                new(.74f, .35f), new(.48f, .12f), new(0f, .08f)
+            },
+            _ => new Vector2[]
+            {
+                new(0f, -0.13f), new(0.24f, -0.13f), new(0.24f, -0.84f),
+                new(0.57f, -0.53f), new(0.57f, -0.65f), new(0.87f, -0.36f),
+                new(0.87f, -0.46f), new(1.28f, 0f),
+                new(0.87f, 0.46f), new(0.87f, 0.36f), new(0.57f, 0.65f),
+                new(0.57f, 0.53f), new(0.24f, 0.84f), new(0.24f, 0.13f), new(0f, 0.13f)
+            }
+        };
+        float centerX = shape switch
+        {
+            TreeShadowShape.Acacia => .78f,
+            TreeShadowShape.Birch => .71f,
+            TreeShadowShape.Oak => .60f,
+            TreeShadowShape.BareBranches => .39f,
+            _ => .46f
         };
         using var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        surface.SetMaterial(SilhouetteMaterial(0.31f));
-        AppendSilhouette(surface, outline, new Vector2(0.46f, 0f), innerScale: 0.79f);
-        return surface.Commit();
+        surface.SetMaterial(treeShadowMaterial ??= SilhouetteMaterial(.31f));
+        AppendSilhouette(surface, outline, new Vector2(centerX, 0f), innerScale: .79f);
+        var mesh = surface.Commit();
+        treeShadows.Add(shape, mesh);
+        return mesh;
     }
 
     internal static void AppendSilhouette(SurfaceTool surface, Vector2[] outline, Vector2 center,

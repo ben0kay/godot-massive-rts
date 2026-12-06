@@ -1586,3 +1586,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — DESERT-SCENERY1B: Added Arid acacia, branching umbrella canopy and four crown LODs; species-level visual forest-floor opt-out covers chunked/crushing refreshes without changing woodland gameplay. Source implemented; owner validation pending.
 
 - **2026-12-06 | SCATTERED-TREES2 | Source implemented.** Added independent species selection and seeded grouping for decorative scattered trees, retaining default woodland-edge generation and existing tree stamps.
+
+- **2026-12-06 | Tree shadow silhouettes | Source implemented.** Added cached oak, birch, acacia and bare-branch shadow shapes to the existing tree batches, alongside the original pine outline.

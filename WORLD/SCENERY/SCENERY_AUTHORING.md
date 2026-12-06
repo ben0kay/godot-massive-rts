@@ -61,6 +61,14 @@ left **Tool settings** panel, alongside the existing brush settings.
   link back through `UnsnowedId` for Entity Editor inspection. Preserve the
   parent species ID in generated map data. Classify dead trees and snow
   appearances separately from living selectable species.
+- Choose `TreeAppearance.ShadowShape` for the live ground projection. Pine
+  and snowy pine share the tiered outline. Oak, birch and acacia have
+  distinct canopy shapes, and dead and snowy dead trees use bare branches.
+  `GroundShadowMeshes.Tree` caches one feathered mesh per shape and shares
+  the material. The existing variant batches reuse that mesh for woodland
+  and scattered trees. Outline X runs along the cast from the trunk, and
+  Z sets width. Keep new outlines within the authored bounds and check the
+  shadow at full scenery detail before and after changing batch strategy.
 - Entity Editor uses the same tier meshes and proportions. Check all four
   tiers, including fall and lean around the ground pivot. The forest renderer
   owns batching, shadow placement, sway, fading, destruction and crushing.
