@@ -1601,3 +1601,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — MOVE-BRAIN2: Added an optional shared 2 Hz autonomous decision phase for ground and aircraft in Test Clash, with per-type coverage and existing SIM60 execution. Source implemented; owner validation pending.
 
 - **2026-12-06 | TERRAIN-ROLLING2A–2C | Source implemented.** Added zero-default elevation spread and terrain smoothness to the generator, with broader flatness regions and pre-sampling contour rounding.
+- 2026-12-06 — MOVE-BRAIN2.1: Shared conservative, staggered nearby scans between Circle march enrollment and execution, with SIM60 contact fallback and capture attribution. Owner validation pending.

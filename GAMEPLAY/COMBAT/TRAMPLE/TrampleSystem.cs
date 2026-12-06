@@ -10,7 +10,7 @@ public readonly record struct TrampleStats(bool Enabled, float RunUp, float Dist
 public sealed class TrampleSystem
 {
     // Instantaneous contact displacement, not a continuous correction rate.
-    private const float MaxCombinedContactShove = 0.16f;
+    internal const float MaxCombinedContactShove = 0.16f;
     private const float RecoverySeconds = 0.30f;
     private const float EntrySpeedFraction = 0.90f;
     private const int HitSlots = 6;

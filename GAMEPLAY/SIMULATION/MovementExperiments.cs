@@ -41,7 +41,7 @@ internal sealed partial class MovementExperiments
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
         long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes,
-        MarchCounts March, Counters MarchClearance, int MarchBytes, BrainSample[] BrainSamples);
+        MarchCounts March, Counters MarchClearance, int MarchBytes, BrainSample[] BrainSamples, NearbyCounts Nearby);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -184,6 +184,7 @@ internal sealed partial class MovementExperiments
         Array.Clear(consumers);
         cruiseCounts = default;
         marchCounts = default;
+        nearbyCounts = default;
         brainTargets = null;
         brainSamples = null;
         marchLegs = null;
@@ -368,7 +369,7 @@ internal sealed partial class MovementExperiments
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
         prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
-        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples());
+        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples(), nearbyCounts);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps, RuntimeUnitCatalog catalog)
     {

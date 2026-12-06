@@ -36,7 +36,11 @@ internal sealed partial class MovementExperiments
         if (collecting) brainSamples ??= new BrainSample[units.Catalog.AllCount];
     }
 
-    internal void SuspendBrain() => brainTargets = null;
+    internal void SuspendBrain()
+    {
+        brainTargets = null;
+        nearbyRevision++;
+    }
 
     internal bool BrainDue(int id) => CruiseTick % BrainPeriod == id % BrainPeriod;
 

@@ -639,6 +639,13 @@ Compare elapsed movement, targeting, combat and total tick time. Use a
 separate exact-reference verification capture for any collision proof
 bypasses.
 
+BRAIN2.1 capture rows report actual nearby-grid probes by scan envelope,
+reused results, and early contact exits. A tier transition can use more
+than one probe. Paired capture samples estimate nearby-check CPU against
+the former single-probe visit. Compare elapsed movement and total tick
+time for the overall result. Check both dispersed and converging armies,
+including reinforcements and forced displacements.
+
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 
 In Test Clash deployment, open **Debug → Simulation & Combat → Experimental

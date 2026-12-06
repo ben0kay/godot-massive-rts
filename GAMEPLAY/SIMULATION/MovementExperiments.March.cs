@@ -7,7 +7,7 @@ namespace MassiveRts;
 internal sealed partial class MovementExperiments
 {
     internal readonly record struct MarchLeg(Vector2 Heading, int Target, int Expires, int LastTick,
-        Vector2 Objective = default, bool Navigating = false, bool Active = false)
+        Vector2 Objective = default, bool Navigating = false, bool Active = false, int EnemyUntil = 0, int EnemyRevision = 0, byte EnemyTier = 0)
     {
         internal const int MaxTicks = 12;
         internal const int BrainTicks = 30;
@@ -30,6 +30,7 @@ internal sealed partial class MovementExperiments
     internal void InterruptBrain(int id, BrainWake reason = BrainWake.Lifecycle)
     {
         if (marchLegs != null) marchLegs[id] = default;
+        if (UseUniversalBrain && (reason is BrainWake.Lifecycle or BrainWake.Displacement)) nearbyRevision++;
         InvalidateBrainDecision(id, reason);
     }
 
@@ -72,6 +73,7 @@ internal sealed partial class MovementExperiments
             marchRouter = router;
             marchSource = source;
             marchValidFrom = CruiseTick;
+            nearbyRevision++;
         }
         validFrom = marchValidFrom;
         return marchLegs ??= new MarchLeg[capacity];
@@ -130,6 +132,6 @@ internal sealed partial class MovementExperiments
             $"of which surface speed {b.SurfaceExits - a.SurfaceExits:N0} · " +
             $"clipped {b.Clipped - a.Clipped:N0} · recovery {b.Recovery - a.Recovery:N0} · " +
             $"barricade {b.BarricadeExits - a.BarricadeExits:N0} · leg payload {end.MarchBytes:N0} bytes\n" +
-            brainReport + DescribeConsumer(Consumer.March, start.MarchClearance, end.MarchClearance, steps);
+            brainReport + DescribeNearby(start.Nearby, end.Nearby, steps) + DescribeConsumer(Consumer.March, start.MarchClearance, end.MarchClearance, steps);
     }
 }

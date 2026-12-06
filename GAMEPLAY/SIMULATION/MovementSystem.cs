@@ -49,6 +49,9 @@ public static partial class MovementSystem
         float marchSpeed = canMarch ? catalog[marchType].Speed : 0f;
         float marchContactPadding = canMarch
             ? MarchContactPadding(marchSpeed, dt, meleeRampRate, maxTravelStep, marchSeparationPush) : 0f;
+        if (march?.UseUniversalBrain == true)
+            march.PrepareNearbyChecks(2f * (Mathf.Max(maxTravelStep, catalog.MaxSpeed * dt) + marchSeparationPush +
+                (trample == null ? 0f : TrampleSystem.MaxCombinedContactShove)), marchContactPadding + maxTravelStep, separationGap);
         int count = end < 0 ? units.Count : end;
         var deep = DeepMovementCapture.Current;
         deep?.BeginMovement();
@@ -80,7 +83,7 @@ public static partial class MovementSystem
                         continue;
                     }
                     march.RecordMarchExit(marchTick >= instruction.Expires);
-                    instruction = default;
+                    instruction = brain.UseUniversalBrain ? instruction with { Active = false, Expires = 0 } : default;
                 }
             }
             if (units.LiveOrders?.Holding(i) == true)
@@ -535,14 +538,17 @@ public static partial class MovementSystem
                 !units.IsAirborne(target) && units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
                 melee?.IsStalledOrSidestepping(i) != true &&
                 OutsideMarchContact(units, target, ObstacleField.Xz(next), type, separationGap, marchContactPadding) &&
-                (brain == null || !BrainNearEnemies(units, grid, i, next, type, separationGap, marchContactPadding + maxTravelStep)))
+                (brain == null || !BrainNearEnemies(units, grid, i, next, type, separationGap, marchContactPadding + maxTravelStep,
+                    brain, ref marchLegs[i])))
             {
                 const int interval = MovementExperiments.MarchLeg.BrainTicks;
                 int lifetime = brain == null ? MovementExperiments.MarchLeg.MaxTicks - (i & 3) :
                     interval - (marchTick % interval + interval - i % interval) % interval;
-                marchLegs[i] = new MovementExperiments.MarchLeg(ObstacleField.Xz(direction), target,
-                    marchTick + lifetime, marchTick, brain == null ? default : ObstacleField.Xz(destination),
-                    Navigating: detouring, Active: brain != null);
+                marchLegs[i] = marchLegs[i] with
+                {
+                    Heading = ObstacleField.Xz(direction), Target = target, Expires = marchTick + lifetime, LastTick = marchTick,
+                    Objective = brain == null ? default : ObstacleField.Xz(destination), Navigating = detouring, Active = brain != null
+                };
                 navigation?.StopCruise(i, scheduled, HorizonCapture.ExitReason.March);
                 march.RecordMarchIssue();
             }

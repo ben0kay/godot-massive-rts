@@ -325,6 +325,19 @@ Autonomous Engagement remains independent. Its weapon-aware ranged
 decisions and explicit command paths retain their original behavior.
 See the [coverage and mixed-army validation guide](../../BENCHMARK/README.md#move-brain2--shared-autonomous-decisions).
 
+#### MOVE-BRAIN2.1 — Nearby enemy scan cadence
+
+**Source implemented, awaiting owner validation.** BRAIN2 Circle march
+execution and enrollment share one retained nearby result. Conservative
+clearance for 30 ticks or 6 ticks allows staggered checks at 2 Hz or 10 Hz.
+Immediate proximity uses the SIM60 path. Envelopes include relative
+travel, separation, trample shoves and the pre-movement grid snapshot.
+Spawn, exceptional displacement, field changes and changed movement
+bounds invalidate retained results. A geothermal displacement refreshes
+the grid before BRAIN2 can use it. Capture output includes actual probe
+counts by envelope, bypasses, early exits and a sampled before/after CPU
+estimate for the checks alone.
+
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
 If the March/Brain pilot achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.
