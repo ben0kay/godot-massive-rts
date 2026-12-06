@@ -26,6 +26,8 @@ internal sealed class ForestCover
     private readonly Dictionary<Vector2I, Vector2I> exits = new();
     private static readonly Vector2I[] Neighbors = { Vector2I.Up, Vector2I.Left, Vector2I.Right, Vector2I.Down };
     private HashSet<Vector2I> activeCells;
+    // Visual ground cover only; ordinary maps share activeCells.
+    private HashSet<Vector2I> floorCells;
     private HashSet<Vector2I> exitBlockers;
     private TerrainHeightField forestSurface;
     private int forestGridEdge;
@@ -253,6 +255,16 @@ internal sealed class ForestCover
             dirtyFloorChunks = null;
         }
         activeCells = cells;
+        floorCells = cells;
+        // Resolve authored family rather than seeded dead/snow appearance.
+        foreach (var cell in cells)
+        {
+            var (family, _) = data?.ForestFamilyAt(cell) ?? (null, false);
+            int variant = SceneryCatalog.Variant(family);
+            if (variant < 0 || SceneryCatalog.Appearance(variant).PaintForestFloor) continue;
+            if (object.ReferenceEquals(floorCells, cells)) floorCells = new HashSet<Vector2I>(cells);
+            floorCells.Remove(cell);
+        }
         exitBlockers = blocked;
         forestSurface = surface;
         forestGridEdge = gridEdge;
@@ -353,7 +365,7 @@ internal sealed class ForestCover
         if (ForestBatchSettings.ChunkSize(ForestBatchStrategy.Automatic, legacyPopulation) > 0)
             PrepareCrushableFloor();
         else
-            groundCover.Mesh = ForestFloor.Build(cells, surface, organicForest: true);
+            groundCover.Mesh = ForestFloor.Build(floorCells, surface, organicForest: true);
 
         float Ground(Vector2 point) => surface?.At(point.X, point.Y) ?? 0f;
         Vector3 OnGround(Vector2 point) => new(point.X, Ground(point) + 0.06f, point.Y);
@@ -410,7 +422,7 @@ internal sealed class ForestCover
         if (floorChunks != null) return;
         floorChunks = new();
         dirtyFloorChunks = new();
-        foreach (var cell in activeCells)
+        foreach (var cell in floorCells)
         {
             var key = FloorChunk(cell);
             if (!floorChunks.TryGetValue(key, out var chunk))
@@ -428,7 +440,7 @@ internal sealed class ForestCover
             chunk.Cells.Add(cell);
         }
         foreach (var chunk in floorChunks.Values)
-            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells, organicForest: true);
+            chunk.View.Mesh = ForestFloor.Build(floorCells, forestSurface, region: chunk.Cells, organicForest: true);
         groundCover.Mesh = null;
     }
 
@@ -477,19 +489,23 @@ internal sealed class ForestCover
     internal bool ClearCell(Vector2I cell, Vector3 axis, float duration, float now, int limit,
         List<FallingTree> falling)
     {
+        bool hadFloor = floorCells.Contains(cell);
         if (!activeCells.Remove(cell)) return false;
         bool wasDense = dense.Remove(cell);
         trees.Remove(cell, out var cluster);
-        var key = FloorChunk(cell);
-        floorChunks[key].Cells.Remove(cell);
-        dirtyFloorChunks.Add(key);
-        // Diagonal neighbors can acquire a concave floor boundary too.
-        // Dirty only the existing chunks touching this removed cell.
-        for (int dz = -1; dz <= 1; dz++)
-        for (int dx = -1; dx <= 1; dx++)
+        if (hadFloor)
         {
-            var adjacent = FloorChunk(cell + new Vector2I(dx, dz));
-            if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
+            floorCells.Remove(cell);
+            var key = FloorChunk(cell);
+            floorChunks[key].Cells.Remove(cell);
+            dirtyFloorChunks.Add(key);
+            // Diagonal neighbors can acquire a concave floor boundary too.
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                var adjacent = FloorChunk(cell + new Vector2I(dx, dz));
+                if (floorChunks.ContainsKey(adjacent)) dirtyFloorChunks.Add(adjacent);
+            }
         }
         FallCluster(cell, cluster, axis, duration, now, limit, falling);
         return wasDense;
@@ -552,7 +568,7 @@ internal sealed class ForestCover
         foreach (var key in dirtyFloorChunks)
         {
             var chunk = floorChunks[key];
-            chunk.View.Mesh = ForestFloor.Build(activeCells, forestSurface, region: chunk.Cells, organicForest: true);
+            chunk.View.Mesh = ForestFloor.Build(floorCells, forestSurface, region: chunk.Cells, organicForest: true);
         }
         dirtyFloorChunks.Clear();
         if (denseChanged) BuildExits(forestGridEdge, exitBlockers);

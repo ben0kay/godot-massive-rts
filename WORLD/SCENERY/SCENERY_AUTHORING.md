@@ -71,6 +71,20 @@ ordinary and dense cell sets. Existing Oak-prefixed resource fields still store
 the seasonal controls for compatibility. Cosmetic changes must leave those
 cell footprints and their navigation, concealment and density rules intact.
 
+### Acacia and optional forest-floor appearance (DESERT-SCENERY1B)
+
+`desert-acacia` is an Arid tree with a flattened umbrella crown, branching wood,
+four crown LODs and three trunk LODs (no trunk overhead). It uses shared finishes
+and ordinary woodland mechanics. `TreeAppearance.PaintForestFloor = false`
+filters the visual floor mask by authored species (manual > generated > default),
+independent of dead/snow variants, including chunked and crushing refreshes.
+Existing species default to true. Gameplay forest cells, cover, density and
+movement rules are unchanged. Normal shadows remain. Scattered trees already
+produce no floor. The illustrative 2D map preview may still mark woodland cells.
+Owner checks: acacia on sand, mixed pine/acacia boundaries, dense forest,
+undo/save/reopen, all LODs, day/night and crushing either species.
+Dedicated desert procedural climate remains planned.
+
 ## Procedural eligibility
 
 The [climate catalogue](../CLIMATE/README.md) uses compatibility tags and the

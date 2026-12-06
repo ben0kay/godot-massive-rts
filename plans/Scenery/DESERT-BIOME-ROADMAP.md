@@ -12,7 +12,7 @@ Build a distinctive, naturally varied desert biome around the five existing text
 
 | Order | Milestone | Deliverable | Status |
 | --- | --- | --- | --- |
-| 1 | DESERT-SCENERY1 | Cacti, acacia, palms, desert shrubs, dead shrubs and dry grass | Partial — Saguaro source implemented; remaining assets planned |
+| 1 | DESERT-SCENERY1 | Cacti, acacia, palms, desert shrubs, dead shrubs and dry grass | Partial — Saguaro and Acacia source implemented; remaining assets planned |
 | 2 | DESERT-ROCKS1 | Four desert rock formation profiles | Planned |
 | 3 | DESERT-CLIMATE1 | Desert / Arid procedural climate, sparse defaults, sand composition and habitat-aware selection | Planned |
 
@@ -34,7 +34,9 @@ Use the actual latest main source when implementing. Preserve the active movemen
 
 ## 3. DESERT-SCENERY1 — Desert vegetation catalogue
 
-**DESERT-SCENERY1A:** Saguaro Cactus source implemented / awaiting owner validation. Uses the existing decorative shrub provider, two cached mesh tiers, Arid tag and habitat metadata. Height 1.55 world units before seeded scale, approximately half an ordinary pine. All six other assets remain planned.
+**DESERT-SCENERY1A:** Saguaro Cactus source implemented / awaiting owner validation. Uses the existing decorative shrub provider, two cached mesh tiers, Arid tag and habitat metadata. Height 1.55 world units before seeded scale, approximately half an ordinary pine. 
+
+**DESERT-SCENERY1B:** Acacia source implemented / awaiting owner validation. Four crown LODs, branching trunk, Arid tag and species-level forest-floor opt-out. No ground overlay on acacia cells; woodland gameplay and other species' floor behavior preserved. Five assets remain planned.
 
 ### A. Species and visual design
 
@@ -44,7 +46,7 @@ Add the following proposed stable lowercase IDs, descriptions, previews and comp
 | --- | --- | --- | --- |
 | desert-saguaro | Saguaro Cactus | Upright ribbed green column, irregular raised arms, restrained tonal variation | Decorative shrub |
 | desert-barrel-cactus | Barrel Cactus | Small rounded ribbed body, subtle spines represented by low-cost geometry or tonal detail | Decorative ground vegetation or shrub, based on actual footprint |
-| desert-acacia | Acacia | Broad flat umbrella crown, sparse irregular foliage, branching slender brown trunk | ForestCell tree |
+| desert-acacia | Acacia | Broad flat umbrella crown, sparse irregular foliage, branching slender brown trunk; no floor overlay | ForestCell tree |
 | desert-date-palm | Date Palm | Tall segmented trunk, splayed curved fronds, varied silhouettes and muted green crown | ForestCell tree |
 | desert-scrub | Desert Scrub | Low irregular sparse woody shrub, muted olive/brown leaves | Decorative shrub |
 | desert-dead-shrub | Dead Desert Shrub | Barren twig clusters, dry brown/grey branches, sparse silhouettes | Decorative shrub |
