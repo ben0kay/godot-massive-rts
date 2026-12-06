@@ -180,8 +180,12 @@ internal static class GroundShadowMeshes
         // Toward screen-right/down at the default 45-degree camera, as if light
         // falls from the upper-left. Keep the obstacle/tower shadow compact.
         Vector2 offset = new Vector2(0.55f, -0.20f) * height;
+        bool hasShadows = false;
         foreach (ObstacleRectangle rect in field.Rectangles)
         {
+            // Slope rectangles describe unit traversal limits, with no physical caster.
+            if (rect.Source == ObstacleSource.NaturalSlope) continue;
+            hasShadows = true;
             Vector2 inset = (rect.Max - rect.Min) * 0.05f;
             Vector2 min = rect.Min + inset + offset, max = rect.Max - inset + offset;
             Vector3 a = new(min.X, 0.02f, min.Y), b = new(max.X, 0.02f, min.Y);
@@ -189,6 +193,6 @@ internal static class GroundShadowMeshes
             surface.AddVertex(a); surface.AddVertex(b); surface.AddVertex(c);
             surface.AddVertex(a); surface.AddVertex(c); surface.AddVertex(d);
         }
-        return surface.Commit();
+        return hasShadows ? surface.Commit() : null;
     }
 }

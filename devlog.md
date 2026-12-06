@@ -1580,3 +1580,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — DESERT-SCENERY1A: Added the Arid Saguaro Cactus as a cosmetic shrub with a 1.55-unit asymmetric ribbed mesh, two cached LOD tiers, seeded appearance and habitat metadata. Source implemented; owner visual and gameplay validation pending.
 
 - **2026-12-06 | Compact deployment palette | Source implemented.** Reduced deployment card height and row spacing, moved Blue Army Cost alongside the painting controls and added colour-coded punched tags to the deployment filters.
+
+- **2026-12-06 | Slope shadow artifacts | Source implemented.** Excluded natural-slope movement rectangles from projected obstacle shadows while retaining them in the movement field.
