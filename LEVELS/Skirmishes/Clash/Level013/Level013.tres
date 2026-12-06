@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDefinition" format=3]
+
+[ext_resource type="Script" path="res://LEVELS/Catalog/LevelDefinition.cs" id="1_vyxx3"]
+
+[resource]
+script = ExtResource("1_vyxx3")
+Id = "Level013"
+DisplayName = "Level013"
+Order = 12
+ScenePath = "res://LEVELS/Skirmishes/Clash/Level013/Level013.tscn"
+EnableNaturalSlopeMovement = true
+MapSize = 384.0
