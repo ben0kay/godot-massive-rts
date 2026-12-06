@@ -84,13 +84,6 @@ Choose **Scenery → Geothermal Vent** in the bottom placement palette (legacy F
 
 Choose **Terrain → Trench**, set floor width, depth and ramp length, then click the start and end or drag and release. The line snaps to the nearest map axis. The preview shows the narrow floor and two side ramps, one near each end on opposite sides. Steel panels line the trench and asphalt marks the ramps. Right-click cancels the draft or removes a trench under the cursor. Save, undo and redo use the normal object workflow.
 
-### Debug Robots
-
-Use **Debug Robots** in the editor sidebar to paint temporary Red or Blue
-robots with **Alt + left click or drag**. In Test Clash, use **DEBUG → Debug
-Robots → Fight / Reset robots** to start the isolated SIM60 test. See the
-[robot guide](../../DEBUG/TEST_ROBOTS/README.md) for presets and captures.
-
 ### Save a Test Clash preset
 
 During Test Clash deployment, paint Blue and open **DEBUG → Preset Maps → Save Preset Map**. Enter a unique name and an optional description. This works with unsaved and procedural maps. The preset browser shows the saved description beside the preset details and the total of its Blue and Red starting counts. Starting counts include ground units and aircraft already deployed. Reserves are saved separately.

@@ -1605,3 +1605,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — TEST-ROBOTS1: Added independent temporary robot deployment and SIM60 melee benchmarking in Level Editor/Test Clash, with isolated terrain, combat, rendering and captures. Owner validation pending.
 - 2026-12-06 — TEST-ROBOTS1.1: Defaulted editor robot paint to Red and Test Clash robot paint to Blue while preserving transferred placements and simulation settings.
 - 2026-12-06 — TEST-ROBOTS2: Added an optional robot-only shared flow field, footprint-checked terrain grid, staggered sliced refreshes, and batched diagnostics. Direct remains the default. Owner validation pending.
+- 2026-12-06 — TEST-ROBOTS-REMOVE: Rejected and removed the Debug Robots experiment, restoring the pre-experiment editor and Test Clash.

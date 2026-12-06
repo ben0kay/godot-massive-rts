@@ -24,10 +24,6 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 - [NAV-TERRAIN1.md](Navigation/NAV-TERRAIN1.md)
 - [STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md](Navigation/STRATEGIC-PURSUIT1-SKELETAL-ROADMAP.md)
 
-## Debug
-
-- [TEST-ROBOTS-ROADMAP.md](Debug/TEST-ROBOTS-ROADMAP.md) — independent battlefield robot benchmark; planned single-pass baseline.
-
 ## Terrain
 
 - [COASTLINE1-SKELETAL-ROADMAP.md](Terrain/COASTLINE1-SKELETAL-ROADMAP.md)

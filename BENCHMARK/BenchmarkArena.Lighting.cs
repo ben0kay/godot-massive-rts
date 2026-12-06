@@ -142,7 +142,6 @@ public partial class BenchmarkArena
             buildPinnedControls: AddPerformanceCaptureControls,
             lightDirection: loadedClashPreset?.Setup.Environment.LightDirection ?? 0f);
         AddClashPresetControls(sliders);
-        AddDebugRobotControls(sliders);
         var simulation = BenchmarkPanel.Section(sliders, "Simulation & Combat", true, out _, compact: true);
         var rendering = BenchmarkPanel.Section(sliders, "Rendering & Effects", false, out _, compact: true);
         var diagnostics = BenchmarkPanel.Section(sliders, "Diagnostics & Profiling", false, out _, compact: true);
