@@ -59,7 +59,7 @@ internal partial class RobotSession : Node3D
         team = new OptionButton();
         team.AddItem("Blue robots");
         team.AddItem("Red robots");
-        team.Select(0);
+        team.Select(test ? 0 : 1);
         section.AddChild(team);
         erase = Toggle(section, "Erase selected faction", false);
         brushCount = Number(section, "Robots per stamp", 1, 512, 32);
@@ -125,7 +125,6 @@ internal partial class RobotSession : Node3D
     {
         if (source?.master?.ButtonPressed != true) return;
         layout = source.layout == null ? new List<Placement>() : new List<Placement>(source.layout);
-        team.Select(source.team.Selected);
         brushCount.Value = source.brushCount.Value;
         brushRadius.Value = source.brushRadius.Value;
         SetRules(source.RequestedRules());

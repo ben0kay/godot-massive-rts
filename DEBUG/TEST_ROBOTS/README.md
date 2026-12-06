@@ -5,14 +5,15 @@
 ## Controls
 
 In the Level Editor sidebar, expand **Debug Robots**, enable the master and
-choose Blue or Red. Hold **Alt** and left-click or drag on the map to paint.
+choose Blue or Red. The Level Editor starts with Red selected. Hold **Alt** and left-click or drag on the map to paint.
 Set the stamp count and radius to control density. **Erase selected faction**
 uses the same brush and **Clear robots** removes the temporary layout. The
 editor passes a copy to a Skirmish **Test Clash** session. Robot placements
 are absent from map and preset saves.
 
 In Test Clash, open **DEBUG → Debug Robots**. Either faction can be painted
-during deployment. **Fight / Reset robots** starts the independent simulation
+during deployment. Test Clash starts with Blue selected and retains the
+transferred placements and simulation settings. **Fight / Reset robots** starts the independent simulation
 with the current robot layout and settings, including when there are zero
 production soldiers. **Return robots to deployment** restores the painted
 preview. The master stops simulation and releases the batch when disabled.

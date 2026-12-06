@@ -1603,3 +1603,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-12-06 | TERRAIN-ROLLING2A–2C | Source implemented.** Added zero-default elevation spread and terrain smoothness to the generator, with broader flatness regions and pre-sampling contour rounding.
 - 2026-12-06 — MOVE-BRAIN2.1: Shared conservative, staggered nearby scans between Circle march enrollment and execution, with SIM60 contact fallback and capture attribution. Owner validation pending.
 - 2026-12-06 — TEST-ROBOTS1: Added independent temporary robot deployment and SIM60 melee benchmarking in Level Editor/Test Clash, with isolated terrain, combat, rendering and captures. Owner validation pending.
+- 2026-12-06 — TEST-ROBOTS1.1: Defaulted editor robot paint to Red and Test Clash robot paint to Blue while preserving transferred placements and simulation settings.
