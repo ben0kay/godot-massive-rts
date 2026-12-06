@@ -86,7 +86,7 @@ Choose **Terrain → Trench**, set floor width, depth and ramp length, then clic
 
 ### Save a Test Clash preset
 
-During Test Clash deployment, paint Blue and open **DEBUG → Preset Maps → Save Preset Map**. Enter a unique name and an optional description. This works with unsaved and procedural maps. Starting counts include ground units and aircraft already deployed. Reserves are saved separately.
+During Test Clash deployment, paint Blue and open **DEBUG → Preset Maps → Save Preset Map**. Enter a unique name and an optional description. This works with unsaved and procedural maps. The preset browser shows the saved description beside the preset details and the total of its Blue and Red starting counts. Starting counts include ground units and aircraft already deployed. Reserves are saved separately.
 
 Open **Game Editor → Preset Maps** to reopen the battlefield and both armies, rename a preset, or delete it. The preset opens in editable deployment. Use **Return from Test** to return to the browser. To save after a fight, first return to deployment. See the [Test Clash preset roadmap](../../plans/Battle/BATTLE-PRESET-ROADMAP.md).
 

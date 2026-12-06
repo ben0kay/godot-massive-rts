@@ -1593,3 +1593,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — MOVE-MARCH1: Corrected map-wide terrain exclusions with local terrain checks and HORIZON1 fallback, preserving exact slope, swept collision and grounding on mixed maps. Owner capture validation pending.
 
 - 2026-12-06 — Test Clash defaults: start with HORIZON1, PROD1/4 on, PROD2/verification off, SEP-A.3 / four workers and walker pass-over on; reuse existing session preferences across regular Test Clash and saved-preset launches. Other modes unchanged; source implemented, owner runtime check pending.
+
+- **2026-12-06 | Preset Map viewer | Source implemented.** Moved saved descriptions beside the preset details and displayed combined Blue and Red starting counts.

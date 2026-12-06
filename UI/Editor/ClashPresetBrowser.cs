@@ -44,12 +44,22 @@ internal sealed partial class ClashPresetBrowser : Control
         var panel = new PanelContainer();
         panel.AddThemeStyleboxOverride("panel", MenuLayout.PanelStyle);
         entries.AddChild(panel);
-        var item = new VBoxContainer();
-        panel.AddChild(item);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 16);
+        panel.AddChild(row);
+        var item = new VBoxContainer { CustomMinimumSize = new Vector2(225, 0) };
+        row.AddChild(item);
+        long total = (long)preset.Blue + preset.Red;
         item.AddChild(MenuLayout.Label(preset.Name));
-        item.AddChild(MenuLayout.Label($"{preset.MapSize:0} × {preset.MapSize:0}  ·  Blue {preset.Blue:N0}  ·  Red {preset.Red:N0}\n" +
-            $"Saved {preset.SavedAt.ToLocalTime():g}", muted: true));
-        if (preset.Description.Length > 0) item.AddChild(MenuLayout.Label(preset.Description, muted: true));
+        item.AddChild(MenuLayout.Label($"{preset.MapSize:0} × {preset.MapSize:0}  ·  Total units {total:N0}\n" +
+            $"Blue {preset.Blue:N0}  ·  Red {preset.Red:N0}\nSaved {preset.SavedAt.ToLocalTime():g}", muted: true));
+        if (!string.IsNullOrWhiteSpace(preset.Description))
+        {
+            var description = MenuLayout.Label(preset.Description, muted: true);
+            description.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            description.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            row.AddChild(description);
+        }
         var actions = new HBoxContainer();
         item.AddChild(actions);
         actions.AddChild(UIButtonFactory.Create("Open", () => TryOperation(() => Open(preset.Id)), UIButtonStyle.Primary));
