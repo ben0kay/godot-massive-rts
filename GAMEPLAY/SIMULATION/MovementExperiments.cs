@@ -8,13 +8,13 @@ namespace MassiveRts;
 
 internal sealed partial class MovementExperiments
 {
-    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1 }
+    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1, Brain1 }
     internal enum Consumer { Voluntary, Separation, March }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false, bool Brain = false)
     {
         internal MovementBackend Backend => !Master ? MovementBackend.Original :
-            March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
+            Brain ? MovementBackend.Brain1 : March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
         public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
@@ -65,7 +65,7 @@ internal sealed partial class MovementExperiments
     internal bool UseScheduled => UsesScheduled(Active.Backend);
     internal bool UseSafeWindow => UsesHorizon(Active.Backend) && !horizonRejected;
     private static bool UsesScheduled(MovementBackend backend) => backend == MovementBackend.Cruise2 || UsesHorizon(backend);
-    private static bool UsesHorizon(MovementBackend backend) => backend is MovementBackend.Horizon1 or MovementBackend.March1;
+    private static bool UsesHorizon(MovementBackend backend) => backend is MovementBackend.Horizon1 or MovementBackend.March1 or MovementBackend.Brain1;
     private bool horizonRejected;
     private int horizonVerificationSequence, horizonComparisons;
     internal string SafeWindowStatus => UsesHorizon(Active.Backend) && horizonRejected ? " · Horizon verification mismatch; CRUISE2 for scheduled fallback" : "";
@@ -244,7 +244,7 @@ internal sealed partial class MovementExperiments
         }
         if (Requested != Active)
         {
-            if (Active.March && Requested.Backend != MovementBackend.March1)
+            if (UseMarch && Requested.Backend != Active.Backend)
             {
                 marchLegs = null;
                 marchRouter = null;
@@ -365,14 +365,14 @@ internal sealed partial class MovementExperiments
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
         prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
-        marchCounts, consumers[(int)Consumer.March].Counts, (marchLegs?.Length ?? 0) * MarchLeg.PayloadBytes);
+        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps)
     {
         string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
         long cruiseAttempts = end.Cruise.Attempts - start.Cruise.Attempts;
         long cruiseHits = end.Cruise.Bypasses - start.Cruise.Bypasses;
-        string march = start.Active.March || end.Active.March || start.March != end.March
+        string march = start.Active.March || end.Active.March || start.Active.Brain || end.Active.Brain || start.March != end.March
             ? "\n" + DescribeMarch(start, end, steps) : "";
         return $"Movement experiment · {configuration}\n" +
             $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
@@ -409,7 +409,7 @@ internal sealed partial class MovementExperiments
     private static string Label(Consumer consumer) => consumer switch
     {
         Consumer.Voluntary => "Voluntary movement (PROD1)",
-        Consumer.March => "MARCH1 voluntary movement (shared PROD1)",
+        Consumer.March => "March / Brain voluntary movement (shared PROD1)",
         _ => "Separation corrections (PROD4)"
     };
 

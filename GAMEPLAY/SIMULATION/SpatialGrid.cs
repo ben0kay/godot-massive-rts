@@ -416,6 +416,26 @@ public sealed class SpatialGrid
 
     private int EnemiesOf(int faction) => occupiedFactions & ~(1 << faction);
 
+    // A broadphase wakeup only. Combat still tests actual distance and visibility.
+    internal bool HasOpposingCells(Vector3 position, float radius, byte faction)
+    {
+        int enemies = EnemiesOf(faction);
+        for (int mask = enemies; mask != 0; mask &= mask - 1)
+        {
+            int enemy = BitOperations.TrailingZeroCount(mask);
+            var low = factionMin[enemy];
+            var high = factionMax[enemy];
+            if (position.X + radius < low.X || position.X - radius > high.X ||
+                position.Z + radius < low.Y || position.Z - radius > high.Y)
+                enemies &= ~(1 << enemy);
+        }
+        if (enemies == 0) return false;
+
+        var extent = new Vector3(radius, 0f, radius);
+        var candidates = new CandidateCursor(this, Cell(position - extent), Cell(position + extent), enemies);
+        return candidates.MoveNext();
+    }
+
     // Enumerate opposing pre-movement cells without allocating a candidate list.
     public CandidateCursor GetCandidates(Vector3 center, float radius, int sourceFaction)
     {

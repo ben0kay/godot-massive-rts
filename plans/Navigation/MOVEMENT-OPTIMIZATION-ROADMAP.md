@@ -297,6 +297,17 @@ Source review by Codex on 097205a0 and owner direction on 2026-12-06 supersede t
 - Owner acceptance: matched HORIZON1/MARCH1 same-build, map, seed, deployment, camera, simulation ticks, settings, active population; PROD1/4 ON, PROD2 OFF, SEP-A.3/4, SIM60, legacy engagement initially. F6 normal performance separately from F7 attribution and verification ON. Start sustained Circle march, include rolling terrain, funnel/bridge, dense combat transition and dynamic invalidation; then representative 5000 mostly infantry/archers. Require lower elapsed movement and whole-tick cost incl renewal/guards/fallbacks, responsive progress, safe sweeps, preserved combat/terrain behavior, achieved Hz/skips and frame lows. A .5 us saving at 5000 active and 60% eligibility is 1.5 ms/tick before overhead; illustration, not a predicted saving. No guaranteed FPS. Source review + one basic build if practical; owner does extensive runtime validation. One focused commit, devlog, status and handoff update.
 - Exclusions: no parallel integration, SIM30, broad route overhaul, heavy-unit workaround, new targeting scheduler, new general cache or separate profiling milestone. Exact melee out-of-range rejection before detection is a promising distinct simplification, but keep outside first pilot to isolate measured benefit. Do not generalize to waypoint/ranged units until direct pilot evidence.
 
+### MOVE-BRAIN1 — Low-frequency autonomous decisions
+
+**Source implemented, awaiting owner validation.** The opt-in SIM60 Test
+Clash backend reuses MARCH1 legs and the existing acquisition pass for
+staggered half-second tactical decisions. Direct march and verified detour
+execution retain live physical checks and transition back for nearby combat,
+orders, blocked movement, route ends and forced displacement. Combat keeps
+its current timing and can reject distant ordinary melee before detection.
+See the [benchmark guide](../../BENCHMARK/README.md#move-brain1--low-frequency-autonomous-infantry-decisions)
+for validation. Specialist route budgets are independent of this work.
+
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
 If MARCH1 achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.

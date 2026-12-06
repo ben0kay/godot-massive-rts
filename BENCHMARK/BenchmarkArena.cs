@@ -1383,6 +1383,12 @@ public partial class BenchmarkArena : Node3D
         SeparationMode separationMode = panel.Separation;
         var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
             normalSeparation: separationMode == SeparationMode.Normal, tick: tick, horizon: recording?.Horizon);
+        var movement = IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null;
+        units.AutonomousMovement = movement?.UseBrain == true && separationMode != SeparationMode.Hard &&
+            (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged) &&
+            !HasCitadelObjective && Mathf.IsEqualApprox(dt, 1f / 60f) ? movement : null;
+        if (units.AutonomousMovement != null)
+            movement.MarchLegs(units.Position.Length, navigation, obstacles, out _);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
@@ -1489,7 +1495,7 @@ public partial class BenchmarkArena : Node3D
                 Config.MeleeAccelerationSeconds, Config.RangedAccelerationSeconds, activeTrample, obstacles, navigation, grid, meleeSteering, autoAttackCount, autoAttackIds, HasDefenseAttackers ? defenseCombat : null,
                 BattleSight, autoBattlerPlaytestMap != null, deferWreckCrush: hard, weaponAwareApproaches: weaponAwareApproaches,
                 obstacleHeight: Config.ObstacleHeight, experiments: clearance?.UseVoluntary == true ? clearance : null,
-                cruise: IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null,
+                cruise: movement,
                 marchSeparationPush: separate ? separationPushPerStep : 0f);
         if (guards != null)
         {

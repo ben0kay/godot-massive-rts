@@ -149,6 +149,7 @@ public sealed class UnitState
 
     internal bool IsRetreating(int id) => retreating?[id] == true;
     internal LiveTacticalOrders LiveOrders { get; set; }
+    internal MovementExperiments AutonomousMovement { get; set; }
 
     internal bool IsCombatant(int id) => Health[id] > 0f && !IsRetreating(id);
 
@@ -462,6 +463,7 @@ public sealed class UnitState
 
     public void RegisterSpawn(int id, byte faction, byte type)
     {
+        AutonomousMovement?.InterruptBrain(id);
         FactionAlive[faction]++;
         Alive++;
         livingGroundTags.Add(faction, Catalog.Tags(type));

@@ -1595,3 +1595,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — Test Clash defaults: start with HORIZON1, PROD1/4 on, PROD2/verification off, SEP-A.3 / four workers and walker pass-over on; reuse existing session preferences across regular Test Clash and saved-preset launches. Other modes unchanged; source implemented, owner runtime check pending.
 
 - **2026-12-06 | Preset Map viewer | Source implemented.** Moved saved descriptions beside the preset details and displayed combined Blue and Red starting counts.
+- 2026-12-06 — MOVE-BRAIN1: Added an optional Test Clash SIM60 backend that shares a staggered 2 Hz decision cadence between distant Circle Infantry guidance and acquisition, retains verified detours, and rejects distant melee before attack checks. Owner gameplay and performance validation pending.

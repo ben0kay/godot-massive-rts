@@ -534,7 +534,7 @@ Infantry can march on mixed maps, including slopes. MARCH1 reads surface
 speed at the soldier's actual start position and keeps the authoritative
 directional slope calculation where the battlefield has elevation. Select
 MARCH1 before Fight to prewarm the existing surface and gradient inputs.
-The leg array uses 20 bytes per allocated soldier slot.
+The capture reports the leg array payload.
 
 MARCH1 keeps live target, concealment and contact checks, melee progress
 and sidestep, facing and allied-yield intent. Local surface speed changes,
@@ -553,12 +553,54 @@ Shift+F7 captures for detailed cost attribution. Review Circle visit
 coverage, issues, expiry, local speed interrupts, clipping and recovery alongside the
 route queue and frame lows. In a separate run, enable **Verify sampled
 clearance steps** on a mixed map with open marching space and a nonempty movement obstacle
-field and verify nonzero comparisons and zero mismatches in the MARCH1
+field and verify nonzero comparisons and zero mismatches in the March / Brain
 clearance row. A mismatch applies the exact result and rejects shared
 clearance shortcuts. Empty fields use their normal clip path and produce no
 PROD1 comparisons. Follow the open march with a funnel, a melee transition,
 dynamic invalidation, rolling-terrain marches and local surface transitions, and a representative
 5,000-active battle.
+
+### MOVE-BRAIN1 — Low-frequency autonomous infantry decisions
+
+In Test Clash, select **Movement: BRAIN1** under **Debug → Simulation &
+Combat → Experimental Movement** with the master enabled. Select it before
+Fight to prewarm the existing terrain inputs. The experiment applies to
+SIM60 autonomous Circle Infantry in Clash. Commanded soldiers, specialists
+and soldiers near combat use the existing responsive paths. Original,
+HORIZON1 and MARCH1 remain selectable.
+
+Direct march instructions retain the heading and last sampled objective.
+The next decision is staggered by soldier ID on a 30-tick interval. The
+existing acquisition pass evaluates a retained soldier at its last
+opportunity before expiry or on the expiry tick. On that beat it validates
+the target and searches locally. Long-range pursuit keeps its existing
+budget, with lost targets eligible on the decision beat and living distant
+targets refreshed on alternating beats (every fourth with slower pursuit).
+A dead or hidden target can therefore remain a movement objective for up
+to half a second. Unsupported routes and cases without a retained
+instruction keep the existing acquisition cadence.
+
+Verified standard detours advance corners in the existing follower without
+validating the moving target every tick. Unverified corners, route ends,
+nearby enemy cells, contact distance, hazards, legal movement interruptions
+and applied commands return control to the existing movement path. Each
+step keeps exact slope, terrain modifiers, swept collision and separation.
+An ordinary far attack can exit early after cooldown advancement using
+post-separation distance. Actual attacks still use live target eligibility,
+concealment, range and weapon timing.
+
+Compare all three backends on the same sustained 5,000-Circle march and
+mountainous mixed deployment. Keep the map, seed, roster, camera, SIM60,
+SEP-A.3 workers, PROD1/4 and engagement settings matched. Use Shift+F6 for
+movement, targeting, combat and whole-tick time, route queue and achieved
+Hz. Use Shift+F7 separately for corridor attribution. BRAIN1 reports
+scheduled acquisitions per Circle visit-second, acquisition detection and
+searches, retained movement and detour visits, transitions and combat range
+rejections. The rate includes all observed Circle visits in its denominator.
+Run **Verify sampled clearance steps** separately on a nonempty obstacle
+field and look for nonzero comparisons with zero mismatches in the March /
+Brain row. Check target death and concealment, new orders, combat entry,
+corner advancement, collision and separation.
 
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 

@@ -71,7 +71,11 @@ internal sealed class StructureCombat
 
     public void SetTarget(int id, StructureHealth target)
     {
-        if (targets[id] != target) ramStrikes?.Remove(id);
+        if (targets[id] != target)
+        {
+            ramStrikes?.Remove(id);
+            units.AutonomousMovement?.InterruptBrain(id);
+        }
         targets[id] = target;
     }
     public StructureHealth Target(int id) => targets[id];

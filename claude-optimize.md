@@ -210,6 +210,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Owner evidence recorded | MOVE-HORIZON0 | Capture-only exit, lifetime, renewal geometry and tick diagnostics. [Source dependency audit](plans/Navigation/MOVEMENT-HORIZON0-AUDIT.md). |
 | Preliminary owner evidence; safety/controlled A/B pending | MOVE-HORIZON1 | Wider proofs solve premature expiry; retain as comparison baseline, not next optimization target. |
 | Source implemented; owner validation pending | MOVE-MARCH1 | Replace eligible distant Circle execution with short fixed march legs; remove redundant per-tick decisions and checks. [Contract](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-march1--replace-distant-infantry-execution-next). |
+| Source implemented; owner validation pending | MOVE-BRAIN1 | Optional staggered 2 Hz distant Circle acquisition and guidance with SIM60 physical execution. |
 | Conditional | MOVE-MARCH2 | Extend proven kernel to compatible units/waypoints and consolidate redundant work after acceptance. |
 | Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
 | Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |

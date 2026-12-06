@@ -12,20 +12,29 @@ public static partial class MovementSystem
         float maxTravelStep, ObstacleField field, MovementExperiments clearance, MeleeSteering melee, SpatialGrid grid,
         BarricadeField barricades, WreckField wrecks, ForestCrushing forestCrushing, byte[] voluntaryMovement,
         Vector2 turnStep, bool neutralSurface, bool flatGround, Dictionary<Vector2I, MovementSurface> surfaces,
-        Dictionary<Vector2I, Vector2[]> gradients, DeepMovementCapture.MoveSample measured)
+        Dictionary<Vector2I, Vector2[]> gradients, DeepMovementCapture.MoveSample measured,
+        ObstacleNavigation navigation = null)
     {
         measured.Mark(DeepMovementCapture.Phase.CruiseGuard);
         int target = leg.Target;
         ref readonly var type = ref units.Catalog[unitType];
-        if (units.Target[id] != target || !units.IsCombatant(target) || units.IsAirborne(target) ||
-            units.MoveSpeed[id] != type.Speed || units.Type[target] == RuntimeUnitCatalog.Dreadnaught)
+        bool brain = leg.Active;
+        if (units.MoveSpeed[id] != type.Speed || (!brain && (units.Target[id] != target ||
+            !units.IsCombatant(target) || units.IsAirborne(target) || units.Type[target] == RuntimeUnitCatalog.Dreadnaught)))
             return false;
 
         Vector3 position = units.Position[id];
         Vector2 from = ObstacleField.Xz(position);
         float step = type.Speed * dt;
-        if (!OutsideMarchContact(units, target, from, type, separationGap, contactPadding) ||
-            !march.CanDetectGroundTarget(units, position, target))
+        if (!OutsideMarchContact(units, target, from, type, separationGap, contactPadding))
+            return false;
+        if (brain)
+        {
+            if (BrainNearEnemies(units, grid, id, position, type, separationGap, contactPadding + maxTravelStep) ||
+                (!leg.Navigating && (leg.Objective - from).Dot(leg.Heading) <= contactPadding))
+                return false;
+        }
+        else if (!march.CanDetectGroundTarget(units, position, target))
             return false;
         // Like ordinary integration, terrain speed is determined at the actual start of this step.
         if (!neutralSurface && units.TravelSpeed(id, type, surfaces) != type.Speed)
@@ -34,18 +43,27 @@ public static partial class MovementSystem
             return false;
         }
 
-        measured.Route(RouteOutcome.Direct);
-        measured.Request();
+        bool navigating = leg.Navigating;
         Vector2 heading = leg.Heading;
+        float remaining = float.PositiveInfinity;
+        if (navigating)
+        {
+            if (!navigation.TryBrainWaypoint(id, (byte)unitType, from, out var waypoint)) return false;
+            Vector2 offset = waypoint - from;
+            remaining = offset.Length();
+            heading = offset / remaining;
+        }
+        measured.Route(navigating ? RouteOutcome.Following : RouteOutcome.Direct);
+        measured.Request();
         Vector3 direction = new(heading.X, 0f, heading.Y);
         measured.Mark(DeepMovementCapture.Phase.Sidestep);
-        if (melee != null)
+        if (melee != null && !navigating)
         {
             using var scope = DeepMovementCapture.Current?.Attribute(DeepMovementCapture.Caller.Melee) ?? default;
             direction = melee.Steer(units, grid, field, id, direction, type.Footprint, step, maxTravelStep);
         }
         bool recovery = direction.X != heading.X || direction.Z != heading.Y ||
-            melee?.IsStalledOrSidestepping(id) == true;
+            (!navigating && melee?.IsStalledOrSidestepping(id) == true);
         if (direction == Vector3.Zero)
         {
             units.MoveSpeed[id] = 0f;
@@ -57,7 +75,7 @@ public static partial class MovementSystem
         measured.Mark(DeepMovementCapture.Phase.Slope);
         Vector2 horizontal = ObstacleField.Xz(direction);
         float slope = flatGround ? 1f : units.SlopeSpeedFactor(id, type, horizontal, gradients);
-        float travel = step * slope;
+        float travel = Mathf.Min(step * slope, remaining);
         Vector2 desired = from + horizontal * travel;
         measured.Mark(DeepMovementCapture.Phase.Clip);
         Vector2 safe = field == null ? desired : field.ClipMove(from, desired, type.Footprint, clearance,
@@ -83,7 +101,7 @@ public static partial class MovementSystem
         units.Dirty[id] = true;
         bool slowedByBarricade = next != safe;
         leg = clipped || recovery || slowedByBarricade ? default : leg with { LastTick = tick };
-        march.RecordMarchStep(clipped, recovery, slowedByBarricade);
+        march.RecordMarchStep(clipped, recovery, slowedByBarricade, navigating);
         return true;
     }
 
@@ -99,6 +117,13 @@ public static partial class MovementSystem
         measured.Mark(DeepMovementCapture.Phase.Forest);
         forestCrushing?.Contact(from, to, type, dt);
         return to;
+    }
+
+    private static bool BrainNearEnemies(UnitState units, SpatialGrid grid, int id, Vector3 position,
+        in UnitStats type, float separationGap, float padding)
+    {
+        float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, units.MaxFootprint, separationGap) + padding;
+        return grid.HasOpposingCells(position, reach, units.Faction[id]);
     }
 
     private static float MarchContactPadding(float speed, float dt, float rampRate, float maxTravelStep, float separationPush)

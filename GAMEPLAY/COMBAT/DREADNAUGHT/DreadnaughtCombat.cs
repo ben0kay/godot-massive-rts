@@ -360,6 +360,7 @@ internal partial class DreadnaughtCombat : Node3D
             ref readonly var victimType = ref units.Catalog[units.Type[victim]];
             Vector2 safe = movementObstacles?.ForUnit(victimType).ClipMove(from, desired, radius) ?? desired;
             units.Wrecks?.CrushAlong(from, safe, victimType);
+            if (safe != from) units.AutonomousMovement?.InterruptBrain(victim);
             units.Position[victim] = new Vector3(safe.X, position.Y, safe.Y);
             units.Grounding?.MarkMoved(victim);
             units.Dirty[victim] = true;

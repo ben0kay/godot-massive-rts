@@ -731,6 +731,31 @@ public sealed partial class ObstacleNavigation
         follower.ClearanceExit == null && follower.Route is { Points: { } points, EndsAtAttackPoint: false } &&
         follower.Next < points.Length;
 
+    // A BRAIN1 march owns the tactical expiry while the router owns corner advancement.
+    internal bool HasBrainWaypoint(int id) =>
+        ReuseWaypoints && CanScheduleWaypoint(in followers[id]) && followers[id].Route.PartialPoints == null;
+
+    internal bool TryBrainWaypoint(int id, byte type, Vector2 start, out Vector2 waypoint)
+    {
+        waypoint = default;
+        ref var follower = ref followers[id];
+        if (!HasBrainWaypoint(id)) return false;
+        var points = follower.Route.Points;
+        int next = follower.Next;
+        while (next < points.Length && start.DistanceSquaredTo(points[next]) <= ArrivalDistance * ArrivalDistance)
+            next++;
+        if (next == points.Length) return false;
+        var field = fields[type];
+        waypoint = points[next];
+        if (next == follower.Next && CanReuseWaypoint(follower, start, waypoint)) return true;
+
+        float radius = catalog[type].Footprint;
+        if (field.BlocksCorridor(start, waypoint, radius)) return false;
+        if (DeepMovementCapture.Current is { } deep) deep.WaypointsAdvanced += next - follower.Next;
+        RememberWaypoint(field, ref follower, next, start, waypoint, radius);
+        return true;
+    }
+
     internal bool TryScheduledGuidance(int id, int target, Vector2 start, Vector2 goal,
         MovementExperiments cruise, out Vector2 waypoint, out bool detouring)
     {

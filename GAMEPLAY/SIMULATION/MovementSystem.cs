@@ -29,8 +29,9 @@ public static partial class MovementSystem
         var wrecks = deferWreckCrush ? null : units.Wrecks;
         var forestCrushing = units.ForestCrushing;
         bool flatGround = scheduled != null && units.Grounding?.Field.HasElevation == false;
-        var march = cruise?.UseMarch == true ? cruise : null;
-        int cruiseType = cruise != null && scheduled == null && march == null ? RuntimeUnitCatalog.Circle : -1;
+        var brain = units.AutonomousMovement;
+        var march = cruise?.UseBrain == true ? brain : cruise?.UseMarch == true ? cruise : null;
+        int cruiseType = cruise != null && scheduled == null && cruise.UseMarch == false ? RuntimeUnitCatalog.Circle : -1;
         var sight = useSeparateSight ? separateSight : obstacles;
         var turnSteps = units.TurnSteps(dt);
         bool movementMode = mode == BenchmarkMode.Movement;
@@ -62,6 +63,25 @@ public static partial class MovementSystem
                 continue;
             }
             using var measured = deep?.TrackUnit(units.Type[i]) ?? default;
+            if (brain != null && units.Type[i] == marchType)
+            {
+                ref var instruction = ref marchLegs[i];
+                if (instruction.Active)
+                {
+                    if (marchTick < instruction.Expires && instruction.LastTick == marchTick - 1 &&
+                        instruction.LastTick >= marchValidFrom &&
+                        TryMarchStep(units, i, marchType, ref instruction, march, marchTick, dt, separationGap,
+                            marchContactPadding, maxTravelStep, marchField, experiments,
+                            melee, grid, barricades, wrecks, forestCrushing, voluntaryMovement, turnSteps[marchType],
+                            neutralSurface, flatGround, preparedSurfaces, preparedGradients, measured, navigation))
+                    {
+                        march.RecordMarchVisit(candidate: true);
+                        continue;
+                    }
+                    march.RecordMarchExit(marchTick >= instruction.Expires);
+                    instruction = default;
+                }
+            }
             if (units.LiveOrders?.Holding(i) == true)
             {
                 if (horizon != null) navigation?.ObserveHorizonExit(i, scheduled, HorizonCapture.ExitReason.OrderOrHold);
@@ -82,7 +102,7 @@ public static partial class MovementSystem
                     units.OpeningOrders?.Active(i) != true && units.LiveOrders?.Kind(i) == null &&
                     structureCombat?.Target(i)?.Destroyed != false && navigation?.IsObservingEngagement(i) != true;
                 march.RecordMarchVisit(marchCandidate);
-                if (marchLegs != null)
+                if (brain == null && marchLegs != null)
                 {
                     ref var leg = ref marchLegs[i];
                     if (leg.Expires != 0)
@@ -137,7 +157,7 @@ public static partial class MovementSystem
                         offset = detouring ? new Vector3(waypoint.X - start.X, 0f, waypoint.Y - start.Y) :
                             destination - units.Position[i];
                         scheduledMove = true;
-                        directMarch = marchCandidate && !detouring;
+                        directMarch = marchCandidate && (!detouring || brain != null);
                         measured.Route(detouring ? RouteOutcome.Following : RouteOutcome.Direct);
                         goto IntegrateMovement;
                     }
@@ -345,7 +365,8 @@ public static partial class MovementSystem
                     scheduledMove = true;
                     retainDuringRecovery = scheduled.UseSafeWindow && navigation.HasDirectHorizon(i);
                 }
-                directMarch = marchCandidate && routeStatus.Outcome == RouteOutcome.Direct;
+                directMarch = marchCandidate && (routeStatus.Outcome == RouteOutcome.Direct ||
+                    brain != null && routeStatus.Outcome == RouteOutcome.Following);
                 measured.Route(routeStatus.Outcome);
                 if (!firingPoint && weaponAwareApproaches && rangedCombat && hasTarget && !inside && !units.IsAirborne(target))
                     units.Engagement?.ObservePursuit(i, target, routeStatus.Outcome);
@@ -493,15 +514,22 @@ public static partial class MovementSystem
             else units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;
             if (directMarch && hasTarget && type.Shape == UnitShape.Circle && !type.Ranged &&
+                (!detouring || navigation.HasBrainWaypoint(i)) &&
+                (brain == null || !type.Trample.Enabled && !type.HasBeam && !type.Outline.IsDreadnaught &&
+                    catalog.IndependentPrimary(unitType) == null) &&
                 !clipped && !slowedByBarricade && direction == directHeading && topSpeed == type.Speed &&
                 type.Speed > 0f && units.MoveSpeed[i] == type.Speed &&
                 !units.IsAirborne(target) && units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
                 melee?.IsStalledOrSidestepping(i) != true &&
-                OutsideMarchContact(units, target, ObstacleField.Xz(next), type, separationGap, marchContactPadding))
+                OutsideMarchContact(units, target, ObstacleField.Xz(next), type, separationGap, marchContactPadding) &&
+                (brain == null || !BrainNearEnemies(units, grid, i, next, type, separationGap, marchContactPadding + maxTravelStep)))
             {
-                int lifetime = MovementExperiments.MarchLeg.MaxTicks - (i & 3);
-                marchLegs[i] = new MovementExperiments.MarchLeg(ObstacleField.Xz(direction),
-                    target, marchTick + lifetime, marchTick);
+                const int interval = MovementExperiments.MarchLeg.BrainTicks;
+                int lifetime = brain == null ? MovementExperiments.MarchLeg.MaxTicks - (i & 3) :
+                    interval - (marchTick % interval + interval - i % interval) % interval;
+                marchLegs[i] = new MovementExperiments.MarchLeg(ObstacleField.Xz(direction), target,
+                    marchTick + lifetime, marchTick, brain == null ? default : ObstacleField.Xz(destination),
+                    Navigating: detouring, Active: brain != null);
                 navigation?.StopCruise(i, scheduled, HorizonCapture.ExitReason.March);
                 march.RecordMarchIssue();
             }

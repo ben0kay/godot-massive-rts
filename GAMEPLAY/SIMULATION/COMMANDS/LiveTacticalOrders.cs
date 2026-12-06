@@ -130,6 +130,7 @@ internal sealed class LiveTacticalOrders
         {
             pending.Remove(id, out var command);
             if (!Controls(id)) continue;
+            units.AutonomousMovement?.InterruptBrain(id);
             units.OpeningOrders?.Cancel(id);
             units.Target[id] = -1;
             structures?.SetTarget(id, null);
