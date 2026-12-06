@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-06):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). HORIZON1 source implemented with preliminary owner evidence; next MOVE-MARCH1 replaces eligible distant execution, MARCH2 conditional. Keep old baselines/defaults, PROD1/4 and SIM60; HORIZON2, CRUISE3/PROD5 and SIM30 deferred. Separate navigation responsiveness work requires its own approval.
+**Current sequencing (2026-12-06):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). HORIZON1 and MOVE-MARCH1 source implemented; MOVE-BRAIN1 source implemented with first owner Deep evidence recorded below. Next gate: matched BRAIN1/MARCH1/HORIZON1 validation and separate exact verification; MARCH2 conditional. Keep old baselines/defaults, PROD1/4 and SIM60; HORIZON2, CRUISE3/PROD5 and SIM30 deferred. Separate navigation responsiveness work requires its own approval.
 
 ## 1. Direction and scope
 
@@ -91,12 +91,13 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Owner evidence recorded |
 | MOVE-HORIZON1 | Safe-window movement | Source implemented; owner verification and A/B pending |
 | MOVE-MARCH1 | Replacement distant infantry execution | Source implemented; local eligibility correction awaiting owner validation |
-| MOVE-MARCH2 | Compatible units/waypoint expansion and consolidation | Conditional on MARCH1 acceptance |
+| MOVE-BRAIN1 | Low-frequency distant Circle autonomous decisions with SIM60 execution | Source implemented; preliminary owner Deep evidence; matched A/B and safety pending |
+| MOVE-MARCH2 | Compatible units/waypoint expansion and consolidation | Conditional on accepted March/Brain kernel |
 | MOVE-HORIZON2 | Renewal burst control | Conditional after March evidence |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until accepted serial March residual evidence |
 | SIM30-PILOT | Optional 30 Hz with interpolation | Last, separate authorization |
 
-Revised execution priority is maintained exclusively in the unified master roadmap linked above. The latest March replacement sequence is the active direction; the older milestone descriptions below remain technical reference. No separate cache prerequisite.
+Revised execution priority is maintained exclusively in the unified master roadmap linked above. The active gate is BRAIN1 owner validation; the older milestone descriptions below remain technical reference. No separate cache prerequisite.
 
 ### MOVE-PROD0 — Experimental movement foundation and performance attribution
 
@@ -277,7 +278,9 @@ to owner capture.
 
 **Separate navigation responsiveness priority:** In the 2004-unit 19.5 s mixed Deep capture with engagement/alternatives/partials ON, Monolith waited all 1170 ticks, zero movement requests, 39 refinement starts (2 solved, 29 inconclusive, 8 expired), 1001.952 ms refinement; nine tanks + Monolith ~92.9% of refinement CPU. Alternative positions accepted 172 army-wide; zero accepted partial approaches. Investigate persistent strategic routes, reachable engagement goals, prepared profile-aware routing, attachment/invalidation and controlled retries in a separate owner-approved navigation milestone. Inconclusive is not disconnected. Do not replace the router or implement heavy-unit fixes in MARCH1. Lower march CPU may free whole-frame headroom, but does not automatically increase the router budget or fix reachability/queue delays. No path-budget changes without separate evidence and approval.
 
-### MOVE-MARCH1 — Replace distant infantry execution (next)
+<a id="move-march1--replace-distant-infantry-execution-next"></a>
+
+### MOVE-MARCH1 — Replace distant infantry execution
 
 **Source implemented — awaiting owner validation.** The Test Clash pilot executes
 staggered 9–12-tick direct legs for steady-speed Circle Infantry on mixed
@@ -299,7 +302,7 @@ Source review by Codex on 097205a0 and owner direction on 2026-12-06 supersede t
 
 ### MOVE-BRAIN1 — Low-frequency autonomous decisions
 
-**Source implemented, awaiting owner validation.** The opt-in SIM60 Test
+**Source implemented; preliminary owner evidence, matched validation and safety pending.** The opt-in SIM60 Test
 Clash backend reuses MARCH1 legs and the existing acquisition pass for
 staggered half-second tactical decisions. Direct march and verified detour
 execution retain live physical checks and transition back for nearby combat,
@@ -308,9 +311,11 @@ its current timing and can reject distant ordinary melee before detection.
 See the [benchmark guide](../../BENCHMARK/README.md#move-brain1--low-frequency-autonomous-infantry-decisions)
 for validation. Specialist route budgets are independent of this work.
 
+**2026-12-06 — First owner BRAIN1 Deep evidence (implementation 3382fc9).** 512 map, seed 12345, 1,908 → 1,112 units (1,558 → 776 Circle), 1,231 ticks / 20.54 s, zoom 251.5, speed 1x, BRAIN1 active, PROD1/4 ON, PROD2 OFF, legacy engagement, SEP-A.3/4, normal one pass/budget 32, walker pass-over ON, verification OFF. 73.0 FPS, 35.0 1% low, 59.9 Hz / zero skipped, tick 7.074 ms (worst 15.390), movement 4.817 ms/tick, Basic Infantry estimated 2.27 us/active visit, separation .885, targeting .426, queued routing 4.471 ms/tick (separately timed; do not add to tick total). BRAIN1 executed 654,881/1,453,496 Circle visits (45.1%), 31,719 legs, 23,289 scheduled acquisitions (.96 per all Circle visit-second, not a direct measure of eligible cadence), 21,679 current-target detections, 18,238 navigating visits, 680,068 early combat rejects; shared PROD1 certified 649,236/654,881 (99.1%), 5,645 exact fallbacks, zero reported clipped Brain legs. HORIZON1 fallback remains active; direct/following geometry 476,135/225,418, refinement 1,441,141. Compared descriptively with earlier HORIZON1 PROD2-OFF Deep evidence (5.606 ms/tick movement, 2.56 us/Circle visit, 8.358 ms tick), movement is ~14% lower and Circle estimated cost ~11% lower, but populations/settings and capture windows are not matched; no causal speedup or correctness acceptance. All exact verification comparisons zero. Routing remains a separate major issue: 5,442.533 ms refinement total, tanks + Monolith 5,321.105 ms (~97.8%); Monolith zero movement requests, 1,223 waiting visits, 34 starts, one solve, 28 inconclusive and five expired. Inconclusive is not disconnected. Route queue peak 145, oldest peak 147 updates. Next: same-build matched BRAIN1/MARCH1/HORIZON1 Shift+F6 and F7, sustained 5,000 Circle march and mixed/near-contact/detour scenarios, separate nonzero exact verification; no expansion/default change before acceptance.
+
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
-If MARCH1 achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.
+If the March/Brain pilot achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.
 
 ### MOVE-HORIZON2 — Conditional renewal burst control
 
