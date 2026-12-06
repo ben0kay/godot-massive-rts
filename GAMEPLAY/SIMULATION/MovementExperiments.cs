@@ -60,6 +60,7 @@ internal sealed partial class MovementExperiments
     internal Settings Active { get; private set; }
     private CruiseCounts cruiseCounts;
     internal bool UseCruise => Active.Backend != MovementBackend.Original;
+    internal HorizonCapture Horizon { get; private set; }
     internal bool UseScheduled => Active.Backend == MovementBackend.Cruise2;
 
     internal void RecordScheduled(bool hit, bool waypoint, int interval, bool refresh)
@@ -149,6 +150,7 @@ internal sealed partial class MovementExperiments
         separationApplicable = false;
         Array.Clear(consumers);
         cruiseCounts = default;
+        Horizon = null;
         ClearPreparedInputs();
         prepTicks = builds = invalidations = 0;
         Active = default;
@@ -178,9 +180,10 @@ internal sealed partial class MovementExperiments
         return true;
     }
 
-    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick)
+    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick, HorizonCapture horizon = null)
     {
         collecting = capture;
+        Horizon = Requested.Backend == MovementBackend.Cruise2 ? horizon : null;
         if (Requested.Backend != MovementBackend.Original)
         {
             CruiseTick = tick;

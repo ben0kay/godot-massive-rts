@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-05):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). Existing PROD1/4, connectivity and exact baseline retained; PROD2A/B optional with mixed results, C paused. MOVE-CRUISE0 gate met; CRUISE1/2 source implemented, CRUISE2 has preliminary owner performance evidence. Next is MOVE-HORIZON0 then MOVE-HORIZON1; CRUISE3/PROD5 deferred until remaining integration cost warrants it. Correctness and 5k acceptance pending; SIM30 conditional. See the detailed contract below.
+**Current sequencing (2026-12-05):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). Existing PROD1/4, connectivity and exact baseline retained; PROD2A/B optional with mixed results, C paused. MOVE-CRUISE0 gate met; CRUISE1/2 source implemented, CRUISE2 has preliminary owner performance evidence. MOVE-HORIZON0 is source implemented; owner captures precede MOVE-HORIZON1; CRUISE3/PROD5 deferred until remaining integration cost warrants it. Correctness and 5k acceptance pending; SIM30 conditional. See the detailed contract below.
 
 ## 1. Direction and scope
 
@@ -88,7 +88,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-CRUISE0 | Deep phase measurement gate | Gate met; owner Deep evidence below |
 | MOVE-CRUISE1 | Scheduled cruise | Source implemented; direct-only pilot awaiting owner validation |
 | MOVE-CRUISE2 | Scheduled movement decisions and prepared inputs | Source implemented; promising owner measurements, correctness/5k acceptance pending |
-| MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Next planned; diagnostics only |
+| MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Source implemented; awaiting owner captures |
 | MOVE-HORIZON1 | Safe-window movement | Planned after HORIZON0 evidence and separate approval |
 | MOVE-HORIZON2 | Renewal burst control | Conditional |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until Horizon evidence |
@@ -229,6 +229,8 @@ Observed movement -14.3%, tick -10.7%, full Steer -72.2%, full intent -70.4%, pr
 **2026-12-05 — Claude follow-up and owner sequencing change.** Claude's review (owner-supplied `Pasted markdown(4).md`) used benchmark numbers and an older source snapshot, not current repo access. In paired 3175-unit F7, CRUISE2 reduced movement9.399→8.056 ms/tick and Steer1,802,703→500,335, but direct corridor433,863→428,371; 176,683 exits vs43 scheduled refreshes, 176,748 starts/renewals, mean completed interval8.2 ticks vs30 cap. This suggests expensive renewals and premature expiry, not a proven cause; counters may have different scopes. CruiseGuard .910 sampled ms/tick and integration remain significant; phase residual -1.500 ms/tick. Claude hypothesizes weak legacy margins, endpoint drift/separation, retargeting and contact eligibility. HORIZON0 must distinguish them. Current MovementSystem.Step source confirms scheduled guidance still reads target state/position, checks contact/detection and invokes TryScheduledGuidance before shared integration. Goal: remove work through bounded safe windows rather than parallelize the old workload. Claude's .3–.6 us/visit floor, ~3 ms integration threshold at 5k, and frame-budget model are estimates, not acceptance guarantees. Off-screen ground batch LOD was independently implemented in 419a48f; rebaseline rendering comparisons on current build. No gameplay or default changes from this roadmap update.
 
 ### MOVE-HORIZON0 — Exit attribution and proof-readiness audit
+
+**Source implemented, awaiting owner captures.** See [safe-window audit and counter semantics](MOVEMENT-HORIZON0-AUDIT.md).
 
 **Next planned; separately authorized diagnostics-only pass.** Read mandatory docs and actual current source. No repeat of CRUISE0 general attribution. Resolve why almost all measured cruise endings are exits instead of scheduled refreshes and what can be safely eliminated.
 

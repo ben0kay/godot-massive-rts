@@ -203,7 +203,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Gate met | MOVE-CRUISE0 | Owner Deep marching capture: 53.7% decision share (47.5% normalized sampled sum). PROD2 ON caveat; matched OFF baseline for acceptance. |
 | Awaiting owner validation | MOVE-CRUISE1 | Source implemented. Legacy certified direct pursuit for Basic Infantry in Test Clash. Matched PROD2-off A/B pending. |
 | Preliminary owner performance evidence; correctness/5k pending | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
-| Next (planned) | MOVE-HORIZON0 | Focused exit/renewal attribution and source dependency audit; diagnostics only. |
+| Awaiting owner captures | MOVE-HORIZON0 | Capture-only exit, lifetime, renewal geometry and tick diagnostics. [Source dependency audit](plans/Navigation/MOVEMENT-HORIZON0-AUDIT.md). |
 | Then (planned) | MOVE-HORIZON1 | Coherent safe-window movement architecture after HORIZON0 evidence and separate approval. |
 | Conditional | MOVE-HORIZON2 | Renewal burst control only if measured necessary. |
 | Conditional after Horizon | MOVE-PROD5 / MOVE-CRUISE3 | Parallelize only meaningful remaining independent integration; do not implement first. |

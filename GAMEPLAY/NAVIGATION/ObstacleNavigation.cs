@@ -685,7 +685,7 @@ public sealed partial class ObstacleNavigation
     internal bool HasScheduledGuidance(int id) => approachMemos[id].CruiseExpiry != 0;
 
     internal void ScheduleGuidance(int id, int target, byte type, Vector2 start, Vector2 goal,
-        RouteOutcome outcome, MovementExperiments cruise)
+        RouteOutcome outcome, MovementExperiments cruise, long geometryBefore)
     {
         ref ApproachMemo memo = ref approachMemos[id];
         float radius = catalog[type].Footprint + ProofInset;
@@ -712,6 +712,8 @@ public sealed partial class ObstacleNavigation
         memo.CruiseDestination = goal;
         memo.CruisePrevious = start;
         cruise.RecordCruiseRenewal();
+        cruise.Horizon?.Issue(id, waypoint, memo.CruiseExpiry - memo.ScheduledAt,
+            geometryBefore < 0 ? -1 : DeepMovementCapture.Current.CorridorGeometry - geometryBefore);
     }
 
     private static bool CanScheduleWaypoint(in Follower follower) =>
@@ -756,6 +758,10 @@ public sealed partial class ObstacleNavigation
         cruise.RecordScheduled(hit, detouring, hit ? 0 : tick - memo.ScheduledAt, due);
         if (!hit)
         {
+            var horizon = cruise.Horizon;
+            if (horizon != null)
+                horizon.Exit(id, memo.ScheduledAt, tick, detouring,
+                    ScheduledExit(id, target, start, goal, tick, cruise.CruiseStartTick));
             memo.CruiseExpiry = 0;
             return false;
         }
@@ -766,6 +772,62 @@ public sealed partial class ObstacleNavigation
         else CorridorReuses++;
         Finish(id, waypoint, new(detouring ? RouteOutcome.Following : RouteOutcome.Direct), out _);
         return true;
+    }
+
+    private HorizonCapture.ExitReason ScheduledExit(int id, int target, Vector2 start, Vector2 goal, int tick, int epoch)
+    {
+        ref readonly var memo = ref approachMemos[id];
+        ref readonly var follower = ref followers[id];
+        if (tick >= memo.CruiseExpiry) return HorizonCapture.ExitReason.Scheduled;
+        if (!ReuseCorridors || memo.CruiseWaypoint && !ReuseWaypoints) return HorizonCapture.ExitReason.FieldOrProfile;
+        if (memo.ScheduledAt < epoch) return HorizonCapture.ExitReason.Intent;
+        if (memo.CruiseVisit != tick - 1) return HorizonCapture.ExitReason.MissedVisit;
+        if (memo.CruiseTarget != target) return HorizonCapture.ExitReason.TargetReplaced;
+        if (observedUnit == id) return HorizonCapture.ExitReason.Intent;
+        float limit = CorridorMargin * CorridorMargin;
+        if (memo.CruiseWaypoint)
+        {
+            if (!CanScheduleWaypoint(in follower)) return HorizonCapture.ExitReason.Route;
+            if (goal.DistanceSquaredTo(memo.CruiseDestination) >= limit) return HorizonCapture.ExitReason.TargetEndpoint;
+            if (follower.GoalSector != Sector(goal, sectorSize)) return HorizonCapture.ExitReason.Route;
+            var waypoint = follower.Route.Points[follower.Next];
+            if (start.DistanceSquaredTo(waypoint) <= ArrivalDistance * ArrivalDistance) return HorizonCapture.ExitReason.Route;
+            if (!CanReuseWaypoint(follower, start, waypoint)) return HorizonCapture.ExitReason.SoldierEndpoint;
+        }
+        else
+        {
+            if (follower.Route != null || follower.ClearanceExit != null) return HorizonCapture.ExitReason.Route;
+            if (memo.Start.DistanceSquaredTo(start) >= limit) return HorizonCapture.ExitReason.SoldierEndpoint;
+            if (memo.Goal.DistanceSquaredTo(goal) >= limit) return HorizonCapture.ExitReason.TargetEndpoint;
+        }
+        return HorizonCapture.ExitReason.Progress;
+    }
+
+    internal void ObserveHorizonExit(int id, MovementExperiments cruise, HorizonCapture.ExitReason reason)
+    {
+        ref readonly var memo = ref approachMemos[id];
+        if (memo.CruiseExpiry != 0 && memo.ScheduledAt >= cruise.CruiseStartTick)
+            cruise.Horizon?.Exit(id, memo.ScheduledAt, cruise.CruiseTick, memo.CruiseWaypoint, reason);
+    }
+
+    internal (int Direct, int Waypoint) ObserveHorizonBoundary(UnitState units, MovementExperiments cruise,
+        HorizonCapture capture, int tick, bool replacing)
+    {
+        int direct = 0, waypoint = 0;
+        for (int id = 0; id < units.Count; id++)
+        {
+            ref readonly var memo = ref approachMemos[id];
+            if (memo.CruiseExpiry == 0 || memo.ScheduledAt < cruise.CruiseStartTick ||
+                capture.WasClosed(id, memo.ScheduledAt)) continue;
+            HorizonCapture.ExitReason? reason = !units.IsCombatant(id) ? HorizonCapture.ExitReason.Lifecycle :
+                replacing ? HorizonCapture.ExitReason.FieldOrProfile :
+                memo.CruiseVisit < tick - 1 ? HorizonCapture.ExitReason.MissedVisit : null;
+            if (reason is { } exit)
+                capture.Exit(id, memo.ScheduledAt, tick, memo.CruiseWaypoint, exit);
+            else if (memo.CruiseWaypoint) waypoint++;
+            else direct++;
+        }
+        return (direct, waypoint);
     }
 
     internal bool CruiseMatchesField(byte type, ObstacleField field) =>
@@ -797,12 +859,16 @@ public sealed partial class ObstacleNavigation
         return true;
     }
 
-    internal void StopCruise(int id, MovementExperiments cruise)
+    internal void StopCruise(int id, MovementExperiments cruise,
+        HorizonCapture.ExitReason reason = HorizonCapture.ExitReason.Unknown)
     {
         ref ApproachMemo memo = ref approachMemos[id];
         if (memo.CruiseExpiry == 0) return;
         if (cruise.UseScheduled)
+        {
             cruise.RecordScheduled(false, false, cruise.CruiseTick - memo.ScheduledAt, false);
+            if (cruise.Horizon != null) ObserveHorizonExit(id, cruise, reason);
+        }
         memo.CruiseExpiry = 0;
         cruise.RecordCruiseExit();
     }
@@ -1174,6 +1240,7 @@ public sealed partial class ObstacleNavigation
         follower.WaypointVerified = ReuseWaypoints;
         if (!ReuseWaypoints) return;
         follower.VerifiedStart = start;
+        if (DeepMovementCapture.Current is { } deep && field.RectangleCount != 0) deep.WaypointMarginProbes++;
         follower.WaypointHasMargin = !field.BlocksCorridor(start, waypoint, radius + ProofInset);
     }
 
@@ -1215,6 +1282,11 @@ public sealed partial class ObstacleNavigation
         bool clear = CanApproach(field, start, goal, radius, stop);
         // Enlarged clearance proves the whole segment is clear. An inset wall hit
         // proves that even the shorter approach plus its sightline cannot pass.
+        if (deep != null && field.RectangleCount != 0)
+        {
+            if (clear) deep.DirectPositiveMarginProbes++;
+            else deep.DirectNegativeMarginProbes++;
+        }
         bool hasMargin = clear ? !field.BlocksCorridor(start, goal, radius + ProofInset)
             : field.CrossesWallInterior(start, goal, ProofInset);
         memo = new ApproachMemo { Start = start, Goal = goal, StopOrMargin = stop, Valid = true, Clear = clear, HasMargin = hasMargin };

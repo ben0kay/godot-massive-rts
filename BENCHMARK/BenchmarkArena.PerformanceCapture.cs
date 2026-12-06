@@ -27,6 +27,7 @@ public partial class BenchmarkArena
         internal long Frames, Steps, SkippedAtStart;
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
+        internal HorizonCapture Horizon;
         internal string StartingArmy, StartingCamera;
         internal int RouterRefreshesAtStart, ConnectivityInvalidationsAtStart;
         internal TerrainConnectivity.Counts ConnectivityStart;
@@ -191,6 +192,7 @@ public partial class BenchmarkArena
             SeparationSettings = ReadSeparationCaptureSettings(),
             EngagementStart = units.Engagement?.CaptureCounters() ?? default,
             Deep = deep ? new DeepMovementCapture() : null,
+            Horizon = new HorizonCapture(units.Position.Length),
             MovementStart = movementExperiments?.Read() ?? default,
             GroundStart = deep ? new DeepMovementCapture.CompositePopulation(units) : null,
             PreviousEngagementRecording = units.Engagement?.Recording == true,
@@ -308,6 +310,10 @@ public partial class BenchmarkArena
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         if (movementExperiments != null)
             report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
+        var retained = navigation != null && movementExperiments?.UseScheduled == true
+            ? navigation.ObserveHorizonBoundary(units, movementExperiments, capture.Horizon, tick, replacing: false)
+            : default;
+        report += "\n\n" + capture.Horizon.Describe(retained.Direct, retained.Waypoint);
         report += $"\n\nArena attempt {loadingAttempt} · router refreshes {routerRefreshCount - capture.RouterRefreshesAtStart}";
         if (connectivityAttemptRequested)
         {

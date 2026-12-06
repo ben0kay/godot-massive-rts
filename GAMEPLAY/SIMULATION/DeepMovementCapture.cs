@@ -20,6 +20,9 @@ internal sealed class DeepMovementCapture
     private const int RepeatWindow = 8;
     [ThreadStatic] internal static DeepMovementCapture Current;
     private Caller caller;
+    internal long CorridorGeometry { get; private set; }
+    internal long DirectPositiveMarginProbes, DirectNegativeMarginProbes, WaypointMarginProbes;
+    private readonly long[] nonemptyCorridors = new long[(int)Caller.Count];
     private int tick;
     private int unit = -1;
     private long phaseStart;
@@ -173,6 +176,11 @@ internal sealed class DeepMovementCapture
     {
         var totals = queries[(int)caller, (int)kind];
         totals.Calls++;
+        if (kind == ObstacleField.Query.Corridor && field.RectangleCount != 0)
+        {
+            CorridorGeometry++;
+            nonemptyCorridors[(int)caller]++;
+        }
         if (unit >= 0) units[unit].Queries++;
         if (!Sample(QueryStride)) return null;
         key = new(field, (int)kind * 16 + semantics, from, to, radius, extra);
@@ -367,6 +375,9 @@ internal sealed class DeepMovementCapture
             .Select(intent => $"{intent} {alternativeIntents[(int)intent]:N0}")));
         report.AppendLine($"Full router Steer calls {FullSteerCalls:N0} · corridor/waypoint proof checks {CorridorAttempts:N0}/{WaypointAttempts:N0} · waypoints advanced {WaypointsAdvanced:N0}. Use standard context reuse hits with these denominators.");
         report.AppendLine($"Movement-profile lookups {fieldLookups:N0} · consecutive same-field, same-profile lookups in one tick {repeatedLookups:N0}.");
+        report.AppendLine($"HORIZON0 corridor geometry on nonempty fields · direct {nonemptyCorridors[(int)Caller.DirectPursuit]:N0} " +
+            $"(expanded probes {DirectPositiveMarginProbes:N0}, inset probes {DirectNegativeMarginProbes:N0}) · waypoint/following {nonemptyCorridors[(int)Caller.RouteFollowing]:N0} " +
+            $"(waypoint margin probes {WaypointMarginProbes:N0}) · refinement {nonemptyCorridors[(int)Caller.Refinement]:N0} · all {CorridorGeometry:N0}.");
         report.AppendLine("Grounding, proof/cache reuse, queue age, refinement and separation application/pair timings are in the standard context above.");
         var rows = from int c in Enumerable.Range(0, (int)Caller.Count)
                    from int q in Enumerable.Range(0, 5)

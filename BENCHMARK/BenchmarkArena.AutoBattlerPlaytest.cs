@@ -90,6 +90,8 @@ public partial class BenchmarkArena
     private void RebuildBattleNavigation(bool deferGraphs = false, string reason = "battle setup")
     {
         long started = BeginCapturedRouterReplacement();
+        if (recording != null && movementExperiments?.UseScheduled == true)
+            navigation?.ObserveHorizonBoundary(units, movementExperiments, recording.Horizon, tick, replacing: true);
         if (navigation?.Connectivity is { } oldConnectivity)
         {
             retiredConnectivity = oldConnectivity.Read();

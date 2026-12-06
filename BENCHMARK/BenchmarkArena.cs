@@ -1083,6 +1083,7 @@ public partial class BenchmarkArena : Node3D
                     capture.Steps++;
                     capture.TickMs += cost;
                     capture.WorstTickMs = Math.Max(capture.WorstTickMs, cost);
+                    capture.Horizon.Tick(cost);
                 }
                 if (offenseBattleEnded) { accumulator = 0; break; }
             }
@@ -1378,7 +1379,7 @@ public partial class BenchmarkArena : Node3D
         var deep = recording?.Deep;
         SeparationMode separationMode = panel.Separation;
         var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
-            normalSeparation: separationMode == SeparationMode.Normal, tick: tick);
+            normalSeparation: separationMode == SeparationMode.Normal, tick: tick, horizon: recording?.Horizon);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;

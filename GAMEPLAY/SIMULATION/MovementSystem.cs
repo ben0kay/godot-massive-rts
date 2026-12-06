@@ -18,6 +18,7 @@ public static class MovementSystem
     {
         var catalog = units.Catalog;
         var scheduled = cruise?.UseScheduled == true ? cruise : null;
+        var horizon = scheduled?.Horizon;
         var preparedFields = scheduled == null ? null : navigation?.PreparedFields(obstacles);
         var preparedSurfaces = scheduled?.PreparedSurfaces(units);
         var preparedGradients = scheduled?.PreparedGradients(units.Grounding?.Field);
@@ -38,16 +39,23 @@ public static class MovementSystem
         {
             int i = activeIds == null ? slot : activeIds[slot];
             if (voluntaryMovement != null) voluntaryMovement[i] = 0;
-            if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (!units.IsCombatant(i) || units.IsAirborne(i))
+            {
+                if (horizon != null) navigation?.ObserveHorizonExit(i, scheduled,
+                    units.Health[i] <= 0f ? HorizonCapture.ExitReason.Lifecycle : HorizonCapture.ExitReason.Intent);
+                continue;
+            }
             using var measured = deep?.TrackUnit(units.Type[i]) ?? default;
             if (units.LiveOrders?.Holding(i) == true)
             {
+                if (horizon != null) navigation?.ObserveHorizonExit(i, scheduled, HorizonCapture.ExitReason.OrderOrHold);
                 units.MoveSpeed[i] = 0f;
                 melee?.Reset(i);
                 continue;
             }
             if (trample?.OverridesMovement(i) == true)
             {
+                if (horizon != null) navigation?.ObserveHorizonExit(i, scheduled, HorizonCapture.ExitReason.Intent);
                 melee?.Reset(i);
                 continue;
             }
@@ -89,7 +97,24 @@ public static class MovementSystem
                         goto IntegrateMovement;
                     }
                 }
-                navigation.StopCruise(i, scheduled);
+                var exit = HorizonCapture.ExitReason.Unknown;
+                if (horizon != null && navigation.HasScheduledGuidance(i))
+                {
+                    if (target < 0) exit = HorizonCapture.ExitReason.TargetReplaced;
+                    else if (units.Health[target] <= 0f) exit = HorizonCapture.ExitReason.TargetDead;
+                    else if (opening?.Active(i) == true || units.LiveOrders?.Kind(i) != null) exit = HorizonCapture.ExitReason.OrderOrHold;
+                    else if (!units.IsCombatant(target) || units.IsAirborne(target) ||
+                        units.Type[target] == RuntimeUnitCatalog.Dreadnaught || structureCombat?.Target(i)?.Destroyed == false)
+                        exit = HorizonCapture.ExitReason.Intent;
+                    else if (melee?.IsStalledOrSidestepping(i) == true) exit = HorizonCapture.ExitReason.Sidestep;
+                    else
+                    {
+                        float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, catalog[units.Type[target]].Footprint, separationGap);
+                        exit = OutsideCruiseContact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(units.Position[target]), reach)
+                            ? HorizonCapture.ExitReason.Detection : HorizonCapture.ExitReason.Engagement;
+                    }
+                }
+                navigation.StopCruise(i, scheduled, exit);
             }
 
             scheduled?.RecordFullDecision();
@@ -263,13 +288,14 @@ public static class MovementSystem
                     navigation.CruiseMatchesField(units.Type[i], movementField) ? cruise : null;
                 RouteSteeringStatus routeStatus = default;
                 bool cruising = cruiseOwner != null && navigation.TryCruise(i, target, start, goal, cruiseOwner, out routeStatus);
+                long geometryBefore = canSchedule && deep != null ? deep.CorridorGeometry : -1;
                 Vector2 waypoint = cruising ? goal : navigation.Steer(i, units.Type[i], start, goal,
                     hasTarget || liveRoute && finalWaypoint ? stop : 0f, out detouring, out routeCorner,
                     out routeStatus, firingPoint, pursuit: hasTarget && !hasOrder && !liveRoute ? units : null,
                     pursuitTarget: target, cruise: cruiseOwner);
                 if (canSchedule)
                 {
-                    navigation.ScheduleGuidance(i, target, unitType, start, goal, routeStatus.Outcome, scheduled);
+                    navigation.ScheduleGuidance(i, target, unitType, start, goal, routeStatus.Outcome, scheduled, geometryBefore);
                     scheduledMove = true;
                 }
                 measured.Route(routeStatus.Outcome);
@@ -348,7 +374,7 @@ public static class MovementSystem
                 }
                 else melee.ResetSidestep(i);
                 if ((distantInfantryPursuit || scheduledMove) && (direction == Vector3.Zero || melee.IsStalledOrSidestepping(i)))
-                    navigation?.StopCruise(i, cruise);
+                    navigation?.StopCruise(i, cruise, HorizonCapture.ExitReason.Sidestep);
                 if (direction == Vector3.Zero)
                 {
                     units.MoveSpeed[i] = 0f;
@@ -378,7 +404,7 @@ public static class MovementSystem
                 Vector2 safe = movementField.ClipMove(from, desired, type.Footprint, experiments, units.Type[i]);
                 if (safe != desired)
                 {
-                    if (distantInfantryPursuit || scheduledMove) navigation?.StopCruise(i, cruise);
+                    if (distantInfantryPursuit || scheduledMove) navigation?.StopCruise(i, cruise, HorizonCapture.ExitReason.Clip);
                     measured.Clip(safe == from);
                     travel = from.DistanceTo(safe);
                     speed = travel / (dt * slopeFactor);
@@ -408,7 +434,7 @@ public static class MovementSystem
             measured.Mark(Phase.Forest);
             forestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
             measured.Mark(Phase.Apply);
-            if (scheduledMove && next == units.Position[i]) navigation.StopCruise(i, scheduled);
+            if (scheduledMove && next == units.Position[i]) navigation.StopCruise(i, scheduled, HorizonCapture.ExitReason.Progress);
             if (deep != null && next != units.Position[i]) measured.Moved();
             units.Position[i] = next;
             units.Grounding?.MarkMoved(i);
