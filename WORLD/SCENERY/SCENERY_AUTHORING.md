@@ -249,7 +249,34 @@ Tune `forest_edge_width` (.30 cell, about .6 world units), `forest_corner_roundi
 
 The procedural Forests tab has a Scattered trees density slider (default 0). A separate seeded fringe pass chooses isolated trees and loose small groups near existing woodland; nearby woodland species are reused. Saved `ScatteredTreeCells` maps cell to stable species ID. These trees join the existing tree mesh/LOD/shadow batches but have their own lookup, never forest coverage, floor, visibility/sway occupancy scans, movement/attack penalties, sight or obstacles. They sit on the base terrain. Water, rocks, protected areas and unsuitable slopes/cliffs are excluded at generation; runtime skips overlapping forest, water, rock, walls, road, invalid heights and out-of-map stamps after edits. No manual scatter brush in this pass; regenerate to change distribution. Hidden conflicting stamps are retained in the save.
 
-`ForestBatchSettings.tres`: EnableScatteredTrees defaults true; MaximumScatteredTrees defaults 768 (hard cap 768). Reopen/rebuild to apply. Density zero or the master switch skips generation; a disabled master also skips saved scatter rendering. Existing voluntary heavy-unit sweep/queue uses MinimumForestCrushTier and the master EnableForestCrushing setting; a .25-world-unit trunk contact radius, no extra unit scan. Scattered fall events reuse the normal bounded falling-tree visuals but never dirty forest floor/minimap/navigation or modify saved cells. Test low/high density, zero, snow, mixed species, save/reopen, regular and heavy units, and ensure no forest floor under isolated trees. Source implemented, owner validation pending.
+`ForestBatchSettings.tres`: EnableScatteredTrees defaults true; MaximumScatteredTrees defaults to 4,096 (hard cap 4,096). Reopen/rebuild to apply. Density zero or the master switch skips generation; a disabled master also skips saved scatter rendering. Existing voluntary heavy-unit sweep/queue uses MinimumForestCrushTier and the master EnableForestCrushing setting; a .25-world-unit trunk contact radius, no extra unit scan. Scattered fall events reuse the normal bounded falling-tree visuals but never dirty forest floor/minimap/navigation or modify saved cells. Test low/high density, zero, snow, mixed species, save/reopen, regular and heavy units, and ensure no forest floor under isolated trees. Source implemented, owner validation pending.
+
+
+### SCATTERED-TREES2 — Independent placement and clustering
+
+In **Forests → Scattered Trees**, set **Scattered tree amount** above zero
+to reveal the other controls. **Depend on forest coverage** defaults to
+**Yes**, which uses woodland edges and inherits the nearest woodland species.
+The default **Cluster size** of 25% keeps the original seeded edge pattern.
+Set dependency to **No** to scatter across open ground with any catalogue
+living tree, including Acacia on sand. This explicit species selection is
+available across climates. The existing map-wide dead and snow appearance
+settings still apply where supported.
+
+At 0%, the new placement pass spaces individual trees apart. Higher values
+prefer irregular groups up to eight trees, subject to terrain and canopy
+clearance. Cluster size redistributes the population target. On open terrain
+the target scales with map area, up to one tree per 250 paint cells at 100%
+before the master cap. Constrained terrain can yield fewer trees or smaller
+groups, and the preview shows the actual count. True Random rolls amount and
+cluster size and keeps the selected dependency and species. Back from 3D
+review retains all generator controls.
+
+Placed trees still save as species IDs in `ScatteredTreeCells` and share the
+existing LOD and heavy-unit crushing paths. They add no forest floor,
+woodland gameplay or navigation occupancy. Check Acacia on sand with zero
+forest in both dependency modes, 0% and high clustering, repeatable previews
+and save/reopen in the editor. Source implemented, owner visual validation pending.
 
 ## Forest layout presets (FOREST-PRESETS1)
 

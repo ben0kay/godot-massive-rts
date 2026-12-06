@@ -38,6 +38,13 @@ Use the actual latest main source when implementing. Preserve the active movemen
 
 **DESERT-SCENERY1B:** Acacia source implemented / awaiting owner validation. Four crown LODs, branching trunk, Arid tag and species-level forest-floor opt-out. No ground overlay on acacia cells; woodland gameplay and other species' floor behavior preserved. Five assets remain planned.
 
+
+**SCATTERED-TREES2:** Source implemented / awaiting owner validation.
+The generator can scatter Acacia on sand with zero forest coverage through
+the existing decorative tree stamps. The independent species picker is
+available before DESERT-CLIMATE1, and both scatter modes expose cluster size.
+See the [scattered tree controls](../../WORLD/SCENERY/SCENERY_AUTHORING.md#scattered-trees2--independent-placement-and-clustering).
+
 ### A. Species and visual design
 
 Add the following proposed stable lowercase IDs, descriptions, previews and compatible placement providers. Final IDs must be unique and remain stable once persisted.

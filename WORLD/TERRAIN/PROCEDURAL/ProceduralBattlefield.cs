@@ -38,7 +38,8 @@ internal static class ProceduralBattlefield
         float ClearingFrequency = 0f, float ClearingSize = .4f, float ClearingIrregularity = .6f, bool PreviewTraversability = false, float Ruggedness = 0f,
         ElevationShape HeightShape = ElevationShape.HillsAndRidges, float ElevatedPlateaus = 0f,
         bool WorldScaleTerrain = false, SceneryFieldGenerator.Settings[] Fields = null,
-        string RockType = null, bool MixedRockTypes = false, float RockSnowCoverage = RockSnowProfile.DefaultCoverage);
+        string RockType = null, bool MixedRockTypes = false, float RockSnowCoverage = RockSnowProfile.DefaultCoverage,
+        ScatteredTreeDistribution.Options ScatterTrees = null);
 
     internal sealed record Cliff(Vector2[] Points, float Rise, Vector2[] Outline, Rect2 Bounds);
     internal readonly record struct RockCounts(int Cores, int CoreTarget, int Scatter, int ScatterTarget,
@@ -424,15 +425,18 @@ internal static class ProceduralBattlefield
         var habitat = settings.HabitatView == HabitatPreview.None && !habitatScatter && !generateFields ? null :
             HabitatAnalyzer.Analyze(edge, Cell, forest, water, rocks, new HashSet<Vector2I>(paint.MarshCells), surface,
                 settings.HabitatAnalysis);
+        bool legacyScatter = settings.ScatterTrees?.UsesLegacyDistribution ?? true;
         ScatteredTreeDistribution.Populate(paint, rankedForest, forest, settings.Seed, settings.ScatteredTrees,
-            edge, cell => !forest.Contains(cell) && !clearings.Cells.Contains(cell) && !rocks.Contains(cell) && OpenForScenery(cell) &&
+            edge, settings.ScatterTrees, cell => !forest.Contains(cell) && !clearings.Cells.Contains(cell) &&
+                !rocks.Contains(cell) && OpenForScenery(cell) && (legacyScatter || !Protected(Center(cell))) &&
                 GroundVegetation.FitsSurface(surface, Center(cell), .30f, out _));
         var plantPreview = new Dictionary<Vector2I, Color>();
         DecorativeScatter.Counts Scatter(DecorativeLayer layer, DecorativeScatter.Settings options)
         {
             if (options == null) return default;
             var counts = DecorativeScatter.Populate(paint, climate, options, settings.Seed, layer, edge, surface,
-                cell => !water.Contains(cell) && !rocks.Contains(cell), point => Protected(point) || OnCliff(point),
+                cell => !water.Contains(cell) && !rocks.Contains(cell) &&
+                    (legacyScatter || !paint.ScatteredTreeCells.ContainsKey(cell)), point => Protected(point) || OnCliff(point),
                 bounds =>
                 {
                     if (Protected(bounds.Position) || Protected(bounds.End) ||

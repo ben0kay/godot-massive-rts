@@ -1584,3 +1584,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-12-06 | Slope shadow artifacts | Source implemented.** Excluded natural-slope movement rectangles from projected obstacle shadows while retaining them in the movement field.
 - 2026-12-06 — MOVE-MARCH1: Added an optional Test Clash backend for fixed-leg Circle Infantry marching at SIM60, with existing collision and recovery, capture coverage and bounded sweep verification. Owner performance and gameplay validation pending.
 - 2026-12-06 — DESERT-SCENERY1B: Added Arid acacia, branching umbrella canopy and four crown LODs; species-level visual forest-floor opt-out covers chunked/crushing refreshes without changing woodland gameplay. Source implemented; owner validation pending.
+
+- **2026-12-06 | SCATTERED-TREES2 | Source implemented.** Added independent species selection and seeded grouping for decorative scattered trees, retaining default woodland-edge generation and existing tree stamps.

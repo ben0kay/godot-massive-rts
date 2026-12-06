@@ -460,8 +460,36 @@ public partial class LevelEditor
         forest.ValueChanged += _ => RefreshForestBudget();
         size.ValueChanged += _ => RefreshForestBudget();
         RefreshForestBudget();
-        var scatteredTrees = Percentage(forestOptions, "Scattered trees", "",
-            "Adds isolated trees and little groves near woodland edges. No forest floor or combat penalties; heavy units can crush them. Zero disables.");
+        var scatterOptions = Section(forestForm, "Scattered Trees", expanded: true);
+        var scatteredTrees = Percentage(scatterOptions, "Scattered tree amount", "",
+            "Decorative trees with no forest floor or combat penalties. Heavy units can crush them. Zero disables.");
+        var scatterDetails = new VBoxContainer();
+        scatterOptions.AddChild(scatterDetails);
+        var scatterDependency = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scatterDependency.AddItem("Yes");
+        scatterDependency.AddItem("No");
+        scatterDependency.Select(0);
+        Field(scatterDetails, "Depend on forest coverage",
+            "Yes uses woodland edges and nearby species. No places trees on open terrain, even with no forest.").AddChild(scatterDependency);
+        var scatterSpeciesRow = Field(scatterDetails, "Tree species", "Independent scatter can use any living tree species.");
+        var scatterSpecies = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scatterSpeciesRow.AddChild(scatterSpecies);
+        foreach (var tree in ScatteredTreeDistribution.Species)
+        {
+            scatterSpecies.AddItem(tree.Name);
+            scatterSpecies.SetItemMetadata(scatterSpecies.ItemCount - 1, tree.Id);
+        }
+        scatterSpecies.Select(0);
+        var scatterClusters = Percentage(scatterDetails, "Cluster size", "",
+            "Zero spreads individual trees out. Higher values group the same population into small groves. Forest-dependent 25% preserves the original edge pattern.",
+            initial: (int)(ScatteredTreeDistribution.LegacyClustering * 100f));
+        void RefreshScatterControls()
+        {
+            scatterDetails.Visible = scatteredTrees.Value > 0;
+            scatterSpeciesRow.Visible = scatterDependency.Selected == 1;
+        }
+        RefreshScatterControls();
+        scatteredTrees.ValueChanged += _ => RefreshScatterControls();
         var clearingFrequency = Percentage(forestOptions, "Clearing frequency", "",
             "Open meadows inside sufficiently large connected woodlands (150+ cells). Zero disables.");
         var clearingSize = Percentage(forestOptions, "Clearing size", "",
@@ -1142,8 +1170,10 @@ public partial class LevelEditor
         }
         foreach (var field in new[] { seed, size, relief, riverWidth, meander })
             field.ValueChanged += _ => Invalidate();
+        scatterDependency.ItemSelected += _ => { RefreshScatterControls(); Invalidate(); };
+        scatterSpecies.ItemSelected += _ => Invalidate();
         // Wire preview invalidation only after its captured controls are initialized.
-        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending, rockSnow })
+        foreach (var slider in new[] { snow, flatCoverage, ruggedness, elevatedPlateaus, liquidCoverage, liquidSize, liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, scatterClusters, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees, autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity, regionSize, blending, rockSnow })
             slider.ValueChanged += _ => Invalidate();
         // Roll all generation sliders, including currently hidden climate/preset
         // controls, once per click. Leave choices and map size under author control.
@@ -1155,7 +1185,7 @@ public partial class LevelEditor
             {
                 seed.Value = random.Next();
                 foreach (Godot.Range control in new Godot.Range[] { relief, flatCoverage, snow, liquidCoverage, liquidSize,
-                    liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
+                    liquidShape, lakeIrregularity, lakeBranching, riverFrequency, riverVariation, riverRoughness, shoreWidth, shoreBlend, forest, scatteredTrees, scatterClusters, clearingFrequency, clearingSize, clearingIrregularity, denseForest, coreShape, coreIrregularity, deadTrees, snowTrees,
                     autumnCoverage, autumnProgression, autumnVariation, rock, rockNoise, rockFringe, rockSize, rockVariation, rockSeparation, rockRidge, rockIrregularity, fringeSpread, diversity,
                     regionSize, blending, habitatInfluence, woodlandWidth, waterWidth, rockWidth, riverWidth,
                     meander, cliffDensity })
@@ -1213,7 +1243,7 @@ public partial class LevelEditor
             generateButton.Disabled = true;
             RefreshHabitatLegend(HabitatPreview.None);
             RefreshWoodlandLegend(Array.Empty<WoodlandRegions.SpeciesCount>());
-            message.Text = Regional() && SelectedPool().Length == 0
+            message.Text = forest.Value > 0 && Regional() && SelectedPool().Length == 0
                 ? "Select at least one eligible species for Regional woodlands."
                 : "Settings changed. Select Preview to update the map.";
         }
@@ -1224,7 +1254,7 @@ public partial class LevelEditor
             try
             {
                 var foliage = Foliage();
-                var regions = Regional() ? new WoodlandRegions.Settings((float)diversity.Value / 100f,
+                var regions = forest.Value > 0 && Regional() ? new WoodlandRegions.Settings((float)diversity.Value / 100f,
                     (float)regionSize.Value / 100f, (float)blending.Value / 100f,
                     SelectedPool().Select(tree => tree.Id).ToArray()) : null;
                 DecorativeScatter.Settings ScatterSettings(HSlider coverage, HSlider clustering, OptionButton asset) =>
@@ -1256,6 +1286,8 @@ public partial class LevelEditor
                      new TerrainComposition((int)seed.Value, ReadLayer(firstLayer), ReadLayer(secondLayer)),
                     AnalyzeNaturalCliffs: naturalCliffs.ButtonPressed, MaximumSlopeDegrees: PreviewSlope(),
                     ScatteredTrees: (float)scatteredTrees.Value / 100f,
+                    ScatterTrees: new ScatteredTreeDistribution.Options(scatterDependency.Selected == 0,
+                        scatterSpecies.GetItemMetadata(scatterSpecies.Selected).AsString(), (float)scatterClusters.Value / 100f),
                     RockPockets: new RockPocketDistribution.Options((RockPocketDistribution.Pattern)rockPattern.GetSelectedId(),
                         (float)rockSize.Value / 100f, (float)rockVariation.Value / 100f, (float)rockSeparation.Value / 100f,
                         (float)rockRidge.Value / 100f, (float)rockIrregularity.Value / 100f, (float)fringeSpread.Value / 100f),
