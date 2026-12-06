@@ -30,8 +30,7 @@ public static partial class MovementSystem
             return false;
         if (brain)
         {
-            if (BrainNearEnemies(units, grid, id, position, type, separationGap, contactPadding + maxTravelStep,
-                    march, ref leg) ||
+            if (BrainNearEnemies(units, grid, id, position, type, separationGap, contactPadding + maxTravelStep) ||
                 (!leg.Navigating && (leg.Objective - from).Dot(leg.Heading) <= contactPadding))
                 return false;
         }
@@ -121,13 +120,10 @@ public static partial class MovementSystem
     }
 
     private static bool BrainNearEnemies(UnitState units, SpatialGrid grid, int id, Vector3 position,
-        in UnitStats type, float separationGap, float padding, MovementExperiments march,
-        ref MovementExperiments.MarchLeg leg)
+        in UnitStats type, float separationGap, float padding)
     {
         float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, units.MaxFootprint, separationGap) + padding;
-        return march.UseUniversalBrain
-            ? march.CheckNearby(grid, id, position, reach, units.Faction[id], ref leg)
-            : grid.HasOpposingCells(position, reach, units.Faction[id]);
+        return grid.HasOpposingCells(position, reach, units.Faction[id]);
     }
 
     private static float MarchContactPadding(float speed, float dt, float rampRate, float maxTravelStep, float separationPush)

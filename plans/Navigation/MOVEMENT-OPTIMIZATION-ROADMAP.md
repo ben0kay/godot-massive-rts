@@ -327,16 +327,10 @@ See the [coverage and mixed-army validation guide](../../BENCHMARK/README.md#mov
 
 #### MOVE-BRAIN2.1 — Nearby enemy scan cadence
 
-**Source implemented, awaiting owner validation.** BRAIN2 Circle march
-execution and enrollment share one retained nearby result. Conservative
-clearance for 30 ticks or 6 ticks allows staggered checks at 2 Hz or 10 Hz.
-Immediate proximity uses the SIM60 path. Envelopes include relative
-travel, separation, trample shoves and the pre-movement grid snapshot.
-Spawn, exceptional displacement, field changes and changed movement
-bounds invalidate retained results. A geothermal displacement refreshes
-the grid before BRAIN2 can use it. Capture output includes actual probe
-counts by envelope, bypasses, early exits and a sampled before/after CPU
-estimate for the checks alone.
+**Rejected — Removed.** Two owner captures estimated nearby-check CPU
+savings of −0.182 and −0.186 ms/tick. The rollback restores the original
+BRAIN2 nearby-enemy check for march enrollment and execution. The universal
+2 Hz tactical decision cadence remains in place.
 
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 

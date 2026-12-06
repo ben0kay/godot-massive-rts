@@ -212,6 +212,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Source implemented; owner validation pending | MOVE-MARCH1 | Replace eligible distant Circle execution with short fixed march legs; remove redundant per-tick decisions and checks. [Contract](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-march1--replace-distant-infantry-execution-next). |
 | Preliminary owner evidence; matched A/B and safety pending | MOVE-BRAIN1 | Optional staggered 2 Hz distant Circle acquisition and guidance with SIM60 physical execution. [Contract and first capture](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-brain1--low-frequency-autonomous-decisions). |
 | Source implemented; owner validation pending | MOVE-BRAIN2 | Shared 2 Hz autonomous targeting for eligible ground and air units with SIM60 execution. |
+| Rejected — Removed | MOVE-BRAIN2.1 | Owner captures estimated nearby-check savings of −0.182 and −0.186 ms/tick. Original BRAIN2 checks restored. |
 | Conditional | MOVE-MARCH2 | Extend the proven accepted March/Brain kernel to compatible units/waypoints and consolidate redundant work after matched owner validation. |
 | Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
 | Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |

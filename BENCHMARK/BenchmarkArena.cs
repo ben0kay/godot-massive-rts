@@ -1409,8 +1409,7 @@ public partial class BenchmarkArena : Node3D
             start = Stamp(); grid.Rebuild(units); gridMs += Elapsed(start);
             if (units.Morale?.Resolve(units, grid, airSquadron, autoBattlerPlaytestMap?.AutoBattlerRules, BattleBoundary) == true)
                 grid.Rebuild(units);
-            bool hazardMoved = units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true, effects: shockwaves) == true;
-            if (hazardMoved && units.AutonomousMovement?.UseUniversalBrain == true) grid.Rebuild(units);
+            units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true, effects: shockwaves);
             units.Rally?.Step(units, grid, dt, shockwaves);
             units.Shields?.Step(units, grid, dt, panel.ShieldInterval, 0f, panel.ShieldsEnabled);
             // BRAIN2 admits one cohort per fixed tick through the same acquisition path.
