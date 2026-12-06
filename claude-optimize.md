@@ -193,7 +193,11 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 
 ### Ordered implementation and ownership
 
-**Authoritative revised order (owner 2026-12-05).** Historical sequences are evidence, not active instructions. Each implementation requires separate owner approval.
+**Authoritative revised order (owner 2026-12-06).** Historical sequences are evidence, not active instructions. Each implementation requires separate owner approval. The next movement direction is a replacement execution kernel, not another optimization layer.
+
+**2026-12-06 owner evidence and Codex structural review (reviewed source 097205a0).** HORIZON0/CRUISE2 mixed 512 map, 1908 starting soldiers: mean completed interval 6.8 ticks, direct endpoint exits 103895, zero scheduled direct refreshes, movement 5.328 ms/tick, Basic Infantry ~2.85 us/active visit. HORIZON1 paired Deep captures 2004 starting soldiers, same seed/camera, ~20 s: PROD2 OFF/ON movement 5.606/5.418 ms/tick, Basic Infantry 2.56/2.43 us/visit, tick 8.358/8.137 ms, FPS 58.7/59.0, SIM60 zero skips. OFF: 20.0-tick mean, 52984 issues, 47854 with 3-unit margin, 32351 scheduled direct refreshes, 422 soldier endpoint exits, 1021569 voluntary clip entries avoided; guard ~.453 ms/tick versus historical .280. Direct geometry 486390 OFF / 443745 ON versus historical 676749. Different populations/durations and Deep overhead prevent a controlled CRUISE2 speedup claim; all verification OFF. Many bypassed clips would already use cheap PROD1 (97.6% certification in HORIZON0). Codex reviewed actual source, no new benchmark: successful Horizon visits still pay live target/contact/detection, capsule endpoint checks, progress, direction, slope and final sweep proof. Longer proof lifetime solved a real renewal problem but did not remove the full execution chain. Owner explicitly wants replacement/removal of work rather than more optimization layers.
+
+**Separate navigation responsiveness priority:** In the 2004-unit 19.5 s mixed Deep capture with engagement/alternatives/partials ON, Monolith waited all 1170 ticks, zero movement requests, 39 refinement starts (2 solved, 29 inconclusive, 8 expired), 1001.952 ms refinement; nine tanks + Monolith ~92.9% of refinement CPU. Alternative positions accepted 172 army-wide; zero accepted partial approaches. Investigate persistent strategic routes, reachable engagement goals, prepared profile-aware routing, attachment/invalidation and controlled retries in a separate owner-approved navigation milestone. Inconclusive is not disconnected. Do not replace the router or implement heavy-unit fixes in MARCH1. Lower march CPU may free whole-frame headroom, but does not automatically increase the router budget or fix reachability/queue delays. No path-budget changes without separate evidence and approval.
 
 | Order | Milestone | Scope / gate |
 | --- | --- | --- |
@@ -204,10 +208,13 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Awaiting owner validation | MOVE-CRUISE1 | Source implemented. Legacy certified direct pursuit for Basic Infantry in Test Clash. Matched PROD2-off A/B pending. |
 | Preliminary owner performance evidence; correctness/5k pending | MOVE-CRUISE2 | Scheduled direct and verified-waypoint decisions for distant Circle/Square infantry, shared SIM60 execution, prepared surface and triangle gradients, per-type fields and target facts. |
 | Owner evidence recorded | MOVE-HORIZON0 | Capture-only exit, lifetime, renewal geometry and tick diagnostics. [Source dependency audit](plans/Navigation/MOVEMENT-HORIZON0-AUDIT.md). |
-| Awaiting owner validation | MOVE-HORIZON1 | Wider anchored direct proofs, recovery retention, proved sweep bypass and existing compatible waypoint guidance. |
-| Conditional | MOVE-HORIZON2 | Renewal burst control only if measured necessary. |
-| Conditional after Horizon | MOVE-PROD5 / MOVE-CRUISE3 | Parallelize only meaningful remaining independent integration; do not implement first. |
-| Conditional after Horizon | SIM30-PILOT | Conditional alternate fixed-step frequency with interpolation and audited tick/time semantics, SIM60 retained. |
+| Preliminary owner evidence; safety/controlled A/B pending | MOVE-HORIZON1 | Wider proofs solve premature expiry; retain as comparison baseline, not next optimization target. |
+| Next | MOVE-MARCH1 | Replace eligible distant Circle execution with short fixed march legs; remove redundant per-tick decisions and checks. [Contract](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-march1--replace-distant-infantry-execution-next). |
+| Conditional | MOVE-MARCH2 | Extend proven kernel to compatible units/waypoints and consolidate redundant work after acceptance. |
+| Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
+| Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |
+| Conditional after March | MOVE-PROD5 / MOVE-CRUISE3 | Parallelize only meaningful remaining independent integration, use accepted serial kernel. |
+| Last / conditional | SIM30-PILOT | Separate approval; SIM60 retained. |
 | Later | MOVE-PROD6 | Consolidate accepted experiments; evaluate merging clearance representations only on matched whole-game evidence and owner approval. |
 | Deferred | MOVE-PROD2C/3, NAV-REGIONS2/1B, NAV-ENGAGEMENT extensions, LOS grid, WORLD-ACTIVITY1, other NAV-PERF work | Revisit only measured residual costs / correctness needs. No new flow-field, quadtree or GPU rewrite now. |
 
