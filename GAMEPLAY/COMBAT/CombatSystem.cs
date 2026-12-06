@@ -22,7 +22,7 @@ public static class CombatSystem
     // =========================================================
     public static void Acquire(UnitState units, SpatialGrid grid, BenchmarkConfig config, int tick, float acquisitionSeconds, ObstacleField obstacles = null, bool rangedVariety = false, uint battleSeed = 0, bool slowPursuitRefresh = false,
         bool delayFarMeleeRetarget = false, bool limitPursuitQueries = false, int end = -1, int[] activeIds = null, int localOnlyFaction = -1,
-        float noTargetSeconds = .3f, float liveTargetSeconds = .5f, ObstacleNavigation navigation = null)
+        float noTargetSeconds = .3f, float liveTargetSeconds = .5f, ObstacleNavigation navigation = null, bool ordinaryStep = true)
     {
         int localInterval = Mathf.Max(1, Mathf.RoundToInt(config.TargetRefreshTicks * BenchmarkConfig.TargetingStepSeconds / acquisitionSeconds));
         int pursuitInterval = Mathf.Max(localInterval, Mathf.RoundToInt(0.8f / acquisitionSeconds));
@@ -46,22 +46,39 @@ public static class CombatSystem
         int count = end < 0 ? units.Count : end;
         bool checkTargetFilters = units.HasTargetFilters;
         var brain = units.AutonomousMovement;
-        int first = limitPursuitQueries && count > 0 ? (int)(tick * 997L % count) : 0;
-        for (int visited = 0, slot = first; visited < count; visited++, slot = slot + 1 == count ? 0 : slot + 1)
+        bool universal = brain?.UseUniversalBrain == true;
+        if (universal && !ordinaryStep)
+        {
+            remainingPursuitQueries = brain.BrainPursuitRemaining;
+            extraPursuitQueries = brain.BrainReplacementRemaining;
+        }
+        bool phasedSlots = !ordinaryStep && activeIds == null;
+        int stride = phasedSlots ? MovementExperiments.BrainPeriod : 1;
+        int first = phasedSlots ? brain.CruiseTick % MovementExperiments.BrainPeriod : limitPursuitQueries && count > 0 ? (int)(tick * 997L % count) : 0;
+        for (int visited = 0, slot = first; visited < count && slot < count;
+            visited++, slot = phasedSlots ? slot + stride : slot + 1 == count ? 0 : slot + 1)
         {
             int i = activeIds == null ? slot : activeIds[slot];
             int brainExpiry = 0;
-            bool brainDecision = brain != null && brain.TryBrainDeadline(i, out brainExpiry);
+            bool brainDecision = brain != null && !universal && brain.TryBrainDeadline(i, out brainExpiry);
             // SIM60 calls acquisition every two ticks. Use the last acquisition opportunity before the leg expires.
             if (brainDecision && brain.CruiseTick + 1 < brainExpiry) continue;
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
-            if (checkTargetFilters && i % localInterval == localPhase) units.ResetExhaustedTargeting(i);
+            bool sharedDecision = universal && units.Faction[i] != localOnlyFaction && brain.OwnsGroundDecision(units, i);
+            if (!ordinaryStep && (!sharedDecision || !brain.BrainDue(i))) continue;
+            if (sharedDecision && !brain.GroundBrainDue(i, units.Type[i])) continue;
+            if (checkTargetFilters && (sharedDecision || i % localInterval == localPhase)) units.ResetExhaustedTargeting(i);
             if (units.LiveOrders?.Kind(i) != null)
             {
                 if (i % localInterval == localPhase) units.LiveOrders.Acquire(i, grid, config, obstacles, tick);
                 continue;
             }
-            if (!units.Catalog[units.Type[i]].TargetsUnits) { units.Target[i] = -1; continue; }
+            if (!units.Catalog[units.Type[i]].TargetsUnits)
+            {
+                units.Target[i] = -1;
+                if (sharedDecision) brain.StoreBrainTarget(i, -1, false);
+                continue;
+            }
             if (units.OpeningOrders?.Active(i) == true)
             {
                 if (i % localInterval == localPhase) units.OpeningOrders.Acquire(units, grid, config, obstacles, i, tick);
@@ -91,17 +108,22 @@ public static class CombatSystem
             int previous = units.Target[i];
             bool validateTarget = previous >= 0 && units.Health[previous] > 0;
             if (brainDecision) brain.RecordBrainAcquisition(validateTarget);
+            if (sharedDecision) brain.RecordBrainWork(units.Type[i], detection: validateTarget);
             int target = validateTarget && units.CanDetectGroundTarget(units.Position[i], previous) ? previous : -1;
 
             if (deadlines != null && target < 0 && previous >= 0 && deadlines[i] == 0)
                 deadlines[i] = tick + delaySteps;
 
-            bool refreshLocal = brainDecision || RefreshLocal(i, target);
-            bool refreshReplacement = target < 0 && previous >= 0 && (brainDecision || i % localInterval == localPhase);
+            bool refreshLocal = sharedDecision
+                ? brain.BrainSearchDue(i, units.Catalog.IndependentPrimary(units.Type[i]).HasValue
+                    ? localInterval : target < 0 ? noTargetInterval : liveTargetInterval)
+                : brainDecision || RefreshLocal(i, target);
+            bool refreshReplacement = target < 0 && previous >= 0 && (sharedDecision ? brain.BrainSearchDue(i, localInterval) : brainDecision || i % localInterval == localPhase);
             // Preserve a slower long-distance refresh for living targets while replacing lost targets on the decision beat.
             bool refreshPursuit = brainDecision
                 ? target < 0 || brainExpiry / MovementExperiments.MarchLeg.BrainTicks % (slowPursuitRefresh ? 4 : 2) == 0
-                : i % pursuitInterval == pursuitPhase;
+                : sharedDecision ? brain.BrainSearchDue(i, slowPursuitRefresh && target >= 0
+                    ? retainedPursuitInterval : pursuitInterval) : i % pursuitInterval == pursuitPhase;
             if (refreshLocal || refreshPursuit || refreshReplacement)
             {
                 ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
@@ -111,6 +133,7 @@ public static class CombatSystem
                 if (refreshLocal)
                 {
                     if (brainDecision) brain.RecordBrainSearch(pursuit: false);
+                    if (sharedDecision) brain.RecordBrainWork(units.Type[i], local: true);
                     int rank = rangedVariety && type.Ranged && type.MinimumFireRange == 0f ? RangedRank(i, battleSeed) : 1;
                     if (type.MinimumFireRange > 0f || type.HasBeam || units.TargetPriority(i) != 0 || units.HasTagTargeting(i))
                     {
@@ -160,7 +183,7 @@ public static class CombatSystem
                 }
                 float radiusSquared = radius * radius;
                 bool scheduled = refreshPursuit && distance >= radiusSquared &&
-                    (brainDecision || !slowPursuitRefresh || target < 0 || i % retainedPursuitInterval == retainedPursuitPhase);
+                    (sharedDecision || brainDecision || !slowPursuitRefresh || target < 0 || i % retainedPursuitInterval == retainedPursuitPhase);
                 bool extra = !scheduled && refreshReplacement && target < 0 &&
                     (extraPursuitQueries > 0 || grid.ProfileTargeting) &&
                     units.Alive > units.FactionAlive[units.Faction[i]];
@@ -180,6 +203,7 @@ public static class CombatSystem
                             target >= 0 ? PursuitReason.LiveRefresh : PursuitReason.ScheduledAcquisition;
                         var attack = navigation?.ConnectivityAttack(units, i) ?? default;
                         if (brainDecision) brain.RecordBrainSearch(pursuit: true);
+                        if (sharedDecision) brain.RecordBrainWork(units.Type[i], pursuit: true);
                         target = grid.FindPursuitEnemy(units, i, target, reason, previous, radius, refreshLocal,
                             attack, out bool disconnectedPrevious);
                         if (disconnectedPrevious) previous = -1;
@@ -189,6 +213,12 @@ public static class CombatSystem
             if (deadlines != null && target >= 0) deadlines[i] = 0;
             // A dead target remains a movement waypoint until replacement. Attacks require a live target.
             units.Target[i] = target >= 0 ? target : previous;
+            if (sharedDecision) brain.StoreBrainTarget(i, units.Target[i], target >= 0);
+        }
+        if (universal)
+        {
+            brain.BrainPursuitRemaining = remainingPursuitQueries;
+            brain.BrainReplacementRemaining = extraPursuitQueries;
         }
         if (grid.ProfileTargeting) grid.RecordReplacementBudget(extraPursuitQueries == 0, deferredReplacements, budgetDeferrals, delayDeferrals);
     }
@@ -225,6 +255,8 @@ public static class CombatSystem
         projectiles?.BeginSustainedBeamFrame();
         for (int i = 0; i < units.Count; i++)
         {
+            if (brain?.CountBrain == true && brain.UseUniversalBrain && units.Health[i] > 0f)
+                brain.RecordBrainVisit(units.Type[i], enrolled: false);
             if (!units.IsCombatant(i)) continue;
             ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
             if (units.IsAirborne(i) && !type.SustainedBeam.Enabled) continue;
@@ -289,6 +321,8 @@ public static class CombatSystem
             if (trample?.OverridesAttack(i) == true || structureCombat?.Target(i)?.Destroyed == false) continue;
             int target = units.Target[i];
             bool robotCircle = type.Shape == UnitShape.Circle && units.CircleUsesFacing;
+            if (brain?.UseUniversalBrain == true && turret == null && !type.Ranged &&
+                RejectDistantMelee(units, i, type, separationGap, useDreadnaughtContact)) continue;
             if (target < 0 || units.Health[target] <= 0 || !units.CanDetectGroundTarget(units.Position[i], target) || (units.Cooldown[i] > 0 && !robotCircle && !turret.HasValue)) continue;
             if (!type.TargetsUnits || (useDreadnaughtContact && type.Outline.IsDreadnaught)) continue;
             bool turretAligned = !turret.HasValue || units.EnsurePrimaryTurrets().Aim(units, i,

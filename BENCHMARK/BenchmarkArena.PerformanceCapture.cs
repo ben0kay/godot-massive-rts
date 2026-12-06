@@ -309,7 +309,7 @@ public partial class BenchmarkArena
         report += "\n\n" + DescribeSeparationCapture(capture, tickCount, costs.Separation);
         report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
         if (movementExperiments != null)
-            report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps);
+            report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps, catalog);
         var retained = navigation != null && movementExperiments?.UseScheduled == true
             ? navigation.ObserveHorizonBoundary(units, movementExperiments, capture.Horizon, tick, replacing: false)
             : default;

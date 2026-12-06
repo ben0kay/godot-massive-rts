@@ -145,7 +145,7 @@ internal sealed class GeothermalHazards
     private static void SetPosition(UnitState units, int id, Vector2 point, float lift)
     {
         float ground = units.Grounding?.Field.At(point.X, point.Y) ?? 0f;
-        units.AutonomousMovement?.InterruptBrain(id);
+        units.AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Displacement);
         units.Position[id] = new Vector3(point.X, ground + lift, point.Y);
         units.Dirty[id] = true;
     }

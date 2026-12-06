@@ -1384,11 +1384,16 @@ public partial class BenchmarkArena : Node3D
         var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
             normalSeparation: separationMode == SeparationMode.Normal, tick: tick, horizon: recording?.Horizon);
         var movement = IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null;
+        var previousBrain = units.AutonomousMovement;
         units.AutonomousMovement = movement?.UseBrain == true && separationMode != SeparationMode.Hard &&
             (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged) &&
             !HasCitadelObjective && Mathf.IsEqualApprox(dt, 1f / 60f) ? movement : null;
-        if (units.AutonomousMovement != null)
+        if (units.AutonomousMovement == null) previousBrain?.SuspendBrain();
+        else
+        {
             movement.MarchLegs(units.Position.Length, navigation, obstacles, out _);
+            movement.PrepareBrain(units);
+        }
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;
@@ -1407,26 +1412,33 @@ public partial class BenchmarkArena : Node3D
             units.Geothermal?.Step(units, grid, obstacles, BattleBoundary, dt, gridCurrent: true, effects: shockwaves);
             units.Rally?.Step(units, grid, dt, shockwaves);
             units.Shields?.Step(units, grid, dt, panel.ShieldInterval, 0f, panel.ShieldsEnabled);
-            // Keep expensive searches together so pursuit still builds at most one index per acquisition step.
-            // Movement and attack execution check target health on every core tick.
+            // BRAIN2 admits one cohort per fixed tick through the same acquisition path.
+            // The legacy cadence still drives commanded units and other decision owners.
             targetingAccumulator += dt;
             int acquisitionStep = -1;
             if (targetingAccumulator >= targetingStepSeconds)
             {
                 targetingAccumulator -= targetingStepSeconds;
                 acquisitionStep = targetingStep++;
+            }
+            if (acquisitionStep >= 0 || units.AutonomousMovement?.UseUniversalBrain == true)
+            {
                 start = Stamp();
                 grid.PrunePursuitCells = panel.PrunePursuitCells;
                 units.LivingAirTags = airSquadron?.LivingTags;
                 using var targetingScope = deep?.Attribute(DeepMovementCapture.Caller.Targeting) ?? default;
-                CombatSystem.Acquire(units, grid, Config, acquisitionStep, targetingStepSeconds, BattleSight,
+                CombatSystem.Acquire(units, grid, Config, acquisitionStep >= 0 ? acquisitionStep : Mathf.Max(0, targetingStep - 1), targetingStepSeconds, BattleSight,
                     panel.RangedTargetVariety, battleSeed, panel.SlowPursuitRefresh,
                     panel.DelayFarMeleeRetarget, panel.LimitPursuitQueries, autoAttackCount, autoAttackIds,
                     localOnlyFaction: HasCitadelObjective ? AssaultFaction : -1,
                     noTargetSeconds: panel.NoTargetSearchSeconds, liveTargetSeconds: panel.LiveTargetSearchSeconds,
-                    navigation: navigation?.Connectivity != null ? navigation : null);
-                if (guards != null) AcquireGuards(acquisitionStep);
-                AcquireDefenseTargets(acquisitionStep);
+                    navigation: navigation?.Connectivity != null ? navigation : null,
+                    ordinaryStep: acquisitionStep >= 0);
+                if (acquisitionStep >= 0)
+                {
+                    if (guards != null) AcquireGuards(acquisitionStep);
+                    AcquireDefenseTargets(acquisitionStep);
+                }
                 targetingMs += Elapsed(start);
             }
             start = Stamp();

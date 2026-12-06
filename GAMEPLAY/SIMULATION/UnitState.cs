@@ -65,6 +65,7 @@ public sealed class UnitState
 
     internal void SetTargetPriority(int id, byte priority)
     {
+        if (priority != TargetPriority(id)) AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Filter);
         if (priority != 0) targetPriorities ??= new byte[Health.Length];
         if (targetPriorities != null) targetPriorities[id] = priority;
     }
@@ -94,6 +95,7 @@ public sealed class UnitState
     internal bool SetTagTargeting(int id, TagTargeting settings)
     {
         if (settings == TagTargetingFor(id)) return false;
+        AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Filter);
         tagTargets ??= new TagTargeting[Target.Length];
         tagTargets[id] = settings;
         if (Target[id] >= 0 && RejectsTags(id, Target[id]) && LiveOrders?.IsFocus(id) != true)

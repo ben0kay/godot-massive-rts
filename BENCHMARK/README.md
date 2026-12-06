@@ -602,6 +602,43 @@ field and look for nonzero comparisons with zero mismatches in the March /
 Brain row. Check target death and concealment, new orders, combat entry,
 corner advancement, collision and separation.
 
+### MOVE-BRAIN2 — Shared autonomous decisions
+
+Select **Movement: BRAIN2** in Test Clash → Debug → Simulation & Combat →
+Experimental Movement. Keep SIM60 and use the existing Movement Experiments
+master. The default and all comparison backends remain available. Select
+before Fight to prepare the existing terrain inputs.
+
+The existing acquisition pass processes one stable ID cohort per SIM60
+tick. The intervening cohorts use that same pass and the preceding
+acquisition budget. Its normal 30 Hz callers remain on their original
+cadence for commanded units and units managed by other decision owners.
+Slower ordinary local and pursuit searches round up to a whole number of
+decision beats. Ground units can retain their last distant detectability
+result while executing their existing movement, including units that never
+use Circle march. Close range, actual fire, collision, terrain and
+separation still use live state.
+
+Aircraft use the same phase for ordinary target selection. Flight, target
+lead, live weapon checks and bomb-run interruption keep their execution
+cadence. Dreadnaught and Monolith gun target searches use the shared phase
+for autonomous hulls. Interceptor launch opportunity and missile
+guidance retain their weapon timing. Explicit orders, guard assignments
+and weapon-aware ranged units owned by Autonomous Engagement use their
+existing paths. The engagement subsystem retains its own controls and
+behavior.
+
+Use matched BRAIN1/BRAIN2 mixed deployments with Autonomous Engagement
+OFF, SIM60, PROD1/4 ON, PROD2 OFF and SEP-A.3 at four workers. Shift+F6
+and Shift+F7 show per-type coverage, decisions per enrolled unit-second,
+target validation and search counts, retained distant detection,
+wakeup reasons and estimated ground gate CPU, separately from Circle
+march execution. Test standing units, an open march, difficult terrain,
+vehicle turrets, mixed ranged contact, aircraft and command transitions.
+Compare elapsed movement, targeting, combat and total tick time. Use a
+separate exact-reference verification capture for any collision proof
+bypasses.
+
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates
 
 In Test Clash deployment, open **Debug → Simulation & Combat → Experimental

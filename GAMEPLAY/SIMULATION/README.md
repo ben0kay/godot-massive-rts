@@ -47,3 +47,14 @@ Round Circle Infantry does not calculate or update a movement heading. Other sol
 ### Test Clash walker pass-over
 
 In **Debug → Simulation & Combat → Physical Separation**, set **Walker pass-over** before starting a battle. `SimulationSettings.EnableTestClashWalkerPassOver` defaults to off. Normal separation uses the immutable catalogue pair rule with either backend. Changes apply to the next battle and Shift+F6 reports the active setting. Author a positive `PassOverMaximumTier` on a tall ground unit to test passage. Hard separation uses its existing packing rules. Intentional attacks, including charge/trample, use their existing contact rules.
+
+## MOVE-BRAIN2
+
+The Test Clash experiment owns the staggered 30-tick autonomous decision
+phase. Ground targeting and aircraft selection share the phase without
+sharing their domain-specific executors. Circle March continues to own
+its existing short-step execution. Other ground units use ordinary
+movement with retained distant detectability where applicable. Applied
+commands, filter changes and forced displacement invalidate retained
+instructions. Weapon timing, separation and the Autonomous Engagement
+planner retain their existing ownership. See the [capture guide](../../BENCHMARK/README.md#move-brain2--shared-autonomous-decisions).

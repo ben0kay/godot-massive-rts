@@ -17,6 +17,7 @@ public partial class AirSquadron : Node3D
     {
         internal byte Faction;
         internal UnitDefinition Unit;
+        internal int BrainType;
         internal TrailVisual Trail;
         internal SmokeVisual ExhaustSmoke, CrashSmoke;
         internal UnitTags Tags;
@@ -136,7 +137,7 @@ public partial class AirSquadron : Node3D
             fighters[id] = new Fighter
             {
                 Trail = stats.Trail, ExhaustSmoke = stats.ExhaustSmoke, CrashSmoke = stats.CrashSmoke,
-                Unit = entry.Definition, Tags = entry.Tags, Faction = faction, BombType = bombType,
+                Unit = entry.Definition, BrainType = entry.TagType, Tags = entry.Tags, Faction = faction, BombType = bombType,
                 BombOrder = bombOrder, BombTarget = -1, Health = maximumHealth, Target = -1,
                 CanTargetAircraft = stats.CanTargetAircraft, CanBombGround = stats.CanBombGround,
                 BattleRating = stats.BattleRating, Speed = stats.Speed, TurnRate = stats.TurnRate,
@@ -161,27 +162,40 @@ public partial class AirSquadron : Node3D
             interceptors ??= new InterceptorLauncher(this);
             interceptors.Step(delta, ground, fighters, grid, damageRules, terrain);
         }
+        var brain = ground?.AutonomousMovement;
+        if (brain?.UseUniversalBrain != true) brain = null;
         for (int id = 0; id < fighters.Length; id++)
         {
             ref Fighter fighter = ref fighters[id];
             if (fighter.Health <= 0f) continue;
+            bool enrolled = brain != null && !fighter.BombOrder.HasValue;
+            bool decision = enrolled && brain.BrainDue(id);
+            if (brain?.CountBrain == true) brain.RecordBrainVisit(fighter.BrainType, enrolled, decision, aircraft: true);
             fighter.TracerLife -= delta;
             fighter.Reacquire -= delta;
             fighter.EvadeCooldown -= delta;
             fighter.Evade -= delta;
             int target = fighter.Target;
-            bool valid = target >= 0 && fighters[target].Health > 0f &&
-                fighter.Position.DistanceSquaredTo(fighters[target].Position) <= AcquireRange * AcquireRange * 1.5f;
-            if (!valid && fighter.Reacquire <= 0f && DogfightActive && fighter.CanTargetAircraft)
+            bool valid = target >= 0;
+            if (fighter.BombType < 0 && (!enrolled || decision))
             {
-                target = fighter.Target = grid.FindEnemy(fighters, id, AcquireRange);
-                fighter.Reacquire = 0.21f + (id % 7) * 0.013f;
-                valid = target >= 0;
+                if (enrolled) brain.RecordBrainWork(fighter.BrainType, detection: valid);
+                valid = valid && fighters[target].Health > 0f &&
+                    fighter.Position.DistanceSquaredTo(fighters[target].Position) <= AcquireRange * AcquireRange * 1.5f;
+                if (!valid && fighter.Reacquire <= 0f && DogfightActive && fighter.CanTargetAircraft)
+                {
+                    if (enrolled) brain.RecordBrainWork(fighter.BrainType, local: true);
+                    target = fighter.Target = grid.FindEnemy(fighters, id, AcquireRange);
+                    fighter.Reacquire = 0.21f + (id % 7) * 0.013f;
+                    valid = target >= 0;
+                }
+                if (enrolled && !valid) fighter.Target = -1;
             }
 
             Vector3 goal = valid ? fighters[target].Position + fighters[target].Forward * 5f : Vector3.Zero;
             if (fighter.BombType >= 0)
-                valid = TryBombGoal(ref fighter, id, ground, groundGrid, delta, out goal);
+                valid = TryBombGoal(ref fighter, id, ground, groundGrid, delta, out goal,
+                    enrolled ? brain : null, !enrolled || decision);
             float distanceToEdge = boundary - Mathf.Max(Mathf.Abs(fighter.Position.X), Mathf.Abs(fighter.Position.Z));
             bool nearEdge = distanceToEdge < 18f;
             fighter.TurnAway -= delta;
@@ -222,7 +236,7 @@ public partial class AirSquadron : Node3D
                 UpdateBombRun(ref fighter, goal, valid, forward, projectiles);
                 continue;
             }
-            if (!valid || nearEdge || fighter.TurnAway > 0f)
+            if (!valid || nearEdge || fighter.TurnAway > 0f || fighters[target].Health <= 0f)
             {
                 fighter.Shots = 0;
                 continue;
@@ -334,7 +348,7 @@ public partial class AirSquadron : Node3D
 
     // Automatic runs follow a living ground unit. Manual orders retain their exact map point.
     private static bool TryBombGoal(ref Fighter fighter, int id, UnitState ground, SpatialGrid groundGrid,
-        float delta, out Vector3 goal)
+        float delta, out Vector3 goal, MovementExperiments brain, bool decide)
     {
         if (fighter.BombOrder is { } order)
         {
@@ -352,13 +366,15 @@ public partial class AirSquadron : Node3D
             if (previous >= 0)
             {
                 fighter.BombsRemaining = 0;
-                fighter.Reacquire = 0f;
+                if (brain == null) fighter.Reacquire = 0f;
+                else brain.RecordBrainWork(fighter.BrainType, interruption: true);
             }
         }
 
-        if (fighter.BombsRemaining == 0 && fighter.TurnAway <= 0f && ground != null &&
+        if (decide && fighter.BombsRemaining == 0 && fighter.TurnAway <= 0f && ground != null &&
             groundGrid != null && fighter.Reacquire <= 0f)
         {
+            brain?.RecordBrainWork(fighter.BrainType, pursuit: true);
             target = groundGrid.FindNearestGroundEnemy(ground, fighter.Position, fighter.Faction);
             if (target >= 0 && ground.IsAirborne(target)) target = -1;
             fighter.Reacquire = 0.46f + (id % 9) * 0.021f;

@@ -75,6 +75,7 @@ public static partial class MovementSystem
                             melee, grid, barricades, wrecks, forestCrushing, voluntaryMovement, turnSteps[marchType],
                             neutralSurface, flatGround, preparedSurfaces, preparedGradients, measured, navigation))
                     {
+                        if (brain.UseUniversalBrain && brain.CountBrain) brain.RecordGroundEnrollment(units.Type[i]);
                         march.RecordMarchVisit(candidate: true);
                         continue;
                     }
@@ -95,6 +96,8 @@ public static partial class MovementSystem
                 melee?.Reset(i);
                 continue;
             }
+            bool sharedDecision = brain?.UseUniversalBrain == true && brain.OwnsGroundDecision(units, i);
+            if (sharedDecision && brain.CountBrain) brain.RecordGroundEnrollment(units.Type[i]);
             bool marchCandidate = false;
             if (march != null && units.Type[i] == marchType)
             {
@@ -118,6 +121,12 @@ public static partial class MovementSystem
                         leg = default;
                     }
                 }
+            }
+            if (sharedDecision && units.Target[i] < 0 && structureCombat == null && units.Engagement == null &&
+                (units.Forest == null || !catalog[units.Type[i]].Ranged))
+            {
+                units.MoveSpeed[i] = 0f;
+                continue;
             }
             measured.Mark(Phase.Profile);
             byte unitType = units.Type[i];
@@ -147,7 +156,8 @@ public static partial class MovementSystem
                     Vector2 start = ObstacleField.Xz(units.Position[i]), goal = ObstacleField.Xz(destination);
                     float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, catalog[units.Type[target]].Footprint, separationGap);
                     if (OutsideCruiseContact(start, goal, reach) &&
-                        scheduled.CanDetectGroundTarget(units, units.Position[i], target) &&
+                        (sharedDecision && brain.TryDistantDetection(units, i, target, type, separationGap, out bool detected)
+                            ? detected : scheduled.CanDetectGroundTarget(units, units.Position[i], target)) &&
                         navigation.TryScheduledGuidance(i, target, start, goal, scheduled, out var waypoint, out detouring))
                     {
                         hasTarget = true;
@@ -188,8 +198,11 @@ public static partial class MovementSystem
             bool hasOrder = opening?.Active(i) == true;
             var structure = structureCombat?.Target(i);
             bool hasStructure = structure?.Destroyed == false;
-            bool liveTarget = target >= 0 && units.IsCombatant(target);
-            hasTarget = !hasStructure && liveTarget && (scheduled == null
+            bool detectedAtDecision = false;
+            bool retained = !hasStructure && sharedDecision &&
+                brain.TryDistantDetection(units, i, target, type, separationGap, out detectedAtDecision);
+            bool liveTarget = retained && detectedAtDecision || target >= 0 && units.IsCombatant(target);
+            hasTarget = retained ? detectedAtDecision : !hasStructure && liveTarget && (scheduled == null
                 ? units.CanDetectGroundTarget(units.Position[i], target)
                 : scheduled.CanDetectGroundTarget(units, units.Position[i], target));
             Vector3 forestExit = default;

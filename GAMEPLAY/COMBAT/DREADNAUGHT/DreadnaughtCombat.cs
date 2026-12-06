@@ -267,9 +267,12 @@ internal partial class DreadnaughtCombat : Node3D
         gun.Cooldown = Mathf.Max(0, gun.Cooldown - dt);
         bool filtered = units.HasTagTargeting(id);
         bool focus = filtered && units.LiveOrders?.IsFocus(id) == true;
-        if (time >= gun.RefreshAt && !focus)
+        var brain = units.AutonomousMovement;
+        bool shared = brain?.UseUniversalBrain == true && brain.OwnsGroundDecision(units, id);
+        if (!focus && (shared ? brain.BrainDue(id) : time >= gun.RefreshAt))
         {
-            gun.RefreshAt += TargetRefresh;
+            gun.RefreshAt = shared ? time + TargetRefresh : gun.RefreshAt + TargetRefresh;
+            if (shared) brain.RecordBrainWork(units.Type[id], local: true);
             gun.Target = -1;
             float best = max * max;
             int bestRank = -1;
@@ -360,7 +363,7 @@ internal partial class DreadnaughtCombat : Node3D
             ref readonly var victimType = ref units.Catalog[units.Type[victim]];
             Vector2 safe = movementObstacles?.ForUnit(victimType).ClipMove(from, desired, radius) ?? desired;
             units.Wrecks?.CrushAlong(from, safe, victimType);
-            if (safe != from) units.AutonomousMovement?.InterruptBrain(victim);
+            if (safe != from) units.AutonomousMovement?.InterruptBrain(victim, MovementExperiments.BrainWake.Displacement);
             units.Position[victim] = new Vector3(safe.X, position.Y, safe.Y);
             units.Grounding?.MarkMoved(victim);
             units.Dirty[victim] = true;

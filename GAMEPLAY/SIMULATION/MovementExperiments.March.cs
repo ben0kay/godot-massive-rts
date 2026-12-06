@@ -23,13 +23,14 @@ internal sealed partial class MovementExperiments
     private int marchValidFrom;
     private MarchCounts marchCounts;
 
-    internal bool UseBrain => Active.Backend == MovementBackend.Brain1;
+    internal bool UseBrain => Active.Backend == MovementBackend.Brain1 || UseUniversalBrain;
     internal bool UseMarch => Active.Backend == MovementBackend.March1 || UseBrain;
     internal int MarchBytes => (marchLegs?.Length ?? 0) * Unsafe.SizeOf<MarchLeg>();
 
-    internal void InterruptBrain(int id)
+    internal void InterruptBrain(int id, BrainWake reason = BrainWake.Lifecycle)
     {
         if (marchLegs != null) marchLegs[id] = default;
+        InvalidateBrainDecision(id, reason);
     }
 
     internal bool TryBrainDeadline(int id, out int expiry)
@@ -123,7 +124,7 @@ internal sealed partial class MovementExperiments
             $"current-target detection {b.BrainDetection - a.BrainDetection:N0} · local searches {b.BrainLocal - a.BrainLocal:N0} · " +
             $"pursuit searches {b.BrainPursuit - a.BrainPursuit:N0} · navigating visits {b.BrainNav - a.BrainNav:N0} · " +
             $"early combat rejects {b.BrainCombatRejections - a.BrainCombatRejections:N0}\n" : "";
-        return $"  {(brain ? "BRAIN1" : "MARCH1")} Circle visits {visits:N0} · initial candidates {b.Candidates - a.Candidates:N0} · executed {executed:N0} " +
+        return $"  {(brain ? "BRAIN1" : end.Active.UniversalBrain ? "BRAIN2 march" : "MARCH1")} Circle visits {visits:N0} · initial candidates {b.Candidates - a.Candidates:N0} · executed {executed:N0} " +
             $"({executed / (double)System.Math.Max(1, visits):P1}) · legs issued {b.Issues - a.Issues:N0}\n" +
             $"  Expired {b.Expired - a.Expired:N0} · interrupted before execution {b.Interrupted - a.Interrupted:N0} · " +
             $"of which surface speed {b.SurfaceExits - a.SurfaceExits:N0} · " +

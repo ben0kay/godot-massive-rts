@@ -74,7 +74,7 @@ internal sealed class StructureCombat
         if (targets[id] != target)
         {
             ramStrikes?.Remove(id);
-            units.AutonomousMovement?.InterruptBrain(id);
+            units.AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Objective);
         }
         targets[id] = target;
     }

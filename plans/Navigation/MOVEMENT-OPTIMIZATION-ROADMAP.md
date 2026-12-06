@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-06):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). HORIZON1 and MOVE-MARCH1 source implemented; MOVE-BRAIN1 source implemented with first owner Deep evidence recorded below. Next gate: matched BRAIN1/MARCH1/HORIZON1 validation and separate exact verification; MARCH2 conditional. Keep old baselines/defaults, PROD1/4 and SIM60; HORIZON2, CRUISE3/PROD5 and SIM30 deferred. Separate navigation responsiveness work requires its own approval.
+**Current sequencing (2026-12-06):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). HORIZON1 and MOVE-MARCH1 source implemented; MOVE-BRAIN1 source implemented with first owner Deep evidence recorded below. Next gate: matched mixed-army BRAIN2/BRAIN1 validation and separate exact verification; MARCH2 conditional. Keep old baselines/defaults, PROD1/4 and SIM60; HORIZON2, CRUISE3/PROD5 and SIM30 deferred. Separate navigation responsiveness work requires its own approval.
 
 ## 1. Direction and scope
 
@@ -92,6 +92,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-HORIZON1 | Safe-window movement | Source implemented; owner verification and A/B pending |
 | MOVE-MARCH1 | Replacement distant infantry execution | Source implemented; local eligibility correction awaiting owner validation |
 | MOVE-BRAIN1 | Low-frequency distant Circle autonomous decisions with SIM60 execution | Source implemented; preliminary owner Deep evidence; matched A/B and safety pending |
+| MOVE-BRAIN2 | Shared autonomous decision phase across ground and air | Source implemented; owner mixed-army validation pending |
 | MOVE-MARCH2 | Compatible units/waypoint expansion and consolidation | Conditional on accepted March/Brain kernel |
 | MOVE-HORIZON2 | Renewal burst control | Conditional after March evidence |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until accepted serial March residual evidence |
@@ -312,6 +313,17 @@ See the [benchmark guide](../../BENCHMARK/README.md#move-brain1--low-frequency-a
 for validation. Specialist route budgets are independent of this work.
 
 **2026-12-06 — First owner BRAIN1 Deep evidence (implementation 3382fc9).** 512 map, seed 12345, 1,908 → 1,112 units (1,558 → 776 Circle), 1,231 ticks / 20.54 s, zoom 251.5, speed 1x, BRAIN1 active, PROD1/4 ON, PROD2 OFF, legacy engagement, SEP-A.3/4, normal one pass/budget 32, walker pass-over ON, verification OFF. 73.0 FPS, 35.0 1% low, 59.9 Hz / zero skipped, tick 7.074 ms (worst 15.390), movement 4.817 ms/tick, Basic Infantry estimated 2.27 us/active visit, separation .885, targeting .426, queued routing 4.471 ms/tick (separately timed; do not add to tick total). BRAIN1 executed 654,881/1,453,496 Circle visits (45.1%), 31,719 legs, 23,289 scheduled acquisitions (.96 per all Circle visit-second, not a direct measure of eligible cadence), 21,679 current-target detections, 18,238 navigating visits, 680,068 early combat rejects; shared PROD1 certified 649,236/654,881 (99.1%), 5,645 exact fallbacks, zero reported clipped Brain legs. HORIZON1 fallback remains active; direct/following geometry 476,135/225,418, refinement 1,441,141. Compared descriptively with earlier HORIZON1 PROD2-OFF Deep evidence (5.606 ms/tick movement, 2.56 us/Circle visit, 8.358 ms tick), movement is ~14% lower and Circle estimated cost ~11% lower, but populations/settings and capture windows are not matched; no causal speedup or correctness acceptance. All exact verification comparisons zero. Routing remains a separate major issue: 5,442.533 ms refinement total, tanks + Monolith 5,321.105 ms (~97.8%); Monolith zero movement requests, 1,223 waiting visits, 34 starts, one solve, 28 inconclusive and five expired. Inconclusive is not disconnected. Route queue peak 145, oldest peak 147 updates. Next: same-build matched BRAIN1/MARCH1/HORIZON1 Shift+F6 and F7, sustained 5,000 Circle march and mixed/near-contact/detour scenarios, separate nonzero exact verification; no expansion/default change before acceptance.
+
+### MOVE-BRAIN2 — Shared autonomous decisions
+
+**Source implemented, awaiting owner validation.** Stable ID phases extend
+the 30-tick tactical cadence beyond retained Circle march legs. Ground
+acquisition, aircraft target selection and autonomous hull gun searches
+use existing owners and preserve execution timing. Ground movement may
+reuse distant detectability and returns to live checks near combat.
+Autonomous Engagement remains independent. Its weapon-aware ranged
+decisions and explicit command paths retain their original behavior.
+See the [coverage and mixed-army validation guide](../../BENCHMARK/README.md#move-brain2--shared-autonomous-decisions).
 
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 

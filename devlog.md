@@ -1598,3 +1598,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — MOVE-BRAIN1: Added an optional Test Clash SIM60 backend that shares a staggered 2 Hz decision cadence between distant Circle Infantry guidance and acquisition, retains verified detours, and rejects distant melee before attack checks. Owner gameplay and performance validation pending.
 
 - **2026-12-06 | Camera zoom readout | Source implemented.** Added live orthographic zoom to the Camera panel, using the same precision as performance captures.
+- 2026-12-06 — MOVE-BRAIN2: Added an optional shared 2 Hz autonomous decision phase for ground and aircraft in Test Clash, with per-type coverage and existing SIM60 execution. Source implemented; owner validation pending.

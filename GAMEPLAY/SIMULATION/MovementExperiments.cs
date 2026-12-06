@@ -8,13 +8,13 @@ namespace MassiveRts;
 
 internal sealed partial class MovementExperiments
 {
-    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1, Brain1 }
+    internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1, Brain1, Brain2 }
     internal enum Consumer { Voluntary, Separation, March }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false, bool Brain = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false, bool Brain = false, bool UniversalBrain = false)
     {
         internal MovementBackend Backend => !Master ? MovementBackend.Original :
-            Brain ? MovementBackend.Brain1 : March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
+            UniversalBrain ? MovementBackend.Brain2 : Brain ? MovementBackend.Brain1 : March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
         public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
@@ -41,7 +41,7 @@ internal sealed partial class MovementExperiments
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
         long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes,
-        MarchCounts March, Counters MarchClearance, int MarchBytes);
+        MarchCounts March, Counters MarchClearance, int MarchBytes, BrainSample[] BrainSamples);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -65,7 +65,7 @@ internal sealed partial class MovementExperiments
     internal bool UseScheduled => UsesScheduled(Active.Backend);
     internal bool UseSafeWindow => UsesHorizon(Active.Backend) && !horizonRejected;
     private static bool UsesScheduled(MovementBackend backend) => backend == MovementBackend.Cruise2 || UsesHorizon(backend);
-    private static bool UsesHorizon(MovementBackend backend) => backend is MovementBackend.Horizon1 or MovementBackend.March1 or MovementBackend.Brain1;
+    private static bool UsesHorizon(MovementBackend backend) => backend is MovementBackend.Horizon1 or MovementBackend.March1 or MovementBackend.Brain1 or MovementBackend.Brain2;
     private bool horizonRejected;
     private int horizonVerificationSequence, horizonComparisons;
     internal string SafeWindowStatus => UsesHorizon(Active.Backend) && horizonRejected ? " · Horizon verification mismatch; CRUISE2 for scheduled fallback" : "";
@@ -184,6 +184,8 @@ internal sealed partial class MovementExperiments
         Array.Clear(consumers);
         cruiseCounts = default;
         marchCounts = default;
+        brainTargets = null;
+        brainSamples = null;
         marchLegs = null;
         marchRouter = null;
         marchSource = null;
@@ -247,6 +249,7 @@ internal sealed partial class MovementExperiments
             if (UseMarch && Requested.Backend != Active.Backend)
             {
                 marchLegs = null;
+                brainTargets = null;
                 marchRouter = null;
                 marchSource = null;
                 marchValidFrom = 0;
@@ -365,14 +368,14 @@ internal sealed partial class MovementExperiments
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
         prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
-        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes);
+        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples());
 
-    internal static string Describe(Snapshot start, Snapshot end, long steps)
+    internal static string Describe(Snapshot start, Snapshot end, long steps, RuntimeUnitCatalog catalog)
     {
         string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
         long cruiseAttempts = end.Cruise.Attempts - start.Cruise.Attempts;
         long cruiseHits = end.Cruise.Bypasses - start.Cruise.Bypasses;
-        string march = start.Active.March || end.Active.March || start.Active.Brain || end.Active.Brain || start.March != end.March
+        string march = start.Active.March || end.Active.March || start.Active.Brain || end.Active.Brain || start.Active.UniversalBrain || end.Active.UniversalBrain || start.March != end.March
             ? "\n" + DescribeMarch(start, end, steps) : "";
         return $"Movement experiment · {configuration}\n" +
             $"  Requested start/end: {start.Requested} / {end.Requested}\n" +
@@ -388,7 +391,7 @@ internal sealed partial class MovementExperiments
             $"  CRUISE2 full decisions {end.Cruise.Decisions - start.Cruise.Decisions:N0} · waypoint execution {end.Cruise.Waypoints - start.Cruise.Waypoints:N0} · " +
             $"scheduled refreshes {end.Cruise.Refreshes - start.Cruise.Refreshes:N0} · " +
             $"mean completed decision interval {(end.Cruise.CompletedTicks - start.Cruise.CompletedTicks) / (double)Math.Max(1, end.Cruise.CompletedIntervals - start.Cruise.CompletedIntervals):F1} ticks\n" +
-            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms" + march;
+            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms" + march + DescribeBrain(start, end, steps, catalog);
     }
 
     private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)
