@@ -15,6 +15,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
     private VBoxContainer unitPage;
     private Label trapStatus;
     private Label testArmyCost;
+    private HFlowContainer deploymentTools;
     internal VBoxContainer DeploymentOrderControls { get; private set; }
     private readonly Label status = MenuLayout.Label("", muted: true);
     private readonly Label blueRating = TacticalHudStyle.Label("", 15, Factions.Color(Factions.Blue).Lightened(.35f));
@@ -163,7 +164,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         placementShell.GetParent<Control>().MouseFilter = Control.MouseFilterEnum.Stop;
         placementShell.AddThemeConstantOverride("separation", 3);
         unitPage = new VBoxContainer();
-        unitPage.AddThemeConstantOverride("separation", 4);
+        unitPage.AddThemeConstantOverride("separation", 3);
         placementShell.AddChild(unitPage);
 
         var actions = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -211,7 +212,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
 
         // Left-aligned tool strip: mode, brush sizes and density on one line
         // whenever the viewport has room; HFlow wraps on small windows.
-        var tools = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
+        var tools = deploymentTools = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Begin };
         tools.AddThemeConstantOverride("h_separation", 10);
         tools.AddThemeConstantOverride("v_separation", 3);
         unitPage.AddChild(tools);
@@ -221,7 +222,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
         tools.AddChild(brushSettings);
         UnitPlacementBar.AddBrushSettings(brushSettings, brush, densityChanged, inline: true);
 
-        const int tileWidth = 82, tileHeight = 44, tileGap = 4;
+        const int tileWidth = 82, tileHeight = 38, tileGap = 4, rowGap = 3;
         int visibleCount = tileCount;
         int columns = Math.Max(1, (tileCount + 1) / 2);
         var list = new ScrollContainer { FollowFocus = true,
@@ -235,10 +236,10 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             columns = Math.Max(1, (count + 1) / 2);
             grid.Columns = columns;
             SizeRoster();
-        });
+        }, useTags: true);
         unitPage.AddChild(list);
         grid.AddThemeConstantOverride("h_separation", tileGap);
-        grid.AddThemeConstantOverride("v_separation", tileGap);
+        grid.AddThemeConstantOverride("v_separation", rowGap);
         list.AddChild(grid);
         void SizeRoster()
         {
@@ -249,7 +250,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             float available = Mathf.Max(0f, width - 32f - 24f - actionSpace - 4f);
             float desired = Mathf.Max(600f, required);
             int rows = Math.Max(1, (visibleCount + columns - 1) / columns);
-            float height = rows * tileHeight + (rows - 1) * tileGap;
+            float height = rows * tileHeight + (rows - 1) * rowGap;
             // Keep two rows and allow scrolling only if their minimum width cannot fit.
             list.CustomMinimumSize = new Vector2(Mathf.Min(desired, available),
                 height + (available < required ? 16f : 2f));
@@ -282,7 +283,7 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             tile.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var icon = new UnitPlacementBar.UnitSilhouette { MouseFilter = Control.MouseFilterEnum.Ignore };
             icon.SetCatalogueUnit(choice.Identity);
-            icon.CustomMinimumSize = new Vector2(34, 30);
+            icon.CustomMinimumSize = new Vector2(34, 28);
             tile.AddChild(icon);
             var count = TacticalHudStyle.Label(isGround ? "" : "AIR", 12, TacticalHudStyle.Text);
             tile.AddChild(count);
@@ -380,8 +381,9 @@ internal sealed partial class AutoBattlerHud : CanvasLayer
             testArmyCost = TacticalHudStyle.Label("", 13, new Color("e9ca83"), HorizontalAlignment.Right);
             testArmyCost.MouseFilter = Control.MouseFilterEnum.Pass;
             testArmyCost.TooltipText = "Estimated Credits for deployed Blue troops, aircraft and reserved reinforcements. Units without a configured price are excluded. Test Clash remains unlimited.";
-            unitPage.AddChild(testArmyCost);
-            unitPage.MoveChild(testArmyCost, 0);
+            testArmyCost.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            testArmyCost.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            ((Container)deploymentTools ?? unitPage).AddChild(testArmyCost);
         }
         TacticalHudStyle.Set(testArmyCost, $"BLUE ARMY COST: {credits:N0} Credits" +
             (unpriced > 0 ? $"  ·  {unpriced:N0} unpriced" : ""));

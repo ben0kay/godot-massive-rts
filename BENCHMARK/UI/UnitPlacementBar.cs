@@ -10,11 +10,13 @@ namespace MassiveRts;
 internal sealed class UnitPaletteFilter
 {
     private enum Category { All, Infantry, Cavalry, Vehicles, Tanks, Siege, Aircraft, Support, Other }
-    private static readonly (Category Key, string Label)[] Categories =
+    private static readonly (Category Key, string Label, string Tint)[] Categories =
     {
-        (Category.All, "All"), (Category.Infantry, "Infantry"), (Category.Cavalry, "Cavalry"),
-        (Category.Vehicles, "Vehicles"), (Category.Tanks, "Tanks"), (Category.Siege, "Siege / Artillery"),
-        (Category.Aircraft, "Aircraft"), (Category.Support, "Support"), (Category.Other, "Other")
+        (Category.All, "All", "#a6b3c9"), (Category.Infantry, "Infantry", "#75bf96"),
+        (Category.Cavalry, "Cavalry", "#dfaf73"), (Category.Vehicles, "Vehicles", "#74bbcd"),
+        (Category.Tanks, "Tanks", "#88a4e1"), (Category.Siege, "Siege / Artillery", "#e09885"),
+        (Category.Aircraft, "Aircraft", "#b9a0e6"), (Category.Support, "Support", "#d1be76"),
+        (Category.Other, "Other", "#b1a6ab")
     };
     private static readonly Dictionary<string, Category> Roles = new(StringComparer.Ordinal)
     {
@@ -64,12 +66,14 @@ internal sealed class UnitPaletteFilter
     private Category current = Category.All;
     private Func<AuthoredUnit, bool> eligible = _ => true;
 
-    internal UnitPaletteFilter(VBoxContainer parent, Action<int> layout)
+    private static Texture2D tagMask;
+
+    internal UnitPaletteFilter(VBoxContainer parent, Action<int> layout, bool useTags = false)
     {
         this.layout = layout;
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 36),
+            CustomMinimumSize = new Vector2(0, useTags ? 22 : 36),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
             VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -81,7 +85,7 @@ internal sealed class UnitPaletteFilter
         row.AddThemeConstantOverride("separation", 4);
         scroll.AddChild(row);
         var group = new ButtonGroup();
-        foreach (var (key, label) in Categories)
+        foreach (var (key, label, tint) in Categories)
         {
             var category = key;
             var button = UIButtonFactory.Create(label, () =>
@@ -92,6 +96,7 @@ internal sealed class UnitPaletteFilter
             UIButtonFactory.ApplyDeploymentCompact(button);
             button.CustomMinimumSize = new Vector2(0, 24);
             button.AddThemeFontSizeOverride("font_size", 12);
+            if (useTags) StyleTag(button, new Color(tint));
             button.ToggleMode = true;
             button.ButtonGroup = group;
             button.SetPressedNoSignal(category == Category.All);
@@ -99,6 +104,54 @@ internal sealed class UnitPaletteFilter
             row.AddChild(button);
             filters.Add(category, button);
         }
+    }
+
+    // =========================================================
+    // Stretch the middle only so the punched end stays the same width for every label.
+    private static void StyleTag(Button button, Color tint)
+    {
+        if (tagMask == null)
+        {
+            const int size = 22;
+            using var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float fromMiddle = Mathf.Abs(y + .5f - size * .5f);
+                float pointedEdge = Mathf.Max(0f, fromMiddle - 3f);
+                float outline = Mathf.Clamp(x + 1f - pointedEdge, 0f, 1f);
+                float hole = Mathf.Clamp(new Vector2(x + .5f - 11f, fromMiddle).Length() - 1.7f, 0f, 1f);
+                image.SetPixel(x, y, new Color(1f, 1f, 1f, outline * hole));
+            }
+            tagMask = ImageTexture.CreateFromImage(image);
+        }
+
+        StyleBoxTexture Face(Color fill)
+        {
+            var box = new StyleBoxTexture
+            {
+                Texture = tagMask, ModulateColor = fill,
+                ContentMarginLeft = 17, ContentMarginRight = 6,
+                ContentMarginTop = 2, ContentMarginBottom = 2
+            };
+            box.SetTextureMargin(Side.Left, 15);
+            box.SetTextureMargin(Side.Right, 2);
+            box.SetTextureMargin(Side.Top, 10);
+            box.SetTextureMargin(Side.Bottom, 10);
+            return box;
+        }
+
+        button.CustomMinimumSize = new Vector2(0, 22);
+        button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        button.AddThemeFontSizeOverride("font_size", 11);
+        var navy = new Color("#172231");
+        button.AddThemeStyleboxOverride("normal", Face(navy.Lerp(tint, .22f)));
+        button.AddThemeStyleboxOverride("hover", Face(navy.Lerp(tint, .34f)));
+        button.AddThemeStyleboxOverride("pressed", Face(navy.Lerp(tint, .53f)));
+        button.AddThemeStyleboxOverride("hover_pressed", Face(navy.Lerp(tint, .58f)));
+        button.AddThemeStyleboxOverride("disabled", Face(navy.Lerp(tint, .10f)));
+        button.AddThemeColorOverride("font_color", tint.Lightened(.25f));
+        button.AddThemeColorOverride("font_pressed_color", Colors.White);
     }
 
     internal void Add(AuthoredUnit unit, Button card) => cards.Add((unit, GroupFor(unit), card));

@@ -1578,3 +1578,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - **2026-12-06 | TERRAIN-SAND1A–1D | Source implemented; awaiting owner validation.** Added five textured sand profiles, slope-aware world projection, temperate generator selection and seeded sand-to-sand composition through the existing ground material and save format.
 - 2026-12-06 — DESERT-SCENERY1A: Added the Arid Saguaro Cactus as a cosmetic shrub with a 1.55-unit asymmetric ribbed mesh, two cached LOD tiers, seeded appearance and habitat metadata. Source implemented; owner visual and gameplay validation pending.
+
+- **2026-12-06 | Compact deployment palette | Source implemented.** Reduced deployment card height and row spacing, moved Blue Army Cost alongside the painting controls and added colour-coded punched tags to the deployment filters.
