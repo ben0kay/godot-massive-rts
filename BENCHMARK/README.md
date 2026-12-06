@@ -530,31 +530,34 @@ Experimental Movement**, enable the master, and select **Movement: MARCH1**.
 The backend changes on the next simulation tick. Original is the default.
 A direct decision at steady speed can issue a fixed heading, refreshed on
 the normal movement path after a staggered 9–12 ticks at SIM60. Circle
-Infantry on flat, neutral terrain are the pilot. Elevation, concealment and
-authored movement effects outside this pilot use the ordinary path. Wreck
-interaction still runs where applicable. No new battlefield preparation is
-required. The leg array uses 20 bytes per allocated soldier slot.
+Infantry can march on mixed maps, including slopes. MARCH1 reads surface
+speed at the soldier's actual start position and keeps the authoritative
+directional slope calculation where the battlefield has elevation. Select
+MARCH1 before Fight to prewarm the existing surface and gradient inputs.
+The leg array uses 20 bytes per allocated soldier slot.
 
-MARCH1 keeps live target and contact checks, melee progress and sidestep,
-facing and allied-yield intent. A failed guard or expired leg takes ordinary
-movement that tick. An accepted clipped step or recovery action ends the
-leg for the next tick. Every actual sweep uses the normal clipping API with
-PROD1 where available and exact clipping on a miss. Separation and combat
-continue in their existing order. Fixed headings can change distant
-trajectories and crowd flow.
+MARCH1 keeps live target, concealment and contact checks, melee progress
+and sidestep, facing and allied-yield intent. Local surface speed changes,
+expired legs and other failed guards hand back to the existing HORIZON1
+path where applicable. A clipped move, barricade slowdown or recovery
+action ends the leg for the next tick. Every actual march sweep uses the
+profile's normal clipping API with PROD1 where available and exact
+clipping on a miss. Both paths apply the same terrain effects and mark
+elevated movement for grounding after separation. Fixed headings can
+change distant trajectories and crowd flow.
 
 Compare HORIZON1 and MARCH1 with matched deployments and camera settings.
 Keep PROD1/4 on, PROD2 off, SEP-A.3 at four workers, SIM60 and legacy
 engagement. Use Shift+F6 for whole-tick and movement timing and separate
 Shift+F7 captures for detailed cost attribution. Review Circle visit
-coverage, issues, expiry, interrupts, clipping and recovery alongside the
+coverage, issues, expiry, local speed interrupts, clipping and recovery alongside the
 route queue and frame lows. In a separate run, enable **Verify sampled
-clearance steps** on a flat open map with a nonempty movement obstacle
+clearance steps** on a mixed map with open marching space and a nonempty movement obstacle
 field and verify nonzero comparisons and zero mismatches in the MARCH1
 clearance row. A mismatch applies the exact result and rejects shared
 clearance shortcuts. Empty fields use their normal clip path and produce no
 PROD1 comparisons. Follow the open march with a funnel, a melee transition,
-dynamic invalidation, rolling-terrain fallback, and a representative
+dynamic invalidation, rolling-terrain marches and local surface transitions, and a representative
 5,000-active battle.
 
 ### MOVE-PROD2A/B — Direct pursuit corridor certificates

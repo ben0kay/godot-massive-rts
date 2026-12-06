@@ -19,7 +19,7 @@ public static partial class MovementSystem
         var catalog = units.Catalog;
         var scheduled = cruise?.UseScheduled == true ? cruise : null;
         var horizon = scheduled?.Horizon;
-        bool neutralSurface = scheduled?.UseSafeWindow == true && units.Forest == null &&
+        bool neutralSurface = units.Forest == null &&
             units.MarshCells == null && units.HeavyRubbleCells == null && units.RoadCells == null &&
             units.Disruptors == null;
         var preparedFields = scheduled == null ? null : navigation?.PreparedFields(obstacles);
@@ -37,18 +37,16 @@ public static partial class MovementSystem
         float meleeRampRate = meleeRampSeconds > 0f ? 1f / meleeRampSeconds : 0f;
         float rangedRampRate = rangedRampSeconds > 0f ? 1f / rangedRampSeconds : 0f;
         int marchType = march != null ? RuntimeUnitCatalog.Circle : -1;
-        bool marchTerrain = march != null && !movementMode && !deferWreckCrush &&
-            units.Grounding?.Field.HasElevation != true && units.Forest == null && units.Trenches == null &&
-            units.MarshCells == null && units.HeavyRubbleCells == null && units.RoadCells == null &&
-            units.Disruptors == null && units.Geothermal == null && barricades == null && forestCrushing == null;
+        bool canMarch = march != null && !movementMode && !deferWreckCrush;
         int marchValidFrom = 0;
-        var marchLegs = marchTerrain
+        var marchLegs = canMarch
             ? march.MarchLegs(units.Position.Length, navigation, obstacles, out marchValidFrom) : null;
         int marchTick = march?.CruiseTick ?? 0;
-        ObstacleField marchField = marchTerrain ? obstacles?.ForUnit(catalog[marchType]) : null;
-        float maxTravelStep = marchTerrain ? units.MaximumTravelSpeed * dt : 0f;
-        float marchSpeed = marchTerrain ? catalog[marchType].Speed : 0f;
-        float marchContactPadding = marchTerrain
+        ObstacleField marchField = canMarch
+            ? preparedFields?[marchType] ?? obstacles?.ForUnit(catalog[marchType]) : null;
+        float maxTravelStep = canMarch ? units.MaximumTravelSpeed * dt : 0f;
+        float marchSpeed = canMarch ? catalog[marchType].Speed : 0f;
+        float marchContactPadding = canMarch
             ? MarchContactPadding(marchSpeed, dt, meleeRampRate, maxTravelStep, marchSeparationPush) : 0f;
         int count = end < 0 ? units.Count : end;
         var deep = DeepMovementCapture.Current;
@@ -93,7 +91,8 @@ public static partial class MovementSystem
                             leg.LastTick >= marchValidFrom &&
                             TryMarchStep(units, i, marchType, ref leg, march, marchTick, dt, separationGap,
                                 marchContactPadding, maxTravelStep, marchField, experiments,
-                                melee, grid, wrecks, voluntaryMovement, turnSteps[marchType], measured))
+                                melee, grid, barricades, wrecks, forestCrushing, voluntaryMovement, turnSteps[marchType],
+                                neutralSurface, flatGround, preparedSurfaces, preparedGradients, measured))
                             continue;
                         march.RecordMarchExit(marchTick >= leg.Expires);
                         leg = default;
@@ -138,6 +137,7 @@ public static partial class MovementSystem
                         offset = detouring ? new Vector3(waypoint.X - start.X, 0f, waypoint.Y - start.Y) :
                             destination - units.Position[i];
                         scheduledMove = true;
+                        directMarch = marchCandidate && !detouring;
                         measured.Route(detouring ? RouteOutcome.Following : RouteOutcome.Direct);
                         goto IntegrateMovement;
                     }
@@ -386,8 +386,9 @@ public static partial class MovementSystem
             measured.Request();
             bool keepMoving = routeCorner || (passingWaypoint && !detouring);
             float remaining = distance - stop;
-            float topSpeed = neutralSurface ? type.Speed : units.TravelSpeed(i, type, preparedSurfaces);
-            if (neutralSurface && horizon != null) horizon.SurfaceLookupsAvoided++;
+            bool skipSurface = neutralSurface && scheduled?.UseSafeWindow == true;
+            float topSpeed = skipSurface ? type.Speed : units.TravelSpeed(i, type, preparedSurfaces);
+            if (skipSurface && horizon != null) horizon.SurfaceLookupsAvoided++;
             if (followRoute && !liveRoute) topSpeed = Mathf.Min(topSpeed, opening.CruiseSpeed(i));
             float advanceSpeed = topSpeed;
             float speed = advanceSpeed;
@@ -476,18 +477,11 @@ public static partial class MovementSystem
                 next.DistanceSquaredTo(destination) > (stop + 0.35f) * (stop + 0.35f));
             if (travel > 0.00001f && (type.Shape != UnitShape.Circle || turnCircle) && !type.Outline.IsDreadnaught)
                 SoldierFacing.Turn(units, i, new Vector2(direction.X, direction.Z), turnSteps[units.Type[i]]);
-            measured.Mark(Phase.Barricades);
-            if (barricades != null)
-            {
-                Vector2 adjusted = barricades.Traverse(units.Faction[i], type.SizeTier, type.Footprint,
-                    ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), dt);
-                next.X = adjusted.X;
-                next.Z = adjusted.Y;
-            }
-            measured.Mark(Phase.Wrecks);
-            wrecks?.CrushAlong(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type);
-            measured.Mark(Phase.Forest);
-            forestCrushing?.Contact(ObstacleField.Xz(units.Position[i]), ObstacleField.Xz(next), type, dt);
+            Vector2 adjusted = ApplyMovementEffects(units, i, type, ObstacleField.Xz(units.Position[i]),
+                ObstacleField.Xz(next), dt, barricades, wrecks, forestCrushing, measured);
+            bool slowedByBarricade = directMarch && adjusted != ObstacleField.Xz(next);
+            next.X = adjusted.X;
+            next.Z = adjusted.Y;
             measured.Mark(Phase.Apply);
             if (scheduledMove && !retainDuringRecovery && next == units.Position[i]) navigation.StopCruise(i, scheduled, HorizonCapture.ExitReason.Progress);
             if (deep != null && next != units.Position[i]) measured.Moved();
@@ -499,8 +493,8 @@ public static partial class MovementSystem
             else units.Grounding?.MarkMoved(i);
             units.Dirty[i] = true;
             if (directMarch && hasTarget && type.Shape == UnitShape.Circle && !type.Ranged &&
-                !clipped && direction == directHeading && speed == type.Speed &&
-                type.Speed > 0f && travel >= type.Speed * dt && units.MoveSpeed[i] == type.Speed &&
+                !clipped && !slowedByBarricade && direction == directHeading && topSpeed == type.Speed &&
+                type.Speed > 0f && units.MoveSpeed[i] == type.Speed &&
                 !units.IsAirborne(target) && units.Type[target] != RuntimeUnitCatalog.Dreadnaught &&
                 melee?.IsStalledOrSidestepping(i) != true &&
                 OutsideMarchContact(units, target, ObstacleField.Xz(next), type, separationGap, marchContactPadding))
@@ -508,6 +502,7 @@ public static partial class MovementSystem
                 int lifetime = MovementExperiments.MarchLeg.MaxTicks - (i & 3);
                 marchLegs[i] = new MovementExperiments.MarchLeg(ObstacleField.Xz(direction),
                     target, marchTick + lifetime, marchTick);
+                navigation?.StopCruise(i, scheduled, HorizonCapture.ExitReason.March);
                 march.RecordMarchIssue();
             }
         }

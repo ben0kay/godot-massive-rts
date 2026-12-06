@@ -90,7 +90,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-CRUISE2 | Scheduled movement decisions and prepared inputs | Source implemented; promising owner measurements, correctness/5k acceptance pending |
 | MOVE-HORIZON0 | Exit attribution and proof-readiness audit | Owner evidence recorded |
 | MOVE-HORIZON1 | Safe-window movement | Source implemented; owner verification and A/B pending |
-| MOVE-MARCH1 | Replacement distant infantry execution | Next; planned |
+| MOVE-MARCH1 | Replacement distant infantry execution | Source implemented; local eligibility correction awaiting owner validation |
 | MOVE-MARCH2 | Compatible units/waypoint expansion and consolidation | Conditional on MARCH1 acceptance |
 | MOVE-HORIZON2 | Renewal burst control | Conditional after March evidence |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until accepted serial March residual evidence |
@@ -280,9 +280,10 @@ to owner capture.
 ### MOVE-MARCH1 — Replace distant infantry execution (next)
 
 **Source implemented — awaiting owner validation.** The Test Clash pilot executes
-staggered 9–12-tick direct legs for steady-speed Circle Infantry on flat,
-neutral terrain. Existing melee recovery and sweeps remain authoritative.
-New preparation was unnecessary. See the [benchmark guide](../../BENCHMARK/README.md#move-march1--distant-infantry-march)
+staggered 9–12-tick direct legs for steady-speed Circle Infantry on mixed
+terrain. Local surface speed, concealment, directional slope and swept
+clearance use existing authorities. Ineligible soldiers use the HORIZON1
+fallback where applicable. The pilot reuses existing terrain preparation. See the [benchmark guide](../../BENCHMARK/README.md#move-march1--distant-infantry-march)
 for capture and verification requirements.
 
 Source review by Codex on 097205a0 and owner direction on 2026-12-06 supersede the old next-step Horizon/parallel priority. Make soldiers lazy about decisions, not physical simulation. Replace the eligible HORIZON1 execution chain, rather than wrap it in another cache or guard layer. Keep Original, CRUISE1/2 and HORIZON1 selectable as comparison baselines; do not physically delete their code or change defaults until owner acceptance. One mutually exclusive MARCH1 backend in existing movement controls, dormant when not selected. No new global configuration or job framework.

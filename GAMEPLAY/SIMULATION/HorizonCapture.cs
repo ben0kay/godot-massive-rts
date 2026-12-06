@@ -10,7 +10,7 @@ internal sealed class HorizonCapture(int capacity)
     {
         Scheduled, SoldierEndpoint, TargetEndpoint, TargetReplaced, TargetDead, Detection,
         Engagement, Intent, OrderOrHold, FieldOrProfile, Progress, Sidestep, Clip, Route,
-        Lifecycle, MissedVisit, Unknown, Count
+        Lifecycle, MissedVisit, Unknown, March, Count
     }
 
     private const int LifetimeBuckets = 6;

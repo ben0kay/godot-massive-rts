@@ -62,11 +62,13 @@ internal sealed partial class MovementExperiments
     private CruiseCounts cruiseCounts;
     internal bool UseCruise => Active.Backend != MovementBackend.Original;
     internal HorizonCapture Horizon { get; private set; }
-    internal bool UseScheduled => Active.Backend is MovementBackend.Cruise2 or MovementBackend.Horizon1;
-    internal bool UseSafeWindow => Active.Backend == MovementBackend.Horizon1 && !horizonRejected;
+    internal bool UseScheduled => UsesScheduled(Active.Backend);
+    internal bool UseSafeWindow => UsesHorizon(Active.Backend) && !horizonRejected;
+    private static bool UsesScheduled(MovementBackend backend) => backend == MovementBackend.Cruise2 || UsesHorizon(backend);
+    private static bool UsesHorizon(MovementBackend backend) => backend is MovementBackend.Horizon1 or MovementBackend.March1;
     private bool horizonRejected;
     private int horizonVerificationSequence, horizonComparisons;
-    internal string SafeWindowStatus => Active.Backend == MovementBackend.Horizon1 && horizonRejected ? " · verification mismatch; CRUISE2 fallback" : "";
+    internal string SafeWindowStatus => UsesHorizon(Active.Backend) && horizonRejected ? " · Horizon verification mismatch; CRUISE2 for scheduled fallback" : "";
 
     internal bool CoversPaddedHorizon(ObstacleField field, Vector2 start, Vector2 goal, float radius) =>
         proofs.TryGetValue(field, out var proof) && proof?.Check(start, goal, radius) == OpenSpaceClearance.Result.Clear;
@@ -226,7 +228,7 @@ internal sealed partial class MovementExperiments
     internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick, HorizonCapture horizon = null)
     {
         collecting = capture;
-        Horizon = Requested.Backend is MovementBackend.Cruise2 or MovementBackend.Horizon1 ? horizon : null;
+        Horizon = UsesScheduled(Requested.Backend) ? horizon : null;
         if (Requested.Backend != MovementBackend.Original)
         {
             CruiseTick = tick;

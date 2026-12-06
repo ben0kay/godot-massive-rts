@@ -1590,3 +1590,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - **2026-12-06 | Tree shadow silhouettes | Source implemented.** Added cached oak, birch, acacia and bare-branch shadow shapes to the existing tree batches, alongside the original pine outline.
 
 - **2026-12-06 | Natural ground shader regression | Source implemented.** Restored the pre-sand Natural Earth shader for grass, earth and snow. Sand retains its dedicated shader.
+- 2026-12-06 — MOVE-MARCH1: Corrected map-wide terrain exclusions with local terrain checks and HORIZON1 fallback, preserving exact slope, swept collision and grounding on mixed maps. Owner capture validation pending.

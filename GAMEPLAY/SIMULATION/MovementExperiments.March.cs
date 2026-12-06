@@ -12,7 +12,7 @@ internal sealed partial class MovementExperiments
     }
 
     internal record struct MarchCounts(long Visits, long Candidates, long Steps, long Issues, long Expired,
-        long Interrupted, long Clipped, long Recovery);
+        long Interrupted, long Clipped, long Recovery, long SurfaceExits, long BarricadeExits);
 
     private MarchLeg[] marchLegs;
     private ObstacleNavigation marchRouter;
@@ -53,12 +53,18 @@ internal sealed partial class MovementExperiments
         else marchCounts.Interrupted++;
     }
 
-    internal void RecordMarchStep(bool clipped, bool recovery)
+    internal void RecordMarchSurfaceExit()
+    {
+        if (collecting) marchCounts.SurfaceExits++;
+    }
+
+    internal void RecordMarchStep(bool clipped, bool recovery, bool barricade = false)
     {
         if (!collecting) return;
         marchCounts.Steps++;
         if (clipped) marchCounts.Clipped++;
         if (recovery) marchCounts.Recovery++;
+        if (barricade) marchCounts.BarricadeExits++;
     }
 
     private static string DescribeMarch(Snapshot start, Snapshot end, long steps)
@@ -70,7 +76,9 @@ internal sealed partial class MovementExperiments
         return $"  MARCH1 Circle visits {visits:N0} · initial candidates {b.Candidates - a.Candidates:N0} · executed {executed:N0} " +
             $"({executed / (double)System.Math.Max(1, visits):P1}) · legs issued {b.Issues - a.Issues:N0}\n" +
             $"  Expired {b.Expired - a.Expired:N0} · interrupted before execution {b.Interrupted - a.Interrupted:N0} · " +
-            $"clipped {b.Clipped - a.Clipped:N0} · recovery {b.Recovery - a.Recovery:N0} · leg payload {end.MarchBytes:N0} bytes\n" +
+            $"of which surface speed {b.SurfaceExits - a.SurfaceExits:N0} · " +
+            $"clipped {b.Clipped - a.Clipped:N0} · recovery {b.Recovery - a.Recovery:N0} · " +
+            $"barricade {b.BarricadeExits - a.BarricadeExits:N0} · leg payload {end.MarchBytes:N0} bytes\n" +
             DescribeConsumer(Consumer.March, start.MarchClearance, end.MarchClearance, steps);
     }
 }

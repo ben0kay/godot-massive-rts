@@ -28,7 +28,7 @@ internal sealed partial class MovementExperiments
 
     internal void PrepareMovementInputs(UnitState units)
     {
-        if (Requested.Backend is not (MovementBackend.Cruise2 or MovementBackend.Horizon1)) return;
+        if (!UsesScheduled(Requested.Backend)) return;
         long started = Stopwatch.GetTimestamp();
         roads = units.RoadCells;
         marsh = units.MarshCells;
