@@ -31,6 +31,7 @@ Roadmaps, experiments and design proposals, organized by owning feature. Origina
 
 ## Scenery
 
+- [DESERT-BIOME-ROADMAP.md](Scenery/DESERT-BIOME-ROADMAP.md) — planned desert vegetation, rock formations and arid procedural climate.
 - [SCENERY-BATCH1.md](Scenery/SCENERY-BATCH1.md)
 - [SCENERY-BATCH2.md](Scenery/SCENERY-BATCH2.md)
 - [SCENERY-FIELDS-ROADMAP.md](Scenery/SCENERY-FIELDS-ROADMAP.md)
