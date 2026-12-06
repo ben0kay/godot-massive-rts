@@ -52,4 +52,16 @@ Owner tests: 500 vs 500 on flat map, combat off then on; same layout with separa
 
 Implement only TEST-ROBOTS1 in one sweep. Do not add ranged robots, production optimizations, advanced routing or other future phases. Add feature README with controls, actual settings and limitations; update this roadmap status and append one devlog entry on implementation. Review focused diff and one basic dotnet build if practical, leaving extensive gameplay/performance acceptance to owner. Commit and push main per repository workflow. Report integration hooks, checks, limitations and commit SHA.
 
-Future optional milestones (not authorized): independent simple obstacle detours/shared flow fields, alternative separation algorithms, ranged or larger debug robots. Evaluate only after baseline measurements.
+## TEST-ROBOTS2 — Shared flow field navigation
+
+**Source implemented. Owner gameplay and performance validation pending.**
+The optional backend builds a robot-owned, footprint-aware cardinal grid
+and two staggered multi-source fields refreshed in bounded slices. It
+retains complete fields while updating destinations and keeps the immediate
+physical sweep, separation and melee authorities. Direct remains the
+default. The [feature guide](../../DEBUG/TEST_ROBOTS/README.md#test-robots2--shared-flow-field-navigation)
+documents grid limits, visualization and A/B capture conditions.
+
+Future optional milestones (not authorized): alternative separation
+algorithms, ranged or larger debug robots. Evaluate only after baseline
+measurements.

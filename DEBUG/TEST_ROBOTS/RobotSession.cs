@@ -17,7 +17,9 @@ internal partial class RobotSession : Node3D
     private List<Placement> layout;
     private CheckButton master, erase;
     private CheckButton[] switches;
-    private OptionButton team;
+    private OptionButton team, navigation, resolution, overlayTeam;
+    private CheckButton showFlow;
+    private RobotFlowOverlay flowOverlay;
     private SpinBox brushRadius, brushCount;
     private Label summary;
     private Button copy;
@@ -80,7 +82,12 @@ internal partial class RobotSession : Node3D
             Toggle(section, "Combat", true), Toggle(section, "Robot Separation", true),
             Toggle(section, "Terrain Collision", true), Toggle(section, "Slope Restrictions", true)
         };
-        section.AddChild(new Label { Text = "Rules apply at Fight or Reset." });
+        navigation = AddChoices(section, 0, "Direct — Original", "Flow Field — Experimental");
+        resolution = AddChoices(section, 1, "0.5 world units", "1.0 world units", "2.0 world units");
+        resolution.TooltipText = "Flow field grid resolution";
+        navigation.ItemSelected += index => resolution.Disabled = index == 0;
+        resolution.Disabled = true;
+        section.AddChild(new Label { Text = "Rules and navigation apply at Fight or Reset." });
         presets.ItemSelected += index => SetRules(index switch
         {
             1 => new Rules(true, true, false, false, true, true),
@@ -101,11 +108,11 @@ internal partial class RobotSession : Node3D
             AddButton(section, "Capture next 10 simulation seconds", StartCapture);
             copy = AddButton(section, "Copy robot capture", () => DisplayServer.ClipboardSet(captured ?? ""));
             copy.Disabled = true;
-            section.AddChild(new Label
-            {
-                Text = "Direct movement only. Obstacles can stop robots.",
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
+            showFlow = Toggle(section, "Show Flow Field", false);
+            showFlow.TooltipText = "Cyan: reachable · orange: blocked · purple: unreachable · white: next step";
+            overlayTeam = AddChoices(section, 0, "Blue flow field", "Red flow field");
+            showFlow.Toggled += _ => UpdateFlowOverlay();
+            overlayTeam.ItemSelected += _ => UpdateFlowOverlay();
         }
         summary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         section.AddChild(summary);
@@ -128,6 +135,9 @@ internal partial class RobotSession : Node3D
         brushCount.Value = source.brushCount.Value;
         brushRadius.Value = source.brushRadius.Value;
         SetRules(source.RequestedRules());
+        navigation.Select(source.navigation.Selected);
+        resolution.Select(source.resolution.Selected);
+        resolution.Disabled = navigation.Selected == 0;
         master.ButtonPressed = true;
     }
 
@@ -181,7 +191,8 @@ internal partial class RobotSession : Node3D
         {
             Rules rules = RequestedRules();
             var field = BuildField(rules);
-            battle = new RobotBattle(layout, rules, Terrain, field, map.MapSize * .5f);
+            float pitch = navigation.Selected == 0 ? 0f : resolution.Selected switch { 0 => .5f, 2 => 2f, _ => 1f };
+            battle = new RobotBattle(layout, rules, Terrain, field, map.MapSize * .5f, pitch);
             if (battle.Count == 0)
             {
                 Stop();
@@ -244,7 +255,11 @@ internal partial class RobotSession : Node3D
             battle.Step();
             if (captureStart != 0 && battle.Metrics.Ticks - captureBase.Ticks >= CaptureTicks) FinishCapture();
         }
-        if (count != 0) Render();
+        if (count != 0)
+        {
+            Render();
+            if (showFlow.ButtonPressed) UpdateFlowOverlay();
+        }
         hudTicks += count;
         hudElapsed += delta;
         if (hudElapsed >= .25)
@@ -259,6 +274,7 @@ internal partial class RobotSession : Node3D
     private void Stop(bool releaseBatch = false)
     {
         battle = null;
+        UpdateFlowOverlay();
         captureStart = 0;
         SetProcess(false);
         if (!releaseBatch || batch == null) return;
@@ -322,6 +338,7 @@ internal partial class RobotSession : Node3D
     private void StartCapture()
     {
         if (battle == null) return;
+        battle.Metrics.FlowMaxRefresh = 0;
         captureBase = battle.Metrics;
         captureDropped = dropped;
         captureBlue = battle.Alive[0];
@@ -337,12 +354,12 @@ internal partial class RobotSession : Node3D
         double seconds = (Stopwatch.GetTimestamp() - captureStart) / (double)Stopwatch.Frequency;
         string mapName = map.LevelSettings?.ResourcePath;
         if (string.IsNullOrEmpty(mapName)) mapName = map.Name.ToString();
-        captured = $"TEST-ROBOTS1 · {mapName} · {map.MapSize:g} world units · seed {battleSeed}\n" +
+        captured = $"TEST-ROBOTS · {mapName} · {map.MapSize:g} world units · seed {battleSeed}\n" +
             $"Rules {battle.Settings}\nStarting Blue {captureBlue:N0} / Red {captureRed:N0} · " +
             $"ending Blue {battle.Alive[0]:N0} / Red {battle.Alive[1]:N0}\n" +
             $"10.0 simulation seconds · {seconds:F2} wall seconds · {CaptureTicks / Math.Max(.001, seconds):F1} achieved SIM Hz · " +
             $"{dropped - captureDropped:N0} skipped · shared FPS at end {Engine.GetFramesPerSecond()}\n" +
-            Describe(battle.Metrics, captureBase);
+            Describe(battle.Metrics, captureBase) + DescribeNavigation();
         captureStart = 0;
         copy.Disabled = false;
     }
@@ -355,7 +372,7 @@ internal partial class RobotSession : Node3D
         summary.Text = $"Painted Blue {blue:N0} / Red {count - blue:N0}";
         if (battle == null) return;
         summary.Text += $"\nAlive Blue {battle.Alive[0]:N0} / Red {battle.Alive[1]:N0} · {updateHz:F1}/60 SIM Hz · skipped {dropped:N0}\n" +
-            Describe(battle.Metrics, default);
+            Describe(battle.Metrics, default) + DescribeNavigation();
         if (captureStart != 0) summary.Text += $"\nCapturing {(battle.Metrics.Ticks - captureBase.Ticks) / 60d:F1} / 10 s";
         else if (captured != null) summary.Text += "\nCapture ready to copy.";
     }
@@ -363,11 +380,52 @@ internal partial class RobotSession : Node3D
     private static string Describe(Counts end, Counts start)
     {
         double scale = 1000d / (Stopwatch.Frequency * (double)Math.Max(1, end.Ticks - start.Ticks));
+        string navigationTime = end.FlowTime > 0 ?
+            $" · flow {(end.FlowTime - start.FlowTime) * scale:F3}" : "";
         return $"Robot ms/tick {(end.TotalTime - start.TotalTime) * scale:F3} · target {(end.TargetTime - start.TargetTime) * scale:F3} · " +
             $"move/terrain {(end.MoveTime - start.MoveTime) * scale:F3} · separation {(end.SeparationTime - start.SeparationTime) * scale:F3} · " +
-            $"combat {(end.CombatTime - start.CombatTime) * scale:F3}\nSearches {end.Searches - start.Searches:N0} · " +
+            $"combat {(end.CombatTime - start.CombatTime) * scale:F3}{navigationTime}\nSearches {end.Searches - start.Searches:N0} · " +
             $"blocked {end.Blocked - start.Blocked:N0} · overlaps {end.Overlaps - start.Overlaps:N0} · " +
             $"attacks {end.Attacks - start.Attacks:N0} · deaths {end.Deaths - start.Deaths:N0}";
+    }
+
+    private string DescribeNavigation()
+    {
+        if (battle.Flow is not { } flow) return "\nNavigation: Direct — Original";
+        double ms = 1000d / Stopwatch.Frequency;
+        return $"\nNavigation: Flow Field — Experimental · {flow.Pitch:g} resolution · {flow.Width} × {flow.Height}" +
+            $"\nTraversable {flow.WalkableCells:N0} · blocked cells {flow.CellCount - flow.WalkableCells:N0} · grid {flow.BuildTime * ms:F3} ms" +
+            $"\nCompleted refreshes {battle.Metrics.FlowRefreshes - (captureStart != 0 ? captureBase.FlowRefreshes : 0):N0} · " +
+            $"maximum refresh CPU {battle.Metrics.FlowMaxRefresh * ms:F3} ms · unreachable {battle.Metrics.Unreachable:N0}";
+    }
+
+    private void UpdateFlowOverlay()
+    {
+        if (battle?.Flow == null || showFlow?.ButtonPressed != true)
+        {
+            if (flowOverlay != null)
+            {
+                RemoveChild(flowOverlay);
+                flowOverlay.QueueFree();
+                flowOverlay = null;
+            }
+            return;
+        }
+        if (flowOverlay == null)
+        {
+            flowOverlay = new RobotFlowOverlay();
+            AddChild(flowOverlay);
+        }
+        flowOverlay.Refresh(battle.Flow, Terrain, overlayTeam.Selected);
+    }
+
+    private static OptionButton AddChoices(VBoxContainer parent, int selected, params string[] choices)
+    {
+        var option = new OptionButton();
+        foreach (string choice in choices) option.AddItem(choice);
+        option.Select(selected);
+        parent.AddChild(option);
+        return option;
     }
 
     private Rules RequestedRules() => new(switches[0].ButtonPressed, switches[1].ButtonPressed, switches[2].ButtonPressed,

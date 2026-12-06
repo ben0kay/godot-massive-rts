@@ -52,8 +52,7 @@ trenches and dense forest. The independent 50° slope compilation respects
 authored crossings. Terrain Collision and Slope Restrictions switch their
 respective blockers independently. Map bounds always apply. Blocked spawns
 remain painted and are excluded at Fight. Robots take direct steps and can
-stop at barriers. They have no detours, acceleration, wrecks, projectiles,
-or specialist behavior.
+stop at barriers. Direct mode has no detours. Both modes omit acceleration, wrecks, projectiles and specialist behavior.
 
 ## Measurements
 
@@ -69,3 +68,49 @@ then check bridges, slopes and obstacle clipping on an actual mixed map.
 Run 2,500 vs 2,500 for a stress capture, verify reset and master disable,
 and test a separate normal army alongside robots. See the
 [roadmap](../../plans/Debug/TEST-ROBOTS-ROADMAP.md) for acceptance.
+
+## TEST-ROBOTS2 — Shared Flow Field Navigation
+
+**Source implemented. Owner gameplay and performance validation pending.**
+
+The navigation selector defaults to **Direct — Original**. Select **Flow
+Field — Experimental** and a resolution of 0.5, 1.0, or 2.0 world units
+before **Fight / Reset robots**. The default resolution is 1.0. Direct
+allocates no navigation grid or fields. Flow builds one static grid from
+the same independent obstacle field used for physical steps. It verifies
+centers and cardinal links at the robot footprint. Cardinal links prevent
+diagonal corner shortcuts, and the existing exact sweep still accepts
+each actual step. Terrain Collision, Slope Restrictions and authored
+crossings apply through the same field in both modes.
+
+One shared field per faction uses uniform-cost multi-source integration.
+Opposing occupied cells contribute representatives and legal nearby
+approach centers. Each team checks for changed destination cells every
+30 ticks, staggered by 15 ticks. Seed checks are sliced to 512 occupied cells and integration to 16,384
+visits per team per tick and keeps the previous complete result during a refresh.
+An unchanged destination set refreshes its live representatives without
+rebuilding the integration field. Large fields can take longer than half
+a second to publish. The grid cap is 1,048,576 cells. Choose a coarser
+setting if the selected resolution exceeds it.
+
+Robots keep only their current grid waypoint or attachment. They follow
+the shared descending directions, then approach a live representative at
+the destination. Scheduled melee selection prefers reachable local contact
+or uses the field destination as its retained target. Missing or disconnected
+routes provide no direction. A coarse grid can miss a narrow legal opening.
+Robots can wait while an initial field builds or when a sampled destination
+has moved or died. Separation and melee resolution keep their original
+fixed-step behavior.
+
+Enable **Show Flow Field** and select Blue or Red to see reachable cells
+in cyan, blocked cells in orange, and unreachable cells in purple.
+White arrows show direction. Large overlays are sampled and refresh only
+on a completed field or faction change.
+
+Captures include backend, grid dimensions and occupancy, static preparation
+time, field CPU, completed refreshes, maximum refresh CPU, and unreachable
+moving robots with an opposing faction and a completed field. Flow work
+is included in robot total CPU. Compare Direct and Flow on matched flat,
+mountain, bridge and disconnected layouts, with 500 vs 500 and 2,500 vs
+2,500 robots. Repeat with combat or separation disabled. Turn the overlay
+off for timing comparisons.
