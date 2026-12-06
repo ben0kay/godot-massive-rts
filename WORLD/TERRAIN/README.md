@@ -156,6 +156,37 @@ Existing seeds retain the earlier height formula with Hills and ridges and zero 
 
 **World-scale terrain** is an opt-in checkbox next to Elevation shape. It uses a fixed 1024-unit sampling width for the hill, ridge, rolling and flatness patterns. A smaller battlefield samples a smaller window at the same scale. Flatness still targets a percentage of the selected map, Mountain Pass still places its corridor relative to the map, and river/fortress protection still uses the chosen layout. Smaller maps may show part of one large feature and can differ from a literal crop when those local rules apply. The checkbox is off by default and True Random leaves it as selected. The generator saves the resulting terrain height samples.
 
+### TERRAIN-ROLLING2 — Elevation spread and smoothness
+
+**Elevation spread** and **Terrain smoothness** both default to 0%. That
+combination keeps the previous height formula. True Random rolls both
+sliders, and Back from review keeps their values. Existing maps store sampled
+heights and open as authored.
+
+Spread divides both normalized elevation coordinates by `4.5^s`, where
+`s` is the slider fraction. Broad hills, foothills, ridges, and the flatness
+mask are sampled at the wider scale. The multiplier is 1× at 0%, about
+1.46× at 25%, 2.12× at 50%, 3.09× at 75%, and 4.5× at 100%.
+World-scale terrain still chooses the 1024-unit starting scale. Spread does
+not change the vertical multiplier. A different sampled region can still
+contain different local peaks, and extreme width can show only part of a hill.
+The existing World-scale influence on Gentle rolling relief on smaller maps
+is retained for compatibility.
+
+At smoothness fraction `t`, the broad noise sample has weight `1 − 0.5t`
+and its four axial neighbours, each .075 normalized coordinates away, have
+weight `0.125t` each. Hills and ridges also scales its detail by `1 − 0.75t`.
+The flatness mask keeps its area cutoff and widens the transition by up to
+75% where the sampled range has room. Fortress areas and river approaches
+retain their existing geometry rules. Flatness at 100% still yields a flat
+base. Elevated shelves and Mountain Pass retain their authored shaping and
+may still introduce steeper contours.
+
+For broad rolls, start with a 384 × 384 Open Plains map, Gentle rolling,
+Elevation 10, spread 65%, smoothness 80%, flatness 0%, shelves 0%, and
+World-scale off. Compare the same seed at higher Elevation to increase
+relief. Check 256, 384, 512 and 1024 maps and inspect the final slope preview.
+
 ### Dense forest growth
 
 For the same seed and other forest settings, the dense slider grows a stable core order. Proportional mode uses each woodland's full size, and Every Woodland seeds sizable patches before expanding them. Beyond the guaranteed one-rectangle-per-cell budget, the generator commits only fixed, verified growth steps and stops at the first step that exceeds the exact dense-forest obstacle budget. This can cause the slider to plateau on fragmented maps. It preserves the previous accepted cores and keeps the total forest coverage independent.

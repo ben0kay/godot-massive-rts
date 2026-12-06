@@ -156,6 +156,17 @@ Test flat maps, ordinary hills, natural steep faces, gentle summit access, isola
 - Preserve deterministic seed, existing layouts, elevation response, river landing flattening, fortress protection, flatness masks and final sample spacing. Apply slope classification only after final geometry. Reuse terrain chunks and rendering.
 - Acceptance: same seed and elevation, compare 0/25/50/75/100% ruggedness; mountains become sharper without losing protected crossings or producing excessive noise. All flat/elevation-zero behavior stays flat. No continuous processing.
 
+### TERRAIN-ROLLING2 — Procedural spread and smoothness
+
+**Status:** Source implemented, awaiting owner validation.
+
+Adds zero-default spread and smoothness sliders to Map & terrain. The
+generator widens the seeded elevation and flatness fields and rounds broad
+contours before sampling. Existing protected flat areas and final slope
+classification keep their current contracts. See the
+[terrain guide](../../WORLD/TERRAIN/README.md#terrain-rolling2--elevation-spread-and-smoothness)
+for mappings and owner checks.
+
 ## 5. TERRAIN-SLOPE2 — Natural material and scenery transitions
 
 **Precondition:** TERRAIN-RUGGED1 accepted for visual testing. Complete SLOPE2A and SLOPE2B separately; the material-only phase must not affect scenery or movement.

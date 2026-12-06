@@ -133,3 +133,13 @@ See [Functional Terrain, Marsh and Liquids roadmap](../../plans/Terrain/TERRAIN-
 ## MARSH-VISUAL1 — Saturated ground
 
 The registered `marsh` overlay now resolves `WORLD/WORLD_PAINT/MarshSurface.tres` through PaintedTerrainProfiles.MarshAppearance. The dedicated shader uses two isotropic world-space noise scales for stationary irregular puddles, muted mud/moss/shallow/deep pigments, the existing shared mipmapped ground_detail texture (bound at material creation), and small directional wet glints via the shared battlefield highlight helper. Baked battlefield exposure is applied once; no screen/depth texture or reflection camera. Tune the material resource's mud/moss/pool colours, pool_scale (.22), pool_threshold (.54; higher = less water), moss_strength (.55), edge_width (.43 cell), corner_rounding (.37), edge_irregularity (.55), ripple_strength (.018), ripple_speed (.20), wet_glint (.055; zero disables glint). Puddles are shading, not separate liquid geometry. Reopen/rebuild maps to pick up authoring changes. The shared organic floor mesh uses the existing eight triangles per cell and UV boundary mask, with no perimeter distance calculation in surrounded cells. Forest uses the same extracted boundary helper with unchanged parameters; road remains legacy. Marsh retains height offset .028 and effective render priority -12 (before weather/mist), no new mesh views or gameplay work. Existing MarshCells, speed curve, depression, saves and navigation unchanged. Existing maps intentionally receive the new appearance. Owner checks: grass/earth, near/far, day/night, fog, sloped edges, adjacency to road/forest/water and save/reopen. Source implemented; shader import and visual acceptance pending.
+
+
+## TERRAIN-ROLLING2 — Procedural height controls
+
+Elevation spread changes the scale of seeded terrain features and flatness
+regions. Terrain smoothness rounds the continuous broad height function
+before sampling. Both are generator-only controls for every terrain material.
+Use the [terrain guide](README.md#terrain-rolling2--elevation-spread-and-smoothness)
+for the mappings and suggested settings. Final sampled heights continue to
+drive terrain meshes, slope previews, and movement classification.
