@@ -22,6 +22,8 @@ public partial class IsometricCamera : Camera3D
     private Vector3 screenRight, screenBack, orbitOffset;
     private const float FastPanMultiplier = 3f;
 
+    internal event System.Action ZoomChanged;
+
     internal float YawDegrees => yawDegrees;
     internal float TiltDegrees => tiltDegrees;
 
@@ -56,7 +58,7 @@ public partial class IsometricCamera : Camera3D
 
     public override void _Ready()
     {
-        Projection = ProjectionType.Orthogonal; Size = targetSize; Far = MapOverviewEnabled ? Mathf.Max(6000f, MaximumZoomSize * 2f) : 6000f;
+        Projection = ProjectionType.Orthogonal; SetZoomSize(targetSize); Far = MapOverviewEnabled ? Mathf.Max(6000f, MaximumZoomSize * 2f) : 6000f;
         SetYawDegrees(yawDegrees);
     }
 
@@ -109,6 +111,7 @@ public partial class IsometricCamera : Camera3D
             Size = targetSize;
             Reposition();
         }
+        ZoomChanged?.Invoke();
     }
 
     private void ReleaseLook()
@@ -161,7 +164,7 @@ public partial class IsometricCamera : Camera3D
     {
         focus = center;
         Frame(zoom);
-        Size = targetSize;
+        SetZoomSize(targetSize);
         SetYawDegrees(yaw);
     }
 
@@ -184,7 +187,8 @@ public partial class IsometricCamera : Camera3D
         TopDown = view.TopDown;
         velocity = Vector3.Zero;
         zoomCursor = null;
-        Size = targetSize = Mathf.Clamp(view.Size, MinimumZoomSize, MaximumZoomSize);
+        targetSize = Mathf.Clamp(view.Size, MinimumZoomSize, MaximumZoomSize);
+        SetZoomSize(targetSize);
         SetTiltDegrees(view.Tilt);
         SetYawDegrees(view.Yaw);
         Fov = view.Fov;
@@ -263,17 +267,24 @@ public partial class IsometricCamera : Camera3D
         if (zoomCursor is Vector2 cursor && nextSize != Size)
         {
             Vector3 before = GroundAnchor(cursor);
-            Size = nextSize;
+            SetZoomSize(nextSize);
             Reposition();
             focus += before - GroundAnchor(cursor);
             Reposition();
         }
         else if (nextSize != Size)
         {
-            Size = nextSize;
+            SetZoomSize(nextSize);
             Reposition();
         }
         if (Size == targetSize) zoomCursor = null;
+    }
+
+    private void SetZoomSize(float size)
+    {
+        if (Size == size) return;
+        Size = size;
+        ZoomChanged?.Invoke();
     }
 
     private Vector3 GroundAnchor(Vector2 cursor)

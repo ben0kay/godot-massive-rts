@@ -1596,3 +1596,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 
 - **2026-12-06 | Preset Map viewer | Source implemented.** Moved saved descriptions beside the preset details and displayed combined Blue and Red starting counts.
 - 2026-12-06 — MOVE-BRAIN1: Added an optional Test Clash SIM60 backend that shares a staggered 2 Hz decision cadence between distant Circle Infantry guidance and acquisition, retains verified detours, and rejects distant melee before attack checks. Owner gameplay and performance validation pending.
+
+- **2026-12-06 | Camera zoom readout | Source implemented.** Added live orthographic zoom to the Camera panel, using the same precision as performance captures.

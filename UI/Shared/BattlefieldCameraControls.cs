@@ -7,7 +7,8 @@ internal sealed class BattlefieldCameraControls
 {
     private readonly IsometricCamera camera;
     private readonly HSlider cameraYaw, cameraTilt;
-    private readonly Label cameraYawValue, cameraTiltValue;
+    private readonly Label cameraYawValue, cameraTiltValue, cameraZoomValue;
+    private int displayedZoom = int.MinValue;
     private readonly Button cameraView;
 
     // =========================================================
@@ -30,6 +31,17 @@ internal sealed class BattlefieldCameraControls
             "Rotate the camera around the battlefield · Shift + arrows/WASD pans 3× faster.");
         (cameraTilt, cameraTiltValue) = AddSlider(panel, "Tilt", 15, 85, .1,
             "Adjust the isometric viewing angle · Shift + arrows/WASD pans 3× faster.");
+        var zoomRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        panel.AddChild(zoomRow);
+        var zoomLabel = TacticalHudStyle.Label("Zoom", 12, TacticalHudStyle.Silver);
+        zoomLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        zoomRow.AddChild(zoomLabel);
+        cameraZoomValue = TacticalHudStyle.Label("", 12, TacticalHudStyle.Text, HorizontalAlignment.Right);
+        cameraZoomValue.MouseFilter = Control.MouseFilterEnum.Pass;
+        cameraZoomValue.TooltipText = "Current orthographic camera size, matching the performance capture zoom value. Larger values show more of the map.";
+        zoomRow.AddChild(cameraZoomValue);
+        camera.ZoomChanged += RefreshZoom;
+        panel.TreeExiting += () => camera.ZoomChanged -= RefreshZoom;
         cameraYaw.ValueChanged += degrees =>
         {
             camera.SetYawDegrees((float)degrees);
@@ -66,10 +78,20 @@ internal sealed class BattlefieldCameraControls
         return (slider, value);
     }
 
+    private void RefreshZoom()
+    {
+        bool orthographic = camera.Projection == Camera3D.ProjectionType.Orthogonal;
+        int zoom = orthographic ? Mathf.RoundToInt(camera.Size * 10f) : -1;
+        if (zoom == displayedZoom) return;
+        displayedZoom = zoom;
+        cameraZoomValue.Text = orthographic ? $"{camera.Size:F1}" : "Perspective";
+    }
+
     // =========================================================
     // Sync from the authored opening camera when the battle begins, and on mode changes.
     internal void Refresh()
     {
+        RefreshZoom();
         cameraYaw.SetValueNoSignal(camera.YawDegrees);
         cameraYawValue.Text = $"{camera.YawDegrees:0}°";
         cameraTilt.SetValueNoSignal(camera.TiltDegrees);
