@@ -8,6 +8,7 @@ public partial class BenchmarkArena
     private MovementExperiments movementExperiments;
     private Label movementExperimentStatus;
     private int movementStatusRevision = -1;
+    private bool movementStatusArcher;
     private (int Ready, bool Loading, bool NoField) movementFieldStatus;
 
     // =========================================================
@@ -45,6 +46,8 @@ public partial class BenchmarkArena
         cruise.AddItem("CORE1 — Simplified Autonomous");
         cruise.TooltipText = "Requires the Movement Experiments master. Applies on the next simulation tick.";
         section.AddChild(cruise);
+        var coreArcher = Toggle("CORE — Enable Triangle Archer");
+        coreArcher.TooltipText = "Applies on the next simulation tick when CORE1 is active in SIM60 Test Clash.";
         var verify = Toggle("Verify sampled clearance steps");
         clearance.TooltipText = "Use certified open space for voluntary movement. Requires the master switch.";
         separationClearance.TooltipText = "Use the shared proof for Normal separation corrections with Original or SEP-A.3.";
@@ -60,6 +63,7 @@ public partial class BenchmarkArena
         separationClearance.Toggled += enabled => Request(movementExperiments.Requested with { Separation = enabled });
         corridors.Toggled += enabled => Request(movementExperiments.Requested with { Corridors = enabled });
         cruise.ItemSelected += index => Request(movementExperiments.Requested with { Cruise = index == 1, Scheduled = index == 2, SafeWindow = index == 3, March = index == 4, Brain = index == 5, UniversalBrain = index == 6, Core = index == 7 });
+        coreArcher.Toggled += enabled => Request(movementExperiments.Requested with { CoreArcher = enabled });
         verify.Toggled += enabled => Request(movementExperiments.Requested with { Verify = enabled });
         SyncToggles();
 
@@ -86,6 +90,7 @@ public partial class BenchmarkArena
             separationClearance.SetPressedNoSignal(requested.Separation);
             corridors.SetPressedNoSignal(requested.Corridors);
             cruise.Select(requested.Core ? 7 : requested.UniversalBrain ? 6 : requested.Brain ? 5 : requested.March ? 4 : requested.SafeWindow ? 3 : requested.Scheduled ? 2 : requested.Cruise ? 1 : 0);
+            coreArcher.SetPressedNoSignal(requested.CoreArcher);
             verify.SetPressedNoSignal(requested.Verify);
             RefreshMovementExperimentStatus();
         }
@@ -95,14 +100,18 @@ public partial class BenchmarkArena
     {
         if (movementExperimentStatus == null) return;
         var (revision, field) = movementExperiments.DisplayVersion;
-        if (revision == movementStatusRevision && field == movementFieldStatus) return;
+        bool archer = units?.CoreMovement?.CoreArcherEnabled == true;
+        if (revision == movementStatusRevision && field == movementFieldStatus && archer == movementStatusArcher) return;
         movementStatusRevision = revision;
+        movementStatusArcher = archer;
         movementFieldStatus = field;
         var corridor = navigation?.CorridorCertificates;
         movementExperimentStatus.Text = "Movement · " + movementExperiments.Status + "\nPROD2 · " +
             (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off") +
             "\nMovement backend · " + movementExperiments.Active.Backend + movementExperiments.SafeWindowStatus +
             (movementExperiments.Active.Backend != movementExperiments.Requested.Backend
-                ? " · applies on next simulation tick" : "");
+                ? " · applies on next simulation tick" : "") +
+            $"\nCORE Archer · requested {(movementExperiments.Requested.CoreArcher ? "on" : "off")} · " +
+            $"effective {(archer ? "on" : "off")}";
     }
 }

@@ -932,6 +932,12 @@ public sealed partial class ObstacleNavigation
         memo.Start.DistanceSquaredTo(start) < CorridorMargin * CorridorMargin &&
         memo.Goal.DistanceSquaredTo(goal) < CorridorMargin * CorridorMargin;
 
+    internal bool CoreFiringPointDisconnected(byte type, Vector2 from, Vector2 goal)
+    {
+        var profile = new TerrainConnectivity.Profile(fields[type], catalog[type].Footprint);
+        return Connectivity?.Check(profile, from, goal, 0f, attack: false, out _) == TerrainConnectivity.Result.Disconnected;
+    }
+
     // Probe through the production queue while keeping the current follower if the new route is pending.
     internal RouteOutcome PlanCoreRoute(int id, byte type, Vector2 start, Vector2 goal, float stop,
         bool retainFollower, out Vector2 waypoint, out int requestsQueued, out int pendingReuses, out bool reused)

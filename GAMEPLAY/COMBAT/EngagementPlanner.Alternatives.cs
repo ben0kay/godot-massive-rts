@@ -9,6 +9,7 @@ namespace MassiveRts;
 internal sealed partial class EngagementPlanner
 {
     private const int Bearings = 8, Distances = 3, SamplesPerAdmission = 3;
+    internal const int AlternativeFiringPointCount = Bearings * Distances;
     private const float EquivalentPointSquared = .25f * .25f;
 
     private struct Investigation
@@ -48,6 +49,13 @@ internal sealed partial class EngagementPlanner
     {
         int turn = (index + 1) / 2 * (index % 2 == 0 ? -1 : 1);
         return direction.Rotated(turn * Mathf.Pi / 4f);
+    }
+
+    internal static Vector2 AlternativeFiringPoint(Vector3 enemy, Vector2 outward, float maximum,
+        float minimum, int index)
+    {
+        float radius = Mathf.Lerp(maximum, minimum, (index / Bearings) / (float)(Distances - 1));
+        return ObstacleField.Xz(enemy) + Bearing(outward, (index + 1) % Bearings) * radius;
     }
 
     private void StartInvestigation(UnitState units, int id, int target, FiringPointResult? lastResult = null)
@@ -128,10 +136,8 @@ internal sealed partial class EngagementPlanner
         {
             int index = work.Next;
             if (maximum < minimum) break;
-            float radius = Mathf.Lerp(maximum, minimum, (index / Bearings) / (float)(Distances - 1));
             // The first straight-in point was already checked. Start at +45°.
-            Vector2 bearing = Bearing(work.Direction, (index + 1) % Bearings);
-            Vector2 endpoint = ObstacleField.Xz(work.Enemy) + bearing * radius;
+            Vector2 endpoint = AlternativeFiringPoint(work.Enemy, work.Direction, maximum, minimum, index);
             if ((index == Bearings - 1) ||
                 (work.HasRejection && tick - work.RejectedAt < period * 4 &&
                     endpoint.DistanceSquaredTo(work.Rejected) < EquivalentPointSquared) ||

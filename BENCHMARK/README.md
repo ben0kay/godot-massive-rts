@@ -736,3 +736,21 @@ physical time. Shared combat, route building, separation, total tick CPU,
 achieved Hz and skips appear elsewhere in the same capture. Compare Original,
 BRAIN2 and CORE1 on the same deployment and terrain at 1,000, 2,500 and 5,000
 units. Runtime validation and measured savings are pending.
+
+#### MOVE-CORE2 — Triangle Archer enrollment
+
+With **CORE1 — Simplified Autonomous** selected in SIM60 Test Clash, turn on
+**CORE — Enable Triangle Archer** in Experimental Movement. It defaults off
+and applies on the next tick. The status line shows requested and effective
+enrollment. Autonomous Engagement may stay off. Ordinary first Triangle
+Archers share CORE's 2 Hz targeting and follow legal firing destinations.
+The production weapon validates firing at SIM60.
+
+Compare off/on with the same 1,000–2,000-unit deployment, map, camera,
+separation and routing settings. Use Shift+F6 for total simulation CPU and
+achieved Hz, then Shift+F7 for attribution. Compare the per-type enrollment,
+holds, candidate rejections, pending investigations, and queue admissions.
+Test open ground, narrow rivers, wider rivers with bridges, elevated
+terrain and obstructed targets before progressing to 5,000 mixed infantry.
+The bounded search can defer firing-position selection and cannot guarantee
+that it samples a usable position.

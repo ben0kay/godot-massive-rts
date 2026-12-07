@@ -143,18 +143,18 @@ public static partial class MovementSystem
             bool scheduledMove = false;
             bool directMarch = marchCandidate && navigation == null && (movementField == null || movementField.RectangleCount == 0);
             bool retainDuringRecovery = false;
-            bool coreMove = core != null && unitType == RuntimeUnitCatalog.Circle && core.OwnsCoreDecision(units, i);
-            using var corePhysical = coreMove ? core.MeasureCorePhysical(i, samplePhase) : default;
+            bool coreMove = core?.CoreTypeSupported(unitType) == true && core.OwnsCoreDecision(units, i);
+            using var corePhysical = coreMove ? core.MeasureCorePhysical(i, unitType, samplePhase) : default;
             if (coreMove)
             {
-                if (!core.TryCoreMovement(units, i, type, movementField ?? sight?.WithoutDenseForest, melee,
+                if (!core.TryCoreMovement(units, i, type, type.Ranged ? sight : movementField ?? sight?.WithoutDenseForest, obstacleHeight, melee,
                     measured, corePhysical, out destination, out offset, out stop, out hasTarget, out detouring))
                 {
                     units.MoveSpeed[i] = 0f;
                     continue;
                 }
                 routeCorner = detouring;
-                steerMelee = melee != null;
+                steerMelee = !type.Ranged && melee != null;
                 goto IntegrateMovement;
             }
             if (preparedFields != null && navigation.HasScheduledGuidance(i))
