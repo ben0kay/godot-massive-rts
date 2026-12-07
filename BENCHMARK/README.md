@@ -709,3 +709,28 @@ Hits and misses are actual counters per attribution group. Positive hits
 include visited nodes. With reuse off, attempts equal actual evaluations
 and memo capacity is zero. The 1A sampled repeat counts remain separate.
 Each swept neighbor edge still receives its existing corridor check.
+
+### MOVE-CORE1 — Simplified Autonomous
+
+In Level Editor → Test Clash, open **Debug → Simulation & Combat →
+Experimental Movement**, enable **Movement Experiments**, and select
+**CORE1 — Simplified Autonomous**. Selection applies on the next simulation
+tick and the default backend stays unchanged. CORE1 applies to autonomous
+Circle Infantry during SIM60 field battles. Other unit types, orders,
+special objectives and custom targeting retain established behavior.
+
+The infantry shares the existing acquisition pass, selects targets at 2 Hz
+and keeps each valid movement instruction between decisions. The production
+route queue resolves detours. Combat, terrain movement and separation run at
+their existing frequencies. A soldier waiting for its first valid route may
+pause. A soldier with a valid route can continue while a replacement is pending.
+
+Use **Shift+F6** for an interval comparison and **Shift+F7** to attribute
+costs. The CORE1 section reports mean enrollment, decisions per enrolled
+unit-second, target changes, physical steps toward dead targets, route
+probes, queue admissions, installations and reuse. Tactical and navigation
+timers cover the decision pass. Sampled contact is included in sampled
+physical time. Shared combat, route building, separation, total tick CPU,
+achieved Hz and skips appear elsewhere in the same capture. Compare Original,
+BRAIN2 and CORE1 on the same deployment and terrain at 1,000, 2,500 and 5,000
+units. Runtime validation and measured savings are pending.

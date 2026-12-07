@@ -332,6 +332,39 @@ savings of −0.182 and −0.186 ms/tick. The rollback restores the original
 BRAIN2 nearby-enemy check for march enrollment and execution. The universal
 2 Hz tactical decision cadence remains in place.
 
+### MOVE-CORE1 — Simplified autonomous Circle Infantry
+
+**Source implemented. Awaiting owner validation.** Select **CORE1 — Simplified Autonomous**
+in Test Clash under Debug → Simulation & Combat → Experimental Movement.
+The existing default and other backends remain selectable. In SIM60 Test
+Clash, Circle Infantry on ordinary autonomous orders use CORE1. Guarded or
+structure-objective scenarios, manual or opening orders, custom target
+filters and incompatible Circle loadouts use established behavior.
+
+The existing acquisition pass assigns 15 stable ID cohorts at 30 Hz. Each
+soldier reconsiders its target and destination at 2 Hz, retains an incumbent
+while another route is pending, and follows a dead target's last known
+destination while seeking a replacement. Existing local and pursuit
+searches supply bounded candidate work, connectivity can rule out a
+candidate, and the production router validates an approach before a
+replacement is adopted. A cached or queued result can take several
+acquisition beats to become usable. The bounded search can miss a better
+candidate, and a blocked soldier may still wait for the production queue.
+
+The movement pass advances retained waypoints and uses shared acceleration,
+terrain speed, immediate PROD1/exact movement clearance, facing and
+grounding. Changes to the movement field invalidate the instruction's route.
+Existing SIM60 separation, PROD4, melee contact and combat remain in use.
+No extra map preparation is required. Check F6 and F7 captures for decision
+rate, route reuse and costs alongside total tick CPU and skipped ticks.
+
+Compare Original, BRAIN2 and CORE1 with matched terrain, deployment,
+camera and simulation settings at 1,000, 2,500 and 5,000 active soldiers.
+Test steep ground, river and bridge traversal, rock detours, tight melee
+congestion, continued pursuit after a target dies and live commands.
+Judge performance by total CPU and achieved SIM60. Gameplay and measured
+savings remain pending. See the [capture guide](../../BENCHMARK/README.md#move-core1--simplified-autonomous).
+
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
 If the March/Brain pilot achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.

@@ -65,7 +65,11 @@ public sealed class UnitState
 
     internal void SetTargetPriority(int id, byte priority)
     {
-        if (priority != TargetPriority(id)) AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Filter);
+        if (priority != TargetPriority(id))
+        {
+            AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Filter);
+            CoreMovement?.ClearCoreInstruction(id);
+        }
         if (priority != 0) targetPriorities ??= new byte[Health.Length];
         if (targetPriorities != null) targetPriorities[id] = priority;
     }
@@ -96,6 +100,7 @@ public sealed class UnitState
     {
         if (settings == TagTargetingFor(id)) return false;
         AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Filter);
+        CoreMovement?.ClearCoreInstruction(id);
         tagTargets ??= new TagTargeting[Target.Length];
         tagTargets[id] = settings;
         if (Target[id] >= 0 && RejectsTags(id, Target[id]) && LiveOrders?.IsFocus(id) != true)
@@ -152,6 +157,7 @@ public sealed class UnitState
     internal bool IsRetreating(int id) => retreating?[id] == true;
     internal LiveTacticalOrders LiveOrders { get; set; }
     internal MovementExperiments AutonomousMovement { get; set; }
+    internal MovementExperiments CoreMovement { get; set; }
 
     internal bool IsCombatant(int id) => Health[id] > 0f && !IsRetreating(id);
 
@@ -256,6 +262,7 @@ public sealed class UnitState
     {
         retreating ??= new bool[Health.Length];
         retreating[id] = true;
+        CoreMovement?.ClearCoreInstruction(id);
         livingGroundTags.Remove(Faction[id], Catalog.Tags(Type[id]));
         Target[id] = -1;
         SetPrismCharge(id, 0f);
@@ -439,6 +446,7 @@ public sealed class UnitState
     public void RegisterSpawn(int id, byte faction, byte type)
     {
         AutonomousMovement?.InterruptBrain(id);
+        CoreMovement?.ClearCoreInstruction(id);
         FactionAlive[faction]++;
         Alive++;
         livingGroundTags.Add(faction, Catalog.Tags(type));

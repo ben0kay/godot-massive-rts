@@ -8,7 +8,7 @@ namespace MassiveRts;
 
 public partial class BenchmarkArena
 {
-    private readonly record struct CaptureCosts(double Movement, double Separation, double Targeting, double Routing, double Projectiles);
+    private readonly record struct CaptureCosts(double Movement, double Separation, double Targeting, double Routing, double Projectiles, double Combat);
     private sealed class BattleRecording
     {
         internal const int BinsPerMs = 4;
@@ -133,7 +133,7 @@ public partial class BenchmarkArena
         UpdateMovementRecordingStatus();
     }
 
-    private CaptureCosts ReadCaptureCosts() => new(movementMs, separationMs, targetingMs, routeBuildMs, projectileMs);
+    private CaptureCosts ReadCaptureCosts() => new(movementMs, separationMs, targetingMs, routeBuildMs, projectileMs, combatMs);
 
     private string CaptureCamera() =>
         $"zoom {camera.Size:F1} · {(camera.StrategicIcons ? "strategic icons" : camera.StrategicOverhead ? "overhead 3D" : "3D")} · speed {BattleSpeed:F2}×";
@@ -252,7 +252,8 @@ public partial class BenchmarkArena
         var total = capture.Total;
         capture.Total = new(total.Movement + end.Movement - start.Movement,
             total.Separation + end.Separation - start.Separation, total.Targeting + end.Targeting - start.Targeting,
-            total.Routing + end.Routing - start.Routing, total.Projectiles + end.Projectiles - start.Projectiles);
+            total.Routing + end.Routing - start.Routing, total.Projectiles + end.Projectiles - start.Projectiles,
+            total.Combat + end.Combat - start.Combat);
         capture.Baseline = default;
     }
 
@@ -294,7 +295,7 @@ public partial class BenchmarkArena
             $"{capture.Steps:N0} steps · {skippedSteps - capture.SkippedAtStart:N0} skipped\n" +
             $"Tick CPU average {capture.TickMs / tickCount:F3} ms · worst {capture.WorstTickMs:F3} ms\n" +
             $"CPU ms/frame · movement (includes steering) {costs.Movement / frameCount:F3} · separation {costs.Separation / frameCount:F3} · " +
-            $"targeting {costs.Targeting / frameCount:F3} · navigation route builds {costs.Routing / frameCount:F3} · projectiles {costs.Projectiles / frameCount:F3}\n" +
+            $"targeting {costs.Targeting / frameCount:F3} · navigation route builds {costs.Routing / frameCount:F3} · combat {costs.Combat / frameCount:F3} · projectiles {costs.Projectiles / frameCount:F3}\n" +
             $"Engagement planning CPU {(end.Cpu - start.Cpu) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frameCount:F3} ms/frame (within movement) · " +
             $"decisions {end.Decisions - start.Decisions:N0} · deferred {end.Deferred - start.Deferred:N0} · decisions/sim sec {(end.Decisions - start.Decisions) / Math.Max(.001, capture.Steps * Config.TickSeconds):F1}\n" +
             $"Candidates {end.Candidates - start.Candidates:N0} · visibility {end.Visibility - start.Visibility:N0} · terrain {end.Terrain - start.Terrain:N0} · " +

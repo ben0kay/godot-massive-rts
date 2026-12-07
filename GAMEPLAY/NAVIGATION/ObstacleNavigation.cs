@@ -932,8 +932,48 @@ public sealed partial class ObstacleNavigation
         memo.Start.DistanceSquaredTo(start) < CorridorMargin * CorridorMargin &&
         memo.Goal.DistanceSquaredTo(goal) < CorridorMargin * CorridorMargin;
 
+    // Probe through the production queue while keeping the current follower if the new route is pending.
+    internal RouteOutcome PlanCoreRoute(int id, byte type, Vector2 start, Vector2 goal, float stop,
+        bool retainFollower, out Vector2 waypoint, out int requestsQueued, out bool reused)
+    {
+        var retained = followers[id];
+        reused = retainFollower && retained.ClearanceExit == null && retained.Route is { Points: { } points } route &&
+            retained.Next < points.Length && CanFinish(fields[type], route, goal, catalog[type].Footprint, stop);
+        if (reused)
+        {
+            waypoint = default;
+            requestsQueued = 0;
+            return RouteOutcome.Following;
+        }
+        followers[id] = new Follower { ClearanceExit = retained.ClearanceExit };
+        int before = queueAdmissions;
+        waypoint = Steer(id, type, start, goal, stop, out _, out _, out var status, retainInstruction: true);
+        requestsQueued = queueAdmissions - before;
+        if (status.Outcome is not (RouteOutcome.Direct or RouteOutcome.Following))
+            followers[id] = retained;
+        return status.Outcome;
+    }
+
+    // The shared follower owns the route and current corner. The physical pass still sweeps each step.
+    internal bool TryCoreCorner(int id, Vector2 start, out Vector2 waypoint)
+    {
+        ref var follower = ref followers[id];
+        var points = follower.Route?.Points;
+        if (points != null)
+        {
+            while (follower.Next < points.Length)
+            {
+                waypoint = points[follower.Next];
+                if (start.DistanceSquaredTo(waypoint) > ArrivalDistance * ArrivalDistance) return true;
+                follower.Next++;
+            }
+        }
+        waypoint = default;
+        return false;
+    }
+
     internal Vector2 Steer(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1, MovementExperiments cruise = null, MovementExperiments horizon = null)
+        out bool detouring, out bool routeCorner, out RouteSteeringStatus status, bool firingPoint = false, UnitState pursuit = null, int pursuitTarget = -1, MovementExperiments cruise = null, MovementExperiments horizon = null, bool retainInstruction = false)
     {
         var field = fields[type];
         float radius = catalog[type].Footprint;
@@ -954,8 +994,10 @@ public sealed partial class ObstacleNavigation
             }
             follower = default;
         }
-        if (CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint,
-            cruise, pursuitTarget, horizon))
+        // Retained instructions need only the route proof, with no per-visit memo or margin.
+        if (retainInstruction ? CanApproach(field, start, goal, radius, stop, checkBoundary: true) :
+            CanApproachSoldier(field, id, type, start, goal, radius, stop, pursuit != null && !firingPoint,
+                cruise, pursuitTarget, horizon))
         {
             follower = default;
             detouring = false;
@@ -1031,7 +1073,7 @@ public sealed partial class ObstacleNavigation
                 sharedRouteHits++;
                 Record("Following shared route");
                 follower = new Follower { Route = shared, Next = entry, GoalSector = goalSector, FiringPoint = firingPoint };
-                RememberWaypoint(field, ref follower, entry, start, shared.Points[entry], radius);
+                if (!retainInstruction) RememberWaypoint(field, ref follower, entry, start, shared.Points[entry], radius);
                 routeCorner = true;
                 return Finish(id, shared.Points[entry], result, out status);
             }
@@ -1070,7 +1112,7 @@ public sealed partial class ObstacleNavigation
                         CacheHits++;
                         if (observe) Record($"Following {DetailName(detail)} cached route");
                         follower = new Follower { Route = route, Next = next, GoalSector = goalSector, FiringPoint = firingPoint };
-                        RememberWaypoint(field, ref follower, next, start, points[next], radius);
+                        if (!retainInstruction) RememberWaypoint(field, ref follower, next, start, points[next], radius);
                         routeCorner = true;
                         return Finish(id, points[next], result, out status);
                     }

@@ -299,7 +299,7 @@ public sealed class SpatialGrid
 
     internal int FindPursuitEnemy(UnitState units, int id, int previous, PursuitReason reason,
         int retainedTarget, float localRadius, bool searchedLocally, ObstacleNavigation.AttackProbe attack,
-        out bool disconnectedPrevious)
+        out bool disconnectedPrevious, int excluded = -1)
     {
         disconnectedPrevious = false;
         if (!units.Catalog[units.Type[id]].TargetsUnits) return -1;
@@ -318,8 +318,10 @@ public sealed class SpatialGrid
             }
         }
         float maximum = Mathf.Max(localRadius, nightPursuitRange);
-        int best = FindNearestEnemy(units, units.Position[id], enemies, previous,
-            concealment: true, maximumSquared: maximum * maximum, seeker: id);
+        int best = excluded >= 0
+            ? FindConnectedReplacement(units, id, enemies, maximum * maximum, attack, excluded)
+            : FindNearestEnemy(units, units.Position[id], enemies, previous,
+                concealment: true, maximumSquared: maximum * maximum, seeker: id);
         if (attack.Rejects(best))
         {
             disconnectedPrevious = best == retainedTarget;

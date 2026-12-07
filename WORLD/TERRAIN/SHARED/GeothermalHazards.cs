@@ -146,6 +146,7 @@ internal sealed class GeothermalHazards
     {
         float ground = units.Grounding?.Field.At(point.X, point.Y) ?? 0f;
         units.AutonomousMovement?.InterruptBrain(id, MovementExperiments.BrainWake.Displacement);
+        units.CoreMovement?.DisplaceCoreUnit(id);
         units.Position[id] = new Vector3(point.X, ground + lift, point.Y);
         units.Dirty[id] = true;
     }

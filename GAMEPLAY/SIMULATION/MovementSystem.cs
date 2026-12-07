@@ -31,7 +31,8 @@ public static partial class MovementSystem
         bool flatGround = scheduled != null && units.Grounding?.Field.HasElevation == false;
         var brain = units.AutonomousMovement;
         var march = cruise?.UseBrain == true ? brain : cruise?.UseMarch == true ? cruise : null;
-        int cruiseType = cruise != null && scheduled == null && cruise.UseMarch == false ? RuntimeUnitCatalog.Circle : -1;
+        var core = units.CoreMovement;
+        int cruiseType = cruise?.Active.Backend == MovementExperiments.MovementBackend.Cruise1 ? RuntimeUnitCatalog.Circle : -1;
         var sight = useSeparateSight ? separateSight : obstacles;
         var turnSteps = units.TurnSteps(dt);
         bool movementMode = mode == BenchmarkMode.Movement;
@@ -142,6 +143,20 @@ public static partial class MovementSystem
             bool scheduledMove = false;
             bool directMarch = marchCandidate && navigation == null && (movementField == null || movementField.RectangleCount == 0);
             bool retainDuringRecovery = false;
+            bool coreMove = core != null && unitType == RuntimeUnitCatalog.Circle && core.OwnsCoreDecision(units, i);
+            using var corePhysical = coreMove ? core.MeasureCorePhysical(i, samplePhase) : default;
+            if (coreMove)
+            {
+                if (!core.TryCoreMovement(units, i, type, movementField ?? sight?.WithoutDenseForest, melee,
+                    measured, corePhysical, out destination, out offset, out stop, out hasTarget, out detouring))
+                {
+                    units.MoveSpeed[i] = 0f;
+                    continue;
+                }
+                routeCorner = detouring;
+                steerMelee = melee != null;
+                goto IntegrateMovement;
+            }
             if (preparedFields != null && navigation.HasScheduledGuidance(i))
             {
                 measured.Mark(Phase.CruiseGuard);
@@ -495,6 +510,7 @@ public static partial class MovementSystem
                 {
                     clipped = true;
                     if (distantInfantryPursuit || scheduledMove) navigation?.StopCruise(i, cruise, HorizonCapture.ExitReason.Clip);
+                    if (coreMove && direction == directHeading && safe == from) core.ObstructCoreInstruction(i);
                     measured.Clip(safe == from);
                     travel = from.DistanceTo(safe);
                     speed = travel / (dt * slopeFactor);
@@ -519,6 +535,8 @@ public static partial class MovementSystem
             measured.Mark(Phase.Apply);
             if (scheduledMove && !retainDuringRecovery && next == units.Position[i]) navigation.StopCruise(i, scheduled, HorizonCapture.ExitReason.Progress);
             if (deep != null && next != units.Position[i]) measured.Moved();
+            if (coreMove && !hasTarget && adjusted != ObstacleField.Xz(units.Position[i]))
+                core.RecordCoreDeadMovement(units, target);
             units.Position[i] = next;
             if (flatGround && scheduled.UseSafeWindow && next.Y == 0f)
             {

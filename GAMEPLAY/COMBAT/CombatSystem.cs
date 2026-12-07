@@ -47,6 +47,8 @@ public static class CombatSystem
         bool checkTargetFilters = units.HasTargetFilters;
         var brain = units.AutonomousMovement;
         bool universal = brain?.UseUniversalBrain == true;
+        var core = units.CoreMovement;
+        int corePursuitRemaining = PursuitQueriesPerAcquisitionStep;
         if (universal && !ordinaryStep)
         {
             remainingPursuitQueries = brain.BrainPursuitRemaining;
@@ -64,6 +66,16 @@ public static class CombatSystem
             // SIM60 calls acquisition every two ticks. Use the last acquisition opportunity before the leg expires.
             if (brainDecision && brain.CruiseTick + 1 < brainExpiry) continue;
             if (!units.IsCombatant(i) || units.IsAirborne(i)) continue;
+            if (core != null && units.Type[i] == RuntimeUnitCatalog.Circle)
+            {
+                if (core.OwnsCoreDecision(units, i))
+                {
+                    if (MovementExperiments.CoreDue(i, tick))
+                        core.DecideCore(units, grid, config, i, ref corePursuitRemaining);
+                    continue;
+                }
+                core.ClearCoreInstruction(i);
+            }
             bool sharedDecision = universal && units.Faction[i] != localOnlyFaction && brain.OwnsGroundDecision(units, i);
             if (!ordinaryStep && (!sharedDecision || !brain.BrainDue(i))) continue;
             if (sharedDecision && !brain.GroundBrainDue(i, units.Type[i])) continue;
