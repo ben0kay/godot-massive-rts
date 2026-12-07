@@ -1399,8 +1399,7 @@ public partial class BenchmarkArena : Node3D
             autoAttackIds == null && guards == null && Mathf.IsEqualApprox(dt, 1f / 60f) ? movement : null;
         if (units.CoreMovement == null) previousCore?.SuspendCore();
         else units.CoreMovement.PrepareCore(units, navigation, obstacles,
-            separationMode != SeparationMode.Off || panel.StrongEnemySeparation ? Config.SeparationGap : 0f,
-            BattleBoundary);
+            separationMode != SeparationMode.Off || panel.StrongEnemySeparation ? Config.SeparationGap : 0f);
         using var captureScope = new DeepMovementCapture.Scope(deep, DeepMovementCapture.Caller.Other, tick);
         units.LiveOrders?.Advance(dt, Config.LiveCommandAssignments, defenseCombat);
         if (units.OpeningOrders?.Advance(units, dt) == false) units.OpeningOrders = null;

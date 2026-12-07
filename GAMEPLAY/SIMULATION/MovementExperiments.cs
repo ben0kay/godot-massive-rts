@@ -11,12 +11,12 @@ internal sealed partial class MovementExperiments
     internal enum MovementBackend { Original, Cruise1, Cruise2, Horizon1, March1, Brain1, Brain2, Core1 }
     internal enum Consumer { Voluntary, Separation, March }
 
-    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false, bool Brain = false, bool UniversalBrain = false, bool Core = false, bool CoreArcher = false)
+    internal readonly record struct Settings(bool Master, bool Clearance, bool Separation, bool Verify, bool Corridors = false, bool Cruise = false, bool Scheduled = false, bool SafeWindow = false, bool March = false, bool Brain = false, bool UniversalBrain = false, bool Core = false)
     {
         internal MovementBackend Backend => !Master ? MovementBackend.Original :
             Core ? MovementBackend.Core1 : UniversalBrain ? MovementBackend.Brain2 : Brain ? MovementBackend.Brain1 : March ? MovementBackend.March1 : SafeWindow ? MovementBackend.Horizon1 : Scheduled ? MovementBackend.Cruise2 : Cruise ? MovementBackend.Cruise1 : MovementBackend.Original;
         internal bool Enabled => Master && (Clearance || Separation);
-        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · CORE Archer {Flag(CoreArcher && Backend == MovementBackend.Core1)} · verification {Flag(Verify)}";
+        public override string ToString() => $"master {Flag(Master)} · PROD1 {Flag(Clearance)} · PROD4 {Flag(Separation)} · PROD2 {Flag(Corridors)} · movement {Backend} · verification {Flag(Verify)}";
         private static string Flag(bool enabled) => enabled ? "on" : "off";
     }
 
@@ -41,7 +41,7 @@ internal sealed partial class MovementExperiments
     internal readonly record struct Snapshot(Settings Requested, Settings Active, int Revision, int ReadyFields,
         int Profiles, int Bytes, int PrebuiltFields, string Status, Counters Voluntary, Counters Separation,
         long PrepTicks, long Builds, long Invalidations, CruiseCounts Cruise, long InputsTicks, int SurfaceCells, int GradientBytes,
-        MarchCounts March, Counters MarchClearance, int MarchBytes, BrainSample[] BrainSamples, CoreCounts Core, CoreArcherCounts Archer);
+        MarchCounts March, Counters MarchClearance, int MarchBytes, BrainSample[] BrainSamples, CoreCounts Core);
 
     private const int MaxFields = 16;
     private const int VerifyStride = 128;
@@ -186,7 +186,6 @@ internal sealed partial class MovementExperiments
         marchCounts = default;
         SuspendCore();
         coreCounts = default;
-        coreArcherCounts = default;
         brainTargets = null;
         brainSamples = null;
         marchLegs = null;
@@ -371,7 +370,7 @@ internal sealed partial class MovementExperiments
         System.Numerics.BitOperations.PopCount(profiles), ready * OpenSpaceClearance.PayloadBytes,
         prebuilt, Status, consumers[(int)Consumer.Voluntary].Counts, consumers[(int)Consumer.Separation].Counts,
         prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
-        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples(), coreCounts, coreArcherCounts);
+        marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples(), coreCounts);
 
     internal static string Describe(Snapshot start, Snapshot end, long steps, RuntimeUnitCatalog catalog)
     {

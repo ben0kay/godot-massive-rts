@@ -298,7 +298,7 @@ internal sealed partial class EngagementPlanner
         return intent;
     }
 
-    internal static bool TryStraightEndpoint(Vector3 from, Vector3 enemy, float minimumRange,
+    private static bool TryStraightEndpoint(Vector3 from, Vector3 enemy, float minimumRange,
         float standOff, out Vector2 endpoint)
     {
         Vector2 toward = ObstacleField.Xz(enemy - from);
@@ -325,30 +325,17 @@ internal sealed partial class EngagementPlanner
             return FiringPointResult.Deferred;
         }
         remainingCandidates--;
-        var placement = GroundFiringPoint(units, id, type, field, field.Boundary, endpoint, out point,
-            guardAnchor, guardRadiusSquared);
-        if (placement != FiringPointResult.Accepted) return CountCandidate(placement);
+        if (!ObstacleNavigation.InsideBoundary(field, endpoint, type.Footprint))
+            return CountCandidate(FiringPointResult.OutsideBounds);
+        if ((guardAnchor is Vector2 anchor && endpoint.DistanceSquaredTo(anchor) > guardRadiusSquared) ||
+            field.IntersectsCircle(endpoint, type.Footprint))
+            return CountCandidate(FiringPointResult.ClearanceBlocked);
+        point = units.OnTerrain(new Vector3(endpoint.X, units.Position[id].Y, endpoint.Y));
         if (AlternativesEnabled && !ProjectileSystem.CanPlanShotAt(units, id, target, type,
                 point, units.Position[target] - point)) return CountCandidate(FiringPointResult.WeaponInvalid);
         if (!ReservePrediction(units, id, type)) return FiringPointResult.Deferred;
         return CountCandidate(ProjectileSystem.CanFireFrom(units, id, target, type, point, attackSight, obstacleHeight,
                 eligibilityChecked: AlternativesEnabled)
             ? FiringPointResult.Accepted : FiringPointResult.WeaponInvalid);
-    }
-
-    internal static FiringPointResult GroundFiringPoint(UnitState units, int id, in UnitStats type,
-        ObstacleField field, float boundary, Vector2 endpoint, out Vector3 point,
-        Vector2? guardAnchor = null, float guardRadiusSquared = 0f)
-    {
-        point = default;
-        float edge = boundary - type.Footprint;
-        if (field != null ? !ObstacleNavigation.InsideBoundary(field, endpoint, type.Footprint) :
-            Mathf.Abs(endpoint.X) > edge || Mathf.Abs(endpoint.Y) > edge)
-            return FiringPointResult.OutsideBounds;
-        if ((guardAnchor is Vector2 anchor && endpoint.DistanceSquaredTo(anchor) > guardRadiusSquared) ||
-            field?.IntersectsCircle(endpoint, type.Footprint) == true)
-            return FiringPointResult.ClearanceBlocked;
-        point = units.OnTerrain(new Vector3(endpoint.X, units.Position[id].Y, endpoint.Y));
-        return FiringPointResult.Accepted;
     }
 }

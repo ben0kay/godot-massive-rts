@@ -215,7 +215,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Rejected — Removed | MOVE-BRAIN2.1 | Owner captures estimated nearby-check savings of −0.182 and −0.186 ms/tick. Original BRAIN2 checks restored. |
 | Source implemented, owner validation pending | MOVE-CORE1 | Opt-in Circle Infantry alternative in SIM60 Test Clash. Compare Original/BRAIN2/CORE1 using total tick CPU, achieved Hz and unchanged physical constraints. |
 | Source implemented, owner validation pending | MOVE-CORE1.1 | Retain useful routes while targets move. Compare matched 15-second captures against original CORE1 and measure total simulation CPU. |
-| Source implemented, owner validation pending | MOVE-CORE2 | [First Triangle Archer only](plans/Navigation/MOVE-CORE2.md), opt-in extension of CORE1.1; bounded reachable firing goals, same 2 Hz / SIM60, unchanged Circle and separation. Owner validation required before wider rollout. |
+| Reverted — rejected following owner testing | MOVE-CORE2 | Owner testing found stationary unit clusters, circling and excessive navigation workload. [Historical plan](plans/Navigation/MOVE-CORE2.md). |
 | Conditional | MOVE-MARCH2 | Extend the proven accepted March/Brain kernel to compatible units/waypoints and consolidate redundant work after matched owner validation. |
 | Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
 | Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |

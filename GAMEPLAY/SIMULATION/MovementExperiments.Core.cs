@@ -49,27 +49,20 @@ internal sealed partial class MovementExperiments
     private CoreCounts coreCounts;
 
     // =========================================================
-    internal void PrepareCore(UnitState units, ObstacleNavigation router, ObstacleField field, float gap, float boundary)
+    internal void PrepareCore(UnitState units, ObstacleNavigation router, ObstacleField field, float gap)
     {
         if (coreUnits != units)
         {
             coreUnits = units;
-            coreArchers = null;
             coreInstructions = new CoreInstruction[units.Position.Length];
             ref readonly var stats = ref units.Catalog[RuntimeUnitCatalog.Circle];
             coreCircleCompatible = stats.TargetsUnits && stats.Speed > 0f && !stats.Ranged && stats.MinimumFireRange == 0f && !stats.HasBeam &&
                 !stats.Trample.Enabled && units.Catalog.IndependentPrimary(RuntimeUnitCatalog.Circle) == null;
         }
-        PrepareCoreArchers(units, boundary);
         if (router != coreRouter || field != coreField || gap != coreGap)
         {
             for (int i = 0; i < units.Count; i++)
             {
-                if (coreArchers != null)
-                {
-                    bool hasGoal = coreArchers[i].HasGoal;
-                    coreArchers[i] = new CoreArcher { HasGoal = hasGoal };
-                }
                 ref var order = ref coreInstructions[i];
                 if (!order.HasDestination && order.Route == CoreRoute.Waiting) continue;
                 order.Route = CoreRoute.Waiting;
@@ -84,7 +77,6 @@ internal sealed partial class MovementExperiments
     internal void SuspendCore()
     {
         coreInstructions = null;
-        coreArchers = null;
         coreUnits = null;
         coreRouter = null;
         coreField = null;
@@ -93,36 +85,25 @@ internal sealed partial class MovementExperiments
     internal void ClearCoreInstruction(int id)
     {
         if (coreInstructions != null) coreInstructions[id] = default;
-        if (coreArchers != null) coreArchers[id] = default;
     }
 
     internal static bool CoreDue(int id, int acquisitionTick) =>
         id % CoreAcquisitionPeriod == acquisitionTick % CoreAcquisitionPeriod;
 
     internal bool OwnsCoreDecision(UnitState units, int id) =>
-        units.LiveOrders?.Kind(id) == null && units.OpeningOrders?.Active(id) != true &&
+        coreCircleCompatible && units.LiveOrders?.Kind(id) == null && units.OpeningOrders?.Active(id) != true &&
         units.TargetPriority(id) == 0 && !units.HasTagTargeting(id);
-
-    internal bool CoreTypeSupported(byte type) => type == RuntimeUnitCatalog.Circle ? coreCircleCompatible :
-        type == RuntimeUnitCatalog.Triangle && CoreArcherEnabled;
 
     private static bool CoreTargetEligible(UnitState units, int id, int target) =>
         (uint)target < (uint)units.Count && units.Faction[target] != units.Faction[id] &&
         units.IsCombatant(target) && !units.IsAirborne(target) && units.CanDetectGroundTarget(units.Position[id], target);
 
     // =========================================================
-    internal void DecideCore(UnitState units, SpatialGrid grid, BenchmarkConfig config, int id, ObstacleField sight, ref int pursuitBudget, ref int firingBudget)
+    internal void DecideCore(UnitState units, SpatialGrid grid, BenchmarkConfig config, int id, ref int pursuitBudget)
     {
         long start = collecting ? Stopwatch.GetTimestamp() : 0;
         long previousNavTicks = coreCounts.NavigationTicks;
-        bool ranged = units.Type[id] == RuntimeUnitCatalog.Triangle;
-        if (collecting)
-        {
-            if (ranged) coreArcherCounts.Decisions++;
-            else coreCounts.Decisions++;
-        }
-        // Candidate and incumbent use the same per-decision alternative allowance.
-        int remainingFiring = firingBudget, alternatives = CoreAlternativesPerDecision;
+        if (collecting) coreCounts.Decisions++;
         ref var order = ref coreInstructions[id];
         ref readonly var type = ref units.Catalog[units.Type[id]];
         bool hadDestination = order.HasDestination;
@@ -137,12 +118,12 @@ internal sealed partial class MovementExperiments
             units.Target[id] = -1;
 
         float localRadius = grid.DetectionRadius(units, id,
-            ranged ? units.RangedReach(id, type) : Mathf.Max(config.CellSize * 2f, type.MeleeDetectionReach + units.MaxFootprint),
+            Mathf.Max(config.CellSize * 2f, type.MeleeDetectionReach + units.MaxFootprint),
             coreGap + CombatSystem.MeleeContactTolerance);
         var position = units.Position[id];
         float targetDistance = target >= 0 ? position.DistanceSquaredTo(units.Position[target]) : float.PositiveInfinity;
         int candidate = grid.FindEnemy(units, id, localRadius, config.QueryCandidateLimit, CruiseTick);
-        ObstacleNavigation.AttackProbe attack = ranged ? default : coreRouter?.ConnectivityAttack(units, id) ?? default;
+        var attack = coreRouter?.ConnectivityAttack(units, id) ?? default;
         if (!CoreTargetEligible(units, id, candidate) && targetDistance > localRadius * localRadius &&
             pursuitBudget > 0)
         {
@@ -152,28 +133,11 @@ internal sealed partial class MovementExperiments
         }
 
         // At most one alternative from the same spatial tree when the nearest is conclusively unusable.
-        bool replaceUnusable = false;
-        if (ranged)
-        {
-            ref var archer = ref coreArchers[id];
-            int investigating = archer.Investigation - 1;
-            if (investigating != target && CoreTargetEligible(units, id, investigating) &&
-                (archer.ReplacingUnusable || position.DistanceSquaredTo(units.Position[investigating]) < targetDistance))
-            {
-                candidate = investigating;
-                replaceUnusable = archer.ReplacingUnusable;
-            }
-            archer.ReplacingUnusable = false;
-        }
         bool adopted = false;
-        bool candidatePending = false;
-        if (candidate >= 0 && candidate != target &&
-            (replaceUnusable || position.DistanceSquaredTo(units.Position[candidate]) < targetDistance))
+        if (candidate >= 0 && candidate != target && position.DistanceSquaredTo(units.Position[candidate]) < targetDistance)
         {
             var outcome = TryCandidate(candidate);
             adopted = outcome is RouteOutcome.Direct or RouteOutcome.Following;
-            candidatePending = outcome == RouteOutcome.Pending;
-            if (replaceUnusable && candidatePending) coreArchers[id].ReplacingUnusable = true;
             if (!adopted && pursuitBudget > 0 &&
                 outcome is RouteOutcome.ExactGoalBlocked or RouteOutcome.SearchFailed or RouteOutcome.TerrainDisconnected or RouteOutcome.Inconclusive)
             {
@@ -181,28 +145,11 @@ internal sealed partial class MovementExperiments
                 candidate = grid.FindPursuitEnemy(units, id, -1, PursuitReason.ExtraReplacement,
                     previous, localRadius, true, attack, out _, excluded: candidate);
                 if (candidate >= 0 && candidate != target && position.DistanceSquaredTo(units.Position[candidate]) < targetDistance)
-                {
-                    outcome = TryCandidate(candidate);
-                    adopted = outcome is RouteOutcome.Direct or RouteOutcome.Following;
-                    candidatePending = outcome == RouteOutcome.Pending;
-                }
+                    adopted = TryCandidate(candidate) is RouteOutcome.Direct or RouteOutcome.Following;
             }
         }
 
-        if (!adopted && ranged)
-        {
-            bool exhausted = RetainCoreArcher(units, id, target, type, sight, config.ObstacleHeight,
-                candidatePending, ref remainingFiring, ref alternatives);
-            if (exhausted && pursuitBudget > 0)
-            {
-                pursuitBudget--;
-                int replacement = grid.FindPursuitEnemy(units, id, -1, PursuitReason.ExtraReplacement,
-                    previous, localRadius, true, default, out _, excluded: target);
-                if (replacement >= 0 && replacement != target)
-                    coreArchers[id].ReplacingUnusable = TryCandidate(replacement) == RouteOutcome.Pending;
-            }
-        }
-        else if (!adopted && order.HasDestination)
+        if (!adopted && order.HasDestination)
         {
             var goal = ObstacleField.Xz(order.LastKnown);
             float stop = target >= 0 ? CoreMeleeStop(units, type, target) : 0f;
@@ -230,11 +177,10 @@ internal sealed partial class MovementExperiments
                         position.DistanceSquaredTo(order.LastKnown) > reach * reach)
                         stop = 0f;
                 }
-                SetCoreRoute(id, units.Type[id], from, goal, stop, reason);
+                SetCoreRoute(id, from, goal, stop, reason);
             }
         }
 
-        firingBudget = remainingFiring;
         if (collecting)
         {
             if (previous != units.Target[id]) coreCounts.TargetChanges++;
@@ -247,14 +193,9 @@ internal sealed partial class MovementExperiments
                 return RouteOutcome.TerrainDisconnected;
 
             var destination = units.Position[candidateId];
-            byte unitType = units.Type[id];
-            ref readonly var stats = ref units.Catalog[unitType];
-            var reason = hadDestination ? CoreRouteReason.Target : CoreRouteReason.Initial;
-            var outcome = ranged
-                ? PlanCoreArcher(units, id, candidateId, stats, sight, config.ObstacleHeight, reason,
-                    ref remainingFiring, ref alternatives)
-                : SetCoreRoute(id, unitType, ObstacleField.Xz(position), ObstacleField.Xz(destination),
-                    CoreMeleeStop(units, stats, candidateId), reason);
+            var outcome = SetCoreRoute(id, ObstacleField.Xz(position), ObstacleField.Xz(destination),
+                CoreMeleeStop(units, units.Catalog[units.Type[id]], candidateId),
+                hadDestination ? CoreRouteReason.Target : CoreRouteReason.Initial);
             if (outcome is RouteOutcome.Direct or RouteOutcome.Following)
             {
                 units.Target[id] = candidateId;
@@ -271,18 +212,16 @@ internal sealed partial class MovementExperiments
     private static bool CoreGoalDrifted(Vector2 goal, Vector2 destination) =>
         goal.DistanceSquaredTo(destination) > CoreDestinationDrift * CoreDestinationDrift;
 
-    private RouteOutcome SetCoreRoute(int id, byte type, Vector2 start, Vector2 goal, float stop, CoreRouteReason reason)
+    private RouteOutcome SetCoreRoute(int id, Vector2 start, Vector2 goal, float stop, CoreRouteReason reason)
     {
         long stamp = collecting ? Stopwatch.GetTimestamp() : 0;
         ref var order = ref coreInstructions[id];
-        bool retainFollower = order.Route == CoreRoute.Corners &&
-            (order.Refresh == CoreRouteReason.None ||
-             (type == RuntimeUnitCatalog.Triangle && order.Refresh == CoreRouteReason.Drift));
+        bool retainFollower = order.Route == CoreRoute.Corners && order.Refresh == CoreRouteReason.None;
         Vector2 exit = default;
         int requests = 0, pendingReuses = 0;
         bool reused = false;
         RouteOutcome outcome = coreRouter == null ? RouteOutcome.Direct :
-            coreRouter.PlanCoreRoute(id, type, start, goal, stop, retainFollower,
+            coreRouter.PlanCoreRoute(id, RuntimeUnitCatalog.Circle, start, goal, stop, retainFollower,
                 out exit, out requests, out pendingReuses, out reused);
         bool accepted = outcome is RouteOutcome.Direct or RouteOutcome.Following;
         if (accepted)
@@ -308,7 +247,6 @@ internal sealed partial class MovementExperiments
         {
             coreCounts.RouteProbes++;
             coreCounts.RouteRequests += requests;
-            if (type == RuntimeUnitCatalog.Triangle) coreArcherCounts.Queued += requests;
             coreCounts.PendingReuses += pendingReuses;
             RecordCoreRouteActivity(reason, accepted && !reused);
             coreCounts.NavigationTicks += Stopwatch.GetTimestamp() - stamp;
@@ -336,7 +274,7 @@ internal sealed partial class MovementExperiments
     }
 
     // =========================================================
-    internal bool TryCoreMovement(UnitState units, int id, in UnitStats type, ObstacleField sight, float obstacleHeight,
+    internal bool TryCoreMovement(UnitState units, int id, in UnitStats type, ObstacleField sight,
         MeleeSteering melee, DeepMovementCapture.MoveSample measured, CorePhysicalSample sample, out Vector3 destination, out Vector3 offset,
         out float stop, out bool hasTarget, out bool corner)
     {
@@ -351,14 +289,7 @@ internal sealed partial class MovementExperiments
         stop = order.Stop;
         corner = false;
         measured.Mark(DeepMovementCapture.Phase.Range);
-        if (hasTarget && type.Ranged && CoreArcherCanShoot(units, id, target, type, position, sight, obstacleHeight))
-        {
-            if (collecting) coreArcherCounts.Holds++;
-            measured.Hold();
-            sample.EndContact();
-            return false;
-        }
-        if (hasTarget && !type.Ranged)
+        if (hasTarget)
         {
             float reach = CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, coreGap);
             float distanceSquared = offset.LengthSquared();
@@ -393,7 +324,7 @@ internal sealed partial class MovementExperiments
                 }
                 // Keep using the validated final segment while the next decision checks
                 // whether it still serves the last known destination.
-                if (!type.Ranged && order.Refresh == CoreRouteReason.None &&
+                if (order.Refresh == CoreRouteReason.None &&
                     CoreGoalDrifted(order.Goal, ObstacleField.Xz(order.LastKnown)))
                     order.Refresh = CoreRouteReason.Completion;
                 order.Route = CoreRoute.Direct;
@@ -411,10 +342,10 @@ internal sealed partial class MovementExperiments
         float arrival = stop + CoreArrival;
         if (start.DistanceSquaredTo(next) <= arrival * arrival)
         {
-            bool needsApproach = type.Ranged ? hasTarget : hasTarget
-                ? (destination - position).LengthSquared() > stop * stop
-                : start.DistanceSquaredTo(ObstacleField.Xz(order.LastKnown)) > CoreArrival * CoreArrival;
-            if (order.Refresh == CoreRouteReason.None && (corner || needsApproach))
+            var lastKnown = ObstacleField.Xz(order.LastKnown);
+            if (order.Refresh == CoreRouteReason.None &&
+                (corner || (hasTarget ? (destination - position).LengthSquared() > stop * stop
+                    : start.DistanceSquaredTo(lastKnown) > CoreArrival * CoreArrival)))
                 order.Refresh = CoreRouteReason.Completion;
             return false;
         }
@@ -432,11 +363,10 @@ internal sealed partial class MovementExperiments
     }
 
     // =========================================================
-    internal CorePhysicalSample MeasureCorePhysical(int id, byte type, int samplePhase)
+    internal CorePhysicalSample MeasureCorePhysical(int id, int samplePhase)
     {
         if (!collecting) return default;
-        if (type == RuntimeUnitCatalog.Triangle) coreArcherCounts.Visits++;
-        else coreCounts.Visits++;
+        coreCounts.Visits++;
         return (id & (MovementProfile.SampleStride - 1)) == samplePhase ? new CorePhysicalSample(this) : default;
     }
 
@@ -475,18 +405,17 @@ internal sealed partial class MovementExperiments
         if (!start.Active.Core && !end.Active.Core && start.Core.Visits == end.Core.Visits) return "";
         var a = start.Core;
         var b = end.Core;
-        long circleVisits = b.Visits - a.Visits, decisions = b.Decisions - a.Decisions;
-        long visits = circleVisits + end.Archer.Visits - start.Archer.Visits;
+        long visits = b.Visits - a.Visits, decisions = b.Decisions - a.Decisions;
         double ticks = Math.Max(1, steps);
         double samples = b.PhysicalSamples - a.PhysicalSamples;
         double contact = samples > 0 ? Ms(b.ContactTicks - a.ContactTicks) * visits / samples / ticks : 0d;
         double physical = samples > 0 ? Ms(b.PhysicalTicks - a.PhysicalTicks) * visits / samples / ticks : 0d;
-        return $"\nCORE1 · mean enrolled Circle Infantry {circleVisits / ticks:N1} · decisions {decisions:N0} ({decisions * 60d / Math.Max(1, circleVisits):F2} per enrolled unit-second)\n" +
+        return $"\nCORE1 · mean enrolled Circle Infantry {visits / ticks:N1} · decisions {decisions:N0} ({decisions * 60d / Math.Max(1, visits):F2} per enrolled unit-second)\n" +
             $"  Target changes {b.TargetChanges - a.TargetChanges:N0} · physical steps toward dead targets {b.DeadMoves - a.DeadMoves:N0}\n" +
             $"  Navigation probes {b.RouteProbes - a.RouteProbes:N0} · queued requests {b.RouteRequests - a.RouteRequests:N0} · installed routes {b.Replacements - a.Replacements:N0} · direct updates {b.DirectUpdates - a.DirectUpdates:N0} · retained at decision {b.Reuses - a.Reuses:N0} · pending requests reused {b.PendingReuses - a.PendingReuses:N0}\n" +
             $"  Route probes / installs by reason · initial {Activity(a.Initial, b.Initial)} · target switch {Activity(a.Target, b.Target)} · drift {Activity(a.Drift, b.Drift)} · obstruction {Activity(a.Obstruction, b.Obstruction)} · completion {Activity(a.Completion, b.Completion)} · geometry or settings {Activity(a.Geometry, b.Geometry)}\n" +
             $"  Tactical {Ms(b.TacticalTicks - a.TacticalTicks) / ticks:F3} · navigation {Ms(b.NavigationTicks - a.NavigationTicks) / ticks:F3} · physical {physical:F3} including contact {contact:F3} sampled estimates ({samples:N0} samples) ms/tick\n" +
-            "  See shared queued navigation, combat, separation, total simulation CPU and cadence above." + DescribeCoreArchers(start, end, ticks);
+            "  See shared queued navigation, combat, separation, total simulation CPU and cadence above.";
 
         static string Activity(CoreRouteActivity before, CoreRouteActivity after) =>
             $"{after.Probes - before.Probes:N0} / {after.Installs - before.Installs:N0}";

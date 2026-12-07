@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-07):** CORE1 and CORE1.1 source implemented; owner reports natural CORE1 movement and promising CORE1.1 navigation evidence. MOVE-CORE2 is source implemented for the first Triangle Archer only, using CORE1.1. Keep legacy baselines/defaults, PROD1/4, SIM60 and separation unchanged. Older March/Horizon/parallel/SIM30 work remains historical or deferred; no expansion beyond CORE2 without owner approval. See [master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership).
+**Current sequencing (2026-12-07)** — CORE1.1 remains the Circle Infantry backend. MOVE-CORE2 was reverted following owner testing, restoring original Triangle Archer behavior. Legacy baselines and defaults, PROD1/4, SIM60 and separation are preserved. Older March, Horizon, parallel and SIM30 work remains historical or deferred. See the [master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership).
 
 ## 1. Direction and scope
 
@@ -400,7 +400,7 @@ attribution. The counts alone do not establish a speedup.
 
 ### MOVE-CORE2 — Ranged unit foundation (Triangle Archer)
 
-**Source implemented. Awaiting owner validation.** [Implementation contract](MOVE-CORE2.md). The existing CORE1.1 decision and execution path supports the opt-in first Triangle Archer only. Ranged objectives use reachable firing positions. CORE checks the current shot, tries straight standoff, then evaluates up to three alternatives per decision using the existing firing-point helpers and router. Keep 2 Hz decisions, route retention, SIM60 physics, separation, actual weapon/terrain rules and Circle behavior. No new brain, tile scan or legacy engagement scheduling. Compare archer enrollment OFF/ON on matched scenarios, including cross-river shots, bridge routes and elevated terrain. Later units require separate approval.
+**Reverted — rejected following owner testing.** Owner testing found stationary unit clusters, circling and excessive navigation workload. The rollback restores the pre-CORE2 implementation. See the [historical plan](MOVE-CORE2.md).
 
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 

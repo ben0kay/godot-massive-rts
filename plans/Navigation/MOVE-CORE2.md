@@ -1,6 +1,6 @@
 # MOVE-CORE2 — Ranged unit foundation (Triangle Archer)
 
-**Status:** Source implemented. Awaiting owner gameplay and performance validation.
+**Status:** Reverted — rejected following owner testing. Owner testing found stationary unit clusters, circling and excessive navigation workload. This plan is retained for historical reference.
 **Repository:** ben0kay/godot-massive-rts · main · SIM60.
 **Dependency:** CORE1.1 route retention. Scope: first Triangle Archer only, alongside unchanged Circle Infantry.
 

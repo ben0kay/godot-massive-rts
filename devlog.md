@@ -1616,3 +1616,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-07 — MOVE-CORE1.1 retains detour waypoints while the incumbent moves, uses a 2-unit direct drift threshold, and adds route-cause and pending reuse metrics to captures. Matched owner performance and gameplay checks are pending.
 
 - 2026-12-07 — MOVE-CORE2 added default-off Triangle Archer enrollment to CORE with retained reachable firing positions, bounded alternatives, and archer capture counters. Owner gameplay and performance validation is pending.
+
+- 2026-12-07 — MOVE-CORE2 reverted after owner testing found stationary clusters, circling and excessive navigation workload. Restored original Triangle Archer behavior and preserved CORE1.1.
