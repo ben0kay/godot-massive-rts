@@ -366,3 +366,10 @@ Codex review recommends an exclusive short fixed leg, independent local sweep pr
 ## Resume instructions for new chat
 
 Read AGENTS.md and mandatory docs, master roadmap, movement roadmap and this handoff. Resume with matched BRAIN2/BRAIN1 mixed-army validation and separate exact verification. For historical BRAIN1 validation, compare BRAIN1, MARCH1 and HORIZON1 on the same build and matched sustained 5,000-Circle and mountainous mixed presets using F6/F7 and separate nonzero exact verification. Do not treat the first BRAIN1 capture as controlled acceptance. MARCH2 remains conditional; specialist routing requires separate approval. Do not repeat HORIZON0 or add another certificate layer. Preserve safe fallback, exact collision, SIM60 and old selectable baselines. Claude had no current repo access; Codex reviewed 097205a0, no new benchmarks. Inspect current main before coding.
+
+
+## 2026-12-07 — CORE1.1 evidence and CORE2 handoff
+
+**2026-12-07 owner evidence:** CORE1.1 retained provisionally. Owner observed natural movement in CORE1. F6 CORE1 vs CORE1.1 (512 seed12345, 2069 vs 2110 starting Circle, 15.54 vs 14.61 s, camera changed): total tick 5.413→5.180 ms, movement 2.722→2.660, queued navigation 1.544→.138, peak queue 468→5, refinement starts 880→151 (all 151 solved), corridor calls/sec 37,033→4,813, decisions 61,652→58,876 at 2 Hz, retention events 6,523→28,807, both SIM60 zero skips. Different deployment/camera/windows preclude controlled speedup attribution; exact verification OFF and bridge/5k validation pending. Owner requests first Triangle Archer expansion next, preserving CORE1.1 and physical rules.
+
+**Next planned:** [MOVE-CORE2](MOVE-CORE2.md), first Triangle Archer only; this supersedes older resume sequencing for the current CORE work. Reuse existing CORE1.1, firing-point helpers and router, not the legacy engagement scheduler. No source changes authorized in this roadmap-only update. Preserve older baselines and defer remaining units pending owner validation.

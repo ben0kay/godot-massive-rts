@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-06):** Follow the [unified master performance roadmap](../../claude-optimize.md#ordered-implementation-and-ownership). HORIZON1 and MOVE-MARCH1 source implemented; MOVE-BRAIN1 source implemented with first owner Deep evidence recorded below. Next gate: matched mixed-army BRAIN2/BRAIN1 validation and separate exact verification; MARCH2 conditional. Keep old baselines/defaults, PROD1/4 and SIM60; HORIZON2, CRUISE3/PROD5 and SIM30 deferred. Separate navigation responsiveness work requires its own approval.
+**Current sequencing (2026-12-07):** CORE1 and CORE1.1 source implemented; owner reports natural CORE1 movement and promising CORE1.1 navigation evidence. Next planned: MOVE-CORE2, first Triangle Archer only, using CORE1.1. Keep legacy baselines/defaults, PROD1/4, SIM60 and separation unchanged. Older March/Horizon/parallel/SIM30 work remains historical or deferred; no expansion beyond CORE2 without owner approval. See [master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership).
 
 ## 1. Direction and scope
 
@@ -395,6 +395,12 @@ alongside route retention. Compare matched 15-second Shift+F6 captures
 before and after CORE1.1 at about 2,000 Circle Infantry, then at 5,000 if
 total CPU improves and movement and combat remain sound. Use Shift+F7 for
 attribution. The counts alone do not establish a speedup.
+
+**2026-12-07 owner evidence:** CORE1.1 retained provisionally. Owner observed natural movement in CORE1. F6 CORE1 vs CORE1.1 (512 seed12345, 2069 vs 2110 starting Circle, 15.54 vs 14.61 s, camera changed): total tick 5.413→5.180 ms, movement 2.722→2.660, queued navigation 1.544→.138, peak queue 468→5, refinement starts 880→151 (all 151 solved), corridor calls/sec 37,033→4,813, decisions 61,652→58,876 at 2 Hz, retention events 6,523→28,807, both SIM60 zero skips. Different deployment/camera/windows preclude controlled speedup attribution; exact verification OFF and bridge/5k validation pending. Owner requests first Triangle Archer expansion next, preserving CORE1.1 and physical rules.
+
+### MOVE-CORE2 — Ranged unit foundation (Triangle Archer)
+
+**Planned.** [Implementation contract](MOVE-CORE2.md). Extend the existing CORE1.1 decision and execution path to opt-in first Triangle Archer only. Ranged objectives are reachable legal firing positions rather than enemy locations; try current shot, straight standoff, then bounded alternative candidates using existing helpers and routing. Keep 2 Hz decisions, route retention, SIM60 physics, separation, actual weapon/terrain rules and Circle behavior. No new brain, tile scan or legacy engagement scheduling. Compare archer enrollment OFF/ON on matched scenarios, including cross-river shots, bridge routes and elevated terrain. Later units require separate approval.
 
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
