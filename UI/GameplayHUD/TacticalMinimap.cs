@@ -147,7 +147,7 @@ internal sealed partial class TacticalMinimap : Control
             byte faction = units.Faction[id];
             var uv = UnitUv(units.Position[id]);
             if (uv.X < 0 || uv.X >= 1 || uv.Y < 0 || uv.Y >= 1) continue;
-            if (faction != viewer && !units.CanDetectGroundTargetFromOutsideTrench(id)) continue;
+            if (faction != viewer && !units.CanDetectExposedGroundTarget(id)) continue;
             int cell = (int)(uv.Y * DensityResolution) * DensityResolution + (int)(uv.X * DensityResolution);
             density[cell * Factions.Count + faction]++;
         }

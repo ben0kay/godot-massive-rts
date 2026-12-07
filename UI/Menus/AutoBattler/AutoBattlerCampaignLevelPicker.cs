@@ -132,7 +132,7 @@ internal sealed partial class AutoBattlerCampaignLevelPicker : VBoxContainer
     // Inspect each available map at most once, on demand, without adding it to the scene tree.
     private static string ReadIntel(LevelDefinition level)
     {
-        var instance = GD.Load<PackedScene>(level.ScenePath)?.Instantiate();
+        var instance = LevelSceneLoader.Load(level.ScenePath)?.Instantiate();
         try
         {
             if (instance is not CommandSandbox map) return "";

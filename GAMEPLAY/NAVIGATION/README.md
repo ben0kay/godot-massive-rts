@@ -185,7 +185,7 @@ The firing and projectile simulation still use their live collision rules.
 
 Shift+F4 also distinguishes terrain queries and fast-path hits. Compare the
 same open-plains and mountain seed at 2 Hz with fast paths off and on. Include
-direct, prism and indirect weapons, cover and trenches, and a moving target.
+direct, prism and indirect weapons, cover and a moving target.
 
 
 ## NAV-ENGAGEMENT1B.3 and 1B.4

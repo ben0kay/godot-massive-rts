@@ -12,8 +12,6 @@ public partial class CommandTerrain : Node3D
     private Node3D preview, cliffPreview;
     private ShaderMaterial cliffRock;
     internal ObstacleRectangle[] CliffObstacles { get; private set; } = Array.Empty<ObstacleRectangle>();
-    internal ObstacleRectangle[] TrenchBlockers { get; private set; } = Array.Empty<ObstacleRectangle>();
-    internal TrenchField Trenches { get; private set; }
     private int elevationRevision;
     private Godot.Collections.Dictionary<Vector2I, float> elevation = new();
 
@@ -101,17 +99,10 @@ public partial class CommandTerrain : Node3D
         var hills = new List<Hill>();
         var hash = new HashCode();
         var cliffs = new List<TerrainCliff>();
-        var trenches = new List<TerrainTrench>();
         float half = GetParent() is CommandSandbox map ? map.MapSize * 0.5f : DeploymentLayout.WorldHalfWidth;
         hash.Add(half);
         foreach (Node child in GetChildren())
         {
-            if (child is TerrainTrench trench && trenches.Count < TerrainTrench.MaxPerMap && trench.Fits(half))
-            {
-                trenches.Add(trench);
-                hash.Add(trench.Start); hash.Add(trench.End);
-                hash.Add(trench.Width); hash.Add(trench.Depth); hash.Add(trench.Ramp);
-            }
             if (child is TerrainCliff cliff)
             {
                 cliffs.Add(cliff);
@@ -141,7 +132,6 @@ public partial class CommandTerrain : Node3D
             foreach (var bridge in paint.Data.Bridges)
                 lakeExclusions.Add(new Rect2((Vector2)bridge.Position * WorldPaint.CellSize,
                     (Vector2)bridge.Size * WorldPaint.CellSize));
-            foreach (var trench in trenches) lakeExclusions.Add(trench.Bounds);
             foreach (var cliff in cliffs)
             {
                 if (!cliff.TryCompile(half, out var outline, out _)) continue;
@@ -194,9 +184,7 @@ public partial class CommandTerrain : Node3D
         CliffObstacles = Array.Empty<ObstacleRectangle>();
         Field = null;
         LakeBasins = null;
-        Trenches = null;
-        TrenchBlockers = Array.Empty<ObstacleRectangle>();
-        if (hills.Count == 0 && elevation.Count == 0 && marsh == null && trenches.Count == 0 && water == null)
+        if (hills.Count == 0 && elevation.Count == 0 && marsh == null && water == null)
         {
             Ground?.SetInstanceShaderParameter("terrain_replaces_ground", false);
             BuildCliffs(cliffs, half);
@@ -264,35 +252,17 @@ public partial class CommandTerrain : Node3D
         foreach (var chunk in editedChunks)
             regions.Add(new Rect2(((Vector2)chunk + Vector2.One * 0.5f) * (chunkSize * TerrainHeightField.Spacing), Vector2.Zero));
 
-        if (regions.Count == 0 && trenches.Count == 0)
+        if (regions.Count == 0)
         {
             Ground?.SetInstanceShaderParameter("terrain_replaces_ground", false);
             BuildCliffs(cliffs, half);
             SurfaceChanged?.Invoke();
             return;
         }
-        var blockers = new List<ObstacleRectangle>(trenches.Count * 3);
-        foreach (var trench in trenches)
-        {
-            regions.Add(trench.Bounds.Grow(spacing));
-            trench.FloorHeight = Mathf.Min(BaseHeight(trench.Start),
-                Mathf.Min(BaseHeight(trench.End), BaseHeight((trench.Start + trench.End) * 0.5f))) - trench.Depth;
-            trench.AddMovementBlockers(blockers);
-        }
-        TrenchBlockers = blockers.ToArray();
         var bedSamples = LakeBasins?.BedSamples;
         Field = new TerrainHeightField(regions, point =>
-        {
-            float height = bedSamples?.Count > 0 && bedSamples.TryGetValue((Vector2I)(point / spacing).Round(), out float bed)
-                ? bed : BaseHeight(point);
-            foreach (var trench in trenches)
-            {
-                if (!trench.Bounds.HasPoint(point)) continue;
-                height = Mathf.Lerp(height, Mathf.Min(height, trench.FloorHeight), trench.Blend(point));
-            }
-            return height;
-        });
-        if (trenches.Count > 0) Trenches = new TrenchField(trenches, Field);
+            bedSamples?.Count > 0 && bedSamples.TryGetValue((Vector2I)(point / spacing).Round(), out float bed)
+                ? bed : BaseHeight(point));
         var ground = Ground;
         if (ground?.GetActiveMaterial(0) is ShaderMaterial material)
         {
@@ -306,13 +276,6 @@ public partial class CommandTerrain : Node3D
         // Chunks are stored in world coordinates, independent of the authoring node.
         preview.TopLevel = true;
         preview.GlobalTransform = Transform3D.Identity;
-        if (trenches.Count > 0)
-        {
-            // Ground grid and material updates apply only to the terrain meshes.
-            var linings = new Node3D { Name = "TrenchLinings" };
-            preview.AddChild(linings);
-            foreach (var trench in trenches) linings.AddChild(TrenchLining.Build(trench, Field));
-        }
         BuildCliffs(cliffs, half);
         SurfaceChanged?.Invoke();
     }

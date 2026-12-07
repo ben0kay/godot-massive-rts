@@ -78,7 +78,7 @@ internal static class SustainedBeamCombat
     private static bool ClearRay(UnitState units, ObstacleField cover, Vector3 muzzle, Vector3 aim)
     {
         Vector3 delta = aim - muzzle;
-        return units.Trenches?.BlocksFire(muzzle, aim) != true && Clip(units, cover, muzzle, delta) >= .9999f;
+        return Clip(units, cover, muzzle, delta) >= .9999f;
     }
 
     private static Vector3 Aim(UnitState units, int target) =>
@@ -162,7 +162,6 @@ internal static class SustainedBeamCombat
                 state.IgnitionHeading = heading;
                 units.SecondBeamRay(id) = new SustainedBeamRayState { Direction = secondDirection, ClipFraction = 1f };
             }
-            units.RevealFromTrench(id);
             units.HitFeedback?.OnAttack(units, id);
         }
 
@@ -227,7 +226,7 @@ internal static class SustainedBeamCombat
         segment = default;
         Vector2 flat = ObstacleField.Xz(direction);
         float horizontal = flat.Length();
-        if (horizontal <= .0001f || units.Trenches?.BlocksFire(muzzle, aim) == true)
+        if (horizontal <= .0001f)
             return false;
         float length = Mathf.Max(0f, reach - ObstacleField.Xz(muzzle - origin).Dot(flat / horizontal));
         segment = direction * (length / horizontal);

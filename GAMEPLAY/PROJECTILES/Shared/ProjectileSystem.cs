@@ -209,13 +209,6 @@ public sealed class ProjectileSystem
 
         Vector3 coverAim = to + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
         if (turretMounted && sight?.BlocksSight(muzzle, coverAim) == true) return false;
-        Vector3 coverStart = turretMounted ? muzzle : from + Vector3.Up * (type.Height * .5f);
-        if (units.Trenches is { } trenches)
-        {
-            bool blocked = trenches.BlocksFire(coverStart, coverAim, out bool queriedTerrain);
-            if (queriedTerrain) units.Engagement?.CountTerrain();
-            if (blocked) return false;
-        }
         if (units.Grounding?.Field is not { HasElevation: true } terrain) return true;
         units.Engagement?.CountTerrain();
         return !TerrainBlocksShot(terrain, muzzle, aim - muzzle);
@@ -241,7 +234,7 @@ public sealed class ProjectileSystem
     }
 
     private static bool OpenShotGeometry(UnitState units, ObstacleField sight) =>
-        (sight?.RectangleCount ?? 0) == 0 && units.Trenches == null && units.Grounding?.Field?.HasElevation != true;
+        (sight?.RectangleCount ?? 0) == 0 && units.Grounding?.Field?.HasElevation != true;
 
     internal static bool CanPlanShotAt(UnitState units, int shooter, int target, in UnitStats type, Vector3 from, Vector3 offset)
     {
@@ -261,9 +254,8 @@ public sealed class ProjectileSystem
         if (flight.BlocksOnObstacles && cover != null &&
             (explosive ? cover.AirborneHit(muzzle, path, obstacleHeight) < .9999f : cover.BlocksSight(muzzle, aim)))
             return false;
-        if (units.Grounding?.Field is not { } terrain ||
-            (!explosive && units.Trenches?.MayCross(muzzle, aim) != true)) return true;
-        if (!terrain.HasElevation && units.Trenches == null && muzzle.Y > 0f && aim.Y >= 0f) return true;
+        if (!explosive || units.Grounding?.Field is not { } terrain) return true;
+        if (!terrain.HasElevation && muzzle.Y > 0f && aim.Y >= 0f) return true;
         units.Engagement?.CountTerrain();
         return !TerrainBlocksShot(terrain, muzzle, path);
     }
@@ -280,13 +272,13 @@ public sealed class ProjectileSystem
         bool explosive = flight.ExplosionRadius > 0f;
         if (!explosive && flight.BlocksOnObstacles && cover?.BlocksSight(muzzle, aim) == true) return false;
         bool checkCover = explosive && flight.BlocksOnObstacles && cover != null;
-        bool checkTerrain = terrain != null;
+        bool checkTerrain = explosive && terrain != null;
         if (units.EngagementFastPaths)
         {
             checkCover &= (cover?.RectangleCount ?? 0) != 0;
             // A nonnegative arc that starts above flat ground and ends at or
             // above it has no earlier ground contact.
-            if (terrain is { HasElevation: false } && units.Trenches == null &&
+            if (terrain is { HasElevation: false } &&
                 muzzle.Y > 0f && aim.Y >= 0f && arc >= 0f) checkTerrain = false;
         }
         if (!checkTerrain && !checkCover)
@@ -302,7 +294,7 @@ public sealed class ProjectileSystem
             Vector3 next = muzzle + path * t + Vector3.Up * (4f * arc * t * (1f - t));
             Vector3 segment = next - previous;
             if (checkCover && cover.AirborneHit(previous, segment, obstacleHeight) < .9999f) return false;
-            if (checkTerrain && (explosive || units.Trenches?.MayCross(previous, next) == true))
+            if (checkTerrain)
             {
                 units.Engagement?.CountTerrain();
                 if (TerrainBlocksShot(terrain, previous, segment)) return false;
@@ -348,7 +340,7 @@ public sealed class ProjectileSystem
             if (sight?.FirstSightHitExcept(muzzle, aim - muzzle, target.Value) < .999f) return false;
         }
         else if (sight?.BlocksSight(muzzle, aim) == true) return false;
-        return units.Trenches?.BlocksFire(muzzle, aim) != true;
+        return true;
     }
 
     private bool Launch(int shooter, UnitState units, Vector3 aim, in UnitStats type,
@@ -400,7 +392,6 @@ public sealed class ProjectileSystem
             impactDispersionRadius: definition.ImpactDispersionRadius);
         if (launched)
         {
-            units.RevealFromTrench(shooter);
             if ((units.Type[shooter] == RuntimeUnitCatalog.Tank || units.Type[shooter] == RuntimeUnitCatalog.LightTank || units.Type[shooter] == RuntimeUnitCatalog.TankDestroyer) && MuzzleSmokeRequested != null)
             {
                 Vector2 heading = units.Facing[shooter];
@@ -596,12 +587,6 @@ public sealed class ProjectileSystem
                 else
                     blocked = flightSight != null && (flight.BlocksOnObstacles || !indirect) &&
                         flightSight.FirstHit(ObstacleField.Xz(Position[i]), ObstacleField.Xz(next), 0f, out wallHit);
-                if (firingFootprints?[i] == null && units.Trenches is { } trenches &&
-                    trenches.MayCross(Position[i], next))
-                {
-                    float terrainHit = units.Grounding?.Field.SurfaceHit(Position[i], segment, 1f) ?? float.PositiveInfinity;
-                    if (terrainHit < wallHit) { wallHit = terrainHit; blocked = true; }
-                }
                 float contactFraction = wallHit;
                 int victim = wallHit > 0f
                     ? grid.FirstProjectileHit(units, sourceFaction[i], Position[i], segment, config.ProjectileHitRadius, movementPadding, out contactFraction, wallHit,

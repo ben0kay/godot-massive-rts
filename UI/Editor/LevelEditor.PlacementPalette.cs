@@ -161,9 +161,9 @@ public partial class LevelEditor
 
         Control BuildTerrain() => ToolPage(
             new[] { "Water", TerrainCatalog.Marsh.Name, TerrainCatalog.Road.Name, "Organic Elevation", "Tiered Elevation", "Bridge",
-                "Industrial Walls", "Cliff Painter", "Trench" },
+                "Industrial Walls", "Cliff Painter" },
             new[] { Tool.Water, Tool.Marsh, Tool.Road, Tool.Elevation, Tool.TieredElevation, Tool.Bridge,
-                Tool.Wall, Tool.Cliff, Tool.Trench });
+                Tool.Wall, Tool.Cliff });
 
         Control BuildScenery()
         {

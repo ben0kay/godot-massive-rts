@@ -110,15 +110,8 @@ internal static class NaturalSlopeMovement
         if (terrain?.Field == null)
             return Array.Empty<ObstacleRectangle>();
 
-        var crossings = new List<Rect2>(paint?.BridgeAreas ?? Array.Empty<Rect2>());
-        // Heavy-only trench blockers describe the authored floor and ramp corridors.
-        // The original tier rules and solid trench walls stay in the movement field.
-        foreach (var trench in terrain.TrenchBlockers)
-            if (trench.MinimumBlockingTier > 0f && trench.WorldBounds is Rect2 corridor)
-                crossings.Add(corridor);
-
         var bounds = new Rect2(-halfWidth, -halfWidth, halfWidth * 2f, halfWidth * 2f);
-        var overrides = crossings.ToArray();
+        var overrides = paint?.BridgeAreas ?? Array.Empty<Rect2>();
         var compiledAngles = new HashSet<float>();
         var rectangles = new List<ObstacleRectangle>();
         for (int i = 0; i < catalog.Count; i++)

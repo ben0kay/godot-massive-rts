@@ -3,7 +3,7 @@
 Tools for faster, more flexible terrain and scenario authoring. Read [current editor documentation](../UI/Editor/LevelEditor.md) before implementation.
 
 ## Already source implemented
-Manual undergrowth painter (Grassland/Rocky/Marsh with density and scale), visible Undo/Redo, procedural terrain generator baseline, road and marsh paint, rubble, tiered/organic elevation, cliffs, bridges, geothermal vents, trenches and Light Barricades. Retain these systems; investigate specific shortcomings only when requested. Owner visual and gameplay acceptance is separate from implementation.
+Manual undergrowth painter (Grassland/Rocky/Marsh with density and scale), visible Undo/Redo, procedural terrain generator baseline, road and marsh paint, rubble, tiered/organic elevation, cliffs, bridges, geothermal vents and Light Barricades. Retain these systems; investigate specific shortcomings only when requested. Owner visual and gameplay acceptance is separate from implementation.
 
 ## Terrain surface painter
 - **Proposal** — Cosmetic-only terrain material brush with soft blended edges, adjustable size and opacity; initial palette includes volcanic rock, dry earth, moss, concrete, snow and scorched earth. Preserve gameplay masks, height and obstacle data.

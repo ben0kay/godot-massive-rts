@@ -181,13 +181,12 @@ internal sealed partial class EngagementPlanner
     internal bool ReservePrediction(UnitState units, int id, in UnitStats type)
     {
         var height = units.Grounding?.Field;
-        bool trenches = units.Trenches != null;
-        if (height == null && !trenches) return true;
+        if (height == null) return true;
         // Reserve the worst case before starting so a partial arc never
-        // returns an invalid-shot result. Direct fire may check two rays.
+        // returns an invalid-shot result.
         bool indirect = ProjectileSystem.UsesIndirectPrediction(units, id, type);
         int queries = indirect ? (units.EngagementIndirectArcPrediction ? (AlternativesEnabled ? 9 : 8) : 1) :
-            type.HasBeam ? 1 : (height?.HasElevation == true ? 1 : 0) + (trenches ? 1 : 0);
+            type.HasBeam ? 1 : height.HasElevation ? 1 : 0;
         if (remainingTerrain < queries)
         {
             if (Measuring && AlternativesEnabled) alternativeTerrainDeferrals++;

@@ -415,7 +415,7 @@ internal sealed class TerrainConnectivity
             {
                 var area = profile.Field.Rectangles[rectangle];
                 bool permanent = area.Source is ObstacleSource.NaturalSlope or ObstacleSource.Water or
-                    ObstacleSource.Rock or ObstacleSource.Wall or ObstacleSource.Cliff or ObstacleSource.Trench ||
+                    ObstacleSource.Rock or ObstacleSource.Wall or ObstacleSource.Cliff ||
                     (permanentForest && area.Source == ObstacleSource.DenseForest);
                 if (!permanent || !area.IsValid)
                 {

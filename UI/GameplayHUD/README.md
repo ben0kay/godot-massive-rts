@@ -36,8 +36,7 @@ Forests tint the static texture a muted green (slightly stronger for dense
 forest); the dynamic density overlay and update cadence are unchanged.
 At up to 4 Hz it bins living ground units
 into a 48×48 density texture, and draws aircraft and structures separately.
-Enemy trench concealment uses the shared visibility rule from the outside-ground
-observer's perspective. The camera outline follows the current view and left
+Enemy units in dense forest are hidden from the minimap. Retreating units are excluded from enemy detection. The camera outline follows the current view and left
 click or drag pans the existing camera. The HUD creates no second 3D view.
 
 The compact Camera panel above the minimap exposes live yaw (0–360°) and

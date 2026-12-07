@@ -374,9 +374,6 @@ public static class CombatSystem
                     units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f), attackSight) :
                     !SoldierFacing.Aim(units, i, ObstacleField.Xz(offset), dt, type.Outline.IsChevron ? 0.995f : 0.97f))
                     continue;
-                if (!turret.HasValue && type.DirectFire(units.Catalog.Projectiles) && units.Trenches is { } trenches &&
-                    trenches.BlocksFire(units.Position[i] + Vector3.Up * (type.Height * 0.5f),
-                        units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * 0.5f))) continue;
                 // Only recoil when the projectile pool accepted the shot.
                 int before = projectiles.Count;
                 projectiles.Fire(i, target, units);

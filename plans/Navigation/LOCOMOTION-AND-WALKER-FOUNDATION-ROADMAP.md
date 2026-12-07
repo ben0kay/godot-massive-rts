@@ -175,11 +175,11 @@ Optional shared legacy/infantry/wheeled/tracked/walker/hover defaults and per-un
 
 #### LOCOMOTION3C — Additional traversal permissions (deferred; separately approved)
 
-Evaluate explicitly classified small rocks, rubble, low barricades and shallow trenches through STEP-OVER1, and shallow water/support through HOVER1 if useful. Do not treat dense forest access as a universal obstacle bypass or infer clearance from cosmetic height. Large rocks, deep water, cliffs above the authored slope limit, walls and structures remain blocked by default.
+Evaluate explicitly classified small rocks, rubble and low barricades through STEP-OVER1, and shallow water/support through HOVER1 if useful. Do not treat dense forest access as a universal obstacle bypass or infer clearance from cosmetic height. Large rocks, deep water, cliffs above the authored slope limit, walls and structures remain blocked by default.
 
 ### STEP-OVER1 — Low obstacle traversal (deferred)
 
-Separate future navigation capability for explicitly eligible small rocks, low barricades, rubble and shallow trenches. Need authored obstacle class/height/width, landing support and full footprint checks, route/runtime agreement, cache key compatibility, deployment and preview. Leave obstacles intact for ordinary units. Existing cliffs, large rocks, walls, structures, deep rivers and unsuitable bridges blocked by default. Do not confuse static unit exemption with permission to pass through map obstacles. No per-leg physics or one navigation field per unit. Only after current navigation work stabilizes and separate owner approval.
+Separate future navigation capability for explicitly eligible small rocks, low barricades and rubble. Need authored obstacle class/height/width, landing support and full footprint checks, route/runtime agreement, cache key compatibility, deployment and preview. Leave obstacles intact for ordinary units. Existing cliffs, large rocks, walls, structures, deep rivers and unsuitable bridges blocked by default. Do not confuse static unit exemption with permission to pass through map obstacles. No per-leg physics or one navigation field per unit. Only after current navigation work stabilizes and separate owner approval.
 
 ### HOVER1 — Hover locomotion (future)
 

@@ -389,7 +389,6 @@ Re-read the audit report and actual prior lighting commits. Inspect all active t
 | --- | --- |
 | NaturalEarth.gdshader | Unshaded procedural soil, noise/grit, map boundary and optional editor grid; multiplies ALBEDO by battlefield_surface_light. |
 | SteelSlateSurface.gdshaderinc and consuming shader(s) | Procedural hard-surface details, baked sheen, exposure modulation and separate night sheen; hard-coded world-space moon_key and directional calculations require review. |
-| TrenchLining.gdshader | Unshaded patterned lining with shared exposure. |
 | ForestFloor.gdshader | Transparent unshaded forest litter/frost, marsh/wet mud, road/pavement overlays; shared exposure and existing alpha/depth policy. |
 | CliffRock.gdshader | Procedural strata/fissures/cap; 0.43 × baked exposure floor, clamped light colour / PI and 0.34 direct term, existing moonlight, no specular. |
 | PlateauShadowReceiver.gdshader and Benchmark ground receivers | Dedicated hybrid/shadow comparison paths, not ordinary unshaded terrain. |
@@ -428,7 +427,7 @@ If changing direction breaks the owner-approved default ground appearance, keep 
 
 ### C. Natural terrain, cliffs and overlays
 
-Keep natural earth, trench, forest floor, snow/frost, road and marsh material patterns on their current efficient baked path. Preserve world-space pattern continuity, procedural detail, road/seam mask, alpha falloff and sort/depth settings, editor alignment grid, map bounds and map edge transitions. Review that overlays darken consistently with underlying terrain and do not look luminous at night. Fix an actual double exposure or mismatch only if shown in source or a bounded diagnostic; record the changed term.
+Keep natural earth, forest floor, snow/frost, road and marsh material patterns on their current efficient baked path. Preserve world-space pattern continuity, procedural detail, road/seam mask, alpha falloff and sort/depth settings, editor alignment grid, map bounds and map edge transitions. Review that overlays darken consistently with underlying terrain and do not look luminous at night. Fix an actual double exposure or mismatch only if shown in source or a bounded diagnostic; record the changed term.
 
 For cliffs and plateau caps, separate the procedural pigment from the environment math. Reuse the shared diffuse/ambient functions only where mathematically equivalent; a clamped light-color path may need a documented hybrid wrapper rather than a standard gain. If SCENERY1 natural moonlight has been approved, use the albedo-aware Natural Stone response for cliffs where appropriate, retaining the direct/ambient balance and no specular. Verify that a cap does not become an overly bright band relative to adjacent ground and painted rock. Keep benchmark shadow-receiver paths and comparison toggles intact, with no new realtime shadows. Do not change terrain height, geometry, normal generation, cliff collision, traversal, or paint footprints.
 
@@ -450,14 +449,14 @@ Update rendering and terrain/world-paint authoring documentation with actual bak
 
 ## 23. Acceptance
 
-Use a fixed current map or small owner-authored comparison scene with natural and industrial ground, slopes/cliffs, forest floor, road, trench, marsh, water/bridge, rocks and units. Compare at daylight, dusk and full night with unchanged preferred slider values. Rotate the lighting direction and camera independently.
+Use a fixed current map or small owner-authored comparison scene with natural and industrial ground, slopes/cliffs, forest floor, road, marsh, water/bridge, rocks and units. Compare at daylight, dusk and full night with unchanged preferred slider values. Rotate the lighting direction and camera independently.
 
 | Check | Required result |
 | --- | --- |
 | Terrain hierarchy | Dark ground remains subordinate to armies at night; no flat glowing pavement or oversized new highlights. |
 | Direction | Industrial moon sheen follows the actual light direction in the correct world-space orientation; camera rotation does not rotate the light itself. |
 | Natural surfaces | Earth, cliffs and plateau caps are coherent with painted rocks and dark foliage; no artificial blue light on black materials. |
-| Overlay continuity | Forest floor, frost, road, marsh and trench remain readable without seams, flicker, broken alpha or editor-grid regressions. |
+| Overlay continuity | Forest floor, frost, road and marsh remain readable without seams, flicker, broken alpha or editor-grid regressions. |
 | Water | Existing ripple, shore/depth gradient, view-dependent glint and crossing visuals retained; no broad self-luminous surface. |
 | Gameplay / settings | No changes to movement, obstacles, height, detection, weather, map save fields, slider values or unit appearance. |
 | Performance | No new terrain passes, textures or per-frame CPU work; existing baked routes and LOD policies remain efficient. |

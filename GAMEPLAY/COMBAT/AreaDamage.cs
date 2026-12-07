@@ -51,11 +51,10 @@ public static class AreaDamage
             while (insert > 0 && (distance < distances[insert - 1] ||
                 distance == distances[insert - 1] && id < victims[insert - 1])) insert--;
             if (insert == splash.MaxTargets) continue;
-            // Check cover, terrain and trenches to the nearby victim before
+            // Check cover and terrain to the nearby victim before
             // admission. Sight starts just on the incident side of the hit.
             Vector3 aim = ground + Vector3.Up * (height * .5f);
             if (cover?.BlocksSight(sightOrigin, aim) == true ||
-                units.Trenches?.BlocksFire(sightOrigin, aim) == true ||
                 PiercingBeam.ClipTerrain(units.Grounding?.Field, sightOrigin, aim - sightOrigin, 1f) < .9999f)
                 continue;
             count = Mathf.Min(count + 1, splash.MaxTargets);

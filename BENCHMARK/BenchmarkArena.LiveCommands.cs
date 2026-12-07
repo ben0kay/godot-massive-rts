@@ -413,7 +413,7 @@ public partial class BenchmarkArena
         {
             if (friendly ? !units.LiveOrders.Controls(id) :
                 units.Faction[id] == Factions.Blue || !units.IsCombatant(id) || units.IsAirborne(id) ||
-                !units.CanDetectGroundTargetFromOutsideTrench(id)) continue;
+                !units.CanDetectExposedGroundTarget(id)) continue;
             float candidate = ProjectSoldier(id).DistanceSquaredTo(point);
             if (candidate >= distance) continue;
             distance = candidate;

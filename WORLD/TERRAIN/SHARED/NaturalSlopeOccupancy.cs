@@ -21,7 +21,7 @@ internal static class NaturalSlopeOccupancy
 
     // =========================================================
     // Crossing areas are explicit authoring overrides, e.g. legal deck or ramp footprints.
-    // They remove natural slope samples only. Existing water, rim and trench fields stay separate.
+    // They remove natural slope samples only. Existing water and rim fields stay separate.
     internal static Result Compile(TerrainHeightField surface, Rect2 bounds, float maximumSlopeDegrees,
         ReadOnlySpan<Rect2> authoredCrossings = default)
     {

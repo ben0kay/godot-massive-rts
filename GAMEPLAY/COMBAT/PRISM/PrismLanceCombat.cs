@@ -49,7 +49,6 @@ internal static class PrismLanceCombat
         segment *= clip;
         budget--;
         Strike(units, grid, id, type, muzzle, segment, padding, cover, clip < .9999f);
-        units.RevealFromTrench(id);
         effects.EmitPrismBeam(muzzle, muzzle + segment, units.Faction[id], type.PrismBeam.FlashSeconds);
         units.HitFeedback?.OnAttack(units, id);
         units.RangedRecoil?.OnFire(units, id, target);

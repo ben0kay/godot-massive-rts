@@ -290,38 +290,11 @@ public sealed class UnitState
 
     internal HashSet<Vector2I> MarshCells { get; set; }
 
-    internal TrenchField Trenches { get; set; }
-    private float trenchClock;
-    private float[] trenchRevealUntil;
+    internal bool CanDetectGroundTarget(Vector3 observer, int target) =>
+        !IsRetreating(target) && (!InDenseForest(Position[target]) || InDenseForest(observer));
 
-    internal void AdvanceTrenchClock(float delta)
-    {
-        if (Trenches != null) trenchClock += delta;
-    }
-
-    internal bool CanDetectGroundTarget(Vector3 observer, int target)
-    {
-        if (IsRetreating(target)) return false;
-        if (InDenseForest(Position[target]) && !InDenseForest(observer)) return false;
-        var concealment = TargetTrench(target);
-        return concealment == null || Trenches.Occupied(observer, includeRamps: true) == concealment;
-    }
-
-    internal bool CanDetectGroundTargetFromOutsideTrench(int target) => !IsRetreating(target) && !InDenseForest(Position[target]) && TargetTrench(target) == null;
-
-    internal TerrainTrench TargetTrench(int target)
-    {
-        if (Trenches == null || Catalog[Type[target]].SizeTier > 1f || IsAirborne(target) ||
-            (trenchRevealUntil != null && trenchRevealUntil[target] > trenchClock)) return null;
-        return Trenches.Occupied(Position[target]);
-    }
-
-    internal void RevealFromTrench(int id)
-    {
-        if (Trenches == null || Catalog[Type[id]].SizeTier > 1f || Trenches.Occupied(Position[id]) == null) return;
-        trenchRevealUntil ??= new float[Position.Length];
-        trenchRevealUntil[id] = trenchClock + 2f;
-    }
+    internal bool CanDetectExposedGroundTarget(int target) =>
+        !IsRetreating(target) && !InDenseForest(Position[target]);
 
     internal GeothermalHazards Geothermal { get; set; }
     internal bool IsAirborne(int id) => Geothermal?.IsAirborne(id) == true;

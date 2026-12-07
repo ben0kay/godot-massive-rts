@@ -80,9 +80,11 @@ Select **Terrain → Road**. Drag to paint or enable **Rectangle fill**. Right-d
 
 Choose **Scenery → Geothermal Vent** in the bottom placement palette (legacy Fortress editor: Geothermal Vent in Map tools). The placement disc shows the eruption radius. Click to place a vent, or use **Select** to inspect its radius and tune the cycle, strength, offset and damage. Move and erase use the standard object tools. Vents save with the map and support undo and redo. Select a vent and use **Preview warning + eruption**, **Preview eruption**, or **Stop / dormant** to inspect its effects without starting a battle. Preview uses current settings and automatically returns to dormant; deselecting stops it. Cosmetic effects can be disabled with EnableGeothermalEffects in WORLD/WORLD_PAINT/SceneryLodSettings.tres (reopen map).
 
-## Trench
+## Older maps
 
-Choose **Terrain → Trench**, set floor width, depth and ramp length, then click the start and end or drag and release. The line snaps to the nearest map axis. The preview shows the narrow floor and two side ramps, one near each end on opposite sides. Steel panels line the trench and asphalt marks the ramps. Right-click cancels the draft or removes a trench under the cursor. Save, undo and redo use the normal object workflow.
+Maps and Test Clash presets with retired trench markers load without those
+markers. The editor preserves authored heights, terrain paint and deployment.
+Saving in the editor writes the cleaned scene through the regular save flow.
 
 ### Save a Test Clash preset
 

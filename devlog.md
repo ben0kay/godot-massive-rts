@@ -1607,3 +1607,4 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — TEST-ROBOTS2: Added an optional robot-only shared flow field, footprint-checked terrain grid, staggered sliced refreshes, and batched diagnostics. Direct remains the default. Owner validation pending.
 - 2026-12-06 — TEST-ROBOTS-REMOVE: Rejected and removed the Debug Robots experiment, restoring the pre-experiment editor and Test Clash.
 - 2026-12-06 — MOVE-BRAIN2.1-REMOVE: Rejected the staggered nearby checks after two owner captures estimated negative CPU savings. Restored the original BRAIN2 nearby checks.
+- 2026-12-06 — TERRAIN-TRENCH-REMOVE: Removed trench authoring, excavation, navigation and combat integration. Older text maps load without obsolete trench markers while retaining their authored terrain and deployment.

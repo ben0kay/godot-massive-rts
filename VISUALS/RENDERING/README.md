@@ -88,7 +88,7 @@ Ground and aircraft icons refresh their transforms at up to 20 Hz by default. Tu
 
 ### Terrain and wet finishes
 
-Earth, trench and paint overlays already share the controller's baked exposure. Slate uses the controller's world-space light direction for baked directional detail. Slate and painted water share `battlefield_highlight_lobe` while choosing their own normals, exponents, facing weights and tint. Cliffs retain the clamped hybrid response and legacy moonlight until natural-finish visuals are accepted. Benchmark-only receivers retain their existing attenuation and shadow policy. Unit debris, splats, strategic overlays, fake shadows and VFX keep their existing specialized routes.
+Earth and paint overlays already share the controller's baked exposure. Slate uses the controller's world-space light direction for baked directional detail. Slate and painted water share `battlefield_highlight_lobe` while choosing their own normals, exponents, facing weights and tint. Cliffs retain the clamped hybrid response and legacy moonlight until natural-finish visuals are accepted. Benchmark-only receivers retain their existing attenuation and shadow policy. Unit debris, splats, strategic overlays, fake shadows and VFX keep their existing specialized routes.
 
 ### AIR-LOD1 — Aircraft mesh quality infrastructure
 

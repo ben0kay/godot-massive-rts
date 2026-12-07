@@ -73,7 +73,7 @@ Retain **Clash, Offense and Defense** as the battle objective types. Add an opti
 
 | Warfare style | Suggested roster | Suitable geography and experience |
 | --- | --- | --- |
-| Infantry Warfare | Tiers 1–2 | Dense forests, trenches, marshes, narrow bridges and smaller clearings; hundreds or thousands of infantry with limited heavy access. |
+| Infantry Warfare | Tiers 1–2 | Dense forests, marshes, narrow bridges and smaller clearings; hundreds or thousands of infantry with limited heavy access. |
 | Armored / Tank Warfare | Tiers 3–6 | Broad open plains, gentle slopes, wide valleys and crossings sized for vehicle footprints; large-scale tank battles with optional artillery/support. |
 | Siege Warfare | Tiers 3–6 plus defenses | Fortresses, shield generators, artillery, siege rams, defended chokepoints and wide assault approaches. |
 | Air Warfare | Aircraft and optional AA/support | Spacious air combat areas, bomber objectives and air-defense coverage. |

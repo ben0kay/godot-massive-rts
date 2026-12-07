@@ -14,7 +14,6 @@ internal sealed partial class MovementExperiments
         internal int Stamp;
         internal Vector3 Position;
         internal bool DenseForest;
-        internal TerrainTrench Trench;
     }
 
     private TargetFacts[] targetFacts;
@@ -71,7 +70,7 @@ internal sealed partial class MovementExperiments
     {
         // Positions can change within the serial movement pass. Cache only the
         // target-side predicates, while its position and the fixed tick match.
-        if (units.Forest == null && units.Trenches == null) return true;
+        if (units.Forest == null) return true;
         targetFacts ??= new TargetFacts[units.Position.Length];
         ref var facts = ref targetFacts[target];
         Vector3 position = units.Position[target];
@@ -81,10 +80,8 @@ internal sealed partial class MovementExperiments
             facts.Stamp = stamp;
             facts.Position = position;
             facts.DenseForest = units.InDenseForest(position);
-            facts.Trench = units.TargetTrench(target);
         }
-        return (!facts.DenseForest || units.InDenseForest(observer)) &&
-            (facts.Trench == null || units.Trenches.Occupied(observer, includeRamps: true) == facts.Trench);
+        return !facts.DenseForest || units.InDenseForest(observer);
     }
 
     private void ClearPreparedInputs()

@@ -46,8 +46,7 @@ internal sealed class RoofWeaponState
             units.CanDetectGroundTarget(pivot, target) && (!filtered || !units.RejectsTags(id, target));
 
         Vector3 AimPoint(int target) => units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * .5f);
-        bool Clear(Vector3 from, Vector3 to) => obstacles?.BlocksSight(from, to) != true &&
-            units.Trenches?.BlocksFire(from, to) != true;
+        bool Clear(Vector3 from, Vector3 to) => obstacles?.BlocksSight(from, to) != true;
 
         if (!Eligible(state.Target, maxSquared) || (state.SearchDelay <= 0f && (filtered || !Clear(pivot, AimPoint(state.Target)))))
         {
@@ -87,7 +86,6 @@ internal sealed class RoofWeaponState
                     extras: roof.Weapon.Extras, extraScale: units.DamageMultiplier(id)))
                 {
                     state.Reload = roof.Weapon.Interval / Mathf.Max(.01f, fireRate);
-                    units.RevealFromTrench(id);
                     projectiles.EmitMuzzleSmoke(muzzle, .22f, units.Catalog.WeaponSmoke(units.Type[id]));
                 }
             }

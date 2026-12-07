@@ -33,7 +33,7 @@ Stationary defenses, fortifications, utility buildings and strategic objects. Al
 - **Goal** — Create a defensible perimeter without forcing expensive alternate routes.
 
 ### Infantry bunker
-- **Proposal** — A small armored emplacement that can house Tier 1 ranged units, providing substantial protection while allowing legal fire outward. Define capacity, entry/exit, occupant targeting and behavior on destruction; reuse trench/cover concepts where appropriate.
+- **Proposal** — A small armored emplacement that can house Tier 1 ranged units, providing substantial protection while allowing legal fire outward. Define capacity, entry/exit, occupant targeting and behavior on destruction; reuse existing cover behavior where appropriate.
 - **Goal** — Protect fragile ranged formations at strategic positions.
 
 ### Power and communications stations

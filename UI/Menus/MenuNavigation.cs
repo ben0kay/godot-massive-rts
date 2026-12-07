@@ -53,7 +53,7 @@ internal static class MenuNavigation
         if (!SceneExists(path))
             throw new InvalidOperationException($"Scene unavailable: {path}");
 
-        var scene = GD.Load<PackedScene>(path);
+        var scene = LevelSceneLoader.Load(path);
         return scene != null && scene.CanInstantiate() ? scene
             : throw new InvalidOperationException($"Could not load scene: {path}");
     }

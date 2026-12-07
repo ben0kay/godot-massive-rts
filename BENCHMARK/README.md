@@ -408,7 +408,7 @@ cost. **Record Perf** and **Record Deep** show route/attack checks and rejection
 unknown reasons and invalidation alongside the existing refinement metrics.
 Start with matched OFF/ON runs on the mountainous 512 map with about 2,000
 soldiers, tanks, plateau enemies and reachable alternatives. Check that tanks
-keep valid shots from below, then try a narrow bridge, trenches, static and
+keep valid shots from below, then try a narrow bridge, static and
 crushable forest, a 768/1024 map and a dynamic obstacle replacement.
 
 ### NAV-REGIONS1A — Accelerated connectivity area queries
@@ -438,7 +438,7 @@ capture dock and configuration defaults remain in use.
 For acceptance, repeat the 947-unit disconnected slope battle at the same
 camera, deployment and capture duration. Compare the three budget reasons,
 refinement starts by admission, routing CPU and sampled query time. Then check
-tanks that can fire from below a slope, narrow bridge/trench crossings, dense
+tanks that can fire from below a slope, narrow bridge crossings, dense
 forest and a router refresh after obstacle removal.
 
 ### MOVE-CRUISE1 — Cruise Movement

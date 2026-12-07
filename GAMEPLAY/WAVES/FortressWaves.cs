@@ -152,7 +152,6 @@ internal sealed class FortressWaves
     {
         if (Defeat || Victory) return false;
         units.StructureDomes.Step(delta);
-        units.AdvanceTrenchClock(delta);
         bool ventMoved = units.Geothermal?.Step(units, grid, buildings.MovementField, buildings.MapHalfWidth, delta, effects: impactRings) == true;
         SampleTicks++;
         tick++;

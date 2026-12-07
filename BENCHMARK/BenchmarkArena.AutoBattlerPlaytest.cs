@@ -15,7 +15,6 @@ public partial class BenchmarkArena
     private ObstacleRectangle[] autoBattlerCover, autoBattlerWater;
     private string naturalSlopeLoadError;
     private ObstacleRectangle[] autoBattlerSlopeBlockers = Array.Empty<ObstacleRectangle>();
-    private ObstacleRectangle[] autoBattlerTrenchBlockers = System.Array.Empty<ObstacleRectangle>();
     private ForestCover autoBattlerForest;
     private WorldPaint autoBattlerPaint;
     private ObstacleField autoBattlerSight, autoBattlerPaintCollision;
@@ -238,8 +237,7 @@ public partial class BenchmarkArena
                 }
 
         if (HasCitadelObjective && offenseCitadelSlot < 0) campaignMapError = "This battle requires exactly one objective Citadel.";
-        autoBattlerTrenchBlockers = map.GetNodeOrNull<CommandTerrain>("Terrain")?.TrenchBlockers ?? System.Array.Empty<ObstacleRectangle>();
-        autoBattlerPaintCollision = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerWater).Concat(autoBattlerTrenchBlockers).Concat(autoBattlerSlopeBlockers)
+        autoBattlerPaintCollision = BuildAutoBattlerField(autoBattlerCover.Concat(autoBattlerWater).Concat(autoBattlerSlopeBlockers)
             .Concat(autoBattlerPaint?.DenseForestBlockers ?? System.Array.Empty<ObstacleRectangle>())
             .Concat(autoBattlerDefenses.Where(defense => !buildings[defense.Type].ProximityMine).Select(defense => defense.Footprint(buildings)))
             .Concat(BuildingRuin.AuthoredOn(map).Select(ruin => new ObstacleRectangle
@@ -287,9 +285,9 @@ public partial class BenchmarkArena
         autoBattlerSight = ObstacleField.WithDenseForest(BuildAutoBattlerField(cover), denseSight);
         LoadingPhase("Cover assembly and sight field / BVH", phase);
         phase = profileStartup ? LoadingStamp() : 0;
-        SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater).Concat(autoBattlerTrenchBlockers)
+        SetBattleObstacles(BuildAutoBattlerField(cover.Concat(autoBattlerPaint?.MovementWater ?? autoBattlerWater)
             .Concat(denseMovement).Concat(autoBattlerSlopeBlockers), autoBattlerPaint?.BridgeAreas), null, measureField: false);
-        LoadingPhase("Base movement field / BVH (water, bridges, trenches, slopes, dense forest)", phase);
+        LoadingPhase("Base movement field / BVH (water, bridges, slopes, dense forest)", phase);
         if (fieldStart != 0) recording.Details.FieldMs += Elapsed(fieldStart);
     }
 }

@@ -118,7 +118,7 @@ base, layered sand and an existing terrain family.
 | `forest-floor` | Overlay derived from woodland paint | Appearance only. Woodland membership owns forest rules. |
 | `water` | Existing water paint with Industrial or Natural Sandy banks | Existing water blockers and crossing rules |
 
-Rubble retains its own paint and placement pipeline. Natural shoreline is a water bank variant. Cliffs, trenches, bridges and hazards retain their dedicated authoring and runtime paths. Functional IDs are metadata and do not replace the saved paint masks or serialized base styles.
+Rubble retains its own paint and placement pipeline. Natural shoreline is a water bank variant. Cliffs, bridges and hazards retain their dedicated authoring and runtime paths. Functional IDs are metadata and do not replace the saved paint masks or serialized base styles.
 
 ## Marsh and road profiles (TERRAIN-CATALOG2B)
 

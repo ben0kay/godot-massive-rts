@@ -130,7 +130,7 @@ internal static class ClashPresetMaps
         string deployment = folder + "/blue.json";
         if (!File.Exists(Disk(deployment))) throw new IOException("The preset is missing its Blue deployment.");
         var level = ResourceLoader.Load<LevelDefinition>(folder + "/level.tres", cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
-        var scene = ResourceLoader.Load<PackedScene>(folder + "/battlefield.tscn", cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
+        var scene = LevelSceneLoader.Load(folder + "/battlefield.tscn", cacheMode: ResourceLoader.CacheMode.IgnoreDeep);
         if (level?.Id != id || level.MapSize != mapSize || scene?.CanInstantiate() != true)
             throw new IOException("The preset is missing valid battlefield or level settings.");
         var node = scene.Instantiate();

@@ -107,7 +107,7 @@ The in-game Level Editor is the main authoring environment for custom battlefiel
 | --- | --- |
 | Army deployment | Faction/unit painting, brushes and rectangle fills, density controls, formation placement, legal deployment areas, deployment lines, army totals and strength estimates. |
 | Terrain shaping | Organic elevation brushes, absolute Set Height, tiered elevation, cliff outlines and heightfield terrain. |
-| Obstacles and crossings | Water, rocks, forests, industrial walls, light barricades, bridges with footprint-aware crossing limits, and trenches. |
+| Obstacles and crossings | Water, rocks, forests, industrial walls, light barricades, bridges with footprint-aware crossing limits. |
 | Scenery and terrain layers | Roads, gameplay marsh, decorative Grassland/Rocky/Marsh undergrowth, geothermal vents and destroyed building husks. |
 | Scenario setup | Starting forces, defenses, Citadels, camera settings, timed reinforcement staging, Fortress wave definitions and map rules. |
 | Procedural maps | Seeded Temperate presets: Open Plains, River Divide, Mountain Pass and Cliffs, with adjustable elevation, forest and rock coverage, preview and editable generated maps. |

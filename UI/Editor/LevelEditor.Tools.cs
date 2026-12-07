@@ -12,7 +12,7 @@ namespace MassiveRts;
 
 public partial class LevelEditor
 {
-    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Trench, Ruin, Undergrowth, DenseForest, GroundProp, SceneryField }
+    private enum Tool { Select, Move, Erase, Rock, Water, Forest, Elevation, Wall, Soldiers, Deployment, Citadel, Fabricator, Carbon, Camera, Defense, DeploymentLine, Bridge, ReserveEntry, RedOrders, Disruptor, FactionWall, Cliff, Aircraft, Marsh, Rubble, TieredElevation, Barricade, Road, Vent, Ruin = 30, Undergrowth, DenseForest, GroundProp, SceneryField }
     private const float Grid = DeploymentLayout.CellSize;
     private Tool tool;
     private Node3D selected, layout;
@@ -67,7 +67,7 @@ public partial class LevelEditor
                 Tool.Rock => "Paint rocks", Tool.Water => "Paint water", Tool.Forest => "Paint forest", Tool.DenseForest => "Dense Forest", Tool.Marsh => "Paint marsh", Tool.Road => "Paint road", Tool.Elevation => "Organic Elevation", Tool.TieredElevation => "Tiered Elevation", Tool.Rubble => "Ruins & Rubble",
                 Tool.GroundProp => "Place ground vegetation",
                 Tool.SceneryField => "Paint scenery field",
-                Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Trench => "Trench", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
+                Tool.Ruin => "Destroyed Building", Tool.Wall => "Industrial Walls", Tool.Vent => "Geothermal Vent", Tool.Barricade => "Light Barricade", Tool.Cliff => "Cliff Painter",
                 Tool.Deployment => "Paint deployment zone", Tool.Move => "Move selection",
                 Tool.Camera => "Place opening camera", Tool.Carbon => "Place Carbon deposit",
                 Tool.Fabricator => "Place starting Fabricator", Tool.Citadel => "Move Citadel",
@@ -226,7 +226,7 @@ public partial class LevelEditor
             if (node is CommandLaserPlacement) paint.RebuildUndergrowth();
             RefreshStrength();
         }
-        else RefreshMap(node is TerrainHill or TerrainCliff or TerrainTrench);
+        else RefreshMap(node is TerrainHill or TerrainCliff);
     }
 
     private void RefreshPlacementBatches()
@@ -298,9 +298,6 @@ public partial class LevelEditor
         if (ventSelection != null) VentSettings(ventSelection);
         switch (tool)
         {
-            case Tool.Trench:
-                TrenchControls();
-                break;
             case Tool.Vent:
                 Number(context, "Eruption radius", ventPlacementRadius, 1, 20, 0.5)
                     .ValueChanged += value => ventPlacementRadius = (float)value;
@@ -649,7 +646,6 @@ public partial class LevelEditor
         if (editingReserve && tool is not Tool.Soldiers) return;
         if ((tool is Tool.Wall or Tool.FactionWall or Tool.Barricade) && HandleWallPaint(input)) return;
         if (tool == Tool.Bridge && HandleBridge(input)) return;
-        if (tool == Tool.Trench && HandleTrench(input)) return;
         if ((tool == Tool.Deployment && zoneRectangle || tool == Tool.Forest && forestRectangle || tool == Tool.DenseForest && denseForestRectangle || tool == Tool.Marsh && marshRectangle || tool == Tool.Rubble && rubbleRectangle || tool == Tool.Road && roadRectangle || tool == Tool.Undergrowth && undergrowthRectangle) && HandleSceneryRectangle(input)) return;
         if (tool == Tool.Elevation && HandleElevation(input)) return;
         if (tool == Tool.TieredElevation && HandleTieredElevation(input)) return;
@@ -1078,7 +1074,6 @@ public partial class LevelEditor
     private void EndPaint()
     {
         CancelSceneryRectangle();
-        CancelTrench();
         EndAircraftStroke();
         EndElevation();
         PublishPaintPreview();
@@ -1167,7 +1162,6 @@ public partial class LevelEditor
                 TerrainHill hill => distance <= Mathf.Min(8, hill.Radius),
                 GeothermalVent vent => distance <= vent.PickRadius,
                 BuildingRuin ruin => ruin.BoundsAt(ruin.GlobalPosition).HasPoint(ObstacleField.Xz(point)),
-                TerrainTrench trench => trench.Floor.HasPoint(ObstacleField.Xz(point)),
                 _ => distance <= (node.Name == "Citadel" ? 7 : 4)
             };
             if (hit && distance < best) { best = distance; nearest = node; }
@@ -1328,7 +1322,6 @@ public partial class LevelEditor
     private void Move(Node3D node, Vector3 point)
     {
         if (node is BuildingRuin ruin && !RuinSiteClear(ruin, point)) return;
-        if (node is TerrainTrench) { SetStatus("Erase and redraw to relocate a trench."); return; }
         if (node is CommandLaserPlacement tower)
         {
             point = tower.SnapCenter(point);

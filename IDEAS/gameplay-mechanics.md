@@ -60,8 +60,9 @@ See [procedural map generation](level-editor.md#procedural-map-generator) for bi
 - **Proposal** — Heavy fog reduces detection range; heavy rain slows ground movement; electrical storms produce occasional localized electric damage; wind adds slight artillery dispersion; sandstorms reduce ranged effectiveness; electromagnetic interference weakens shields; rolling smoke clouds temporarily obstruct direct LOS. Keep these optional level settings with bounded updates and no new player controls.
 - **Notes** — Keep modifiers data-driven, define overlap/stacking rules before coding, and retain unchanged defaults for existing maps. Concealed faction-owned mines belong in [structures and defenses](structures-and-defenses.md#concealed-proximity-mines-mine1).
 
-### Future geothermal and trench refinements
-- **Status** — GEO1 and TRENCH1 are source implemented. Keep neutral tier-scaled launch, bounded eruption updates, terrain-based trench access and concealment as existing foundations. Further balance or access changes require owner approval; inspect live behavior before editing.
+### Future geothermal refinements
+- **Status** — GEO1 retains neutral tier-scaled launch and bounded eruption updates.
+- **TRENCH1 — Removed.** Trench authoring, terrain shaping and concealment were retired by TERRAIN-TRENCH-REMOVE.
 
 ## Commander death morale and routing
 

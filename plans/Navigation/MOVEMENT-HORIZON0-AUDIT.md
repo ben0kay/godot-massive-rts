@@ -47,8 +47,8 @@ waypoint work. Endpoint and progress failures locate the guard, not the writer.
 - Combat acquisition, live/opening orders, guards, morale, death and spawn
   can change target identity, eligibility or intent. Health, retreat, airborne
   state, holds and live weapon/contact state matter even with unchanged target
-  ID. Forest and trench detection depend on both observed positions and
-  concealment, including timed trench reveal. Detection is observer-specific.
+  ID. Dense forest detection depends on both observed positions and is
+  observer-specific.
 - Movement permissions depend on the unit footprint, tier, slope limits and
   effective obstacle field. The arena replaces navigation on relevant wreck,
   defense and dense-forest changes. Bridge, map-boundary and clearance escape
