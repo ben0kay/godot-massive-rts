@@ -365,6 +365,37 @@ congestion, continued pursuit after a target dies and live commands.
 Judge performance by total CPU and achieved SIM60. Gameplay and measured
 savings remain pending. See the [capture guide](../../BENCHMARK/README.md#move-core1--simplified-autonomous).
 
+### MOVE-CORE1.1 — Route retention and navigation simplification
+
+**Source implemented. Awaiting matched owner validation.** The owner's
+initial 512-map comparison with 2,069 Circle Infantry kept SIM60 without
+skips on BRAIN2 and CORE1. Movement CPU fell from 3.397 to 2.722 ms/tick
+and total simulation CPU from 5.719 to 5.413 ms/tick. Targeting rose from
+0.485 to 0.731 ms/tick and queued routing from 0.918 to 1.544 ms/tick.
+Peak route queue fell from 1,450 to 468 while refinement searches rose
+from 262 to 880. Average FPS increased from 167.4 to 177.2. CORE1 logged
+61,652 decisions, 58,747 navigation probes, 54,249 instruction installations
+including direct travel, 6,523 retention events and 18,300 target changes.
+The original capture could not attribute the installations to specific causes.
+
+CORE1.1 starts with a 2-world-unit horizontal drift threshold for direct
+instructions. Detours keep their remaining corners while the incumbent moves.
+At the final corner, a drifted destination requests an updated approach on
+the next tactical decision. Reaching an obsolete stopping point also
+triggers an update. Closer reachable replacements may reuse a detour
+after the production router validates the final approach. Pending requests
+use the existing sector keys and deduplication. A failed or pending probe
+leaves the old legal route available. A long detour can still delay
+redirection to a moving incumbent while it has waypoints left.
+
+Shift+F6 and Shift+F7 report route probes and installations by initial
+acquisition, target switch, drift, obstruction, completion and geometry or
+settings. Direct updates, queue admissions and pending reuse are shown
+alongside route retention. Compare matched 15-second Shift+F6 captures
+before and after CORE1.1 at about 2,000 Circle Infantry, then at 5,000 if
+total CPU improves and movement and combat remain sound. Use Shift+F7 for
+attribution. The counts alone do not establish a speedup.
+
 ### MOVE-MARCH2 — Conditional expansion and consolidation
 
 If the March/Brain pilot achieves meaningful net savings and safe behavior, extend the same execution kernel to compatible Square Infantry, waypoint legs and other ordinary ground units as their dependencies permit. Prioritize common infantry/archers, not per-unit forks; preserve ranged standoff, detection, firing, route corner and arrival semantics. Consolidate overlapping cruise/progress/proof paths with owner approval; retire redundant experimental code only after comparison and explicit acceptance. Any further prepared terrain facts belong here only if measured residual costs warrant them. No speculative MARCH3 cache milestone.

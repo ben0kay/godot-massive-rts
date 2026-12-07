@@ -728,8 +728,10 @@ pause. A soldier with a valid route can continue while a replacement is pending.
 Use **Shift+F6** for an interval comparison and **Shift+F7** to attribute
 costs. The CORE1 section reports mean enrollment, decisions per enrolled
 unit-second, target changes, physical steps toward dead targets, route
-probes, queue admissions, installations and reuse. Tactical and navigation
-timers cover the decision pass. Sampled contact is included in sampled
+probes, queue admissions, pending request reuse, direct updates and route
+retention. Probe and installation totals are attributed to initial acquisition,
+target switches, destination drift, obstruction, completion and geometry or
+settings. Tactical and navigation timers cover the decision pass. Sampled contact is included in sampled
 physical time. Shared combat, route building, separation, total tick CPU,
 achieved Hz and skips appear elsewhere in the same capture. Compare Original,
 BRAIN2 and CORE1 on the same deployment and terrain at 1,000, 2,500 and 5,000

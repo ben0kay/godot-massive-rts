@@ -9,10 +9,12 @@ internal sealed partial class MovementExperiments
 {
     // The existing acquisition pass runs at 30 Hz on SIM60, so 15 cohorts give each ID a 2 Hz beat.
     private const int CoreAcquisitionPeriod = 15;
-    private const float CoreDestinationDrift = 0.35f;
+    private const float CoreDestinationDrift = 2f;
     private const float CoreArrival = 0.004f;
 
     private enum CoreRoute : byte { Waiting, Direct, Corners, ClearanceExit }
+
+    private enum CoreRouteReason : byte { None, Initial, Target, Drift, Obstruction, Completion, Geometry }
 
     private struct CoreInstruction
     {
@@ -20,7 +22,8 @@ internal sealed partial class MovementExperiments
         internal Vector2 Goal, Exit;
         internal float Stop;
         internal CoreRoute Route;
-        internal bool HasDestination, NeedsRoute;
+        internal bool HasDestination;
+        internal CoreRouteReason Refresh;
     }
 
     private CoreInstruction[] coreInstructions;
@@ -33,7 +36,14 @@ internal sealed partial class MovementExperiments
     internal struct CoreCounts
     {
         internal long Visits, Decisions, TargetChanges, DeadMoves, RouteProbes, RouteRequests, Replacements, Reuses;
+        internal long DirectUpdates, PendingReuses;
+        internal CoreRouteActivity Initial, Target, Drift, Obstruction, Completion, Geometry;
         internal long TacticalTicks, NavigationTicks, PhysicalTicks, PhysicalSamples, ContactTicks;
+    }
+
+    internal struct CoreRouteActivity
+    {
+        internal long Probes, Installs;
     }
 
     private CoreCounts coreCounts;
@@ -53,8 +63,10 @@ internal sealed partial class MovementExperiments
         {
             for (int i = 0; i < units.Count; i++)
             {
-                coreInstructions[i].Route = CoreRoute.Waiting;
-                coreInstructions[i].NeedsRoute = true;
+                ref var order = ref coreInstructions[i];
+                if (!order.HasDestination && order.Route == CoreRoute.Waiting) continue;
+                order.Route = CoreRoute.Waiting;
+                order.Refresh = CoreRouteReason.Geometry;
             }
         }
         coreRouter = router;
@@ -94,6 +106,7 @@ internal sealed partial class MovementExperiments
         if (collecting) coreCounts.Decisions++;
         ref var order = ref coreInstructions[id];
         ref readonly var type = ref units.Catalog[units.Type[id]];
+        bool hadDestination = order.HasDestination;
         int previous = units.Target[id];
         int target = CoreTargetEligible(units, id, previous) ? previous : -1;
         if (target >= 0)
@@ -140,19 +153,32 @@ internal sealed partial class MovementExperiments
         {
             var goal = ObstacleField.Xz(order.LastKnown);
             float stop = target >= 0 ? CoreMeleeStop(units, type, target) : 0f;
-            // A lost target leaves its current route intact. Extend to its last known point at the end.
-            bool goalMoved = target >= 0 && order.Goal.DistanceSquaredTo(goal) > CoreDestinationDrift * CoreDestinationDrift;
-            if (target >= 0 && order.NeedsRoute && order.Route == CoreRoute.Direct)
+            // Target drift alone leaves a detour's corners intact. A lost target keeps
+            // the old instruction until its final approach needs to reach the last known point.
+            var reason = order.Refresh;
+            if (reason == CoreRouteReason.None)
             {
-                float reach = stop + 0.02f + CombatSystem.MeleeContactTolerance;
-                if (ObstacleField.Xz(position).DistanceSquaredTo(goal) <= stop * stop &&
-                    position.DistanceSquaredTo(order.LastKnown) > reach * reach)
-                    stop = 0f;
+                if (order.Route == CoreRoute.Waiting) reason = CoreRouteReason.Initial;
+                else if (target >= 0 && order.Route == CoreRoute.Direct && CoreGoalDrifted(order.Goal, goal))
+                    reason = CoreRouteReason.Drift;
             }
-            if (order.Route == CoreRoute.Waiting || order.NeedsRoute || goalMoved)
-                SetCoreRoute(id, ObstacleField.Xz(position), goal, stop,
-                    retainFollower: order.Route == CoreRoute.Corners && !order.NeedsRoute);
-            else if (collecting) coreCounts.Reuses++;
+            if (reason == CoreRouteReason.None)
+            {
+                if (collecting) coreCounts.Reuses++;
+            }
+            else
+            {
+                var from = ObstacleField.Xz(position);
+                if (target >= 0 && order.Route == CoreRoute.Direct &&
+                    reason is CoreRouteReason.Completion or CoreRouteReason.Obstruction)
+                {
+                    float reach = stop + 0.02f + CombatSystem.MeleeContactTolerance;
+                    if (from.DistanceSquaredTo(goal) <= stop * stop &&
+                        position.DistanceSquaredTo(order.LastKnown) > reach * reach)
+                        stop = 0f;
+                }
+                SetCoreRoute(id, from, goal, stop, reason);
+            }
         }
 
         if (collecting)
@@ -168,7 +194,8 @@ internal sealed partial class MovementExperiments
 
             var destination = units.Position[candidateId];
             var outcome = SetCoreRoute(id, ObstacleField.Xz(position), ObstacleField.Xz(destination),
-                CoreMeleeStop(units, units.Catalog[units.Type[id]], candidateId));
+                CoreMeleeStop(units, units.Catalog[units.Type[id]], candidateId),
+                hadDestination ? CoreRouteReason.Target : CoreRouteReason.Initial);
             if (outcome is RouteOutcome.Direct or RouteOutcome.Following)
             {
                 units.Target[id] = candidateId;
@@ -182,40 +209,68 @@ internal sealed partial class MovementExperiments
     private float CoreMeleeStop(UnitState units, in UnitStats type, int target) =>
         Mathf.Max(0f, CombatSystem.MeleeContact(type.MeleeAttackRadius, units.Catalog[units.Type[target]].Footprint, coreGap) - 0.02f);
 
-    private RouteOutcome SetCoreRoute(int id, Vector2 start, Vector2 goal, float stop, bool retainFollower = false)
+    private static bool CoreGoalDrifted(Vector2 goal, Vector2 destination) =>
+        goal.DistanceSquaredTo(destination) > CoreDestinationDrift * CoreDestinationDrift;
+
+    private RouteOutcome SetCoreRoute(int id, Vector2 start, Vector2 goal, float stop, CoreRouteReason reason)
     {
         long stamp = collecting ? Stopwatch.GetTimestamp() : 0;
+        ref var order = ref coreInstructions[id];
+        bool retainFollower = order.Route == CoreRoute.Corners && order.Refresh == CoreRouteReason.None;
         Vector2 exit = default;
-        int requests = 0;
+        int requests = 0, pendingReuses = 0;
         bool reused = false;
         RouteOutcome outcome = coreRouter == null ? RouteOutcome.Direct :
-            coreRouter.PlanCoreRoute(id, RuntimeUnitCatalog.Circle, start, goal, stop, retainFollower, out exit, out requests, out reused);
-        ref var order = ref coreInstructions[id];
-        if (outcome is RouteOutcome.Direct or RouteOutcome.Following)
+            coreRouter.PlanCoreRoute(id, RuntimeUnitCatalog.Circle, start, goal, stop, retainFollower,
+                out exit, out requests, out pendingReuses, out reused);
+        bool accepted = outcome is RouteOutcome.Direct or RouteOutcome.Following;
+        if (accepted)
         {
             order.Goal = goal;
             order.Stop = stop;
             order.Route = outcome == RouteOutcome.Direct ? CoreRoute.Direct : CoreRoute.Corners;
-            order.NeedsRoute = false;
+            order.Refresh = CoreRouteReason.None;
             if (collecting)
             {
                 if (reused) coreCounts.Reuses++;
                 else coreCounts.Replacements++;
+                if (outcome == RouteOutcome.Direct) coreCounts.DirectUpdates++;
             }
         }
         else if (outcome == RouteOutcome.ClearanceExit)
         {
             order.Route = CoreRoute.ClearanceExit;
             order.Exit = exit;
-            order.NeedsRoute = false;
+            order.Refresh = CoreRouteReason.None;
         }
         if (collecting)
         {
             coreCounts.RouteProbes++;
             coreCounts.RouteRequests += requests;
+            coreCounts.PendingReuses += pendingReuses;
+            RecordCoreRouteActivity(reason, accepted && !reused);
             coreCounts.NavigationTicks += Stopwatch.GetTimestamp() - stamp;
         }
         return outcome;
+    }
+
+    private void RecordCoreRouteActivity(CoreRouteReason reason, bool installed)
+    {
+        switch (reason)
+        {
+            case CoreRouteReason.Initial: Count(ref coreCounts.Initial, installed); break;
+            case CoreRouteReason.Target: Count(ref coreCounts.Target, installed); break;
+            case CoreRouteReason.Drift: Count(ref coreCounts.Drift, installed); break;
+            case CoreRouteReason.Obstruction: Count(ref coreCounts.Obstruction, installed); break;
+            case CoreRouteReason.Completion: Count(ref coreCounts.Completion, installed); break;
+            case CoreRouteReason.Geometry: Count(ref coreCounts.Geometry, installed); break;
+        }
+
+        static void Count(ref CoreRouteActivity activity, bool installed)
+        {
+            activity.Probes++;
+            if (installed) activity.Installs++;
+        }
     }
 
     // =========================================================
@@ -267,7 +322,11 @@ internal sealed partial class MovementExperiments
                     corner = true;
                     break;
                 }
-                // The router validated the final approach when it attached this route.
+                // Keep using the validated final segment while the next decision checks
+                // whether it still serves the last known destination.
+                if (order.Refresh == CoreRouteReason.None &&
+                    CoreGoalDrifted(order.Goal, ObstacleField.Xz(order.LastKnown)))
+                    order.Refresh = CoreRouteReason.Completion;
                 order.Route = CoreRoute.Direct;
                 next = order.Goal;
                 break;
@@ -284,9 +343,10 @@ internal sealed partial class MovementExperiments
         if (start.DistanceSquaredTo(next) <= arrival * arrival)
         {
             var lastKnown = ObstacleField.Xz(order.LastKnown);
-            if (corner || (hasTarget ? (destination - position).LengthSquared() > stop * stop
-                    : start.DistanceSquaredTo(lastKnown) > CoreArrival * CoreArrival))
-                order.NeedsRoute = true;
+            if (order.Refresh == CoreRouteReason.None &&
+                (corner || (hasTarget ? (destination - position).LengthSquared() > stop * stop
+                    : start.DistanceSquaredTo(lastKnown) > CoreArrival * CoreArrival)))
+                order.Refresh = CoreRouteReason.Completion;
             return false;
         }
         offset = new Vector3(next.X - start.X, 0f, next.Y - start.Y);
@@ -294,12 +354,12 @@ internal sealed partial class MovementExperiments
         return true;
     }
 
-    internal void ObstructCoreInstruction(int id) => coreInstructions[id].NeedsRoute = true;
+    internal void ObstructCoreInstruction(int id) => coreInstructions[id].Refresh = CoreRouteReason.Obstruction;
 
     internal void DisplaceCoreUnit(int id)
     {
         coreInstructions[id].Route = CoreRoute.Waiting;
-        coreInstructions[id].NeedsRoute = true;
+        coreInstructions[id].Refresh = CoreRouteReason.Obstruction;
     }
 
     // =========================================================
@@ -352,8 +412,12 @@ internal sealed partial class MovementExperiments
         double physical = samples > 0 ? Ms(b.PhysicalTicks - a.PhysicalTicks) * visits / samples / ticks : 0d;
         return $"\nCORE1 · mean enrolled Circle Infantry {visits / ticks:N1} · decisions {decisions:N0} ({decisions * 60d / Math.Max(1, visits):F2} per enrolled unit-second)\n" +
             $"  Target changes {b.TargetChanges - a.TargetChanges:N0} · physical steps toward dead targets {b.DeadMoves - a.DeadMoves:N0}\n" +
-            $"  Navigation probes {b.RouteProbes - a.RouteProbes:N0} · queued requests {b.RouteRequests - a.RouteRequests:N0} · installed routes {b.Replacements - a.Replacements:N0} · retained at decision {b.Reuses - a.Reuses:N0}\n" +
+            $"  Navigation probes {b.RouteProbes - a.RouteProbes:N0} · queued requests {b.RouteRequests - a.RouteRequests:N0} · installed routes {b.Replacements - a.Replacements:N0} · direct updates {b.DirectUpdates - a.DirectUpdates:N0} · retained at decision {b.Reuses - a.Reuses:N0} · pending requests reused {b.PendingReuses - a.PendingReuses:N0}\n" +
+            $"  Route probes / installs by reason · initial {Activity(a.Initial, b.Initial)} · target switch {Activity(a.Target, b.Target)} · drift {Activity(a.Drift, b.Drift)} · obstruction {Activity(a.Obstruction, b.Obstruction)} · completion {Activity(a.Completion, b.Completion)} · geometry or settings {Activity(a.Geometry, b.Geometry)}\n" +
             $"  Tactical {Ms(b.TacticalTicks - a.TacticalTicks) / ticks:F3} · navigation {Ms(b.NavigationTicks - a.NavigationTicks) / ticks:F3} · physical {physical:F3} including contact {contact:F3} sampled estimates ({samples:N0} samples) ms/tick\n" +
-            "  See shared combat, separation, simulation and cadence totals above.";
+            "  See shared queued navigation, combat, separation, total simulation CPU and cadence above.";
+
+        static string Activity(CoreRouteActivity before, CoreRouteActivity after) =>
+            $"{after.Probes - before.Probes:N0} / {after.Installs - before.Installs:N0}";
     }
 }

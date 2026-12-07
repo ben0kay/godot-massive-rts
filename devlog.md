@@ -1612,3 +1612,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-07 — MOVE-CORE1 added an opt-in SIM60 Test Clash backend for Circle Infantry with staggered 2 Hz decisions, retained production routes and last-known pursuit. Shared terrain, movement, combat and separation still resolve each tick. Capture diagnostics are available and owner gameplay and performance validation is pending.
 
 - 2026-12-07 — Fixed escaped line breaks in the CORE1 capture report so the C# source parses correctly.
+
+- 2026-12-07 — MOVE-CORE1.1 retains detour waypoints while the incumbent moves, uses a 2-unit direct drift threshold, and adds route-cause and pending reuse metrics to captures. Matched owner performance and gameplay checks are pending.

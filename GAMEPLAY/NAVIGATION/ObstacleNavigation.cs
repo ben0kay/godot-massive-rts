@@ -934,7 +934,7 @@ public sealed partial class ObstacleNavigation
 
     // Probe through the production queue while keeping the current follower if the new route is pending.
     internal RouteOutcome PlanCoreRoute(int id, byte type, Vector2 start, Vector2 goal, float stop,
-        bool retainFollower, out Vector2 waypoint, out int requestsQueued, out bool reused)
+        bool retainFollower, out Vector2 waypoint, out int requestsQueued, out int pendingReuses, out bool reused)
     {
         var retained = followers[id];
         reused = retainFollower && retained.ClearanceExit == null && retained.Route is { Points: { } points } route &&
@@ -942,13 +942,14 @@ public sealed partial class ObstacleNavigation
         if (reused)
         {
             waypoint = default;
-            requestsQueued = 0;
+            requestsQueued = pendingReuses = 0;
             return RouteOutcome.Following;
         }
         followers[id] = new Follower { ClearanceExit = retained.ClearanceExit };
-        int before = queueAdmissions;
+        int before = queueAdmissions, duplicatesBefore = queueDuplicates;
         waypoint = Steer(id, type, start, goal, stop, out _, out _, out var status, retainInstruction: true);
         requestsQueued = queueAdmissions - before;
+        pendingReuses = queueDuplicates - duplicatesBefore;
         if (status.Outcome is not (RouteOutcome.Direct or RouteOutcome.Following))
             followers[id] = retained;
         return status.Outcome;
