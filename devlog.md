@@ -1610,3 +1610,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-06 — TERRAIN-TRENCH-REMOVE: Removed trench authoring, excavation, navigation and combat integration. Older text maps load without obsolete trench markers while retaining their authored terrain and deployment.
 
 - 2026-12-07 — MOVE-CORE1 added an opt-in SIM60 Test Clash backend for Circle Infantry with staggered 2 Hz decisions, retained production routes and last-known pursuit. Shared terrain, movement, combat and separation still resolve each tick. Capture diagnostics are available and owner gameplay and performance validation is pending.
+
+- 2026-12-07 — Fixed escaped line breaks in the CORE1 capture report so the C# source parses correctly.
