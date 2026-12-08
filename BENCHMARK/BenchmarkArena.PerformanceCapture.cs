@@ -25,6 +25,8 @@ public partial class BenchmarkArena
         internal readonly long Started = Stamp();
         internal long PreviousFrame;
         internal long Frames, Steps, SkippedAtStart;
+        internal int RequestedHz;
+        internal float StepSeconds;
         internal int QueuePeak, OldestPeak;
         internal double TickMs, WorstTickMs;
         internal HorizonCapture Horizon;
@@ -184,6 +186,7 @@ public partial class BenchmarkArena
         recording = new BattleRecording
         {
             Baseline = ReadCaptureCosts(), StartingArmy = startArmy,
+            RequestedHz = RequestedSimulationHz, StepSeconds = Config.TickSeconds,
             RouterRefreshesAtStart = routerRefreshCount,
             ConnectivityStart = navigation?.Connectivity?.Read() ?? retiredConnectivity,
             CorridorStart = navigation?.CorridorCertificates?.Read() ?? retiredCorridors,
@@ -287,17 +290,22 @@ public partial class BenchmarkArena
         var costs = capture.Total;
         double frameCount = Math.Max(1, capture.Frames);
         double tickCount = Math.Max(1, capture.Steps);
+        double simulatedSeconds = capture.Steps * (double)capture.StepSeconds;
+        double simDivisor = Math.Max(.001, simulatedSeconds);
+        double wallDivisor = Math.Max(.001, elapsed);
         string report = $"{(capture.Deep == null ? "PERF-CAPTURE2" : "PERF-MOVEMENT-DEEP1")} · {elapsed:F2} s · map {BattleBoundary * 2:F0} · seed {battleSeed}\n" +
             $"Start army\n{capture.StartingArmy}\nEnd army\n{CaptureArmy()}\n" +
             $"Start camera · {capture.StartingCamera}\nEnd camera · {CaptureCamera()}\n" +
             $"Average FPS {capture.Frames / Math.Max(.001, elapsed):F1} · 1% low FPS {lowFps} · worst frame {capture.WorstFrameMs:F2} ms · frames {capture.Frames:N0}\n" +
-            $"Simulation {capture.Steps / Math.Max(.001, elapsed):F1} Hz achieved · {1 / Config.TickSeconds:F0} Hz base · " +
-            $"{capture.Steps:N0} steps · {skippedSteps - capture.SkippedAtStart:N0} skipped\n" +
+            $"Simulation {capture.Steps / wallDivisor:F1} Hz achieved · requested {capture.RequestedHz} → {RequestedSimulationHz} Hz · effective {1 / capture.StepSeconds:F0} Hz · " +
+            $"{capture.Steps:N0} steps · {skippedSteps - capture.SkippedAtStart:N0} skipped · {simulatedSeconds:F2} simulated seconds\n" +
             $"Tick CPU average {capture.TickMs / tickCount:F3} ms · worst {capture.WorstTickMs:F3} ms\n" +
             $"CPU ms/frame · movement (includes steering) {costs.Movement / frameCount:F3} · separation {costs.Separation / frameCount:F3} · " +
             $"targeting {costs.Targeting / frameCount:F3} · navigation route builds {costs.Routing / frameCount:F3} · combat {costs.Combat / frameCount:F3} · projectiles {costs.Projectiles / frameCount:F3}\n" +
+            $"CPU ms/simulated second · simulation ticks {capture.TickMs / simDivisor:F3} · ticks + route builds {(capture.TickMs + costs.Routing) / simDivisor:F3} · movement {costs.Movement / simDivisor:F3} · separation {costs.Separation / simDivisor:F3} · targeting {costs.Targeting / simDivisor:F3} · navigation route builds {costs.Routing / simDivisor:F3} · combat {costs.Combat / simDivisor:F3} · projectiles {costs.Projectiles / simDivisor:F3}\n" +
+            $"Navigation route builds {costs.Routing / wallDivisor:F3} CPU ms/wall second (outside simulation ticks)\n" +
             $"Engagement planning CPU {(end.Cpu - start.Cpu) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frameCount:F3} ms/frame (within movement) · " +
-            $"decisions {end.Decisions - start.Decisions:N0} · deferred {end.Deferred - start.Deferred:N0} · decisions/sim sec {(end.Decisions - start.Decisions) / Math.Max(.001, capture.Steps * Config.TickSeconds):F1}\n" +
+            $"decisions {end.Decisions - start.Decisions:N0} · deferred {end.Deferred - start.Deferred:N0} · decisions/sim sec {(end.Decisions - start.Decisions) / simDivisor:F1}\n" +
             $"Candidates {end.Candidates - start.Candidates:N0} · visibility {end.Visibility - start.Visibility:N0} · terrain {end.Terrain - start.Terrain:N0} · " +
             $"reuse {end.Reuse - start.Reuse:N0} · invalidations {end.Invalidations - start.Invalidations:N0}\n" +
             $"Route queue final {navigation?.QueueDepth ?? 0}/{navigation?.QueueCapacity ?? 0} · peak {capture.QueuePeak:N0} · " +
@@ -308,9 +316,9 @@ public partial class BenchmarkArena
         if (units.Engagement is { PartialApproachesEnabled: true } partialPlanner)
             report += "\n" + EngagementPlanner.DescribePartial(partialPlanner.CapturePartial(), capture.PartialStart);
         report += "\n\n" + DescribeSeparationCapture(capture, tickCount, costs.Separation);
-        report += "\n\n" + DescribeDetailedCapture(capture, Config.TickSeconds);
+        report += "\n\n" + DescribeDetailedCapture(capture, capture.StepSeconds);
         if (movementExperiments != null)
-            report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps, catalog);
+            report += "\n\n" + MovementExperiments.Describe(capture.MovementStart, movementExperiments.Read(), capture.Steps, catalog, capture.StepSeconds);
         var retained = navigation != null && movementExperiments?.UseScheduled == true
             ? navigation.ObserveHorizonBoundary(units, movementExperiments, capture.Horizon, tick, replacing: false)
             : default;

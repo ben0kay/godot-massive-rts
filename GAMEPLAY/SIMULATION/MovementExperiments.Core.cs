@@ -400,7 +400,7 @@ internal sealed partial class MovementExperiments
         }
     }
 
-    private static string DescribeCore(Snapshot start, Snapshot end, long steps)
+    private static string DescribeCore(Snapshot start, Snapshot end, long steps, float tickSeconds)
     {
         if (!start.Active.Core && !end.Active.Core && start.Core.Visits == end.Core.Visits) return "";
         var a = start.Core;
@@ -410,7 +410,7 @@ internal sealed partial class MovementExperiments
         double samples = b.PhysicalSamples - a.PhysicalSamples;
         double contact = samples > 0 ? Ms(b.ContactTicks - a.ContactTicks) * visits / samples / ticks : 0d;
         double physical = samples > 0 ? Ms(b.PhysicalTicks - a.PhysicalTicks) * visits / samples / ticks : 0d;
-        return $"\nCORE1 · mean enrolled Circle Infantry {visits / ticks:N1} · decisions {decisions:N0} ({decisions * 60d / Math.Max(1, visits):F2} per enrolled unit-second)\n" +
+        return $"\nCORE1 · mean enrolled Circle Infantry {visits / ticks:N1} · decisions {decisions:N0} ({decisions / (Math.Max(1, visits) * (double)tickSeconds):F2} per enrolled unit-second)\n" +
             $"  Target changes {b.TargetChanges - a.TargetChanges:N0} · physical steps toward dead targets {b.DeadMoves - a.DeadMoves:N0}\n" +
             $"  Navigation probes {b.RouteProbes - a.RouteProbes:N0} · queued requests {b.RouteRequests - a.RouteRequests:N0} · installed routes {b.Replacements - a.Replacements:N0} · direct updates {b.DirectUpdates - a.DirectUpdates:N0} · retained at decision {b.Reuses - a.Reuses:N0} · pending requests reused {b.PendingReuses - a.PendingReuses:N0}\n" +
             $"  Route probes / installs by reason · initial {Activity(a.Initial, b.Initial)} · target switch {Activity(a.Target, b.Target)} · drift {Activity(a.Drift, b.Drift)} · obstruction {Activity(a.Obstruction, b.Obstruction)} · completion {Activity(a.Completion, b.Completion)} · geometry or settings {Activity(a.Geometry, b.Geometry)}\n" +

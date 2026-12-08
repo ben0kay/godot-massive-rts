@@ -154,6 +154,7 @@ public partial class BenchmarkArena
         };
         unitDebugToggle.AddThemeFontSizeOverride("font_size", 13);
         diagnostics.AddChild(unitDebugToggle);
+        AddSimulationFrequencyControls(simulation);
         AddExperimentalMovementControls(simulation);
         AddNavigationPreparationControls(simulation);
         panel.AddClashSeparationControls(simulation);

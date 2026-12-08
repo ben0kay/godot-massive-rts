@@ -156,6 +156,8 @@ public partial class BenchmarkArena : Node3D
 
     public override void _Ready()
     {
+        // The selected battle rate must not mutate a resource shared by another arena.
+        Config = (BenchmarkConfig)Config.Duplicate();
         TreeExiting += ClearUnitClearance;
         TreeExiting += CancelPerformanceRecording;
         var simulationSettings = GD.Load<SimulationSettings>(SimulationSettings.DefaultPath) ?? new SimulationSettings();
@@ -177,8 +179,8 @@ public partial class BenchmarkArena : Node3D
         Config.SpawnPerFrame = Mathf.Clamp(Config.SpawnPerFrame, 100, 10000);
         Config.TickSeconds = float.IsFinite(Config.TickSeconds)
             ? Mathf.Clamp(Config.TickSeconds, 1f / 120f, 0.1f) : 1f / 60f;
-        targetingStepSeconds = Mathf.Max(Config.TickSeconds, BenchmarkConfig.TargetingStepSeconds);
-        float correctionScale = Config.TickSeconds / BenchmarkConfig.TargetingStepSeconds;
+        authoredTickSeconds = Config.TickSeconds;
+        requestedFrequency = PresetDebugPreferences?.Frequency ?? simulationSettings.DefaultBattleSimulationFrequency;
         Config.MaxStepsPerFrame = Mathf.Clamp(Config.MaxStepsPerFrame, 1, 5);
         Config.TargetRefreshTicks = Mathf.Clamp(Config.TargetRefreshTicks, 1, 60);
         Config.QueryCandidateLimit = Mathf.Clamp(Config.QueryCandidateLimit, 8, 1024);
@@ -188,7 +190,7 @@ public partial class BenchmarkArena : Node3D
         Config.SeparationNeighbourBudget = Mathf.Clamp(Config.SeparationNeighbourBudget, 1, 128);
         Config.SeparationMaxPushPerTick = float.IsFinite(Config.SeparationMaxPushPerTick)
             ? Mathf.Clamp(Config.SeparationMaxPushPerTick, 0.01f, 1f) : 0.35f;
-        separationPushPerStep = Config.SeparationMaxPushPerTick * correctionScale;
+        ApplyBattleFrequency();
         // Leave a small margin inside melee reach at the requested body spacing.
         float maximumGap = 0.25f;
         for (int i = 0; i < catalog.Count; i++)
@@ -222,6 +224,7 @@ public partial class BenchmarkArena : Node3D
         panel = new BenchmarkPanel
         {
             Weather = weather,
+            BuildSimulationFrequencyControls = SupportsSimulationFrequency && !IsEditorClashTest ? AddSimulationFrequencyControls : null,
             InitialSeparationBackend = PresetDebugPreferences?.Separation ??
                 (IsEditorClashTest ? SeparationBackend.ParallelA3 : simulationSettings.DefaultSeparationBackend),
             InitialSeparationWorkers = PresetDebugPreferences?.Workers ??
@@ -464,6 +467,7 @@ public partial class BenchmarkArena : Node3D
         timeSinceArmySync = 0; smoothingWasEnabled = false;
         panel.Summary.ResetSamples(); ResetTimings(); panel.Status.Text = "Cleared";
         UpdateMovementRecordingStatus();
+        RefreshSimulationFrequencyStatus();
     }
     private void Spawn()
     {
@@ -509,6 +513,7 @@ public partial class BenchmarkArena : Node3D
 
     private UnitState CreateUnitState(uint? seed = null)
     {
+        ApplyBattleFrequency(preparingBattle: true);
         engagementSettings = (SimulationSettings)forestSettings.Duplicate();
         weaponAwareApproaches = engagementSettings.UseWeaponAwareEngagement;
         engagementDiagnostics = engagementSettings.EnableEngagementDiagnostics;
@@ -526,6 +531,7 @@ public partial class BenchmarkArena : Node3D
         if (wrecks != null) wrecks.FireEffects = shockwaves;
         return new UnitState(capacity, catalog, feedback, terrain, recoil)
         {
+            CarryPrimaryCooldownRemainder = usingSim30,
             WalkerPassOverRequested = IsEditorClashTest && panel.RequestedWalkerPassOver,
             EngagementFastPaths = engagementSettings.UseEngagementFastPaths,
             EngagementCurrentShotPrediction = engagementSettings.UseWeaponAwareEngagement && engagementSettings.EnableEngagementCurrentShotPrediction,
@@ -935,7 +941,7 @@ public partial class BenchmarkArena : Node3D
             if (redTraps != null && (redTraps.Count > 0 || blueDisruptors.Count > 0))
                 units.Disruptors = new DisruptorGrid(blueDisruptors, redTraps);
             if (defenseSystem != null) defenseCombat = new StructureCombat(units, defenseSystem.Structures);
-            movementExperiments?.PrepareMovementInputs(units);
+            if (!usingSim30) movementExperiments?.PrepareMovementInputs(units);
             LoadingPhase("Terrain effects, opening orders and combat setup", phase);
             phase = LoadingStamp();
             SetBattleSpatialGrid(new SpatialGrid(units.Position.Length, Config.CellSize, profileTargeting: campaignRoster == null));
@@ -1381,7 +1387,7 @@ public partial class BenchmarkArena : Node3D
         var deep = recording?.Deep;
         SeparationMode separationMode = panel.Separation;
         var clearance = movementExperiments?.BeginTick(obstacles, recording != null,
-            normalSeparation: separationMode == SeparationMode.Normal, tick: tick, horizon: recording?.Horizon);
+            normalSeparation: separationMode == SeparationMode.Normal, tick: tick, horizon: recording?.Horizon, sim30: usingSim30);
         var movement = IsEditorClashTest && movementExperiments?.UseCruise == true ? movementExperiments : null;
         var previousBrain = units.AutonomousMovement;
         units.AutonomousMovement = movement?.UseBrain == true && separationMode != SeparationMode.Hard &&
@@ -1396,7 +1402,8 @@ public partial class BenchmarkArena : Node3D
         var previousCore = units.CoreMovement;
         units.CoreMovement = movement?.Active.Backend == MovementExperiments.MovementBackend.Core1 &&
             (mode == BenchmarkMode.Melee || mode == BenchmarkMode.Ranged) && !HasDefenseAttackers &&
-            autoAttackIds == null && guards == null && Mathf.IsEqualApprox(dt, 1f / 60f) ? movement : null;
+            autoAttackIds == null && guards == null &&
+            (usingSim30 || Mathf.IsEqualApprox(dt, BenchmarkConfig.Sim60StepSeconds)) ? movement : null;
         if (units.CoreMovement == null) previousCore?.SuspendCore();
         else units.CoreMovement.PrepareCore(units, navigation, obstacles,
             separationMode != SeparationMode.Off || panel.StrongEnemySeparation ? Config.SeparationGap : 0f);
@@ -1505,7 +1512,8 @@ public partial class BenchmarkArena : Node3D
         bool sidestepMelee = grid != null && separate && panel.MeleeSidestep;
         if (!holdMelee && !sidestepMelee) meleeSteering = null;
         else if (meleeSteering == null || !meleeSteering.Matches(holdMelee, sidestepMelee))
-            meleeSteering = new MeleeSteering(units.Position.Length, holdMelee, sidestepMelee);
+            meleeSteering = new MeleeSteering(units.Position.Length, holdMelee, sidestepMelee,
+                usingSim30 ? dt : BenchmarkConfig.Sim60StepSeconds);
         units.Engagement?.BeginStep(dt, obstacles, BattleSight, units.Grounding?.Field);
         using (deep?.Attribute(DeepMovementCapture.Caller.Movement) ?? default)
             MovementSystem.Step(units, mode, dt, separate ? Config.SeparationGap : -1f, ref movementProfile, samplePhase, movementFlags,

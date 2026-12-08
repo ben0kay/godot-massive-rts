@@ -273,7 +273,10 @@ public static class CombatSystem
             ref readonly UnitStats type = ref units.Catalog[units.Type[i]];
             if (units.IsAirborne(i) && !type.SustainedBeam.Enabled) continue;
             float beforeCooldown = units.Cooldown[i];
-            units.Cooldown[i] = Mathf.Max(0, beforeCooldown - dt);
+            // Carry only the crossing tick's remainder. Waiting for a valid shot
+            // never accumulates credit for time spent idle or turning.
+            units.Cooldown[i] = units.CarryPrimaryCooldownRemainder && beforeCooldown > 0f
+                ? beforeCooldown - dt : Mathf.Max(0f, beforeCooldown - dt);
             if (brain != null && brain.BrainExecuted(i) && (!units.HasMeleeLunge || beforeCooldown <= 0f) &&
                 RejectDistantMelee(units, i, type, separationGap, useDreadnaughtContact))
             {

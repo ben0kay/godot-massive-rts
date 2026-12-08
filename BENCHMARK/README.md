@@ -736,3 +736,29 @@ physical time. Shared combat, route building, separation, total tick CPU,
 achieved Hz and skips appear elsewhere in the same capture. Compare Original,
 BRAIN2 and CORE1 on the same deployment and terrain at 1,000, 2,500 and 5,000
 units. Runtime validation and measured savings are pending.
+
+### SIM30-PILOT
+
+Choose **Simulation Frequency** under **Debug → Simulation & Combat** in
+Test Clash or the Benchmark debug panel. **SIM60 — 60 Hz** is the default.
+**SIM30 — 30 Hz** takes effect on the next fight or restart. The status
+shows when a choice is pending. Test Clash retains the request for the
+current game session. The separate Fortress Defense clock is unchanged.
+
+At SIM30, choose **Original** or **CORE1 — Simplified Autonomous** where
+CORE1.1 is available. CRUISE1/2, HORIZON1, MARCH1 and BRAIN1/2 fall back to
+Original. CORE still makes approximately two decisions per enrolled Circle
+Infantry per simulated second. PROD1 and PROD4 remain independent of the
+movement backend. Keep **Smooth Motion** enabled for interpolated ground
+soldier positions and facing. Hard separation retains its existing
+non-interpolated rendering. Aircraft and projectile visual positions still
+update on simulation ticks.
+
+Compare equal simulated durations on the same map, deployment, camera,
+battle speed and supported movement backend. Shift+F6 and Shift+F7 report
+requested, effective and achieved rates, skips, average and worst tick
+cost, and CPU per simulated second. Route builds are also reported per
+wall-clock second. Start around 2,000 Circle Infantry, then 5,000 and a
+mixed army. Check tight separation, fast projectiles and units, steep
+terrain, bridges and combat timing. Per-tick budgets, contact sampling
+and timing quantization can produce different results at 30 Hz.

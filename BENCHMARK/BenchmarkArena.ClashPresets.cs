@@ -18,7 +18,7 @@ public partial class BenchmarkArena
     // Test Clash UI choices are session preferences and never part of a map preset.
     private sealed record ClashDebugPreferences(MovementExperiments.Settings Movement, SeparationBackend Separation,
         int Workers, bool WalkerPassOver, bool NavigationPreparation, bool PrepareAll, bool Connectivity,
-        bool SmoothMotion, bool DamageNumbers);
+        bool SmoothMotion, bool DamageNumbers, BattleSimulationFrequency Frequency);
     private static ClashDebugPreferences lastClashDebugPreferences;
     private ClashDebugPreferences PresetDebugPreferences => IsEditorClashTest ? lastClashDebugPreferences : null;
 
@@ -27,7 +27,7 @@ public partial class BenchmarkArena
         if (!IsEditorClashTest || movementExperiments == null || panel == null) return;
         lastClashDebugPreferences = new(movementExperiments.Requested, panel.RequestedSeparationBackend,
             panel.RequestedSeparationWorkers, panel.RequestedWalkerPassOver, navigationPreparationRequested,
-            navigationPreparationAll, terrainConnectivityRequested, panel.SmoothMotion, panel.ProjectileDamageNumbers.ButtonPressed);
+            navigationPreparationAll, terrainConnectivityRequested, panel.SmoothMotion, panel.ProjectileDamageNumbers.ButtonPressed, requestedFrequency);
     }
 
     internal static BenchmarkArena CreateEditorPlaytestArena()

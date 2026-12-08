@@ -264,7 +264,9 @@ internal partial class DreadnaughtCombat : Node3D
         Vector3 Aim(int target) => groundAim
             ? units.Position[target]
             : units.Position[target] + Vector3.Up * (units.Catalog[units.Type[target]].Height * 0.5f);
-        gun.Cooldown = Mathf.Max(0, gun.Cooldown - dt);
+        float cooldownRemainder = gun.Cooldown - dt;
+        gun.Cooldown = units.CarryPrimaryCooldownRemainder && gun.Cooldown > 0f
+            ? cooldownRemainder : Mathf.Max(0f, cooldownRemainder);
         bool filtered = units.HasTagTargeting(id);
         bool focus = filtered && units.LiveOrders?.IsFocus(id) == true;
         var brain = units.AutonomousMovement;
@@ -319,7 +321,9 @@ internal partial class DreadnaughtCombat : Node3D
                     yaw * new Vector3(1f, 0f, 0.25f), definition.ShellCasingScale);
             }
         }
-        gun.Cooldown = (rocket ? cannon.Interval : settings.Interval) / Mathf.Max(0.01f, fireRate);
+        float interval = (rocket ? cannon.Interval : settings.Interval) / Mathf.Max(0.01f, fireRate);
+        gun.Cooldown = units.CarryPrimaryCooldownRemainder
+            ? Mathf.Max(0f, interval + Mathf.Min(0f, gun.Cooldown)) : interval;
     }
 
     // =========================================================

@@ -220,7 +220,7 @@ See [Horizon contracts](plans/Navigation/MOVEMENT-OPTIMIZATION-ROADMAP.md#move-h
 | Separate priority | Navigation responsiveness | Persistent usable routes, reachable goals and timely legal movement; separate approval, not MARCH1 scope. |
 | Conditional after March | MOVE-HORIZON2 | Only if measured renewal bursts remain in the selected execution backend. |
 | Conditional after March | MOVE-PROD5 / MOVE-CRUISE3 | Parallelize only meaningful remaining independent integration, use accepted serial kernel. |
-| Last / conditional | SIM30-PILOT | Separate approval; SIM60 retained. |
+| Source implemented, owner validation pending | SIM30-PILOT | Optional fixed-step 30 Hz for Benchmark/Test Clash with Original or CORE1.1. SIM60 remains default. |
 | Later | MOVE-PROD6 | Consolidate accepted experiments; evaluate merging clearance representations only on matched whole-game evidence and owner approval. |
 | Deferred | MOVE-PROD2C/3, NAV-REGIONS2/1B, NAV-ENGAGEMENT extensions, LOS grid, WORLD-ACTIVITY1, other NAV-PERF work | Revisit only measured residual costs / correctness needs. No new flow-field, quadtree or GPU rewrite now. |
 

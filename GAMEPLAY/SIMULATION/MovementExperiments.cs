@@ -60,6 +60,14 @@ internal sealed partial class MovementExperiments
     internal Settings Requested { get; private set; }
     internal Settings Active { get; private set; }
     private CruiseCounts cruiseCounts;
+    internal static bool Sim30FallsBack(MovementBackend backend) =>
+        backend is not (MovementBackend.Original or MovementBackend.Core1);
+    private bool sim30Active;
+    private Settings EffectiveRequest => sim30Active && Sim30FallsBack(Requested.Backend)
+        ? Requested with { Cruise = false, Scheduled = false, SafeWindow = false, March = false,
+            Brain = false, UniversalBrain = false }
+        : Requested;
+
     internal bool UseCruise => Active.Backend != MovementBackend.Original;
     internal HorizonCapture Horizon { get; private set; }
     internal bool UseScheduled => UsesScheduled(Active.Backend);
@@ -146,7 +154,7 @@ internal sealed partial class MovementExperiments
         get
         {
             if (rejectedBy is Consumer failed) return $"Error · {Label(failed)} verification mismatch · Original for both";
-            if (Requested != Active && (Requested.Enabled || Active.Enabled))
+            if (EffectiveRequest != Active && (Requested.Enabled || Active.Enabled))
                 return "Pending · applies on next simulation tick";
             if (!Active.Enabled) return "Original";
             string unavailable = Active.Separation && !separationApplicable ? " · PROD4 requires Normal separation" : "";
@@ -197,6 +205,7 @@ internal sealed partial class MovementExperiments
         ClearPreparedInputs();
         prepTicks = builds = invalidations = 0;
         Active = default;
+        sim30Active = false;
         revision++;
     }
 
@@ -229,14 +238,16 @@ internal sealed partial class MovementExperiments
         return true;
     }
 
-    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick, HorizonCapture horizon = null)
+    internal MovementExperiments BeginTick(ObstacleField field, bool capture, bool normalSeparation, int tick, HorizonCapture horizon = null, bool sim30 = false)
     {
         collecting = capture;
-        Horizon = UsesScheduled(Requested.Backend) ? horizon : null;
-        if (Requested.Backend != MovementBackend.Original)
+        sim30Active = sim30;
+        var effective = EffectiveRequest;
+        Horizon = UsesScheduled(effective.Backend) ? horizon : null;
+        if (effective.Backend != MovementBackend.Original)
         {
             CruiseTick = tick;
-            if (Requested.Backend != Active.Backend || resetPending) CruiseStartTick = tick;
+            if (effective.Backend != Active.Backend || resetPending) CruiseStartTick = tick;
         }
         if (resetPending)
         {
@@ -246,9 +257,9 @@ internal sealed partial class MovementExperiments
             ClearFields();
             revision++;
         }
-        if (Requested != Active)
+        if (effective != Active)
         {
-            if (UseMarch && Requested.Backend != Active.Backend)
+            if (UseMarch && effective.Backend != Active.Backend)
             {
                 marchLegs = null;
                 brainTargets = null;
@@ -256,7 +267,7 @@ internal sealed partial class MovementExperiments
                 marchSource = null;
                 marchValidFrom = 0;
             }
-            Active = Requested;
+            Active = effective;
             revision++;
         }
         if (separationApplicable != normalSeparation)
@@ -372,7 +383,7 @@ internal sealed partial class MovementExperiments
         prepTicks, builds, invalidations, cruiseCounts, inputsTicks, surfaceFlags?.Count ?? 0, gradientBytes,
         marchCounts, consumers[(int)Consumer.March].Counts, MarchBytes, CopyBrainSamples(), coreCounts);
 
-    internal static string Describe(Snapshot start, Snapshot end, long steps, RuntimeUnitCatalog catalog)
+    internal static string Describe(Snapshot start, Snapshot end, long steps, RuntimeUnitCatalog catalog, float tickSeconds)
     {
         string configuration = start.Revision == end.Revision ? "fixed" : "MIXED configuration · exclude from controlled A/B";
         long cruiseAttempts = end.Cruise.Attempts - start.Cruise.Attempts;
@@ -393,7 +404,7 @@ internal sealed partial class MovementExperiments
             $"  CRUISE2 full decisions {end.Cruise.Decisions - start.Cruise.Decisions:N0} · waypoint execution {end.Cruise.Waypoints - start.Cruise.Waypoints:N0} · " +
             $"scheduled refreshes {end.Cruise.Refreshes - start.Cruise.Refreshes:N0} · " +
             $"mean completed decision interval {(end.Cruise.CompletedTicks - start.Cruise.CompletedTicks) / (double)Math.Max(1, end.Cruise.CompletedIntervals - start.Cruise.CompletedIntervals):F1} ticks\n" +
-            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms" + march + DescribeBrain(start, end, steps, catalog) + DescribeCore(start, end, steps);
+            $"  CRUISE2 prepared surface {end.SurfaceCells:N0} cells (one cell key and one flag byte per entry, plus dictionary overhead) · gradient payload {end.GradientBytes:N0} bytes · prewarm {Ms(end.InputsTicks):F3} ms" + march + DescribeBrain(start, end, steps, catalog) + DescribeCore(start, end, steps, tickSeconds);
     }
 
     private static string DescribeConsumer(Consumer consumer, Counters a, Counters b, long steps)

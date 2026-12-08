@@ -3,12 +3,16 @@ using Godot;
 
 namespace MassiveRts;
 
+public enum BattleSimulationFrequency { Sim60, Sim30 }
+
 [Tool]
 [GlobalClass]
 public partial class SimulationSettings : Resource
 {
     public const string DefaultPath = "res://GAMEPLAY/SIMULATION/CONFIG/DefaultSimulationSettings.tres";
     private const float DefaultMovementSpeedMultiplier = 0.8f;
+
+    [Export] public BattleSimulationFrequency DefaultBattleSimulationFrequency { get; set; } = BattleSimulationFrequency.Sim60;
 
     [Export] public bool EnableBattleLoadingProfiling { get; set; } = true;
     [Export] public bool EnableExperimentalNavigationPreparation { get; set; }

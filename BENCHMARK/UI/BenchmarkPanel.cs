@@ -7,6 +7,7 @@ public partial class BenchmarkPanel : CanvasLayer
 {
 	public event Action SpawnRequested, ClearRequested, PauseRequested;
 	public event Action SavePresetRequested;
+	internal Action<VBoxContainer> BuildSimulationFrequencyControls { get; init; }
 	public readonly OptionButton SavedBattleChoice = new();
 	public readonly LineEdit PresetName = new() { PlaceholderText = "Name this battle", MaxLength = 48 };
 	public event Action PaintRequested, BattleRequested, SaveRequested, LoadRequested;
@@ -599,6 +600,8 @@ public partial class BenchmarkPanel : CanvasLayer
 		overlay.AddChild(debugScroll);
 		var debug = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		debugScroll.AddChild(debug);
+		if (BuildSimulationFrequencyControls != null)
+			BuildSimulationFrequencyControls(Section(debug, "Simulation & Combat", true, out _, alignRight: true));
 		var separation = Section(debug, "Live separation", false, out _, true);
 		separationChoice.AddItem("Off", (int)SeparationMode.Off);
 		separationChoice.AddItem("Normal", (int)SeparationMode.Normal);

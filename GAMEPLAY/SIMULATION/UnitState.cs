@@ -475,11 +475,15 @@ public sealed class UnitState
         }
         MaxFootprint = Mathf.Max(MaxFootprint, stats.Footprint);
     }
+    internal bool CarryPrimaryCooldownRemainder { get; init; }
+
     // Unit, structure and bombard targets all spend shots from the same primary weapon.
     internal void SetPrimaryCooldown(int id, in UnitStats type, float fireRate = 1f)
     {
-        Cooldown[id] = type.Magazine.Size == 0 ? type.Interval / fireRate :
+        float interval = type.Magazine.Size == 0 ? type.Interval / fireRate :
             type.Magazine.AfterShot(ref magazineShotsFired[id], type.Interval, fireRate);
+        Cooldown[id] = CarryPrimaryCooldownRemainder
+            ? Mathf.Max(0f, interval + Mathf.Min(0f, Cooldown[id])) : interval;
     }
 
     internal bool WalkerPassOverRequested { get; init; }

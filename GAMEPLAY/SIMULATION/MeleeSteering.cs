@@ -5,8 +5,7 @@ namespace MassiveRts;
 
 public sealed class MeleeSteering
 {
-    private const byte StallTicks = 5;
-    private const byte SidestepTicks = 9;
+    private readonly byte stallTicks, sidestepTicks, waitTicks;
     private const int ProbeBudget = 96;
 
     private struct Soldier
@@ -23,12 +22,18 @@ public sealed class MeleeSteering
     private readonly bool hold, sidestep;
     public bool Matches(bool holdEnabled, bool sidestepEnabled) => hold == holdEnabled && sidestep == sidestepEnabled;
 
-    public MeleeSteering(int count, bool holdEnabled, bool sidestepEnabled)
+    public MeleeSteering(int count, bool holdEnabled, bool sidestepEnabled, float dt = BenchmarkConfig.Sim60StepSeconds)
     {
         soldiers = new Soldier[count];
         hold = holdEnabled;
         sidestep = sidestepEnabled;
+        stallTicks = ScaleTicks(5, dt);
+        sidestepTicks = ScaleTicks(9, dt);
+        waitTicks = ScaleTicks(4, dt);
     }
+
+    private static byte ScaleTicks(int ticks, float dt) =>
+        (byte)Mathf.Max(1, Mathf.CeilToInt(ticks * (BenchmarkConfig.Sim60StepSeconds / dt)));
 
     internal bool IsStalledOrSidestepping(int id)
     {
@@ -69,11 +74,11 @@ public sealed class MeleeSteering
         Vector2 forward = ObstacleField.Xz(direction);
         if (state.Attempt > 0.005f && state.Direction.Dot(forward) > 0.7f &&
             (start - state.Start).Dot(state.Direction) < state.Attempt * 0.35f)
-            state.Stalled = (byte)Mathf.Min(state.Stalled + 1, StallTicks);
+            state.Stalled = (byte)Mathf.Min(state.Stalled + 1, stallTicks);
         else state.Stalled = 0;
 
         Vector2 lateral = new(-forward.Y, forward.X);
-        if (state.StepsLeft == 0 && state.Stalled >= StallTicks)
+        if (state.StepsLeft == 0 && state.Stalled >= stallTicks)
         {
             sbyte preferred = (id & 1) == 0 ? (sbyte)1 : (sbyte)-1;
             if (CanStep(units, grid, obstacles, id, start, lateral * preferred, footprint, padding))
@@ -85,10 +90,10 @@ public sealed class MeleeSteering
             if (state.Side == 0)
             {
                 state.Attempt = 0f;
-                state.WaitLeft = 4;
+                state.WaitLeft = waitTicks;
                 return Vector3.Zero;
             }
-            state.StepsLeft = SidestepTicks;
+            state.StepsLeft = sidestepTicks;
         }
 
         state.Start = start;

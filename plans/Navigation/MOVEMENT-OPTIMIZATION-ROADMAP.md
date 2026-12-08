@@ -3,7 +3,7 @@
 **2026-12-04 · PROD1 and PROD4 source implemented; strong preliminary owner performance evidence, correctness acceptance pending.** All experiments remain optional and default OFF.
 Repository: `ben0kay/godot-massive-rts` · main · Godot 4 .NET/C# · SIM60.
 
-**Current sequencing (2026-12-07)** — CORE1.1 remains the Circle Infantry backend. MOVE-CORE2 was reverted following owner testing, restoring original Triangle Archer behavior. Legacy baselines and defaults, PROD1/4, SIM60 and separation are preserved. Older March, Horizon, parallel and SIM30 work remains historical or deferred. See the [master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership).
+**Current sequencing (2026-12-07)** — CORE1.1 remains the Circle Infantry backend. MOVE-CORE2 was reverted following owner testing, restoring original Triangle Archer behavior. Legacy baselines and defaults, PROD1/4, SIM60 and separation are preserved. Older March, Horizon and parallel work remains historical or deferred. SIM30-PILOT is source implemented and awaiting owner validation. See the [master roadmap](../../claude-optimize.md#ordered-implementation-and-ownership).
 
 ## 1. Direction and scope
 
@@ -96,7 +96,7 @@ Implement one explicitly authorized milestone at a time. The owner tests each, r
 | MOVE-MARCH2 | Compatible units/waypoint expansion and consolidation | Conditional on accepted March/Brain kernel |
 | MOVE-HORIZON2 | Renewal burst control | Conditional after March evidence |
 | MOVE-CRUISE3 | Parallel integration, same scope as PROD5 | Deferred until accepted serial March residual evidence |
-| SIM30-PILOT | Optional 30 Hz with interpolation | Last, separate authorization |
+| SIM30-PILOT | Optional 30 Hz with interpolation | Source implemented, owner validation pending |
 
 Revised execution priority is maintained exclusively in the unified master roadmap linked above. The active gate is BRAIN1 owner validation; the older milestone descriptions below remain technical reference. No separate cache prerequisite.
 
@@ -418,7 +418,32 @@ Conditional after HORIZON1 and remaining integration profile; use the cheapest a
 
 ### SIM30-PILOT — Alternative fixed-step rate and smooth interpolation
 
-Conditional last resort after the above and owner approval if representative 5k still does not meet practical smoothness. Not an authorized change to SIM60. Claude notes half as many base ticks, not half every cost or guaranteed double FPS. Audit all tick-count timers and constants (MeleeSteering stall/sidestep/wait, route scheduler ages/budgets, targeting and engagement cadence, cooldowns/magazines, acceleration, separation corrections, projectile sweeps and impacts, reinforcement/status/effects, support, game-speed controls and diagnostics). Preserve real simulation-second meaning and collision/contact safety at coarser dt; do not reduce attack/projectile speed or silently alter balance. Keep SIM60 selectable, compare equal simulated seconds and real outcome/progress. Previous/current authoritative positions and interpolation for rendering only, no stale transforms on spawn/death/teleport/reset or camera follow. Separate opt-in simulation setting applied at restart, independent of cruise. Record achieved Hz, skipped steps, movement quality, contact/overlap, combat timing and rendering FPS. No default switch without owner approval.
+**Source implemented. Awaiting owner validation.** Benchmark and Test Clash
+offer SIM60 and SIM30 under Simulation & Combat. The choice is latched at
+battle start. SIM60 remains the default. Test Clash keeps the requested
+rate as a session preference. The separate Fortress Defense simulation
+keeps its own clock.
+
+SIM30 supports Original and CORE1.1 Circle Infantry, with CORE retaining
+15 staggered cohorts on the shared 30 Hz acquisition clock. CRUISE1/2,
+HORIZON1, MARCH1 and BRAIN1/2 fall back to Original at SIM30. PROD1/4 can
+remain active independently. Existing movement sweeps, terrain restrictions,
+grounding, separation passes and projectile sweeps use the active step.
+The existing elapsed-time Normal separation cap scales with the step.
+Per-pair, Hard and workload limits keep their existing meanings.
+Melee recovery tick counts are rounded up to preserve their duration.
+Primary and Dreadnaught gun cooldowns carry the fraction of a tick from
+the expiration frame into the next interval when firing immediately.
+Router work and expiry continue on router updates, with no scaling by SIM Hz.
+
+Smooth Motion uses the existing ground-soldier position and facing
+interpolation when enabled. Hard separation disables it as before.
+Aircraft and projectiles remain simulation-tick visual updates. Animation
+and transition effects without pose history may still show coarser updates.
+Timing quantization, larger projectile sweep chords and fewer contact
+samples need in-game comparison. Use equal simulated durations and report
+CPU per simulated second alongside achieved Hz, skips and FPS. See the
+[Benchmark guide](../../BENCHMARK/README.md#sim30-pilot).
 
 ### Owner acceptance for the complete sequence
 

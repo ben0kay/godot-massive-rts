@@ -5,14 +5,16 @@ namespace MassiveRts;
 [GlobalClass]
 public partial class BenchmarkConfig : Resource
 {
-    public const float TargetingStepSeconds = 1f / 30f;
+    public const float Sim60StepSeconds = 1f / 60f;
+    public const float Sim30StepSeconds = 1f / 30f;
+    public const float TargetingStepSeconds = Sim30StepSeconds;
 
     [Export] public WeaponDamageExtras AirstrikeDamageExtras { get; set; }
 
     [ExportGroup("Scheduling")]
     [Export] public int MaxSoldiers { get; set; } = 100000;
     [Export] public int SpawnPerFrame { get; set; } = 4000;
-    [Export] public float TickSeconds { get; set; } = 1f / 60f;
+    [Export] public float TickSeconds { get; set; } = Sim60StepSeconds;
     [Export] public int MaxStepsPerFrame { get; set; } = 5;
     [ExportGroup("Movement and targeting")]
     [Export] public float CellSize { get; set; } = 6f;

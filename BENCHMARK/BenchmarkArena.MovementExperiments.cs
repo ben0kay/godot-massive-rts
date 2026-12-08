@@ -103,6 +103,8 @@ public partial class BenchmarkArena
             (movementExperiments.WantsCorridors ? corridor?.Status ?? "requested · exact until prepared at Fight" : "off") +
             "\nMovement backend · " + movementExperiments.Active.Backend + movementExperiments.SafeWindowStatus +
             (movementExperiments.Active.Backend != movementExperiments.Requested.Backend
-                ? " · applies on next simulation tick" : "");
+                ? usingSim30 && MovementExperiments.Sim30FallsBack(movementExperiments.Requested.Backend)
+                    ? " · requested backend unsupported at SIM30, using Original"
+                    : " · applies on next simulation tick" : "");
     }
 }

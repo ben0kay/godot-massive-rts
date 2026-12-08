@@ -1618,3 +1618,5 @@ Concise, chronological record of completed implementation tasks. **Append new en
 - 2026-12-07 — MOVE-CORE2 added default-off Triangle Archer enrollment to CORE with retained reachable firing positions, bounded alternatives, and archer capture counters. Owner gameplay and performance validation is pending.
 
 - 2026-12-07 — MOVE-CORE2 reverted after owner testing found stationary clusters, circling and excessive navigation workload. Restored original Triangle Archer behavior and preserved CORE1.1.
+
+- 2026-12-08 — SIM30-PILOT added a restart-only 30 Hz option for Benchmark and Test Clash, kept SIM60 as default, and preserved CORE1.1 decision cadence. Captures now report CPU per simulated second. Owner gameplay and performance validation is pending.
